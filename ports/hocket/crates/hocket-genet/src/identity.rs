@@ -8,11 +8,11 @@
 //!
 //! Hocket opens no vault, sealed record or DPAPI root (dramatis repo plan,
 //! D5). It calls djinn over Graphshell's custody route as the `hocket` app.
-//! Its own pre-DR-C identity, the key behind every contact token already
-//! shared, is adopted by djinn with its fingerprint unchanged (D13): djinn
-//! places it in the vault, as its own persona when the family persona is a
-//! different key, and leaves a public forwarding note naming that persona
-//! ([`MARKER`]). Hocket reads the note and speaks as the persona it names.
+//! An install whose pre-DR-C identity djinn adopted (D13) has a public
+//! forwarding note naming that persona ([`MARKER`]), and Hocket speaks as
+//! it. Djinn no longer adopts (Mere's capability door D27): an install with
+//! an unadopted record of its own speaks as the family persona, so its
+//! contact token changes.
 //!
 //! With djinn absent or Locked the identity is pending (D12): there is no
 //! contact token, nothing is signed, and Hocket never falls back to a key of
@@ -31,8 +31,8 @@ const CUSTODY_APP: &str = "hocket";
 /// Hocket's adopted key, and that key. Public; written by djinn.
 const MARKER: &str = "custody-profile.json";
 
-/// The DPAPI root that marks a pre-DR-C identity djinn has to adopt. Hocket
-/// only checks that it exists; it never opens it.
+/// The DPAPI root of a pre-DR-C identity. Hocket never opens it; it is kept
+/// out of reach of theme exports.
 const LEGACY_ROOT: &str = "personae/auto-unlock-root.json";
 
 #[derive(serde::Deserialize)]
@@ -117,8 +117,7 @@ fn load_note(data_root: &Path) -> Option<CustodyNote> {
     serde_json::from_slice(&bytes).ok()
 }
 
-/// The pending answer: djinn is absent or Locked, or has not adopted the
-/// identity yet (D12).
+/// The pending answer: djinn is absent or Locked (D12).
 fn pending(reason: impl std::fmt::Display) -> IdentityError {
     IdentityError::Backend(format!("identity pending: {reason}"))
 }
@@ -183,8 +182,6 @@ impl LocalIdentity {
     }
 
     fn open_at(data_root: PathBuf) -> Result<Self, IdentityError> {
-        // The status this asks for is also djinn's cue to adopt Hocket's own
-        // record and write the note read below (D13).
         let family = CustodyIdentity::connect(CUSTODY_APP).map_err(pending)?;
         let family_profile = family
             .profile()
@@ -194,12 +191,7 @@ impl LocalIdentity {
         let family_token = encode_contact_token(&family.master_public_key());
         let note = load_note(&data_root);
         let Some(note) = note else {
-            if data_root.join(LEGACY_ROOT).is_file() {
-                return Err(pending(
-                    "djinn has not adopted Hocket's own identity yet; nothing is signed until it does",
-                ));
-            }
-            // No identity of Hocket's own ever existed: the family persona.
+            // No adopted identity of Hocket's own: the family persona.
             return Ok(Self {
                 speaker: family,
                 home: IdentityHome::Family {
@@ -559,8 +551,7 @@ mod dr_c_receipts {
         assert!(matches!(result, Err(ref error) if error.to_string().contains("pending")), "Hocket must expose no contact token or signing identity");
         assert_eq!(std::fs::read(&public).unwrap(), b"public session retained");
         assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 1, "no identity, adoption or consent is written by Hocket while pending");
-        // Also exercise the previously-owned identity branch. These synthetic
-        // bytes are never decoded by Hocket: only djinn may adopt them.
+        // A previously owned identity's bytes are never decoded by Hocket.
         let legacy = temp.path().join(LEGACY_ROOT);
         std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
         std::fs::write(&legacy, b"opaque legacy root").unwrap();
