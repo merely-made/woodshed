@@ -11,9 +11,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use async_trait::async_trait;
 use directories::ProjectDirs;
-use djinn::door::custody::CustodyRefusal;
-use djinn::door::custody_client::CustodyClientError;
-use djinn::door::custody_identity::CustodyIdentity;
+use castellan_client::custody::CustodyRefusal;
+use castellan_client::custody_client::CustodyClientError;
+use castellan_client::custody_identity::CustodyIdentity;
+use ostiary::declaration::{
+    AppDeclaration, CustodyOperation, CustodyUse, NamePattern, SaltPattern, SaltUse,
+};
 use muniment::backend::WriteOp;
 use muniment::{Backend, MemoryBackend, StoreError};
 use personae::{IdentityProvider, ProfileId};
@@ -25,6 +28,27 @@ use woodshed_views::persona::PracticeSeal;
 
 /// The name Woodshed is admitted to djinn's custody route under.
 pub const CUSTODY_APP: &str = "woodshed";
+
+/// What Woodshed declares on every hello to djinn (Mere's capability door
+/// D24): the custody route, the persona roster and choice, and the one key
+/// its practice store is sealed with, released. The owner's grant decides
+/// what it receives.
+pub fn declaration() -> AppDeclaration {
+    use CustodyOperation as Op;
+    AppDeclaration {
+        routes: vec![NamePattern::exact("custody")],
+        custody: CustodyUse {
+            operations: [Op::Status, Op::Roster, Op::WatchLock, Op::ChooseProfile, Op::Release]
+                .into(),
+            salts: vec![SaltUse::persona(SaltPattern::Exact(
+                String::from_utf8(woodshed_core::storage::WOODSHED_SEAL_CONTEXT.to_vec())
+                    .expect("the seal context is UTF-8"),
+            ))],
+            ..CustodyUse::default()
+        },
+        ..AppDeclaration::default()
+    }
+}
 
 /// A successful custody/store open retains the explicit candidate provider.
 /// Its family choice is committed by the caller only after content admission.
@@ -226,7 +250,8 @@ fn pending_store(reason: String) -> OpenedStore {
 }
 
 fn connect(profile: Option<&ProfileId>) -> Result<CustodyIdentity, String> {
-    CustodyIdentity::connect_as(CUSTODY_APP, profile.cloned()).map_err(pending)
+    CustodyIdentity::connect_declared_as(CUSTODY_APP, declaration(), profile.cloned())
+        .map_err(pending)
 }
 
 fn validate_profile(
@@ -1047,6 +1072,11 @@ mod persona_store_tests {
     use super::*;
     use personae::InMemoryProvider;
     use woodshed_views::stage::UiState;
+
+    #[test]
+    fn the_declaration_is_well_formed() {
+        declaration().validate().expect("Woodshed's declaration validates");
+    }
 
     fn sealed_at(
         root: &Path,

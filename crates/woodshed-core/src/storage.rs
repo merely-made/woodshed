@@ -577,7 +577,7 @@ pub fn decode_session(contents: &str) -> Result<SessionLoad, serde_json::Error> 
 /// Associated-data + persona-derivation context binding woodshed's sealed session
 /// to its purpose. Also the salt the sealing key derives under, so the key is
 /// specific to this use.
-pub(crate) const WOODSHED_SEAL_CONTEXT: &[u8] = b"woodshed.practice-session.seal.v1";
+pub const WOODSHED_SEAL_CONTEXT: &[u8] = b"woodshed.practice-session.seal.v1";
 
 #[cfg(test)]
 mod tests {

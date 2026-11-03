@@ -394,8 +394,12 @@ fn cbor_bytes<T: Serialize>(value: &T) -> Result<Vec<u8>, HandoffError> {
     Ok(bytes)
 }
 
+/// The text every hand-off session signer's salt begins with; the session id
+/// follows it.
+pub const HANDOFF_SALT_PREFIX: &str = "hocket/handoff/v2/";
+
 fn handoff_salt(session_id: SessionId) -> Vec<u8> {
-    let mut salt = b"hocket/handoff/v2/".to_vec();
+    let mut salt = HANDOFF_SALT_PREFIX.as_bytes().to_vec();
     salt.extend_from_slice(session_id.0.as_bytes());
     salt
 }

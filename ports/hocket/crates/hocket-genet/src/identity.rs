@@ -20,12 +20,33 @@
 
 use std::path::{Path, PathBuf};
 
-use djinn::door::custody_identity::CustodyIdentity;
+use castellan_client::custody_identity::CustodyIdentity;
+use ostiary::declaration::{
+    AppDeclaration, CustodyOperation, CustodyUse, NamePattern, SaltPattern, SaltUse,
+};
 use insigne::DerivedKeyAttestation;
 use personae::{Ed25519Keypair, Ed25519PublicKey, IdentityError, IdentityProvider, ProfileId};
 
 /// The name Hocket is admitted to djinn's custody route under.
 const CUSTODY_APP: &str = "hocket";
+
+/// What Hocket declares on every hello to djinn (Mere's capability door
+/// D24): the custody route, and its hand-off session signers, released and
+/// attested. The owner's grant decides what it receives.
+pub fn declaration() -> AppDeclaration {
+    use CustodyOperation as Op;
+    AppDeclaration {
+        routes: vec![NamePattern::exact("custody")],
+        custody: CustodyUse {
+            operations: [Op::Status, Op::Roster, Op::WatchLock, Op::Release, Op::Attest].into(),
+            salts: vec![SaltUse::persona(SaltPattern::Prefix(
+                hocket_project::handoff::HANDOFF_SALT_PREFIX.into(),
+            ))],
+            ..CustodyUse::default()
+        },
+        ..AppDeclaration::default()
+    }
+}
 
 /// djinn's forwarding note in Hocket's data root: the persona holding
 /// Hocket's adopted key, and that key. Public; written by djinn.
@@ -182,7 +203,8 @@ impl LocalIdentity {
     }
 
     fn open_at(data_root: PathBuf) -> Result<Self, IdentityError> {
-        let family = CustodyIdentity::connect(CUSTODY_APP).map_err(pending)?;
+        let family = CustodyIdentity::connect_declared_as(CUSTODY_APP, declaration(), None)
+            .map_err(pending)?;
         let family_profile = family
             .profile()
             .map(|profile| profile.0.clone())
@@ -213,8 +235,12 @@ impl LocalIdentity {
                 data_root,
             });
         }
-        let own = CustodyIdentity::connect_as(CUSTODY_APP, Some(ProfileId(note.profile.clone())))
-            .map_err(pending)?;
+        let own = CustodyIdentity::connect_declared_as(
+            CUSTODY_APP,
+            declaration(),
+            Some(ProfileId(note.profile.clone())),
+        )
+        .map_err(pending)?;
         if encode_contact_token(&own.master_public_key()) != note.public_key {
             return Err(pending(
                 "djinn's note does not match the persona it names; nothing is signed",
@@ -244,8 +270,9 @@ impl LocalIdentity {
                 "this identity is already the family persona".into(),
             ));
         };
-        let family = CustodyIdentity::connect_as(
+        let family = CustodyIdentity::connect_declared_as(
             CUSTODY_APP,
+            declaration(),
             Some(ProfileId(family_profile.clone())),
         )
         .map_err(pending)?;
@@ -279,8 +306,9 @@ impl LocalIdentity {
             ));
         }
         let actual_losing_token = encode_contact_token(&self.speaker.master_public_key());
-        let family = CustodyIdentity::connect_as(
+        let family = CustodyIdentity::connect_declared_as(
             CUSTODY_APP,
+            declaration(),
             Some(ProfileId(profile.to_owned())),
         )
         .map_err(pending)?;
@@ -432,6 +460,11 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_declaration_is_well_formed() {
+        declaration().validate().expect("Hocket's declaration validates");
+    }
+
+    #[test]
     fn contact_token_round_trips_and_rejects_malformed() {
         use personae::InMemoryProvider;
         let key = InMemoryProvider::from_seed([9; 32]).master_public_key();
@@ -539,8 +572,8 @@ mod dr_c_receipts {
         let mode = std::env::var("DR_C_RECEIPT_MODE").expect("receipt mode");
         assert!(mode == "absent" || mode == "locked");
         if mode == "locked" {
-            let mut client = djinn::door::custody_client::BlockingCustodyClient::open(
-                djinn::door::app_admission::AppId::new(CUSTODY_APP)).unwrap();
+            let mut client = castellan_client::custody_client::BlockingCustodyClient::open_declared(
+                ostiary::app_admission::AppId::new(CUSTODY_APP), declaration()).unwrap();
             assert_eq!(client.status().unwrap().lock, dramatis::view::VaultLockView::Locked);
             assert!(!client.roster().unwrap().entries.is_empty(), "public persona roster remains readable");
         }
