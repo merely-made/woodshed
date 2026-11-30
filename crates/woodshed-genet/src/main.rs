@@ -524,8 +524,7 @@ fn main() {
     let frame = platform_window_frame();
     let options = HostOptions {
         title: "Woodshed".into(),
-        // Native frames own their title and caption ornamentation. Windows
-        // keeps the shared client frame, including resize and Snap behavior.
+        // The host and retained row share one frame choice, including native Mac controls.
         window_frame: frame,
         maximize_control_label: CaptionLabels::default().maximize,
         initial_logical_size: (1_100.0, 664.0),

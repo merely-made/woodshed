@@ -1,5 +1,5 @@
 use cambium::{PointerClick, button, el, lens, text};
-use tabard_workshop::{WorkshopState, workshop_stylesheet, workshop_view};
+use tabard_workshop::{WorkshopState, embedded_workshop_view, workshop_stylesheet};
 
 use crate::stage::{UiChild, UiState};
 use crate::theme::{apply_accessibility, text_scale_factor};
@@ -201,7 +201,7 @@ pub fn workshop_screen(ui: &UiState) -> UiChild {
         ));
     }
     content.push(Box::new(lens(
-        |state: &mut WorkshopState| workshop_view(state),
+        |state: &mut WorkshopState| embedded_workshop_view(state),
         |ui: &mut UiState| &mut ui.appearance.workshop,
     )));
     Box::new(

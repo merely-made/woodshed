@@ -32,6 +32,7 @@ fn saved_theme(library: &std::path::Path, authored: bool) -> Theme {
 
 fn launch(selection: &std::path::Path, library: &std::path::Path) -> Host {
     let mut state = DesktopState {
+        window_commands: Default::default(),
         surface: Default::default(),
         appearance: AppearanceState::load(selection.into(), library.into(), Vec::new()),
     };
@@ -255,6 +256,7 @@ fn saving_same_identity_keeps_applied_snapshot_until_explicit_apply() {
 fn product_copy_preserves_endorsed_wetland_and_dirty_close_can_be_cancelled() {
     let dir = tempfile::tempdir().unwrap();
     let mut state = DesktopState {
+        window_commands: Default::default(),
         surface: Default::default(),
         appearance: AppearanceState::load(
             dir.path().join("appearance.json"),

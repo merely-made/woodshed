@@ -336,6 +336,7 @@ impl AppearanceState {
 
 #[derive(Default)]
 pub struct DesktopState {
+    pub window_commands: cambium_genet_winit_host::WindowCommands,
     pub surface: redshank_surfaces::RedshankSurfaceState,
     pub appearance: AppearanceState,
 }
@@ -344,10 +345,11 @@ pub type Child =
 pub type Logic = fn(&DesktopState) -> Child;
 
 pub fn root(state: &DesktopState) -> Child {
-    if state.appearance.editor_open {
-        return crate::appearance_view::editor(state);
-    }
     let mut children: Vec<Child> = vec![crate::appearance_view::chrome(state)];
+    if state.appearance.editor_open {
+        children.push(crate::appearance_view::editor(state));
+        return Box::new(cambium::el("div", children).attr("class", "redshank-desktop"));
+    }
     if state.appearance.open {
         children.push(crate::appearance_view::panel(state));
     }

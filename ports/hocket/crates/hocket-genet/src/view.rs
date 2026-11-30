@@ -25,7 +25,7 @@ pub type Child = Box<dyn AnyView<AppState, (), GenetCtx, GenetElement>>;
 pub fn root(state: &AppState) -> Child {
     // Present the preservation decision independently of the appearance editor.
     // Stop/Record remain reachable below so a free capture can finish normally.
-    let mut children: Vec<Child> = Vec::new();
+    let mut children: Vec<Child> = vec![crate::appearance_view::chrome(state)];
     if state.preservation_pending() {
         children.push(preservation_panel(state));
     }
@@ -33,7 +33,6 @@ pub fn root(state: &AppState) -> Child {
         children.push(crate::appearance_view::editor(state));
         return Box::new(el("div", children).attr("class", "hocket-desktop"));
     }
-    children.push(crate::appearance_view::chrome(state));
     if state.has_loaded_project() && !state.preservation_pending() {
         children.push(Box::new(el("div", (
             cambium::button(

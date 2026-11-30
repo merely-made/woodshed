@@ -29,6 +29,7 @@ mod tests {
             )));
             desktop.borrow_mut().persistence.changed();
             let mut state = DesktopState {
+                window_commands: Default::default(),
                 surface: Default::default(),
                 appearance: appearance::AppearanceState::load(
                     directory.path().join("appearance.json"),
@@ -51,8 +52,18 @@ mod tests {
                 },
                 hooks(Rc::clone(&desktop), Rc::new(RefCell::new(None))),
             );
+            let commands = host.commands();
+            host.update(|state| state.window_commands = commands);
             host.layout_at(860.0, 680.0);
-            host.request_close(request);
+            if cfg!(target_os = "macos")
+                || matches!(request, cambium_genet_winit_host::CloseRequest::Native)
+            {
+                host.request_close(request);
+            } else {
+                assert!(host.click_on(
+                    &taproot::Selector::role("button").with_attr("data-window-action", "close")
+                ));
+            }
             host.relayout();
             assert!(!host.close_requested());
             assert!(

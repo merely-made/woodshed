@@ -7,7 +7,7 @@
 //! Reachable application controls and the existing shared workshop surface.
 
 use cambium::{PointerClick, button, el, lens, text};
-use tabard_workshop::workshop_view;
+use tabard_workshop::embedded_workshop_view;
 
 use crate::appearance::PRODUCT_DEFAULT;
 use crate::state::AppState;
@@ -196,7 +196,7 @@ pub fn editor(state: &AppState) -> Child {
         ));
     }
     children.push(Box::new(lens(
-        |workshop: &mut tabard_workshop::WorkshopState| workshop_view(workshop),
+        |workshop: &mut tabard_workshop::WorkshopState| embedded_workshop_view(workshop),
         |state: &mut AppState| &mut state.appearance.workshop,
     )));
     Box::new(

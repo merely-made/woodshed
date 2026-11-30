@@ -2618,6 +2618,7 @@ fn main() {
         desktop.clone(),
     )));
     let mut state = DesktopState {
+        window_commands: Default::default(),
         surface: state,
         appearance: Default::default(),
     };
@@ -2630,12 +2631,13 @@ fn main() {
         HostOptions {
             title: "Redshank".into(),
             initial_logical_size: (860.0, 680.0),
-            window_frame: WindowFrame::Host,
+            window_frame: WindowFrame::App,
             // Reproducible receipts: the driver chooses the artboard width.
             size_env: Some(("REDSHANK_WIDTH".into(), "REDSHANK_HEIGHT".into())),
             ..HostOptions::default()
         },
-        move |_, _, wake| {
+        move |_, commands, wake| {
+            state.window_commands = commands.clone();
             wake_runtime.set_wake(wake.callback());
             wake.wake();
             Init {
@@ -3088,6 +3090,7 @@ mod tests {
             end_offset_ms: None,
         });
         let mut state = DesktopState {
+            window_commands: Default::default(),
             surface: state,
             appearance: Default::default(),
         };
