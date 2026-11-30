@@ -352,9 +352,9 @@ fn session_with_all_set_banks() -> PersistedSession {
 #[test]
 fn duplicate_card_identity_is_rejected_in_every_loaded_set_bank() {
     for (path, owner) in [
-        ("/set", "Active working Set 1"),
+        ("/set", "Active working Set"),
         ("/working_sets/inactive/0/set", "Inactive working Set 2"),
-        ("/retained_sets/entries/0/set", "Retained saved Set 1"),
+        ("/retained_sets/entries/0/set", "Retained saved Set"),
     ] {
         let mut wire = serde_json::to_value(session_with_all_set_banks()).unwrap();
         let set = wire.pointer_mut(path).unwrap();
@@ -366,41 +366,13 @@ fn duplicate_card_identity_is_rejected_in_every_loaded_set_bank() {
 }
 
 #[test]
-fn exhausted_card_mints_are_decode_errors_in_every_set_bank() {
-    for (path, owner) in [
-        ("/set", "Active working Set 1"),
-        ("/working_sets/inactive/0/set", "Inactive working Set 2"),
-        ("/retained_sets/entries/0/set", "Retained saved Set 1"),
-    ] {
-        for case in [
-            "mint only",
-            "maximum card",
-            "migration consumes final id",
-            "empty mint",
-        ] {
-            let mut wire = serde_json::to_value(session_with_all_set_banks()).unwrap();
-            let set = wire.pointer_mut(path).unwrap();
-            match case {
-                "mint only" => set["last_card_id"] = serde_json::json!(u64::MAX),
-                "maximum card" => set["cards"][0]["id"] = serde_json::json!(u64::MAX),
-                "migration consumes final id" => {
-                    set["last_card_id"] = serde_json::json!(u64::MAX - 1);
-                    set["cards"][0]["id"] = serde_json::json!(0);
-                },
-                "empty mint" => {
-                    set["last_card_id"] = serde_json::json!(u64::MAX);
-                    set["cards"] = serde_json::json!([]);
-                },
-                _ => unreachable!(),
-            }
-            let error = decode_session(&wire.to_string()).unwrap_err().to_string();
-            assert!(error.contains(owner), "{case}: {error}");
-            assert!(
-                error.contains("Card identity mint exhausted"),
-                "{case}: {error}"
-            );
-        }
-    }
+fn legacy_counter_exhaustion_cannot_block_new_global_occurrences() {
+    let mut wire = serde_json::to_value(session_with_all_set_banks()).unwrap();
+    wire["set"]["last_card_id"] = serde_json::json!(u64::MAX);
+    let mut session = decode_session(&wire.to_string()).unwrap().session;
+    session.set.duplicate(0);
+    session.set.validate_card_ids().unwrap();
+    assert_eq!(session.set.cards.len(), 3);
 }
 
 #[test]
@@ -483,10 +455,7 @@ fn the_legacy_sequence_edge_toggle_becomes_a_relation_set() {
 #[test]
 fn multiple_owner_banks_preserve_legacy_active_content_and_round_trip() {
     let mut session = decode_session("{}").unwrap().session;
-    assert_eq!(
-        session.working_sets.active_id,
-        crate::working_sets::WorkingSetId(1)
-    );
+    assert!(session.working_sets.active_id.is_assigned());
     assert!(session.working_sets.inactive.is_empty());
     assert!(session.active_exploration.is_none());
     session

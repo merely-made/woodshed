@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 use woodshed_core::loop_plan::{LoopPlan, LooperSource};
-use woodshed_core::song::SongDoc;
+use woodshed_core::song::{BarId, SongDoc};
 
 #[derive(Clone, Debug)]
 pub struct RecorderBuffer {
@@ -42,13 +42,12 @@ pub struct RecorderObservation {
 use std::hash::{Hash, Hasher};
 use woodshed_core::loop_plan::LoopSegmentId;
 
-/// Saved backing retains its existing position semantics, qualified by the
-/// exact admitted document. Set occurrences carry both owning identifiers.
+/// Recorder actions retain the occurrence observed in the admitted backing.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum RecorderTarget {
     Context,
     Card(LoopSegmentId),
-    SavedBar(usize),
+    SavedBar(BarId),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -156,8 +155,8 @@ fn keys(context: &RecorderKey) -> Vec<RecorderKey> {
             .iter()
             .map(|segment| row_key(context, RecorderTarget::Card(segment.id)))
             .collect(),
-        BackingGuard::Saved(song) => (0..song.bars.len())
-            .map(|index| row_key(context, RecorderTarget::SavedBar(index)))
+        BackingGuard::Saved(song) => song.bars.iter()
+            .map(|bar| row_key(context, RecorderTarget::SavedBar(bar.id)))
             .collect(),
         BackingGuard::Draft => Vec::new(),
     }
@@ -323,7 +322,7 @@ pub fn dispatch(ui: &mut super::UiState, action: HostAction<RecorderKey>) {
         return;
     }
     // Admission runs at dispatch tail. Don't let that new admission redirect
-    // a command frozen to the old document or a positional saved bar.
+    // a command frozen to the old document or another saved bar.
     let needs_desired = matches!(
         &action,
         HostAction::Record(_)
@@ -353,14 +352,18 @@ pub fn dispatch(ui: &mut super::UiState, action: HostAction<RecorderKey>) {
     match effect {
         HostAction::Select(key) => match key.target {
             RecorderTarget::Card(id) => ui.loop_selected = Some(id),
-            RecorderTarget::SavedBar(index) => ui.song_edit_cursor = index,
+            RecorderTarget::SavedBar(id) => {
+                if let Some(index) = ui.song.index_of(id) {
+                    ui.song_edit_cursor = index;
+                }
+            },
             _ => {},
         },
         HostAction::Record(key) => {
             let command = match key.target {
                 RecorderTarget::Card(id) => woodshed_core::audio::RecorderCommand::RecordCard(id),
-                RecorderTarget::SavedBar(index) => {
-                    woodshed_core::audio::RecorderCommand::RecordSavedBar(index)
+                RecorderTarget::SavedBar(id) => {
+                    woodshed_core::audio::RecorderCommand::RecordSavedBar(id)
                 },
                 _ => return,
             };
@@ -385,8 +388,8 @@ pub fn dispatch(ui: &mut super::UiState, action: HostAction<RecorderKey>) {
         HostAction::Clear(key) => {
             let command = match key.target {
                 RecorderTarget::Card(id) => woodshed_core::audio::RecorderCommand::ClearCard(id),
-                RecorderTarget::SavedBar(index) => {
-                    woodshed_core::audio::RecorderCommand::ClearSavedBar(index)
+                RecorderTarget::SavedBar(id) => {
+                    woodshed_core::audio::RecorderCommand::ClearSavedBar(id)
                 },
                 _ => return,
             };
@@ -403,7 +406,11 @@ pub fn dispatch(ui: &mut super::UiState, action: HostAction<RecorderKey>) {
         },
         HostAction::Rewind(_) => ui.request(AudioRequest::SongRewind),
         HostAction::NudgeTempo { target, delta } => match target.target {
-            RecorderTarget::SavedBar(index) => ui.song.bars[index].nudge_bpm(delta),
+            RecorderTarget::SavedBar(id) => {
+                if let Some(index) = ui.song.index_of(id) {
+                    ui.song.bars[index].nudge_bpm(delta);
+                }
+            },
             RecorderTarget::Context => {
                 ui.looper.inherited_bpm = (ui.looper.inherited_bpm + delta).max(1.0)
             },

@@ -191,13 +191,11 @@ pub fn subject_position(
     anchor: Option<&KeyedCatalogRef>,
     occurrence: Option<u64>,
 ) -> (f32, f32) {
-    let identity = occurrence
-        .map(|id| format!("card:{id}"))
-        .unwrap_or_else(|| {
-            keyed
-                .map(KeyedCatalogRef::wire_key)
-                .unwrap_or_else(|| "unknown".into())
-        });
+    let material = keyed.map(KeyedCatalogRef::wire_key).unwrap_or_else(|| "unknown".into());
+    let identity = match occurrence {
+        Some(ordinal) => format!("{material}:occurrence:{ordinal}"),
+        None => material,
+    };
     let Some((keyed, anchor)) = keyed.zip(anchor) else {
         return unscored_position(&identity);
     };

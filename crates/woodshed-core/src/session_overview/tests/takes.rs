@@ -12,8 +12,8 @@ fn takes_are_owner_qualified_navigation_nodes_and_orphans_stay_unassigned() {
     other.push(riff("Bridge"));
     let bridge = other.cards[0].id;
     let second = sets.create(&mut set, "Second", other);
-    // Card IDs are local to a Set: both owners hold the same local Card id.
-    assert_eq!(verse, bridge);
+    // Parallel staging on separate owners mints distinct occurrence IDs.
+    assert_ne!(verse, bridge);
     let missing_set = WorkingSetId(999);
     let mut manifest = LoopCaptureManifest {
         namespace: Some("0123456789abcdef0123456789abcdef".into()),
@@ -42,7 +42,7 @@ fn takes_are_owner_qualified_navigation_nodes_and_orphans_stay_unassigned() {
         })
         .collect();
     assert_eq!(takes.len(), 4);
-    let id = |set, card| {
+    let id = |set, card: u128| {
         OverviewNodeId::Artifact(SessionArtifactId::LoopTake(LoopSegmentId {
             set,
             card: woodshedding::rehearsal::CardId(card),
@@ -159,7 +159,7 @@ fn refused_manifest_keeps_references_visible_and_explained() {
 }
 
 #[test]
-fn take_edits_change_the_epoch_but_not_node_identity() {
+fn take_edits_advance_revisions_and_keep_existing_slots() {
     use crate::working_sets::WorkingSets;
     let mut set = Set::default();
     set.push(riff("Verse"));
@@ -174,15 +174,27 @@ fn take_edits_change_the_epoch_but_not_node_identity() {
     let before = take_overview(&set, &sets, None, &manifest);
     manifest.takes.insert(0, take(owner, set.cards[0].id.0));
     let after = take_overview(&set, &sets, None, &manifest);
-    assert_ne!(overview_scene(&before).epoch, overview_scene(&after).epoch);
     let chorus = OverviewNodeId::Artifact(SessionArtifactId::LoopTake(manifest.takes[1].id));
-    let source = |graph: &OverviewSnapshot| {
-        graph
-            .nodes
-            .iter()
-            .find(|node| node.id == chorus)
-            .map(|node| node.id.source_ref())
-    };
-    assert_eq!(source(&before), source(&after));
-    assert!(source(&before).is_some());
+    let verse = OverviewNodeId::Artifact(SessionArtifactId::LoopTake(manifest.takes[0].id));
+    let mut projection = OverviewProjection::default();
+    let initial = projection.project(&before).clone();
+    let chorus_slot = projection.instance(&chorus).unwrap();
+    let added = projection.project(&after).clone();
+    assert_eq!(added.epoch, initial.epoch);
+    assert_eq!(added.revision.0, initial.revision.0 + 1);
+    assert_eq!(projection.instance(&chorus), Some(chorus_slot));
+    assert_eq!(projection.project(&after).revision, added.revision);
+    let verse_slot = projection.instance(&verse).unwrap();
+    let mut receiver = initial.clone();
+    receiver
+        .apply_diff(&initial.diff_to(&added).unwrap())
+        .unwrap();
+    assert_eq!(receiver, added);
+    let removed = projection.project(&before).clone();
+    assert_eq!(removed.revision.0, added.revision.0 + 1);
+    assert!(removed.active_item(verse_slot).is_none());
+    let returned = projection.project(&after).clone();
+    assert!(returned.active_item(verse_slot).is_none());
+    assert_ne!(projection.instance(&verse), Some(verse_slot));
+    assert_eq!(projection.instance(&chorus), Some(chorus_slot));
 }

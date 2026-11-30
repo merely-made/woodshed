@@ -247,7 +247,7 @@ fn publish_receipt(directory: &Path, ctx: &Ctx<'_>) -> Result<(), String> {
     write_receipt(
         directory,
         &serde_json::json!({
-            "owner": ui.working_sets.active_id.0,
+            "owner": ui.working_sets.active_id,
             "source": phrase.source,
             "wav_blake3": phrase.wav_blake3,
             "wav_bytes": phrase.wav_bytes,

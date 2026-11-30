@@ -25,7 +25,7 @@ pub fn projection(ui: &super::super::UiState) -> RecorderProjection<'_, Recorder
                 let segment = &plan.segments[index];
                 (
                     segment.label.clone(),
-                    format!("Set {} · Card {}", segment.id.set.0, segment.id.card.0),
+                    format!("{} · Card {}", plan.name, index + 1),
                     match segment.seconds {
                         Some(seconds) => format!(
                             "{seconds:.3} s · {} bpm click · {}/4",
@@ -99,8 +99,8 @@ pub fn projection(ui: &super::super::UiState) -> RecorderProjection<'_, Recorder
                     format!(
                         "Select {}",
                         match key.target {
-                            RecorderTarget::Card(id) => format!("Card {}", id.card.0),
-                            RecorderTarget::SavedBar(i) => format!("bar {}", i + 1),
+                            RecorderTarget::Card(_) => format!("Card {}", index + 1),
+                            RecorderTarget::SavedBar(_) => format!("bar {}", index + 1),
                             _ => String::new(),
                         }
                     ),
@@ -178,19 +178,24 @@ pub fn projection(ui: &super::super::UiState) -> RecorderProjection<'_, Recorder
                     "Choose an admitted segment".to_string()
                 }
             },
-            |key| match key.target {
-                RecorderTarget::Card(id) if set_capture_busy => format!(
-                    "{} Card {}",
-                    if observed.recording_bar.is_some() {
-                        "Recording"
-                    } else {
-                        "Armed"
-                    },
-                    id.card.0,
-                ),
-                RecorderTarget::Card(id) => format!("Selected Card {}", id.card.0),
-                RecorderTarget::SavedBar(i) => format!("Selected bar {}", i + 1),
-                _ => String::new(),
+            |key| {
+                let Some(index) = rows.iter().position(|row| row.target == key.target) else {
+                    return String::new();
+                };
+                let number = index + 1;
+                match key.target {
+                    RecorderTarget::Card(_) if set_capture_busy => format!(
+                        "{} Card {number}",
+                        if observed.recording_bar.is_some() {
+                            "Recording"
+                        } else {
+                            "Armed"
+                        }
+                    ),
+                    RecorderTarget::Card(_) => format!("Selected Card {number}"),
+                    RecorderTarget::SavedBar(_) => format!("Selected bar {number}"),
+                    _ => String::new(),
+                }
             },
         )
         .into();

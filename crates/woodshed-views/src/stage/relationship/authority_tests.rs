@@ -50,7 +50,7 @@ fn source_action_disambiguates_identical_card_numbers_in_two_owners() {
     ui.bind_relationship_recipe(false).unwrap();
     let owner = ui.working_sets.active_id;
     ui.select_relationship(
-        Some(comparison_disclosure::occurrence_id(owner, CardId(2))),
+        Some(comparison_disclosure::occurrence_id(owner, ui.set.cards[1].id)),
         None,
     )
     .unwrap();
@@ -61,7 +61,7 @@ fn source_action_disambiguates_identical_card_numbers_in_two_owners() {
     ui.rehearsal_running = true;
     ui.open_relationship_source().unwrap();
     assert_eq!(ui.working_sets.active_id, owner);
-    assert_eq!(ui.set.cursor_id(), Some(CardId(2)));
+    assert_eq!(ui.set.cursor_id(), Some(ui.set.cards[1].id));
     assert_ne!(ui.set.cards[1].label, "Other owner's Card 2");
     assert_eq!(
         ui.working_sets.get(other, &ui.set).unwrap().cards[1].label,
@@ -90,7 +90,7 @@ fn source_envelope_and_unknown_versions_refuse_but_preserve_bytes() {
         let mut reading = valid.clone();
         match change {
             0 => reading.version = 4,
-            1 => reading.source.as_mut().unwrap().cards.push(CardId(1)),
+            1 => reading.source.as_mut().unwrap().cards.push(ui.set.cards[0].id),
             _ => reading.source.as_mut().unwrap().owner = WorkingSetId(0),
         };
         let bytes = serde_json::to_string(&reading).unwrap();

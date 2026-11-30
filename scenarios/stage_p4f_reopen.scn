@@ -6,7 +6,7 @@ assert snap practice-saved == true
 assert snap practice-save-problem == false
 assert snap set-cards == 3
 assert snap section == Rehearsal
-assert snap cursor-id == 3
+assert snap cursor-number == 3
 assert snap cursor-number == 3
 assert snap shape-index == 1
 assert snap graph-arrangement == Circle

@@ -1,0 +1,20 @@
+[package]
+name = "music-domain"
+version = "0.1.0"
+description = "In-memory validation of Woodshed and Hocket music records."
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+audio-primitives.workspace = true
+audio-packs = { path = "../audio-packs", default-features = false }
+hocket-model.workspace = true
+serde.workspace = true
+woodshedding.workspace = true
+
+[lints]
+workspace = true

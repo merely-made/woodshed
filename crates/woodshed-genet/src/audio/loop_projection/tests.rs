@@ -7,8 +7,8 @@ fn seconds_take(owner: u64, card: u64, seconds: f64, rate: u32) -> CaptureSnapsh
     let frames = (seconds * f64::from(rate)).round() as usize;
     CaptureSnapshot {
         id: LoopSegmentId {
-            set: WorkingSetId(owner),
-            card: CardId(card),
+            set: WorkingSetId(owner.into()),
+            card: CardId(card as u128),
         },
         bpm: 113.5,
         beats: 7,
@@ -43,7 +43,7 @@ fn seconds_plan(take: &CaptureSnapshot) -> LoopPlan {
     plan
 }
 
-fn plan(owner: u64) -> LoopPlan {
+fn plan(owner: u128) -> LoopPlan {
     LoopPlan {
         owner: WorkingSetId(owner),
         name: "Set".into(),
@@ -54,7 +54,7 @@ fn plan(owner: u64) -> LoopPlan {
             .map(|card| LoopSegment {
                 id: LoopSegmentId {
                     set: WorkingSetId(owner),
-                    card: CardId(card),
+                    card: CardId(card as u128),
                 },
                 label: format!("Card {card}"),
                 bpm: 120.0,
@@ -78,8 +78,8 @@ fn take(owner: u64, card: u64, rate: u32) -> CaptureSnapshot {
     CaptureSnapshot {
         legacy_clock: false,
         id: LoopSegmentId {
-            set: WorkingSetId(owner),
-            card: CardId(card),
+            set: WorkingSetId(owner.into()),
+            card: CardId(card as u128),
         },
         bpm: bar.bpm,
         beats: bar.time_signature.numerator,
@@ -109,7 +109,7 @@ fn quota_reserves_every_current_bar_not_only_the_requested_first_bar() {
             quota_take(
                 LoopSegmentId {
                     set: WorkingSetId(2),
-                    card: CardId(card),
+                    card: CardId(card as u128),
                 },
                 &pcm,
             )
@@ -144,7 +144,7 @@ fn quota_replaces_existing_ids_once_and_keeps_legacy_custody_separate() {
             quota_take(
                 LoopSegmentId {
                     set: WorkingSetId(2),
-                    card: CardId(card),
+                    card: CardId(card as u128),
                 },
                 &pcm,
             )
@@ -164,7 +164,7 @@ fn quota_replaces_existing_ids_once_and_keeps_legacy_custody_separate() {
     admitted.segments[0].bars = 1;
     let song = bank.prepare(&admitted).unwrap();
     bank.plan = Some(admitted);
-    bank.saved_song = vec![Some(SampleBuffer::new(vec![0.1; 1], 1000))];
+    bank.saved_song.insert(woodshed_core::song::BarId(1), SampleBuffer::new(vec![0.1; 1], 1000));
     bank.check_capture_quota(&song, 48000).unwrap();
     assert_eq!(bank.snapshot().len(), 256);
     bank.plan = None;
@@ -176,7 +176,7 @@ fn snapshots_share_completed_pcm_across_inactive_owners_and_exclude_saved_slots(
     let first = take(1, 1, 1000);
     let inactive = take(2, 9, 1000);
     let mut bank = LoopCaptures::default();
-    bank.saved_song = vec![Some(SampleBuffer::new(vec![0.2; 10], 1000))];
+    bank.saved_song.insert(woodshed_core::song::BarId(1), SampleBuffer::new(vec![0.2; 10], 1000));
     bank.restore(vec![inactive.clone(), first.clone()]).unwrap();
     let snapshots = bank.snapshot();
     assert_eq!(
@@ -188,7 +188,7 @@ fn snapshots_share_completed_pcm_across_inactive_owners_and_exclude_saved_slots(
         &snapshots[1].buffer.data,
         &inactive.buffer.data
     ));
-    assert!(bank.saved_song[0].is_some());
+    assert!(bank.saved_song.contains_key(&woodshed_core::song::BarId(1)));
 }
 
 #[test]
@@ -252,7 +252,7 @@ fn restore_checks_take_count_and_aggregate_frames_without_reassigning_custody() 
             legacy_clock: false,
             id: LoopSegmentId {
                 set: WorkingSetId(2),
-                card: CardId(card),
+                card: CardId(card as u128),
             },
             ..original.clone()
         })
@@ -273,7 +273,7 @@ fn restore_checks_take_count_and_aggregate_frames_without_reassigning_custody() 
             legacy_clock: false,
             id: LoopSegmentId {
                 set: WorkingSetId(2),
-                card: CardId(card),
+                card: CardId(card as u128),
             },
             bpm,
             beats: 1,
@@ -468,6 +468,8 @@ fn stale_or_other_owner_capture_commands_cannot_resolve_to_a_bar() {
 fn saved_backing_capture_slots_are_independent_of_card_capture_custody() {
     let mut bank = LoopCaptures::default();
     let mut saved = Song::new();
+    let id = woodshed_core::song::BarId::fresh();
+    bank.saved_bar_order = vec![id];
     let legacy_pcm = SampleBuffer::new(vec![0.2, 0.3], 44_100);
     saved.bars[0].audio_buffer = Some(legacy_pcm.clone());
     bank.remember(&saved);
@@ -479,7 +481,7 @@ fn saved_backing_capture_slots_are_independent_of_card_capture_custody() {
     bank.plan = Some(set_plan);
     bank.remember(&backing);
     assert!(Arc::ptr_eq(
-        &bank.saved_song[0].as_ref().unwrap().data,
+        &bank.saved_song[&id].data,
         &legacy_pcm.data
     ));
     bank.plan = None;

@@ -1,91 +1,10 @@
-//! Explicit retained snapshots of this session's working Set.
-//!
-//! These are artifacts, not separate sessions or live aliases. Opening a copy
-//! mints new working occurrences while the retained instructions stay unchanged.
-
-use serde::{Deserialize, Serialize};
-use woodshedding::rehearsal::Set;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub struct SavedSetId(pub u64);
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct SavedSet {
-    pub id: SavedSetId,
-    pub name: String,
-    pub set: Set,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_working_set_id: Option<crate::working_sets::WorkingSetId>,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct RetainedSets {
-    pub entries: Vec<SavedSet>,
-    next_id: u64,
-}
-
-impl RetainedSets {
-    /// Save an independent instruction snapshot under a fresh artifact identity.
-    pub fn save_snapshot(&mut self, set: &Set, name: impl Into<String>) -> SavedSetId {
-        self.next_id = self.next_id.max(
-            self.entries
-                .iter()
-                .map(|entry| entry.id.0)
-                .max()
-                .unwrap_or(0),
-        );
-        self.next_id = self
-            .next_id
-            .checked_add(1)
-            .expect("saved Set identity exhausted");
-        let id = SavedSetId(self.next_id);
-        let name = name.into();
-        self.entries.push(SavedSet {
-            id,
-            name: if name.trim().is_empty() {
-                format!("Saved Set {}", id.0)
-            } else {
-                name
-            },
-            set: set.clone(),
-            source_working_set_id: None,
-        });
-        id
-    }
-
-    pub fn save_snapshot_from(
-        &mut self,
-        set: &Set,
-        name: impl Into<String>,
-        owner: crate::working_sets::WorkingSetId,
-    ) -> SavedSetId {
-        let id = self.save_snapshot(set, name);
-        self.entries
-            .last_mut()
-            .expect("new snapshot")
-            .source_working_set_id = Some(owner);
-        id
-    }
-
-    pub fn get(&self, id: SavedSetId) -> Option<&SavedSet> {
-        self.entries.iter().find(|entry| entry.id == id)
-    }
-
-    /// Replace the working contents with fresh occurrences of this snapshot.
-    /// Unknown identity leaves the working Set untouched. Transport and views
-    /// belong to the caller; this operation cannot start a rehearsal.
-    pub fn restore_into(&self, id: SavedSetId, working: &mut Set) -> bool {
-        let Some(saved) = self.get(id) else {
-            return false;
-        };
-        working.copy_instructions_from(&saved.set).is_ok()
-    }
-}
+//! Independent retained Set snapshots.
+pub use music_domain::retained_sets::*;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use woodshedding::rehearsal::Set;
     use crate::StageState;
 
     #[test]
@@ -134,7 +53,7 @@ mod tests {
         assert_eq!(working.cursor, 1);
         assert_eq!(working.loop_mode, original.loop_mode);
         for (opened, saved) in working.cards.iter().zip(&original.cards) {
-            assert!(opened.id.0 > original.cards.last().unwrap().id.0);
+            assert!(original.index_of(opened.id).is_none());
             let mut opened = opened.clone();
             let mut saved = saved.clone();
             opened.id = CardId::UNASSIGNED;
@@ -155,7 +74,7 @@ mod tests {
         let mut reopened: RetainedSets =
             serde_json::from_str(&serde_json::to_string(&saved).unwrap()).unwrap();
         let second = reopened.save_snapshot(&Set::default(), "");
-        assert!(second.0 > first.0);
+        assert_ne!(first, second);
         assert_eq!(reopened.get(second).unwrap().name, "Saved Set 2");
     }
 }

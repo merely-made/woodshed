@@ -25,11 +25,9 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
 ## Active Plans
 
 - [Woodshed's practice data in a Woodshed mere](2026-11-05_woodshed_mere_plan.md)
-  — **Draft, 2026-11-05; nothing scheduled.** Ruling 6 re-ruled: the whole
-  domain moves into a Woodshed mere and follows the persona's devices. W0–W6:
-  the `music` domain (shared with Hocket), a pure domain crate and validator, global ids and revisions, the
-  authored/device split, registration, a fresh start with no import (ruled),
-  and a second device. Waits on Mere's domain adoption plan (M0–M5).
+  — W1–W3 cover pure music validation, globally minted occurrence and bar
+  identities, and authored/device records in the local sealed checkpoint. W4–W6
+  track reservoir attachment, the fresh start, and a paired second device.
 
 - [Custody client receiving](2026-11-03_preservation_input_admission_plan.md#custody-client-receiving-2026-11-04) — Woodshed, Hocket and the maintained recipe fixture migrate to Ostiary and Castellan-client; owner-granted application declarations and independent receiving checks.
 

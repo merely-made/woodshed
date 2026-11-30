@@ -91,6 +91,7 @@ pub(super) fn act(ctx: &mut Ctx<'_>, shared: &Rc<RefCell<Shared>>, label: &str) 
                 }
                 ui.set.push(card);
             }
+            super::number_fixture_cards(ui);
             ui.looper = LooperConfig {
                 source: LooperSource::Set(ui.working_sets.active_id),
                 beats: 3,

@@ -1,11 +1,11 @@
 //! Set-owned musical arrangements. Retention is independent of the optional
 //! scene exporter and of the live Stage's navigation or graph presentation.
 use crate::{StageState, storage::PersistedSession};
-use std::collections::HashSet;
+use music_domain::arrangement::validate_alignment;
 use woodshedding::{
     rehearsal::{
         Set,
-        arrangement::{ProgressionArrangement, SavedProgressionArrangement, Span},
+        arrangement::{ProgressionArrangement, SavedProgressionArrangement},
     },
     tuning::Tuning,
 };
@@ -60,73 +60,6 @@ pub fn save_progression_arrangement(
     Ok(())
 }
 
-fn validate_alignment(set: &Set, saved: &SavedProgressionArrangement) -> Result<(), String> {
-    let a = &saved.alignment;
-    if saved.version != 1 {
-        return Err("Unsupported saved arrangement version; attachment retained".into());
-    }
-    if a.name.trim().is_empty()
-        || a.name.len() > 1024
-        || a.extent == 0
-        || a.extent > 1_000_000
-        || a.role_spans.len() != saved.roles.len()
-        || saved.roles.is_empty()
-        || saved.roles.len() > 512
-        || set.cards.len() > 512
-        || a.cards.len() > 512
-        || a.rests.len() > 512
-    {
-        return Err("Arrangement requires a named, bounded template with one span per role".into());
-    }
-    woodshedding::rehearsal::arrangement::bars::validate_groups(a)?;
-    let valid_span = |s: Span| {
-        s.length > 0
-            && s.start
-                .checked_add(s.length)
-                .is_some_and(|end| end <= a.extent)
-    };
-    let valid_role = |role: Option<usize>| role.is_none_or(|i| i < saved.roles.len());
-    let valid_placement =
-        |p: &woodshedding::rehearsal::arrangement::Placement| p.lane == 0 && valid_span(p.span);
-    if a.role_spans.iter().any(|s| !valid_span(*s)) {
-        return Err("Expectation span lies outside the arrangement".into());
-    }
-    let mut ids = HashSet::new();
-    if set
-        .cards
-        .iter()
-        .any(|c| !c.id.is_assigned() || !ids.insert(c.id))
-    {
-        return Err("Set needs assigned, unique Card identities".into());
-    }
-    let mut bound = HashSet::new();
-    for b in &a.cards {
-        if !ids.contains(&b.card) {
-            return Err(format!(
-                "Unresolved arrangement: Card {} is missing; repair its alignment explicitly",
-                b.card.0
-            ));
-        }
-        if !bound.insert(b.card)
-            || !valid_role(b.role)
-            || b.placement.as_ref().is_some_and(|p| !valid_placement(p))
-        {
-            return Err("Card alignment is duplicated or outside the template".into());
-        }
-    }
-    let mut rests = HashSet::new();
-    if a.rests.iter().any(|r| {
-        r.key.trim().is_empty()
-            || r.key.len() > 1024
-            || !rests.insert(&r.key)
-            || !valid_role(r.role)
-            || !valid_placement(&r.placement)
-    }) {
-        return Err("Rest needs a unique identity and valid placement".into());
-    }
-    Ok(())
-}
-
 /// Re-resolve names and compare exact roles and tuning pitches. A changed or
 /// unavailable catalog leaves the authored attachment intact and refuses export.
 /// Live Stage selection and application settings cannot retarget this reading.
@@ -136,13 +69,6 @@ pub fn saved_arrangement_stage(set: &Set) -> Result<StageState, String> {
         .as_ref()
         .ok_or("This Set has no saved progression arrangement")?;
     validate_alignment(set, saved)?;
-    if saved.root_pc >= 12
-        || saved.fret_start > saved.fret_end
-        || saved.fret_end == 0
-        || saved.fret_end > 30
-    {
-        return Err("Saved arrangement has an invalid root or neck window".into());
-    }
     let mut stage = StageState::new();
     let progression = stage
         .progressions()
@@ -173,9 +99,8 @@ pub fn saved_arrangement_stage(set: &Set) -> Result<StageState, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use woodshedding::rehearsal::arrangement::{CardAlignment, Placement};
-    #[test]
-    fn retained_alignment_is_available_without_scene_feature() {
+    use woodshedding::rehearsal::arrangement::{CardAlignment, Placement, Span};
+    fn arranged_set() -> (StageState, Set) {
         let mut stage = StageState::new();
         stage.select_progression(
             stage
@@ -211,6 +136,12 @@ mod tests {
             bar_groups: vec![],
         };
         save_progression_arrangement(&stage, &mut set, a).unwrap();
+        (stage, set)
+    }
+
+    #[test]
+    fn retained_alignment_is_available_without_scene_feature() {
+        let (stage, set) = arranged_set();
         let bytes = serde_json::to_vec(&set).unwrap();
         let reopened: Set = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(
@@ -220,6 +151,82 @@ mod tests {
         assert_eq!(
             saved_arrangement_stage(&reopened).unwrap().root_name(),
             stage.root_name()
+        );
+    }
+
+    #[test]
+    fn deleted_occurrence_reopens_with_its_original_alignment_take_and_snapshot_provenance() {
+        use crate::loop_capture::{LoopCaptureCodec, LoopCaptureRef};
+        use crate::loop_plan::LoopSegmentId;
+        use crate::storage::{SessionStore, decode_session};
+        use crate::working_sets::WorkingSetId;
+
+        let (_, set) = arranged_set();
+        let mut session = PersistedSession {
+            set,
+            ..Default::default()
+        };
+        let card = session.set.cards[0].id;
+        let owner = session.working_sets.active_id;
+        let historical = WorkingSetId::fresh();
+        session
+            .retained_sets
+            .save_snapshot_from(&session.set, "Before removal", historical);
+        session.loop_captures.namespace = Some("ab".repeat(16));
+        session.loop_captures.takes.push(LoopCaptureRef {
+            id: LoopSegmentId { set: owner, card },
+            bpm: 120.,
+            beats: 4,
+            bars: 1,
+            sample_rate: 8_000,
+            frames: 16_000,
+            digest: "cd".repeat(32),
+            codec: LoopCaptureCodec::Unsupported("unavailable-future-codec".into()),
+            clock: None,
+            seconds: None,
+        });
+        session.set.remove(0);
+        session.validate_music_candidate(&[]).unwrap();
+        // A local Looper can display an unavailable selection until the
+        // player chooses another source. A newly admitted domain cannot.
+        session.looper.source = crate::loop_plan::LooperSource::Set(historical);
+        assert!(session.validate_music_candidate(&[]).is_err());
+        let store = SessionStore::new(muniment::MemoryBackend::default());
+        store
+            .try_save(&session.into_local_checkpoint().unwrap())
+            .unwrap();
+        let reopened = decode_session(&store.try_load().unwrap().unwrap())
+            .unwrap()
+            .session;
+        assert!(reopened.set.cards.is_empty());
+        assert_eq!(
+            reopened.looper.source,
+            crate::loop_plan::LooperSource::Set(historical)
+        );
+        assert!(
+            saved_arrangement_stage(&reopened.set)
+                .err()
+                .unwrap()
+                .contains("is missing")
+        );
+        assert_eq!(
+            reopened
+                .set
+                .progression_arrangement
+                .unwrap()
+                .alignment
+                .cards[0]
+                .card,
+            card
+        );
+        let take = &reopened.loop_captures.takes[0];
+        assert_eq!(take.id, LoopSegmentId { set: owner, card });
+        assert!(
+            matches!(&take.codec, LoopCaptureCodec::Unsupported(name) if name == "unavailable-future-codec")
+        );
+        assert_eq!(
+            reopened.retained_sets.entries[0].source_working_set_id,
+            Some(historical)
         );
     }
 }

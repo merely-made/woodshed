@@ -8,14 +8,14 @@ click .set-graph-reading Arrangement: Set
 settle 3
 assert snap graph-reading == CircleOfFifths
 assert snap graph-context-nodes >= 12
-assert snap cursor-id == 1
+assert snap cursor-number == 1
 capture 01_circle_context
 
 click-context-node chord:Minor@pc:9
 settle 3
 assert snap graph-context-focus == chord:Minor@pc:9
 assert snap set-cards == 1
-assert snap cursor-id == 1
+assert snap cursor-number == 1
 assert text Shared tones: C E
 assert text Selected only: G
 assert text Focused only: A

@@ -8,7 +8,7 @@ use woodshed_core::{
     arrangement_scene::saved_arrangement_scene,
     retained_sets::SavedSetId,
     saved_arrangements::{SessionSet, save_progression_arrangement},
-    settings::AppSettings,
+    storage::partition::decode_settings,
     storage::decode_session,
     working_sets::WorkingSetId,
 };
@@ -35,7 +35,7 @@ fn output(path: &str, value: &impl serde::Serialize) -> Result<(), Box<dyn std::
     Ok(())
 }
 fn selector(kind: &str, id: &str) -> Result<SessionSet, Box<dyn std::error::Error>> {
-    let id: u64 = id.parse()?;
+    let WorkingSetId(id) = id.parse()?;
     if id == 0 {
         return Err("Set identity must be nonzero".into());
     }
@@ -55,7 +55,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let raw = read(&a[1], 16 * 1024 * 1024)?;
             let mut value: serde_json::Value = serde_json::from_str(&raw)?;
             let mut session = decode_session(&raw)?.session;
-            let settings: AppSettings = serde_json::from_str(&read(&a[2], 1024 * 1024)?)?;
+            let settings = decode_settings(&read(&a[2], 1024 * 1024)?)?;
             let owner = selector(&a[3], &a[4])?;
             let alignment: ProgressionArrangement =
                 serde_json::from_str(&read(&a[5], 1024 * 1024)?)?;
@@ -69,15 +69,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // Refuse bad geometry or stale selected shapes before publishing.
             saved_arrangement_scene(set, "attachment-validation")?;
             let attachment = serde_json::to_value(&set.progression_arrangement)?;
-            let id: u64 = a[4].parse()?;
+            let record = if value.get("woodshed_checkpoint").is_some() {
+                value.get_mut("authored").ok_or("Missing authored session")?
+            } else {
+                &mut value
+            };
             let raw_set = match owner {
-                SessionSet::Working(_) if id == session.working_sets.active_id.0 => {
-                    value.get_mut("set")
+                SessionSet::Working(id) if id == session.working_sets.active_id => {
+                    record.get_mut("set")
                 },
-                SessionSet::Working(_) => value
+                SessionSet::Working(id) => record
                     .pointer_mut("/working_sets/inactive")
                     .and_then(|v| v.as_array_mut())
-                    .and_then(|items| items.iter_mut().find(|v| v["id"].as_u64() == Some(id)))
+                    .and_then(|items| items.iter_mut().find(|v| serde_json::from_value::<WorkingSetId>(v["id"].clone()).ok() == Some(id)))
                     .and_then(|v| v.get_mut("set")),
                 SessionSet::Retained(_) => None,
             }

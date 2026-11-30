@@ -5,7 +5,7 @@ assert snap overview-processes == 0
 assert snap rehearsal-running == false
 assert snap retained-sets == 1
 assert snap working-sets == 2
-assert snap working-set-id == 2
+assert snap working-set-name == Retained Set 1 copy
 assert snap set-cards == 3
 assert snap working-saved-shared-ids == 0
 capture 01_mere_reopened

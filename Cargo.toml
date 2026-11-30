@@ -10,6 +10,7 @@ members = [
     "crates/audio-packs",
     "crates/audio-pack-views",
     "crates/hocket-model",
+    "crates/music-domain",
     "crates/hocket-project",
     "crates/hocket-recorder",
     "crates/hocket-views",
@@ -56,6 +57,7 @@ blake3 = "1"
 # Internal crates
 woodshed-notation = { path = "crates/woodshed-notation", version = "0.1.0" }
 hocket-model = { path = "crates/hocket-model", version = "0.1.0" }
+music-domain = { path = "crates/music-domain", version = "0.1.0" }
 hocket-project = { path = "crates/hocket-project", version = "0.1.0" }
 hocket-recorder = { path = "crates/hocket-recorder", version = "0.1.0" }
 hocket-views = { path = "crates/hocket-views", version = "0.1.0" }

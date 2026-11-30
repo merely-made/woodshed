@@ -222,14 +222,8 @@ impl UiState {
                 reason: "The selected working Set is unavailable.".into(),
             }]);
         };
-        let name = self
-            .working_sets
-            .summaries(&self.set)
-            .into_iter()
-            .find(|summary| summary.id == owner)
-            .map(|summary| summary.name)
-            .unwrap_or_default();
-        LoopPlan::lower(owner, &name, set, &self.stage, &self.looper)
+        let name = self.working_sets.name(owner).unwrap_or_default();
+        LoopPlan::lower(owner, name, set, &self.stage, &self.looper)
     }
 
     /// Navigation opens the owner/Card setup; it does not retarget rehearsal.
@@ -322,8 +316,8 @@ fn source_controls(ui: &UiState) -> UiChild {
                     text(match ui.looper.source {
                         LooperSource::SavedSong => "Source: saved backing song".to_string(),
                         LooperSource::Set(owner) => format!(
-                            "Source: working Set {} · explicit {}/4 clock",
-                            owner.0, ui.looper.beats
+                            "Source: {} · explicit {}/4 clock",
+                            ui.working_sets.name(owner).unwrap_or("Unavailable Set"), ui.looper.beats
                         ),
                     }),
                 )
@@ -362,8 +356,7 @@ fn set_screen(ui: &UiState) -> UiChild {
         .as_ref()
         .map(|plan| {
             format!(
-                "Loaded Set {}: {} · {} Cards",
-                plan.owner.0,
+                "Loaded Set: {} · {} Cards",
                 plan.name,
                 plan.segments.len()
             )

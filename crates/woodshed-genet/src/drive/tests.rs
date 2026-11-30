@@ -142,7 +142,7 @@ fn background_dwell_keeps_its_owner_clock_cursor_and_inherited_sound() {
     refresh_rehearsal_clock(&mut last, &mut instruction, &ui);
     last = Some(began);
 
-    // A different editor owner may have the same local CardId; neither its
+    // A different editor owner may have the same legacy CardId; neither its
     // edits nor its visible setup may alter the running owner's dwell.
     let mut other = Set::default();
     let mut card = ui.set.cards[0].clone();

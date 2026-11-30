@@ -9,6 +9,15 @@ repository.workspace = true
 rust-version = "1.97.1"
 publish = false
 
+[features]
+default = ["filesystem"]
+filesystem = []
+
+[[bin]]
+name = "audio-pack"
+path = "src/bin/audio-pack.rs"
+required-features = ["filesystem"]
+
 [dependencies]
 audio-pattern.workspace = true
 blake3.workspace = true

@@ -13,6 +13,11 @@ fn fixture() -> UiState {
             .unwrap(),
         );
     }
+    // This fixture reopens legacy numbered occurrence references.
+    ui.working_sets.active_id = WorkingSetId(1);
+    for (index, card) in ui.set.cards.iter_mut().enumerate() {
+        card.id = CardId(index as u128 + 1);
+    }
     ui.open_relationship_recipe();
     ui.bind_relationship_recipe(false).unwrap();
     ui

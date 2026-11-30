@@ -106,7 +106,7 @@ mod tests {
             .and_then(|reference| reference.label())
             .unwrap();
 
-        // The independent Set owner can retain the same local Card ID and a
+        // The independent Set owner can retain the same snapshot Card ID and a
         // different authored label. The address must resolve through owner.
         let mut second_set = ui.set.clone();
         second_set.cards[0].label = "Second authored chord".into();

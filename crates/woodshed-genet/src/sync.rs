@@ -180,7 +180,7 @@ fn commit_personal_relation_intents(
         };
         let mut persisted = ui.to_persisted();
         persisted.personal_relations = Some(candidate.persisted());
-        let encoded = match serde_json::to_string(&persisted) {
+        let encoded = match persisted.into_local_checkpoint() {
             Ok(encoded) => encoded,
             Err(error) => {
                 ui.personal_relation_notice = Some(format!(
@@ -247,16 +247,14 @@ pub(crate) fn execute_recorder_request(
             persistence.forget(*id);
             Ok(true)
         },
-        (RecorderBacking::Saved(song), RecorderCommand::RecordSavedBar(index))
-            if *index < song.bars.len() =>
-        {
-            backend.recorder_arm_saved(*index)?;
+        (RecorderBacking::Saved(song), RecorderCommand::RecordSavedBar(id)) => {
+            let index = song.index_of(*id).ok_or("That bar is absent from the admitted song.")?;
+            backend.recorder_arm_saved(index)?;
             Ok(false)
         },
-        (RecorderBacking::Saved(song), RecorderCommand::ClearSavedBar(index))
-            if *index < song.bars.len() =>
-        {
-            backend.recorder_clear_saved(*index)?;
+        (RecorderBacking::Saved(song), RecorderCommand::ClearSavedBar(id)) => {
+            let index = song.index_of(*id).ok_or("That bar is absent from the admitted song.")?;
+            backend.recorder_clear_saved(index)?;
             Ok(true)
         },
         (

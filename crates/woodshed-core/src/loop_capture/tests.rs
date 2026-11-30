@@ -1,3 +1,4 @@
+use crate::loop_plan::LoopSegmentId;
 use super::*;
 use crate::working_sets::WorkingSetId;
 use woodshedding::rehearsal::CardId;
@@ -405,7 +406,7 @@ fn manifest_retains_owner_clock_and_enforces_unique_bounded_references() {
     manifest.takes = (1..=MAX_CAPTURE_TAKES + 1)
         .map(|id| {
             let mut x = take.clone();
-            x.id.card = CardId(id as u64);
+            x.id.card = CardId(id as u128);
             x
         })
         .collect();

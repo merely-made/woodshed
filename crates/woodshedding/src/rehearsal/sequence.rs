@@ -13,59 +13,38 @@ impl Set {
         set
     }
 
-    /// Hand out the next occurrence id. Reserve MAX so every published Set
-    /// remains admissible on reopen; exhaustion never wraps or reuses IDs.
-    pub(super) fn mint_card_id(&mut self) -> Option<CardId> {
-        let next = self
-            .last_card_id
-            .checked_add(1)
-            .filter(|id| *id < u64::MAX)?;
-        self.last_card_id = next;
-        Some(CardId(next))
-    }
-
-    /// Give every card an occurrence id, for a Set loaded from a session
-    /// written before ids existed. Cards that already have one keep it, and
-    /// the mint continues past the highest id in the file, so a partially
-    /// migrated Set cannot mint a collision. Idempotent. Invalid or exhausted
-    /// input stays unchanged; durable callers must use [`Self::admit_card_ids`]
-    /// to report refusal.
+    /// Assign identities only to cards in pre-identity local saves.
     pub fn ensure_card_ids(&mut self) {
         let _ = self.admit_card_ids();
     }
 
-    /// Admit persisted occurrence identities. Only legacy unassigned Cards may
-    /// gain IDs: a duplicate assigned ID is ambiguous to arrangements, actions
-    /// and graph references and must never be silently renumbered. Failure
-    /// leaves the Set unchanged, including its mint state. The admitted mint
-    /// must be below MAX even when no legacy Cards require migration.
-    pub fn admit_card_ids(&mut self) -> Result<(), String> {
-        let mut seen = std::collections::HashSet::new();
-        let mut highest = self.last_card_id;
-        let mut missing = 0u64;
+    fn check_card_ids(&self, allow_missing: bool) -> Result<(), String> {
+        let mut seen = std::collections::HashSet::with_capacity(self.cards.len());
         for card in &self.cards {
-            if card.id.is_assigned() {
-                if !seen.insert(card.id) {
-                    return Err(format!("Duplicate Card identity {}", card.id.0));
+            if !card.id.is_assigned() {
+                if allow_missing {
+                    continue;
                 }
-                highest = highest.max(card.id.0);
-            } else {
-                missing += 1;
+                return Err("Unassigned Card identity".into());
+            }
+            if !seen.insert(card.id) {
+                return Err(format!("Duplicate Card identity {}", card.id.0));
             }
         }
-        let migrated_highest = highest
-            .checked_add(missing)
-            .ok_or("Card identity migration exhausted")?;
-        if migrated_highest == u64::MAX {
-            return Err("Card identity mint exhausted".into());
-        }
-        // Preflight above proves all increments fit and stay below MAX. Publish
-        // only after the whole migration has been admitted.
-        self.last_card_id = highest;
+        Ok(())
+    }
+
+    /// An authored candidate must already carry unambiguous Card identities.
+    pub fn validate_card_ids(&self) -> Result<(), String> {
+        self.check_card_ids(false)
+    }
+
+    /// Refuse ambiguous assigned IDs before filling missing legacy values.
+    pub fn admit_card_ids(&mut self) -> Result<(), String> {
+        self.check_card_ids(true)?;
         for card in &mut self.cards {
             if !card.id.is_assigned() {
-                self.last_card_id += 1;
-                card.id = CardId(self.last_card_id);
+                card.id = CardId::fresh();
             }
         }
         Ok(())
@@ -82,7 +61,7 @@ impl Set {
         let mut mapping = std::collections::HashMap::new();
         copy.cards.clear();
         for mut card in source.cards {
-            let next = copy.mint_card_id().ok_or("Card identity mint exhausted")?;
+            let next = CardId::fresh();
             mapping.insert(card.id, next);
             card.id = next;
             copy.cards.push(card);
@@ -96,7 +75,7 @@ impl Set {
                 let next = match mapping.get(&binding.card) {
                     Some(next) => *next,
                     None => {
-                        let next = copy.mint_card_id().ok_or("Card identity mint exhausted")?;
+                        let next = CardId::fresh();
                         mapping.insert(binding.card, next);
                         next
                     },
@@ -178,23 +157,17 @@ impl Set {
     }
 
     /// Stage a card as a new occurrence. The id is minted here, so staging the
-    /// same material twice yields two distinct occurrences. An exhausted mint
-    /// leaves the Set unchanged.
+    /// same material twice yields two distinct occurrences.
     pub fn push(&mut self, card: Card) {
-        let Some(id) = self.mint_card_id() else {
-            return;
-        };
+        let id = CardId::fresh();
         self.cards.push(Card { id, ..card });
     }
 
     /// Insert a copy of the card at `idx` right after it. The copy is a new
-    /// occurrence with its own id; the original keeps its own. An exhausted
-    /// mint leaves the Set unchanged.
+    /// occurrence with its own id; the original keeps its own.
     pub fn duplicate(&mut self, idx: usize) {
         if let Some(c) = self.cards.get(idx).cloned() {
-            let Some(id) = self.mint_card_id() else {
-                return;
-            };
+            let id = CardId::fresh();
             self.cards.insert(idx + 1, Card { id, ..c });
         }
     }

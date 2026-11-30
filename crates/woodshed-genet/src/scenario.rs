@@ -275,6 +275,15 @@ struct ScenarioCursorWait {
     started: std::time::Instant,
 }
 
+/// Fixed identities for isolated, named scenario fixtures whose scripts address
+/// exact relationship or arrangement keys. Interactive staging always mints IDs.
+pub(crate) fn number_fixture_cards(ui: &mut UiState) {
+    ui.working_sets.active_id = woodshed_core::working_sets::WorkingSetId(1);
+    for (i, card) in ui.set.cards.iter_mut().enumerate() {
+        card.id = woodshedding::rehearsal::CardId(i as u128 + 1);
+    }
+}
+
 pub fn from_env(shared: Rc<RefCell<Shared>>) -> Option<mandrake::Lane<Product>> {
     let config = mandrake::LaneConfig::from_env("WOODSHED")?;
     let sheet = shared.borrow().accessible_sheet();
@@ -977,7 +986,7 @@ fn p5a_write_card_receipt(
     });
     let active_owner = ui.working_sets.active_id.0;
     let cursor = ui.set.cursor;
-    let selected_card_id = selected.map(|card| card.id.0);
+    let selected_card_id = selected.map(|card| card.id);
     let path = std::path::PathBuf::from(directory).join(format!("p5a-{stem}.json"));
     if verify {
         let expected = match std::fs::read(&path)
@@ -1283,7 +1292,7 @@ pub fn drive(lane: &mut mandrake::Lane<Product>, ctx: &mut Ctx<'_>) {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Observed {
     pub cards: usize,
-    pub cursor_id: u64,
+    pub cursor_id: u128,
     pub cursor_number: usize,
     pub relations: String,
     pub edges: usize,
@@ -1397,7 +1406,7 @@ impl Snapshot<'_, '_> {
         })
     }
 
-    fn card_part_fully_visible(&self, card: u64, class: &str) -> bool {
+    fn card_part_fully_visible(&self, card: u128, class: &str) -> bool {
         use layout_dom_api::{LayoutDom, LocalName, Namespace};
         let part = {
             let dom = self.ctx.runner.dom();
@@ -1556,6 +1565,13 @@ impl Snapshot<'_, '_> {
 impl Snapshot<'_, '_> {
     fn snapshot(&self) -> ProbeSnapshot {
         let ui = self.ctx.runner.state();
+        let set_name = |id| {
+            if ui.working_sets.active_id == id {
+                Some(ui.working_sets.active_name.as_str())
+            } else {
+                ui.working_sets.inactive.iter().find(|set| set.id == id).map(|set| set.name.as_str())
+            }
+        };
         let observed = Observed::read(ui);
         let overview = woodshed_views::stage::overview_snapshot(ui);
         let stage_snapshot = set_graph_snapshot(ui);
@@ -1860,6 +1876,14 @@ impl Snapshot<'_, '_> {
                 (ui.working_sets.inactive.len() + 1).to_string(),
             )
             .with_field("working-set-id", ui.working_sets.active_id.0.to_string())
+            .with_field("working-set-name", ui.working_sets.active_name.clone())
+            .with_field("runner-set-name", ui.rehearsal_owner.and_then(set_name).unwrap_or(""))
+            .with_field("recipe-owner-name", reading.as_ref().and_then(|r| r.source.as_ref()).and_then(|s| set_name(s.owner)).unwrap_or(""))
+            .with_field("recipe-selected-first", reading.as_ref().is_some_and(|r| {
+                r.source.as_ref().is_some_and(|s| s.cards.first().is_some_and(|card| {
+                    r.snapshot.selected_occurrence.as_deref() == Some(format!("set:{}:card:{}", s.owner.0, card.0).as_str())
+                }))
+            }).to_string())
             .with_field(
                 "scope-panel",
                 ui.workspace
@@ -3564,6 +3588,7 @@ impl Automatable for Probe<'_, '_> {
                     card.label = label.into();
                     ui.set.push(card);
                 }
+                number_fixture_cards(ui);
                 ui.activate_workspace_panel(woodshed_views::workspace::WorkspacePanel::Overview);
             },
             "relationship-example" => {
@@ -3587,6 +3612,7 @@ impl Automatable for Probe<'_, '_> {
                     card.label = label.into();
                     ui.set.push(card);
                 }
+                number_fixture_cards(ui);
                 ui.activate_workspace_panel(woodshed_views::workspace::WorkspacePanel::Overview);
             },
             "stage-current" => ui.stage_current(None),

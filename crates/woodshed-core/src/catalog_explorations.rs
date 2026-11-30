@@ -98,7 +98,7 @@ pub struct CatalogExplorations {
     pub active_id: CatalogExplorationId,
     pub active_name: String,
     pub inactive: Vec<CatalogExploration>,
-    next_id: u64,
+    pub(crate) next_id: u64,
 }
 impl Default for CatalogExplorations {
     fn default() -> Self {

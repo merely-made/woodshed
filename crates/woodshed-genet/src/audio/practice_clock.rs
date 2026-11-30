@@ -145,15 +145,7 @@ fn stop_live(ui: &mut UiState) {
 
 fn refuse(ui: &mut UiState, owner: Option<WorkingSetId>, epoch: u64, index: usize, reason: String) {
     if let Some(owner) = owner {
-        let card = ui
-            .practice_clock_program()
-            .and_then(|source| source.cards.get(index).map(|card| card.card.id.0));
-        ui.practice_card_refused(
-            epoch,
-            owner,
-            index,
-            format!("Set {} · Card {}: {reason}", owner.0, card.unwrap_or(0)),
-        );
+        ui.practice_card_refused(epoch, owner, index, reason);
     } else {
         stop_live(ui);
         ui.card_timing_notice = Some(reason);

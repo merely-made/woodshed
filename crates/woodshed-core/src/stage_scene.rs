@@ -570,6 +570,21 @@ pub fn stage_scene(set: &Set, options: &StageSceneOptions) -> StageGraphSnapshot
     let mut cards = Vec::with_capacity(graph.nodes.len());
     let mut nodes = Vec::with_capacity(graph.nodes.len());
     let mut occurrence_offsets = BTreeMap::<KeyedCatalogRef, usize>::new();
+    let pitch_motion = options.context.as_ref().is_some_and(|c| c.reading == StageGraphReading::PitchMotion);
+    // Equal materials share a cost ring. Rank their stable IDs within that
+    // material, so reordering the Set preserves separate pointer targets.
+    let mut motion_ordinals = BTreeMap::new();
+    if pitch_motion {
+        let mut ordered: Vec<_> = set.cards.iter()
+            .map(|card| (KeyedCatalogRef::from_card(card), card.id))
+            .collect();
+        ordered.sort_unstable();
+        for material in ordered.chunk_by(|left, right| left.0 == right.0) {
+            for (index, (_, id)) in material.iter().enumerate() {
+                motion_ordinals.insert(*id, index as u64 + 1);
+            }
+        }
+    }
     let graph_edges = graph
         .edges
         .iter()
@@ -605,15 +620,11 @@ pub fn stage_scene(set: &Set, options: &StageSceneOptions) -> StageGraphSnapshot
             .unwrap_or_default();
 
         let keyed = KeyedCatalogRef::from_card(card);
-        let position = if options
-            .context
-            .as_ref()
-            .is_some_and(|context| context.reading == StageGraphReading::PitchMotion)
-        {
+        let position = if pitch_motion {
             let (x, y) = crate::pitch_motion_reading::subject_position(
                 keyed.as_ref(),
                 options.pitch_motion_anchor.as_ref(),
-                Some(card.id.0),
+                motion_ordinals.get(&card.id).copied(),
             );
             Some(Vec2::new(x, y))
         } else if options.context.is_some() {
@@ -1320,7 +1331,9 @@ pub fn stage_scene(set: &Set, options: &StageSceneOptions) -> StageGraphSnapshot
     scene.bounds = floor_bounds;
     let mut epoch = dense_epoch(&scene, &cards);
     if let Some(owner) = options.owner_scope {
-        epoch.0 = epoch.0.wrapping_mul(0x100_0000_01b3) ^ owner.0;
+        for byte in owner.0.to_le_bytes() {
+            epoch.0 = epoch.0.wrapping_mul(0x100_0000_01b3) ^ u64::from(byte);
+        }
     }
     let snapshot = SceneSnapshot::from_dense(epoch, Revision(0), scene)
         .unwrap_or_else(|error| panic!("Woodshed produced an invalid Stage scene: {error:?}"));

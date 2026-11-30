@@ -385,7 +385,7 @@ impl CapturePersistence {
                 // manifest is the only fully verified set of references.
                 let mut session = ui.to_persisted();
                 session.loop_captures = self.manifest.clone();
-                serde_json::to_string(&session).map_err(|error| error.to_string()).and_then(|json| {
+                session.into_local_checkpoint().and_then(|json| {
                     storage.try_save(&json).map_err(|error| error.to_string())
                 }).map(|()| {
                     ui.loop_capture_notice = Some("Preparing captured Card loops for storage. Live takes remain available.".into());
@@ -539,7 +539,7 @@ impl CapturePersistence {
         }
         let mut session = ui.to_persisted();
         session.loop_captures = manifest.clone();
-        let json = serde_json::to_string(&session).map_err(|error| error.to_string())?;
+        let json = session.into_local_checkpoint()?;
         storage.try_save(&json).map_err(|error| error.to_string())?;
         self.unavailable
             .retain(|reference| !takes.iter().any(|take| take.id == reference.id));
@@ -670,7 +670,7 @@ pub(crate) fn preserve_request(shared: &mut Shared, ui: &mut UiState) -> Preserv
     }
     persist(shared, ui);
     if let Some(storage) = shared.storage.as_ref() {
-        match serde_json::to_string(&ui.app_settings) {
+        match ui.app_settings.clone().into_local_checkpoint() {
             Ok(json) => storage.save_settings(&json),
             Err(error) => storage.session_unconfirmed(format!("Settings could not be encoded: {error}")),
         }
@@ -2587,10 +2587,15 @@ mod tests {
             crate::storage::FsBackend::at(&directory),
             [37; 32],
         )));
-        let (expected_ui, expected) = fixture();
+        let (expected_ui, mut expected) = fixture();
+        // Each process mints new occurrences. Keep the original target as an
+        // independent test witness outside the sealed storage under test.
+        let witness = directory.with_file_name("expected-capture-identity.json");
         let mut ui = if matches!(mode.as_str(), "seed" | "seed-legacy") {
+            std::fs::write(&witness, serde_json::to_vec(&expected.id).unwrap()).unwrap();
             expected_ui
         } else {
+            expected.id = serde_json::from_slice(&std::fs::read(&witness).unwrap()).unwrap();
             let mut ui = UiState::new();
             crate::session::restore(&storage, &mut ui);
             ui
@@ -2787,11 +2792,11 @@ mod tests {
             .persist(&storage, true, backend.capture_snapshot(), &mut ui)
             .unwrap();
         assert_eq!(ui.loop_captures.version, CAPTURE_VERSION);
-        assert_eq!(ui.loop_captures.takes[0], original);
-        assert_eq!(
-            ui.loop_captures.takes[1].clock.as_deref(),
-            Some(woodshed_core::loop_capture::PER_BEAT_CLOCK)
-        );
+        assert_eq!(ui.loop_captures.takes.len(), 2);
+        let original_after = ui.loop_captures.takes.iter().find(|take| take.id == original.id).unwrap();
+        assert_eq!(original_after, &original);
+        let new_take = ui.loop_captures.takes.iter().find(|take| take.id == plan.segments[1].id).unwrap();
+        assert_eq!(new_take.clock.as_deref(), Some(woodshed_core::loop_capture::PER_BEAT_CLOCK));
         assert_eq!(ready(inner.get(&old_key)).unwrap().unwrap(), encrypted_blob);
         let reopened = woodshed_core::storage::decode_session(&storage.load().unwrap())
             .unwrap()
@@ -2802,9 +2807,11 @@ mod tests {
                 .unwrap();
         assert!(restored.unavailable.is_empty());
         let snapshots = fresh.capture_snapshot();
-        assert!(snapshots[0].legacy_clock);
-        assert!(!snapshots[1].legacy_clock);
-        assert_eq!(bits(&snapshots[0].buffer.data), bits(&samples));
+        assert_eq!(snapshots.len(), 2);
+        let restored_original = snapshots.iter().find(|take| take.id == original.id).unwrap();
+        assert!(restored_original.legacy_clock);
+        assert_eq!(bits(&restored_original.buffer.data), bits(&samples));
+        assert!(snapshots.iter().any(|take| take.id == new_take.id && !take.legacy_clock));
         fresh.set_loop_plan(&plan).unwrap();
         let (again, _) = fresh.export_backing().unwrap();
         assert_eq!(again.bars[0].duration_samples(48_000.0), 253_744);

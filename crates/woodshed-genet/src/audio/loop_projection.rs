@@ -60,8 +60,9 @@ impl Capture {
 pub(super) struct LoopCaptures {
     pub(super) plan: Option<LoopPlan>,
     cards: BTreeMap<LoopSegmentId, Capture>,
-    /// Saved backing retains its existing index-based compatibility semantics.
-    pub(super) saved_song: Vec<Option<SampleBuffer>>,
+    /// The renderer returns buffers in the order of its last admitted document.
+    pub(super) saved_bar_order: Vec<woodshed_core::song::BarId>,
+    pub(super) saved_song: BTreeMap<woodshed_core::song::BarId, SampleBuffer>,
 }
 
 impl LoopCaptures {
@@ -214,10 +215,8 @@ impl LoopCaptures {
                 }
             }
         } else {
-            self.saved_song = song
-                .bars
-                .iter()
-                .map(|bar| bar.audio_buffer.clone())
+            self.saved_song = self.saved_bar_order.iter().zip(&song.bars)
+                .filter_map(|(&id, bar)| Some((id, bar.audio_buffer.clone()?)))
                 .collect();
         }
     }

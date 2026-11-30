@@ -337,6 +337,32 @@ fn fresh_process_attach_and_export_support_each_owner_and_preserve_source_keys()
         );
         assert_eq!(bytes, std::fs::read(&exported).unwrap());
     }
+    // The exchange CLI also edits split local checkpoints while retaining the
+    // device's presentation. Normal flat exchange above keeps its original shape.
+    s.workspace_json = Some("retained device layout".into());
+    let checkpoint = path("checkpoint.json");
+    let checkpoint_settings = path("checkpoint-settings.json");
+    let checkpoint_out = path("checkpoint-edited.json");
+    std::fs::write(&checkpoint, s.into_local_checkpoint().unwrap()).unwrap();
+    std::fs::write(
+        &checkpoint_settings,
+        AppSettings::default().into_local_checkpoint().unwrap(),
+    )
+    .unwrap();
+    let edited = cli(&[
+        "attach", &checkpoint, &checkpoint_settings, "working", &inactive.0.to_string(),
+        &alignment, &checkpoint_out,
+    ]);
+    assert!(edited.status.success(), "{}", String::from_utf8_lossy(&edited.stderr));
+    let original_checkpoint: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&checkpoint).unwrap()).unwrap();
+    let edited_checkpoint: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&checkpoint_out).unwrap()).unwrap();
+    assert_eq!(original_checkpoint["device"], edited_checkpoint["device"]);
+    let decoded = decode_session(&edited_checkpoint.to_string()).unwrap().session;
+    let edited_set = decoded.working_sets.get(inactive, &decoded.set).unwrap();
+    assert!(edited_set.progression_arrangement.is_some());
+    assert_eq!(decoded.workspace_json.as_deref(), Some("retained device layout"));
     assert_eq!(original, std::fs::read(&input).unwrap());
     let absent = path("absent.json");
     assert!(

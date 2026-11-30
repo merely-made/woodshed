@@ -150,7 +150,7 @@ pub(super) fn save_final(ctx: &mut super::super::Ctx<'_>, shared: &Rc<RefCell<Sh
         return fail("P5 clock final receipt refused: processor has not completed the Manual Card");
     }
     let report = serde_json::json!({
-        "owner": ui.working_sets.active_id.0,
+        "owner": ui.working_sets.active_id,
         "cards": cards,
         "history": history,
         "events_by_card": event_pairs,
@@ -230,7 +230,7 @@ pub(super) fn verify_reopen(ctx: &mut super::super::Ctx<'_>, shared: &Rc<RefCell
     };
     if Some(&cards) != expected.get("cards")
         || Some(&history_value) != expected.get("history")
-        || expected.get("owner") != Some(&serde_json::json!(ui.working_sets.active_id.0))
+        || expected.get("owner") != Some(&serde_json::json!(ui.working_sets.active_id))
         || cards != persisted_cards
         || history != persisted_history
     {
@@ -239,7 +239,7 @@ pub(super) fn verify_reopen(ctx: &mut super::super::Ctx<'_>, shared: &Rc<RefCell
         );
     }
     let report = serde_json::json!({
-        "owner": ui.working_sets.active_id.0,
+        "owner": ui.working_sets.active_id,
         "cards": cards,
         "history": history,
         "program_status": status_label(output.program.status),

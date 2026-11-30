@@ -9,6 +9,7 @@ repository.workspace = true
 description = "Woodshed's portable state/logic core: app state over the woodshedding theory crate, no UI or host dependency. The genet-host plan's W1.1 split; S1 ships the Stage slice."
 
 [dependencies]
+music-domain.workspace = true
 woodshed-instrument = { path = "../woodshed-instrument", default-features = false }
 audio-packs.workspace = true
 audio-pattern.workspace = true
@@ -27,6 +28,7 @@ scenotime = { git = "https://github.com/merely-made/graphshell.git", branch = "m
 # Shared authored appearance definition in portable settings.
 tabard = { workspace = true }
 serde = { workspace = true }
+uuid = { workspace = true, features = ["js"] }
 serde_json = { workspace = true }
 # Persona-keyed encrypt-at-rest for the private practice session — the woodshed
 # pole of the personae suite adoption (one persona, many devices, sealed state).

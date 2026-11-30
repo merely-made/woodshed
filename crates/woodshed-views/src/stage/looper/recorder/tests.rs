@@ -298,7 +298,7 @@ fn saved_song_capture_keeps_moving_destination_and_selection_contract() {
         Some(&display.lanes[1].clock)
     );
     let stop = &display.transport.stop_capture.as_ref().unwrap().target;
-    assert_eq!(stop.target, RecorderTarget::SavedBar(0));
+    assert_eq!(stop.target, RecorderTarget::SavedBar(ui.song.bars[0].id));
     assert_eq!(stop.capture_epoch, Some(1));
 }
 #[test]

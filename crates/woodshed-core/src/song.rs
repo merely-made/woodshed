@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{StageState, format_role};
 use woodshedding::chord::{ChordFormula, catalog as chord_catalog};
+pub use woodshedding::identity::BarId;
 use woodshedding::pitch::{Pitch, Spelling};
 use woodshedding::progression::catalog as progression_catalog;
 use woodshedding::scale::catalog as scale_catalog;
@@ -19,6 +20,9 @@ use woodshedding::scale::catalog as scale_catalog;
 /// One timeline bar: display strings + the voicing data a backend needs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SongBar {
+    /// Stable occurrence identity; editing or reordering retains it.
+    #[serde(default)]
+    pub id: BarId,
     /// Section / role label ("I", "Chorus"); doubles as the section
     /// marker in the timeline.
     pub label: String,
@@ -51,6 +55,7 @@ const ROOT_BASE_MIDI: i32 = 48;
 impl Default for SongBar {
     fn default() -> Self {
         let mut bar = Self {
+            id: BarId::fresh(),
             label: String::new(),
             chord_label: String::new(),
             formula_name: "Major".to_string(),
@@ -198,6 +203,38 @@ impl SongDoc {
         self.bars.is_empty()
     }
 
+    fn check_bar_ids(&self, allow_missing: bool) -> Result<(), &'static str> {
+        let mut seen = std::collections::HashSet::with_capacity(self.bars.len());
+        for bar in &self.bars {
+            if !bar.id.is_assigned() && allow_missing {
+                continue;
+            }
+            if !bar.id.is_assigned() || !seen.insert(bar.id) {
+                return Err("Saved song bars need distinct, assigned identities");
+            }
+        }
+        Ok(())
+    }
+
+    pub fn validate_bar_ids(&self) -> Result<(), &'static str> {
+        self.check_bar_ids(false)
+    }
+
+    /// Legacy standalone songs had ordered bars without identities.
+    pub fn admit_bar_ids(&mut self) -> Result<(), &'static str> {
+        self.check_bar_ids(true)?;
+        for bar in &mut self.bars {
+            if !bar.id.is_assigned() {
+                bar.id = BarId::fresh();
+            }
+        }
+        Ok(())
+    }
+
+    pub fn index_of(&self, id: BarId) -> Option<usize> {
+        self.bars.iter().position(|bar| bar.id == id)
+    }
+
     /// Insert a fresh blank bar after `idx` (or at the end), inheriting
     /// the neighbour's tempo so a new bar reads as a continuation.
     pub fn add_bar_after(&mut self, idx: usize) -> usize {
@@ -213,7 +250,8 @@ impl SongDoc {
 
     /// Duplicate the bar at `idx` right after it. No-op on an empty doc.
     pub fn duplicate(&mut self, idx: usize) -> usize {
-        if let Some(bar) = self.bars.get(idx).cloned() {
+        if let Some(mut bar) = self.bars.get(idx).cloned() {
+            bar.id = BarId::fresh();
             let at = idx + 1;
             self.bars.insert(at, bar);
             at
@@ -259,6 +297,7 @@ pub fn song_from_progression(state: &StageState, bpm: f32) -> Option<SongDoc> {
         .iter()
         .map(|c| {
             let mut bar = SongBar {
+                id: BarId::fresh(),
                 label: format_role(&c.role),
                 chord_label: String::new(),
                 formula_name: c.formula.name.to_string(),
@@ -286,6 +325,27 @@ pub fn song_from_progression(state: &StageState, bpm: f32) -> Option<SongDoc> {
 mod tests {
     use super::*;
     use crate::Lens;
+
+    #[test]
+    fn bar_identity_survives_edit_reorder_and_reopen_with_a_fresh_id_for_each_copy() {
+        let mut song = SongDoc::default();
+        song.add_bar_after(0);
+        let first = song.bars[0].id;
+        let mut peer = song.clone();
+        song.duplicate(0);
+        peer.duplicate(0);
+        let copy = song.bars[1].id;
+        assert_ne!(first, copy);
+        assert_ne!(peer.bars[1].id, copy);
+        song.move_bar(0, 1);
+        assert_eq!(song.index_of(first), Some(1));
+        let wire = serde_json::to_string(&song).unwrap();
+        let mut reopened: SongDoc = serde_json::from_str(&wire).unwrap();
+        reopened.validate_bar_ids().unwrap();
+        assert_eq!(reopened.index_of(copy), Some(0));
+        reopened.bars[1].id = copy;
+        assert!(reopened.admit_bar_ids().is_err());
+    }
 
     #[test]
     fn progression_becomes_song_doc() {

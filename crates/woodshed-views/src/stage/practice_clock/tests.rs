@@ -145,8 +145,7 @@ fn refusal_selects_the_failed_card_for_retry_without_crediting_it() {
     assert!(!ui.rehearsal_running);
     assert!(ui.practice_history.is_empty());
     let notice = ui.card_timing_notice.as_deref().unwrap();
-    assert!(notice.contains(&owner.0.to_string()));
-    assert!(notice.contains(&failed.0.to_string()));
+    assert!(notice.contains(&ui.practice_card_caption(owner, failed)));
 
     ui.toggle_rehearsal();
     assert_eq!(ui.practice_clock_start_index(), 1);
@@ -172,7 +171,7 @@ fn parked_owner_refusal_keeps_its_cursor_without_switching_sets() {
     assert_eq!(ui.working_sets.active_id, selected);
     assert_eq!(ui.working_sets.get(owner, &ui.set).unwrap().cursor, 1);
     let notice = ui.card_timing_notice.as_deref().unwrap();
-    assert!(notice.contains(&failed.0.to_string()));
+    assert!(notice.contains(&ui.practice_card_caption(owner, failed)));
     assert!(notice.contains("Select this Set to retry"));
 }
 

@@ -34,7 +34,7 @@ settle 5
 assert snap recipe-occurrence == set:1:card:2
 click .relationship-source Open selected source Card
 settle 5
-assert snap working-set-id == 1
+assert snap working-set-name == Working Set 1
 assert snap cursor-id == 2
 assert snap rehearsal-running == false
 click .t-btn Remove
@@ -56,18 +56,18 @@ click .workspace-panel Overview
 settle 5
 click .overview-duplicate-set Duplicate Set
 settle 5
-assert snap working-set-id == 2
+assert snap working-set-name == Working Set 1 copy
 click .workspace-panel Overview
 settle 5
 click .overview-relationship Relationship recipe
 settle 5
 click .relationship-bind Rebind recipe to selected Cards
 settle 5
-assert snap recipe-owner == 2
+assert snap recipe-owner-name == Working Set 1 copy
 assert snap recipe-spacing == 24
 click .relationship-explain Explain Shared pitch classes
 settle 5
-assert snap recipe-occurrence == set:2:card:4
+assert snap recipe-selected-first == true
 click .relationship-explanation woodshed.keyed_pitch_set_intersection.v1
 capture 05_rebound_recipe
 click .relationship-back Back to Overview

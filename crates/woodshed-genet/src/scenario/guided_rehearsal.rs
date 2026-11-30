@@ -296,7 +296,7 @@ fn write_context_observation(ui: &UiState, shared: &Shared, name: &str) -> bool 
         "card_context": card_context,
         "workspace": workspace,
         "overview_presentation": overview_presentation,
-        "active_working_set_id": ui.working_sets.active_id.0,
+        "active_working_set_id": ui.working_sets.active_id,
         "active_working_set_name": ui.working_sets.active_name,
         "working_set_count": ui.working_sets.inactive.len() + 1,
         "same_card_occurrences_in_both_sets": same_card_occurrences,
@@ -349,14 +349,12 @@ fn card_context_facts(ui: &UiState, route: &Value) -> Value {
     else {
         return Value::Null;
     };
-    let (Some(owner), Some(card)) = (
-        place.get("owner").and_then(Value::as_u64),
-        place.get("card").and_then(Value::as_u64),
+    let (Some(owner), Some(card_id)) = (
+        place.get("owner").and_then(|id| serde_json::from_value::<WorkingSetId>(id.clone()).ok()),
+        place.get("card").and_then(|id| serde_json::from_value::<CardId>(id.clone()).ok()),
     ) else {
         return Value::Null;
     };
-    let owner = WorkingSetId(owner);
-    let card_id = CardId(card);
     let Some(set) = ui.working_sets.get(owner, &ui.set) else {
         return Value::Null;
     };
@@ -376,9 +374,9 @@ fn card_context_facts(ui: &UiState, route: &Value) -> Value {
         .and_then(|reference| reference.label())
         .unwrap_or_else(|| card.material.tag().to_owned());
     json!({
-        "owner_id": owner.0,
+        "owner_id": owner,
         "owner_name": owner_name,
-        "card_id": card.id.0,
+        "card_id": card.id,
         "card_label": card.label,
         "material_label": material,
     })
@@ -394,7 +392,7 @@ fn persisted_set_bank(session: &serde_json::Value) -> Vec<serde_json::Value> {
     if let Some(inactive) = working_sets["inactive"].as_array() {
         sets.extend(inactive.iter().cloned());
     }
-    sets.sort_by_key(|set| set["id"].as_u64().unwrap_or_default());
+    sets.sort_by_key(|set| serde_json::from_value::<WorkingSetId>(set["id"].clone()).ok());
     sets
 }
 
@@ -440,7 +438,7 @@ fn report(ui: &UiState, shared: &Shared) -> Result<Value, String> {
     let output = shared.backend.as_ref().and_then(|b| b.output_snapshot());
     let program = output.map(|out| out.program);
     Ok(json!({
-        "set": set, "history": history, "owner": ui.working_sets.active_id.0,
+        "set": set, "history": history, "owner": ui.working_sets.active_id,
         "history_count": ui.practice_history.len(), "sealed_exact": true,
         "running": ui.rehearsal_running, "paused": ui.rehearsal_paused,
         "transient_cleared": !ui.rehearsal_running && !ui.rehearsal_paused

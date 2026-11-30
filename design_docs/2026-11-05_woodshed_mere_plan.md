@@ -1,11 +1,10 @@
 # Woodshed's practice data in a Woodshed mere
 
-**Status (2026-11-05):** draft for Mark's review. Nothing is scheduled. The
-direction is ruled (ruling 6, re-ruled 2026-11-05), and so is the domain:
-`music`, shared with Hocket (Mere adoption plan D5), and so is the move: a
-fresh start, no import (W5). The other phases are proposed. Mere's shared work comes first:
-`mere/design_docs/mere_docs/implementation_strategy/2026-11-05_domain_adoption_plan.md`
-(M0 to M5; M0 writes the domain contract the mere follows).
+**Status (2026-11-30):** W1–W3 implement the local preparation for the
+`music` domain shared with Hocket. The desktop still opens its sealed
+persona store. W4 requires Mere's application-domain sealing. W6 requires
+paired-device synchronization and on-demand take blobs. W5 remains a fresh
+start when Woodshed attaches to the reservoir.
 
 **For:** Mark's re-ruling of ruling 6 in the
 [survey brief](2026-10-14_dsp_graphshell_hocket_survey_brief.md#rulings-mark-2026-10-14):
@@ -20,15 +19,15 @@ are Woodshed settings); the mobile shell, which follows the web host.
 
 ## Today
 
-Everything is two sealed muniment slots under
+The desktop keeps two sealed muniment slots under
 `<root>/personas/v1/<owner>/` (`crates/woodshed-genet/src/storage.rs`):
-`session` holds one JSON `PersistedSession` and `settings` holds `AppSettings`.
+`session` and `settings` each hold a local checkpoint with distinct authored and device records.
 Loop takes are content-addressed PCM blobs beside them, up to about 64 MiB each
 and 256 takes. The key comes from custody; no practice bytes leave the app.
 Window geometry (`desktop.json`) and authored themes (`themes.json`) are
 outside the persona store.
 
-## What moves and what stays (proposed)
+## Authored and device state
 
 | Moves into the mere | Stays on the device |
 |---|---|
@@ -84,6 +83,19 @@ becomes mere records, and the device part, which stays in a device-local
 store. Follow the table above.
 - Done when: the authored part round-trips through the validator, and the
   device part never enters a mere.
+
+### Local implementation
+
+- `crates/music-domain` owns candidate validation over Woodshed and Hocket
+  records. Its capture and arrangement checks can run without a store or audio device.
+- New Card, working Set, saved Set and saved song bar identities are generated
+  independently. A retained Overview projection assigns scene slots for an
+  epoch and advances its revision on change. Practice history orders membership
+  and owner bindings before serialization.
+- `woodshed_core::storage::partition` splits live session and settings models.
+  The sealed local checkpoint holds both halves together for atomic saves.
+  The authored value can be handled separately from device presentation.
+  The desktop continues to read existing standalone checkpoints.
 
 ### W4. Register, attach and embed
 

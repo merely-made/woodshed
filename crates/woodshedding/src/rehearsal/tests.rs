@@ -180,138 +180,23 @@ fn card_identity_admission_rejects_duplicates_without_mutation_or_copy() {
 }
 
 #[test]
-fn card_identity_admission_migrates_only_zeros_and_keeps_mint_and_cursor() {
-    let mut set = set_of(&["Assigned", "Legacy", "Also legacy"]);
+fn card_identity_admission_preserves_legacy_references_and_mints_global_occurrences() {
+    let mut set = set_of(&["Assigned", "Legacy"]);
     set.cards[0].id = CardId(40);
     set.cards[1].id = CardId::UNASSIGNED;
-    set.cards[2].id = CardId::UNASSIGNED;
-    set.last_card_id = 50;
-    set.cursor = 2;
+    assert!(set.validate_card_ids().is_err());
     set.admit_card_ids().unwrap();
-    assert_eq!(
-        set.cards.iter().map(|card| card.id.0).collect::<Vec<_>>(),
-        [40, 51, 52]
-    );
-    assert_eq!(set.cursor_id(), Some(CardId(52)));
+    set.validate_card_ids().unwrap();
+    assert_eq!(set.cards[0].id, CardId(40));
     let wire = serde_json::to_value(&set).unwrap();
-    set.admit_card_ids().unwrap();
-    assert_eq!(serde_json::to_value(&set).unwrap(), wire);
-    let mut back: Set = serde_json::from_value(wire).unwrap();
-    back.admit_card_ids().unwrap();
-    back.push(card("Next"));
-    assert_eq!(back.cards.last().unwrap().id, CardId(53));
-}
-
-#[test]
-fn exhausted_card_mints_are_refused_even_without_legacy_cards() {
-    for (mint, ids) in [
-        (u64::MAX, vec![]),
-        (u64::MAX, vec![1]),
-        (0, vec![u64::MAX]),
-        (u64::MAX - 1, vec![0]),
-        (u64::MAX - 2, vec![0, 0]),
-    ] {
-        let mut set = Set::default();
-        set.last_card_id = mint;
-        set.cards = ids
-            .into_iter()
-            .map(|id| Card {
-                id: CardId(id),
-                ..card("Input")
-            })
-            .collect();
-        let before = serde_json::to_value(&set).unwrap();
-        assert!(set.admit_card_ids().is_err());
-        assert_eq!(serde_json::to_value(&set).unwrap(), before);
-        set.ensure_card_ids();
-        assert_eq!(serde_json::to_value(&set).unwrap(), before);
-    }
-}
-
-#[test]
-fn admitted_near_exhaustion_sets_never_wrap_on_push_duplicate_or_copy() {
-    let mut set = set_of(&["Existing"]);
-    set.last_card_id = u64::MAX - 2;
-    set.admit_card_ids().unwrap();
-    set.ensure_card_ids();
-    set.push(card("Last available"));
-    assert_eq!(set.cards[1].id, CardId(u64::MAX - 1));
-    let before = serde_json::to_value(&set).unwrap();
-    set.push(card("Refused"));
-    set.duplicate(0);
-    set.ensure_card_ids();
-    assert_eq!(serde_json::to_value(&set).unwrap(), before);
-    set.admit_card_ids().unwrap();
-    let mut reopened: Set = serde_json::from_value(before).unwrap();
-    reopened.admit_card_ids().unwrap();
-
-    let mut legacy = set_of(&["Legacy"]);
-    legacy.last_card_id = u64::MAX - 2;
-    legacy.cards[0].id = CardId::UNASSIGNED;
-    legacy.admit_card_ids().unwrap();
-    assert_eq!(legacy.cards[0].id, CardId(u64::MAX - 1));
-    legacy.ensure_card_ids();
-    legacy.push(card("Refused"));
-    assert_eq!(legacy.cards.len(), 1);
-
-    let mut destination = set_of(&["Destination"]);
-    destination.last_card_id = u64::MAX - 2;
-    destination.admit_card_ids().unwrap();
-    let before = serde_json::to_value(&destination).unwrap();
-    assert!(
-        destination
-            .copy_instructions_from(&set_of(&["One", "Two"]))
-            .is_err()
-    );
-    assert_eq!(serde_json::to_value(&destination).unwrap(), before);
-    destination.admit_card_ids().unwrap();
-}
-
-#[test]
-fn exhausted_arrangement_reference_mint_refuses_copy_atomically() {
-    let mut source = set_of(&["One"]);
-    source.progression_arrangement = Some(arrangement::SavedProgressionArrangement {
-        version: 1,
-        progression: "Retained".into(),
-        roles: vec![],
-        root_pc: 0,
-        instrument: "guitar".into(),
-        tuning: "standard".into(),
-        open_midi: vec![],
-        fret_start: 0,
-        fret_end: 12,
-        alignment: arrangement::ProgressionArrangement {
-            name: "Retained".into(),
-            extent: 1,
-            role_spans: vec![],
-            cards: vec![arrangement::CardAlignment {
-                card: CardId(999),
-                placement: None,
-                role: None,
-            }],
-            rests: vec![],
-            time_signatures: vec![],
-            bar_groups: vec![],
-        },
-    });
-    source.admit_card_ids().unwrap();
-    let mut destination = set_of(&["Destination"]);
-    destination.last_card_id = u64::MAX - 2;
-    destination.admit_card_ids().unwrap();
-    let before = serde_json::to_value(&destination).unwrap();
-    // The Card fits; the retained missing-reference reservation does not.
-    assert!(destination.copy_instructions_from(&source).is_err());
-    assert_eq!(serde_json::to_value(&destination).unwrap(), before);
-}
-
-#[test]
-fn exhausted_legacy_card_migration_is_an_error_without_mutation() {
-    let mut set = set_of(&["Assigned", "Legacy"]);
-    set.cards[0].id = CardId(u64::MAX);
-    set.cards[1].id = CardId::UNASSIGNED;
-    let before = serde_json::to_value(&set).unwrap();
-    assert!(set.admit_card_ids().is_err());
-    assert_eq!(serde_json::to_value(&set).unwrap(), before);
+    assert_eq!(wire["cards"][0]["id"], 40);
+    assert!(wire["cards"][1]["id"].is_string());
+    let mut other: Set = serde_json::from_value(wire.clone()).unwrap();
+    other.admit_card_ids().unwrap();
+    assert_eq!(wire, serde_json::to_value(&other).unwrap());
+    set.push(card("Same"));
+    other.push(card("Same"));
+    assert_ne!(set.cards[2].id, other.cards[2].id);
 }
 
 #[test]

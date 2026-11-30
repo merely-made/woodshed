@@ -495,7 +495,7 @@ mod tests {
             .into_iter()
             .next()
             .unwrap();
-        let expected = woodshed_core::set_from_practice(&recipe);
+        let mut expected = woodshed_core::set_from_practice(&recipe);
         let name = recipe.name.clone();
         ui.apply_search_hit(SearchHit::Recipe(0));
         let new = ui.working_sets.active_id;
@@ -503,6 +503,11 @@ mod tests {
         ui.sync();
         assert_ne!(new, old);
         assert_eq!(ui.working_sets.active_name, name);
+        assert_eq!(ui.set.cards.len(), expected.cards.len());
+        for (actual, independently_staged) in ui.set.cards.iter().zip(&mut expected.cards) {
+            assert_ne!(actual.id, independently_staged.id);
+            independently_staged.id = actual.id;
+        }
         assert_eq!(
             serde_json::to_value(&ui.set).unwrap(),
             serde_json::to_value(expected).unwrap()
@@ -544,7 +549,7 @@ mod tests {
         assert_eq!(ui.card_rename_for, None);
         ui.stage_current(None);
         ui.sync_card_rename();
-        assert!(ui.set.cards[0].id.0 > cleared.0);
+        assert_ne!(ui.set.cards[0].id, cleared);
         assert_eq!(ui.card_rename.text(), ui.set.cards[0].label);
         ui.now_ms = Some(20);
         ui.toggle_rehearsal(); ui.admit_previews_for_test();

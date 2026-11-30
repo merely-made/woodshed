@@ -5,6 +5,18 @@ use woodshed_core::card_timing::{CardPreview, LegacyTimingMinimum};
 use woodshed_core::working_sets::WorkingSetId;
 use woodshedding::rehearsal::Material;
 impl UiState {
+    pub(super) fn practice_card_caption(&self, owner: WorkingSetId, card: CardId) -> String {
+        let name = self.working_sets.name(owner).unwrap_or("Unavailable Set");
+        match self
+            .working_sets
+            .get(owner, &self.set)
+            .and_then(|set| set.index_of(card))
+        {
+            Some(index) => format!("{name} · Card {}", index + 1),
+            None => format!("{name} · unavailable Card"),
+        }
+    }
+
     pub(super) fn bound_card_preview(
         &self,
         card: &Card,
@@ -21,7 +33,7 @@ impl UiState {
         // resolves. Legacy preview tuples also use an empty vector for an
         // unavailable setup; that case must not open a successful observation.
         let unavailable =
-            |reason: String| format!("Set {} · Card {}: {reason}", owner.0, card.id.0);
+            |reason: String| format!("{}: {reason}", self.practice_card_caption(owner, card.id));
         match &card.material {
             Material::Scale { .. } | Material::ScalePattern { .. } => {
                 stage
@@ -100,8 +112,8 @@ impl UiState {
         }
         if let Err(error) = outcome {
             let reason = format!(
-                "Set {} · Card {}: {error}",
-                request.owner.0, request.card_id.0
+                "{}: {error}",
+                self.practice_card_caption(request.owner, request.card_id)
             );
             if request.run_epoch.is_some() {
                 self.refuse_current_rehearsal(reason);

@@ -27,6 +27,7 @@
 //! in later when needed.
 
 use std::collections::HashMap;
+#[cfg(feature = "filesystem")]
 use std::path::Path;
 
 use crate::sequencer::SequencerPattern;
@@ -101,6 +102,7 @@ impl SampleBank {
 
     /// Load a WAV file and store it under `id`. The file is decoded
     /// into a mono `f32` buffer; multi-channel input is averaged.
+    #[cfg(feature = "filesystem")]
     pub fn load_wav(
         &mut self,
         id: impl Into<String>,
@@ -135,6 +137,7 @@ impl SampleBank {
 }
 
 /// Decode a `.wav` file at `path` to a mono `f32` buffer.
+#[cfg(feature = "filesystem")]
 fn load_wav_to_buffer(path: &Path) -> Result<SampleBuffer, SampleError> {
     decode_wav(hound::WavReader::open(path)?, None)
 }
@@ -327,6 +330,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "filesystem")]
     fn load_wav_round_trip() {
         // Write a tiny WAV to a temp dir, then read it back through
         // the loader and verify the buffer matches.
@@ -360,6 +364,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "filesystem")]
     fn load_wav_downmixes_stereo_to_mono() {
         let tmp = std::env::temp_dir().join("woodshed_stereo_test.wav");
         let spec = hound::WavSpec {

@@ -1,9 +1,9 @@
 settle 90
 assert snap working-sets == 2
 assert snap recipe-valid == true
-assert snap recipe-owner == 2
+assert snap recipe-owner-name == Working Set 1 copy
 assert snap recipe-spacing == 24
-assert snap recipe-occurrence == set:2:card:4
+assert snap recipe-selected-first == true
 assert snap rehearsal-running == false
 click .workspace-panel Overview
 settle 5
@@ -15,6 +15,6 @@ settle 5
 capture 01_reading_reopened
 click .relationship-source Open selected source Card
 settle 5
-assert snap working-set-id == 2
-assert snap cursor-id == 4
+assert snap working-set-name == Working Set 1 copy
+assert snap cursor-number == 1
 capture 02_exact_source_reopened

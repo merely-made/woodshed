@@ -11,12 +11,7 @@ use woodshedding::rehearsal::{CardId, Hold, Material, Set, Touch};
 
 use crate::{StageState, working_sets::WorkingSetId};
 
-/// Occurrence identity is local to a Set, so both owners qualify a capture.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub struct LoopSegmentId {
-    pub set: WorkingSetId,
-    pub card: CardId,
-}
+pub use music_domain::capture::LoopSegmentId;
 
 /// Existing saves continue opening their authored backing song.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

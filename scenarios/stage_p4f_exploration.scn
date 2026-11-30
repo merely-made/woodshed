@@ -51,20 +51,20 @@ assert snap tray-expanded == true
 settle 5
 click-stage-node 0
 settle 3
-assert snap cursor-id == 1
+assert snap cursor-number == 1
 assert snap selected-card-board-visible == true
 click .card-shape-next
 settle 3
 assert snap shape-index == 0
 click-stage-node 1
 settle 3
-assert snap cursor-id == 2
+assert snap cursor-number == 2
 click .card-shape-next
 settle 3
 assert snap shape-index == 0
 click-stage-node 2
 settle 3
-assert snap cursor-id == 3
+assert snap cursor-number == 3
 click .card-shape-next
 settle 3
 click .card-shape-next

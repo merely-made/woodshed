@@ -342,6 +342,10 @@ fn loop_source_receipt_worker() {
     let backend: crate::storage::HostBackend = Box::new(crate::storage::FsBackend::at(&directory));
     let store = woodshed_core::storage::SessionStore::new(backend);
     let mut expected = ready_ui();
+    // Both processes independently construct the same authored test document.
+    crate::scenario::number_fixture_cards(&mut expected);
+    expected.loop_working_set(expected.working_sets.active_id);
+    expected.song.bars[0].id = woodshedding::identity::BarId(73);
     expected.looper.beats = 3;
     expected.looper.inherited_bpm = 98.75;
     expected.song.bars[0].pitches_hz = vec![267.125, 409.875];
@@ -349,7 +353,7 @@ fn loop_source_receipt_worker() {
     expected.song.bars[0].length = 2;
     let expected_plan = expected.requested_loop_plan().unwrap();
     if mode == "seed" {
-        store.save(&serde_json::to_string(&expected.to_persisted()).unwrap());
+        store.save(&expected.to_persisted().into_local_checkpoint().unwrap());
         store.save_settings(&serde_json::to_string(&expected.app_settings).unwrap());
         assert!(store.load().is_some());
     } else {

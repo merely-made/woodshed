@@ -77,11 +77,11 @@ fn seed_or_verify_native_persona_stores() {
             crate::session::ensure_personal_relation_source(&opened.storage, &mut ui);
             opened
                 .storage
-                .try_save_settings(&serde_json::to_string(&ui.app_settings).unwrap())
+                .try_save_settings(&ui.app_settings.clone().into_local_checkpoint().unwrap())
                 .unwrap();
             opened
                 .storage
-                .try_save(&serde_json::to_string(&ui.to_persisted()).unwrap())
+                .try_save(&ui.to_persisted().into_local_checkpoint().unwrap())
                 .unwrap();
         }
         let ui = crate::session::admit(&opened.storage).unwrap();

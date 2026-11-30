@@ -318,7 +318,7 @@ impl UiState {
         if self.rehearsal_observed_card.is_some() {
             self.finish_rehearsal_observation(EngagementKind::Rehearsed);
         }
-        let prefix = format!("Set {} · Card {}:", owner.0, failed_card.id.0);
+        let prefix = format!("{}:", self.practice_card_caption(owner, failed_card.id));
         let attributed = if reason.starts_with(&prefix) {
             reason
         } else {

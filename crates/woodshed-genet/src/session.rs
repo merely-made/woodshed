@@ -186,7 +186,7 @@ pub fn ensure_personal_relation_source(storage: &SessionStore<HostBackend>, ui: 
     ui.personal_relations = Some(PersonalRelationSource::empty(
         PersonalRelationSourceId::from_random_uuid_bytes(bytes),
     ));
-    let serialized = serde_json::to_string(&ui.to_persisted());
+    let serialized = ui.to_persisted().into_local_checkpoint();
     match serialized {
         Ok(serialized) => match storage.try_save(&serialized) {
             Ok(()) => ui.personal_relation_notice = None,

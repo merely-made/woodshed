@@ -1,9 +1,9 @@
 //! The storage seam (genet-host plan W0.2) and the persisted session.
 //!
-//! The core describes what survives a restart as one serde struct; a host
-//! supplies a [`Storage`] that moves the serialized form — filesystem on
-//! desktop, OPFS in the browser. Every field is `#[serde(default)]`-safe
-//! so old files keep loading as the struct grows.
+//! Local session and settings checkpoints each pair an authored music record
+//! with this device's presentation, under one atomic slot publication. A host
+//! supplies the backend. Flat file exchange and legacy local slots still read
+//! as the assembled product models.
 
 use muniment::{Backend, StoreError};
 use crate::loop_capture::{
@@ -13,6 +13,7 @@ use crate::loop_capture::{
 };
 pub use crate::settings::RelatedSettings;
 
+pub mod partition;
 mod session;
 pub use session::{AppSection, PersistedSession, SessionLoad, decode_session};
 
@@ -49,7 +50,7 @@ impl<B: Clone> Clone for SessionStore<B> {
 
 /// The session slot: artifact state, what the practitioner was doing.
 const SESSION_SLOT: &str = "session";
-/// The settings slot: install and persona-facing preferences. Separate from the
+/// The settings slot: device and persona preferences. Separate from the
 /// session because they answer different questions and are written at different
 /// times, which is the distinction the two old traits were really drawing.
 const SETTINGS_SLOT: &str = "settings";
@@ -397,9 +398,10 @@ impl<B: Backend> SessionStore<B> {
         let result = pollster::block_on(self.backend.get(slot)).and_then(|bytes| {
             bytes
                 .map(|bytes| {
-                    String::from_utf8(bytes).map_err(|error| {
+                    let contents = String::from_utf8(bytes).map_err(|error| {
                         StoreError::Backend(format!("{slot} is not UTF-8: {error}"))
-                    })
+                    })?;
+                    partition::unfold_local(slot, contents).map_err(StoreError::Backend)
                 })
                 .transpose()
         });

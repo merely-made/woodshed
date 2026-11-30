@@ -1818,6 +1818,10 @@ fn relationship_recipe_controls_compile_explain_and_return_to_exact_source_at_tw
                 card.label = label.into();
                 ui.set.push(card);
             }
+            ui.working_sets.active_id = woodshed_core::working_sets::WorkingSetId(1);
+            for (index, card) in ui.set.cards.iter_mut().enumerate() {
+                card.id = woodshedding::rehearsal::CardId(index as u128 + 1);
+            }
             ui.activate_workspace_panel(woodshed_views::workspace::WorkspacePanel::Overview);
         });
         assert!(h.click_on(&Selector::class("overview-relationship")));
@@ -1913,6 +1917,10 @@ fn exact_tone_relationship_controls_rebind_and_open_the_containing_scale_at_two_
                 .unwrap();
                 card.label = name.into();
                 ui.set.push(card);
+            }
+            ui.working_sets.active_id = woodshed_core::working_sets::WorkingSetId(1);
+            for (index, card) in ui.set.cards.iter_mut().enumerate() {
+                card.id = woodshedding::rehearsal::CardId(index as u128 + 1);
             }
             ui.activate_workspace_panel(woodshed_views::workspace::WorkspacePanel::Overview);
         });

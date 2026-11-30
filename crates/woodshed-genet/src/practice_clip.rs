@@ -146,7 +146,7 @@ pub(super) fn inspect_listening(
     write_receipt(
         directory,
         &serde_json::json!({
-            "owner": ctx.runner.state().working_sets.active_id.0,
+            "owner": ctx.runner.state().working_sets.active_id,
             "source": source,
         }),
     )
@@ -201,7 +201,7 @@ pub(super) fn inspect(directory: &Path, shared: &Shared, ctx: &Ctx<'_>) -> Resul
     }
     let score = doc.score()?;
     let receipt = serde_json::json!({
-        "owner": ui.working_sets.active_id.0,
+        "owner": ui.working_sets.active_id,
         "title": score.title,
         "source": source,
         "musicxml": doc.musicxml,

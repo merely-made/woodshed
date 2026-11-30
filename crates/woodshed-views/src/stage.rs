@@ -1157,6 +1157,7 @@ pub struct UiState {
     pub retained_set_name: TextInput,
     pub arrangement_editor: arrangement_editor::ArrangementEditor,
     pub music_editor: music_editor::MusicEditor,
+    overview_projection: std::cell::RefCell<woodshed_core::session_overview::OverviewProjection>,
     pub overview_focus: Option<woodshed_core::session_overview::OverviewNodeId>,
     pub overview_notice: Option<String>,
     /// In-memory scope visits name existing owners and Card occurrences only.
@@ -1473,6 +1474,7 @@ impl UiState {
             retained_set_name: TextInput::new(""),
             arrangement_editor: Default::default(),
             music_editor: Default::default(),
+            overview_projection: Default::default(),
             overview_focus: None,
             overview_notice: None,
             scope_navigation: Default::default(),
@@ -2406,8 +2408,8 @@ impl UiState {
             Ok(preview) => preview,
             Err(error) => {
                 self.card_timing_notice = Some(format!(
-                    "Set {} · Card {}: {error}",
-                    self.working_sets.active_id.0, card.id.0
+                    "{}: {error}",
+                    self.practice_card_caption(self.working_sets.active_id, card.id)
                 ));
                 return;
             },
@@ -2483,11 +2485,8 @@ impl UiState {
             Ok(None) => return,
             Err(error) => {
                 self.refuse_current_rehearsal(format!(
-                    "Set {} · Card {}: {error}",
-                    self.rehearsal_owner
-                        .unwrap_or(self.working_sets.active_id)
-                        .0,
-                    card.id.0
+                    "{}: {error}",
+                    self.practice_card_caption(self.rehearsal_owner.unwrap_or(self.working_sets.active_id), card.id)
                 ));
                 return;
             },
@@ -2638,6 +2637,7 @@ impl UiState {
         session: &PersistedSession,
         app_settings: AppSettings,
     ) -> Option<crate::workspace::WorkspaceSnapshotError> {
+        self.overview_projection = Default::default();
         session.restore(&mut self.stage, &app_settings);
         self.audio_pack = session.audio_pack.clone();
         self.pack_actions.clear();

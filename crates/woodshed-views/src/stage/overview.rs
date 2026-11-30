@@ -13,7 +13,7 @@ use woodshed_core::retained_sets::SavedSetId;
 use woodshed_core::session_overview::{
     ConfiguredSessionOverviewInput, OverviewNodeId, OverviewProcess, OverviewSnapshot,
     SessionActivity, SessionArtifactId, SessionOverviewInput, SessionView, SessionViewDomain,
-    configured_session_overview, overview_scene,
+    configured_session_overview,
 };
 use woodshed_core::storage::AppSection;
 
@@ -241,7 +241,8 @@ fn place_new_takes(
 
 fn overview_arrangement_swatch(ui: &UiState) -> GraphCanvasSwatch<OverviewNodeId, &'static str> {
     let snapshot = overview_snapshot(ui);
-    let scene = overview_scene(&snapshot);
+    let mut projection = ui.overview_projection.borrow_mut();
+    let scene = projection.project(&snapshot);
     let bounds = scene.tables.bounds;
     let narrow = ui.viewport == super::ViewportClass::Narrow;
     let width = if ui.viewport_width > 0.0 {
@@ -259,8 +260,8 @@ fn overview_arrangement_swatch(ui: &UiState) -> GraphCanvasSwatch<OverviewNodeId
     let mut nodes: Vec<_> = snapshot
         .nodes
         .iter()
-        .enumerate()
-        .map(|(index, node)| GraphCanvasNode {
+        .zip(scene.active_items_in_order())
+        .map(|(node, (_, item))| GraphCanvasNode {
             id: node.id.clone(),
             kind: if ui.overview_background.contains(&node.id) {
                 "background"
@@ -278,20 +279,10 @@ fn overview_arrangement_swatch(ui: &UiState) -> GraphCanvasSwatch<OverviewNodeId
                 .copied()
                 .or_else(|| narrow_layout.get(&node.id).copied())
                 .unwrap_or((
-                    (scene.tables.items[index]
-                        .as_ref()
-                        .unwrap()
-                        .transform
-                        .translate
-                        .x
+                    (item.transform.translate.x
                         - bounds.origin.x)
                         / bounds.size.w,
-                    (scene.tables.items[index]
-                        .as_ref()
-                        .unwrap()
-                        .transform
-                        .translate
-                        .y
+                    (item.transform.translate.y
                         - bounds.origin.y)
                         / bounds.size.h,
                 )),
@@ -305,9 +296,8 @@ fn overview_arrangement_swatch(ui: &UiState) -> GraphCanvasSwatch<OverviewNodeId
     let relations = snapshot
         .relations
         .iter()
-        .enumerate()
-        .map(|(index, relation)| GraphCanvasRelation {
-            id: format!("overview:{index}"),
+        .map(|relation| GraphCanvasRelation {
+            id: format!("overview:{}", projection.relation(relation).unwrap().0),
             link_key: None,
             marks: sceno::LinkMarks::default(),
             strength: 1.0,
@@ -1442,15 +1432,15 @@ mod tests {
         let first = take_id(owner, ui.set.cards[0].id);
         let second = take_id(owner, ui.set.cards[1].id);
         with_takes(&mut ui, &[second]);
-        let epoch = overview_scene(&overview_snapshot(&ui)).epoch;
+        let first_revision = ui.overview_projection.borrow_mut().project(&overview_snapshot(&ui)).revision;
         ui.overview_positions
             .insert(take_node(second), (0.21, 0.67));
         ui.overview_roles.insert(take_node(second), "pinned".into());
         ui.overview_background.insert(take_node(second));
         ui.overview_focus = Some(take_node(second));
-        // A new earlier take reorders dense instances and changes the epoch.
+        // A newly inserted take advances the retained projection.
         with_takes(&mut ui, &[first, second]);
-        assert_ne!(overview_scene(&overview_snapshot(&ui)).epoch, epoch);
+        assert!(ui.overview_projection.borrow_mut().project(&overview_snapshot(&ui)).revision > first_revision);
         ui.reconcile_overview_dynamics();
         let placed = |ui: &UiState| {
             overview_swatch(ui)
@@ -1645,7 +1635,7 @@ mod tests {
         assert_eq!(ui.pattern_source, None);
         assert_eq!(ui.approach_source, None);
         let before = ui.set.clone();
-        assert!(!ui.open_retained_set(SavedSetId(u64::MAX)));
+        assert!(!ui.open_retained_set(SavedSetId(u128::MAX)));
         assert_eq!(
             serde_json::to_value(&ui.set).unwrap(),
             serde_json::to_value(&before).unwrap()

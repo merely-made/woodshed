@@ -135,8 +135,8 @@ pub enum RecorderBacking {
 pub enum RecorderCommand {
     RecordCard(crate::loop_plan::LoopSegmentId),
     ClearCard(crate::loop_plan::LoopSegmentId),
-    RecordSavedBar(usize),
-    ClearSavedBar(usize),
+    RecordSavedBar(crate::song::BarId),
+    ClearSavedBar(crate::song::BarId),
     StopCapture {
         start_bar: usize,
         capture_epoch: u64,

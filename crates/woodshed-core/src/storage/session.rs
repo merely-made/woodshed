@@ -41,9 +41,9 @@ impl AppSection {
     }
 }
 
-/// The artifact/session state that survives a restart. Application preferences
-/// are stored through [`SettingsStorage`] instead of being flattened here.
-/// `decode_session` still exposes legacy flattened settings for migration.
+/// The assembled practice state used by live views and flat file exchange.
+/// Local saves partition it into an authored music record and its device
+/// presentation. Application preferences use their own checkpoint.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PersistedSession {
@@ -68,6 +68,7 @@ pub struct PersistedSession {
     pub set: woodshedding::rehearsal::Set,
     /// Explicit retained instruction snapshots, distinct from the working Set.
     pub retained_sets: crate::retained_sets::RetainedSets,
+    #[serde(default = "crate::working_sets::WorkingSets::legacy")]
     pub working_sets: crate::working_sets::WorkingSets,
     pub catalog_explorations: crate::catalog_explorations::CatalogExplorations,
     /// Authored nearby catalog material, separate from view presentation.
@@ -130,6 +131,35 @@ impl Default for PersistedSession {
 }
 
 impl PersistedSession {
+    /// Validate the full music snapshot at the authored-record boundary. Local
+    /// recovery may still display an unavailable optional take for repair.
+    pub fn validate_music_candidate(
+        &self,
+        projects: &[music_domain::ProjectBundle],
+    ) -> Result<(), String> {
+        music_domain::validate_candidate(Some(&self.music_candidate()), projects)
+    }
+
+    pub fn validate_music_checkpoint(&self) -> Result<(), String> {
+        music_domain::validate_checkpoint(&self.music_candidate())
+    }
+
+    fn music_candidate(&self) -> music_domain::WoodshedCandidate<'_> {
+        let looper_source = match self.looper.source {
+            crate::loop_plan::LooperSource::SavedSong => None,
+            crate::loop_plan::LooperSource::Set(id) => Some(id),
+        };
+        music_domain::WoodshedCandidate {
+            active: &self.set,
+            working: &self.working_sets,
+            retained: &self.retained_sets,
+            looper_source,
+            song_bars: self.song.bars.iter().map(|bar| bar.id).collect(),
+            captures: &self.loop_captures,
+            audio_pack: self.audio_pack.as_ref(),
+        }
+    }
+
     /// Snapshot the persistable subset of the app state.
     pub fn capture(
         stage: &StageState,
@@ -193,9 +223,8 @@ impl PersistedSession {
     }
 }
 
-/// The result of reading a session file. New files contain only
-/// [`PersistedSession`]; old flat files may also return application settings so
-/// a host can migrate them to its separate settings file on the next save.
+/// A split checkpoint or flat exchange yields an assembled session. Old
+/// combined files may also carry settings for the host's separate slot.
 #[derive(Debug)]
 pub struct SessionLoad {
     pub session: PersistedSession,
@@ -206,13 +235,22 @@ pub struct SessionLoad {
 /// payload without making those fields part of the new session type.
 pub fn decode_session(contents: &str) -> Result<SessionLoad, serde_json::Error> {
     let value: serde_json::Value = serde_json::from_str(contents)?;
+    if value.get("woodshed_checkpoint").is_some() {
+        let session = super::partition::local_session(value)
+            .map_err(<serde_json::Error as serde::de::Error>::custom)?;
+        return Ok(SessionLoad {
+            session,
+            legacy_settings: None,
+        });
+    }
     let mut session: PersistedSession = serde_json::from_value(value.clone())?;
+    session.song.admit_bar_ids().map_err(<serde_json::Error as serde::de::Error>::custom)?;
     if let Some(pack) = &session.audio_pack {
         pack.validate()
             .map_err(|e| <serde_json::Error as serde::de::Error>::custom(e.to_string()))?;
     }
-    // Identity is local to each Set: retained snapshots may intentionally
-    // share IDs with their source. Within one Set, ambiguity is a decode error
+    // Retained snapshots preserve source Card IDs, and legacy owners can share
+    // counter values. Within one Set, ambiguity is a decode error
     // so the host retains/quarantines the original instead of adopting it.
     let admit = |set: &mut woodshedding::rehearsal::Set, owner: String| {
         set.admit_card_ids().map_err(|error| {

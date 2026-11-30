@@ -141,6 +141,18 @@ fn branched_current_history_preserves_retained_visits_and_owner_cursors() {
     let before = lineage.to_snapshot();
     let wire = serde_json::to_string(&PracticeHistory { lineage }).unwrap();
     let back: PracticeHistory = serde_json::from_str(&wire).unwrap();
+    // Independently reconstructed lineage maps may enumerate their members
+    // differently. Identical branches and event order still have identical bytes.
+    assert_eq!(serde_json::to_string(&back).unwrap(), wire);
+    let mut reordered: serde_json::Value = serde_json::from_str(&wire).unwrap();
+    for owner in reordered["owners"].as_array_mut().unwrap() {
+        owner["owned_visits"].as_array_mut().unwrap().reverse();
+    }
+    for visit in reordered["visits"].as_array_mut().unwrap() {
+        visit["bindings"].as_array_mut().unwrap().reverse();
+    }
+    let restored: PracticeHistory = serde_json::from_value(reordered).unwrap();
+    assert_eq!(serde_json::to_string(&restored).unwrap(), wire);
     let after = back.lineage.to_snapshot();
     // Hash-backed collections have no wire order contract.
     assert_eq!(after.entries, before.entries);

@@ -105,9 +105,13 @@ fn seed(path: &Path) {
         Some(serde_json::json!({"snapshot": reading, "dataset": data}).to_string());
     assert_eq!(before, serde_json::to_value(&ui.set).unwrap());
     let store = SessionStore::new(host_storage::FsBackend::at(path));
-    let persisted = serde_json::to_string(&ui.to_persisted()).unwrap();
+    let persisted = ui.to_persisted().into_local_checkpoint().unwrap();
     store.try_save(&persisted).unwrap();
-    assert_eq!(store.try_load().unwrap().as_deref(), Some(persisted.as_str()));
+    let reopened: PersistedSession = serde_json::from_str(&store.try_load().unwrap().unwrap()).unwrap();
+    assert_eq!(
+        serde_json::to_value(reopened).unwrap(),
+        serde_json::to_value(ui.to_persisted()).unwrap()
+    );
     println!(
         "seed: compiled three occurrences and one explained relationship; retained shared edits and selection"
     );

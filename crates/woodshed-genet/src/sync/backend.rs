@@ -54,7 +54,7 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
         let appearance_attempted = if storage.is_some() {
             woodshed_views::appearance::commit_selection(ui, |settings| {
                 let store = storage.ok_or("Choose a persona before saving appearance.")?;
-                let json = serde_json::to_string(settings).map_err(|error| error.to_string())?;
+                let json = settings.clone().into_local_checkpoint().map_err(|error| error.to_string())?;
                 store
                     .try_save_settings(&json)
                     .map_err(|error| error.to_string())
@@ -283,7 +283,7 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
         }
         sheet = Some(crate::appearance::stylesheet(ui));
         if !appearance_attempted {
-            persisted_settings = serde_json::to_string(&ui.app_settings).ok();
+            persisted_settings = ui.app_settings.clone().into_local_checkpoint().ok();
         }
         crate::capture_persistence::persist(shared, ui);
     });

@@ -190,7 +190,7 @@ impl OverviewRelationKind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct OverviewRelation {
     pub from: OverviewNodeId,
     pub to: OverviewNodeId,
@@ -581,4 +581,4 @@ use context::set_uses_catalog;
 
 mod scene;
 
-pub use scene::overview_scene;
+pub use scene::{OverviewProjection, overview_scene};

@@ -23,7 +23,7 @@ struct Trial {
     dropped: mpsc::Receiver<(ThreadId, ThreadId)>,
 }
 fn plan(owner: u64) -> LoopPlan {
-    let set = woodshed_core::working_sets::WorkingSetId(owner);
+    let set = woodshed_core::working_sets::WorkingSetId(owner.into());
     LoopPlan {
         owner: set,
         name: "Worker input trial".into(),
@@ -33,7 +33,7 @@ fn plan(owner: u64) -> LoopPlan {
             .map(|index| woodshed_core::loop_plan::LoopSegment {
                 id: LoopSegmentId {
                     set,
-                    card: woodshedding::rehearsal::CardId(index + 7),
+                    card: woodshedding::rehearsal::CardId((index + 7) as u128),
                 },
                 label: format!("Card {index}"),
                 bpm: 6000.0,
@@ -287,7 +287,7 @@ fn worker_completion_rechecks_capture_quota_before_enabling_input() {
                 .map(|card| CaptureSnapshot {
                     id: LoopSegmentId {
                         set: woodshed_core::working_sets::WorkingSetId(9),
-                        card: woodshedding::rehearsal::CardId(card),
+                        card: woodshedding::rehearsal::CardId(card as u128),
                     },
                     bpm: 6000.0,
                     beats: 1,

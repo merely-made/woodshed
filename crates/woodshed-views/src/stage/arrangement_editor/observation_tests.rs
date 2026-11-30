@@ -24,6 +24,10 @@ fn fixture() -> UiState {
         ui.set.push(c);
     }
     ui.set.duplicate(2);
+    // The scene gestures below address the numbered legacy chart fixture.
+    for (index, card) in ui.set.cards.iter_mut().enumerate() {
+        card.id = CardId(index as u128 + 1);
+    }
     ui.stage
         .select_card_shape_index(&mut ui.set.cards[3], 1)
         .unwrap();

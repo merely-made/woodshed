@@ -1861,6 +1861,10 @@ mod tests {
             ui.set.push(c);
         }
         ui.set.duplicate(2);
+        // The scene gestures below address the numbered legacy chart fixture.
+        for (index, card) in ui.set.cards.iter_mut().enumerate() {
+            card.id = CardId(index as u128 + 1);
+        }
         ui.stage
             .select_card_shape_index(&mut ui.set.cards[3], 1)
             .unwrap();
@@ -2065,16 +2069,16 @@ mod tests {
         let history = ui.arrangement_editor.drafts[&owner].history.clone();
 
         let mut incoming = ui.set.cards[0].clone();
-        let next_id = ui.set.cards.iter().map(|card| card.id.0).max().unwrap() + 1;
-        incoming.id = CardId(next_id);
+        let next_id = CardId::fresh();
+        incoming.id = next_id;
         ui.set.cards.push(incoming);
         ui.sync_arrangement_scene();
         assert_eq!(ui.arrangement_editor.drafts[&owner].history, history);
-        assert!(ui.arrangement_editor.drafts[&owner].cards.contains(&CardId(next_id)));
+        assert!(ui.arrangement_editor.drafts[&owner].cards.contains(&next_id));
 
         ui.undo_arrangement_edit();
         assert_eq!(ui.arrangement_editor.drafts[&owner].value("name"), original_name);
-        assert!(ui.arrangement_editor.drafts[&owner].cards.contains(&CardId(next_id)));
+        assert!(ui.arrangement_editor.drafts[&owner].cards.contains(&next_id));
         ui.sync_arrangement_scene();
         assert!(!ui.arrangement_editor.can_undo(owner));
     }
@@ -2452,7 +2456,8 @@ mod tests {
         ui.place_arrangement_cards_in_order();
         ui.save_arrangement();
         let before = value(&ui.set);
-        edit(&mut ui, "card-1-length", "-8");
+        let key = format!("card-{}-length", ui.set.cards[0].id.0);
+        edit(&mut ui, &key, "-8");
         assert!(ui.arrangement_editor.surfaces.borrow().primary.is_none());
         ui.save_arrangement();
         assert_eq!(value(&ui.set), before);

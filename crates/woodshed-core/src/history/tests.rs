@@ -191,9 +191,9 @@ fn equal_local_occurrences_in_different_sets_are_a_real_transition() {
     set.push(crate::StageState::new().card_from_lens().unwrap());
     let card = &set.cards[0];
     let mut history = PracticeHistory::default();
-    for owner in [WorkingSetId(1), WorkingSetId(2)] {
+    for (timestamp, owner) in [(1, WorkingSetId(1)), (2, WorkingSetId(2))] {
         history.record_observation(
-            Some(owner.0),
+            Some(timestamp),
             "scale:Major",
             EngagementKind::Completed,
             None,

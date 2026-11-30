@@ -1,147 +1,60 @@
-//! Multiple editable Sets. The active contents stay in the existing working
-//! Set slot; this bank stores only inactive contents and active identity.
-use serde::{Deserialize, Serialize};
-use woodshedding::rehearsal::Set;
+//! Editable working Set owners.
+pub use music_domain::working_sets::*;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub struct WorkingSetId(pub u64);
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct WorkingSet {
-    pub id: WorkingSetId,
-    pub name: String,
-    pub set: Set,
-}
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default)]
-pub struct WorkingSets {
-    pub active_id: WorkingSetId,
-    pub active_name: String,
-    pub inactive: Vec<WorkingSet>,
-    next_id: u64,
-}
-impl Default for WorkingSets {
-    fn default() -> Self {
-        Self {
-            active_id: WorkingSetId(1),
-            active_name: "Working Set 1".into(),
-            inactive: Vec::new(),
-            next_id: 1,
-        }
-    }
-}
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct WorkingSetSummary {
-    pub id: WorkingSetId,
-    pub name: String,
-    pub card_count: usize,
-    pub active: bool,
-}
-impl WorkingSets {
-    fn mint_id(&mut self) -> WorkingSetId {
-        self.next_id = self.next_id.max(self.active_id.0).max(
-            self.inactive
-                .iter()
-                .map(|entry| entry.id.0)
-                .max()
-                .unwrap_or(0),
-        );
-        self.next_id = self
-            .next_id
-            .checked_add(1)
-            .expect("working Set identity exhausted");
-        WorkingSetId(self.next_id)
-    }
-    pub fn create(&mut self, current: &mut Set, name: impl Into<String>, set: Set) -> WorkingSetId {
-        let id = self.mint_id();
-        let name = name.into();
-        self.inactive.push(WorkingSet {
-            id,
-            name: if name.trim().is_empty() {
-                format!("Working Set {}", id.0)
-            } else {
-                name
-            },
-            set,
-        });
-        assert!(self.activate(id, current));
-        id
-    }
-    /// Navigation swaps owners, preserving every occurrence and transport cursor.
-    /// An unknown identity leaves both owners untouched.
-    pub fn activate(&mut self, id: WorkingSetId, current: &mut Set) -> bool {
-        if id == self.active_id {
-            return true;
-        }
-        let Some(index) = self.inactive.iter().position(|entry| entry.id == id) else {
-            return false;
-        };
-        let target = self.inactive.remove(index);
-        let previous = std::mem::replace(current, target.set);
-        self.inactive.push(WorkingSet {
-            id: self.active_id,
-            name: std::mem::replace(&mut self.active_name, target.name),
-            set: previous,
-        });
-        self.active_id = id;
-        true
-    }
-    pub fn get<'a>(&'a self, id: WorkingSetId, current: &'a Set) -> Option<&'a Set> {
-        if id == self.active_id {
-            Some(current)
-        } else {
-            self.inactive
-                .iter()
-                .find(|entry| entry.id == id)
-                .map(|entry| &entry.set)
-        }
-    }
-    pub fn get_mut<'a>(
-        &'a mut self,
-        id: WorkingSetId,
-        current: &'a mut Set,
-    ) -> Option<&'a mut Set> {
-        if id == self.active_id {
-            Some(current)
-        } else {
-            self.inactive
-                .iter_mut()
-                .find(|entry| entry.id == id)
-                .map(|entry| &mut entry.set)
-        }
-    }
-    pub fn summaries(&self, current: &Set) -> Vec<WorkingSetSummary> {
-        let mut summaries = vec![WorkingSetSummary {
-            id: self.active_id,
-            name: self.active_name.clone(),
-            card_count: current.cards.len(),
-            active: true,
-        }];
-        summaries.extend(self.inactive.iter().map(|entry| WorkingSetSummary {
-            id: entry.id,
-            name: entry.name.clone(),
-            card_count: entry.set.cards.len(),
-            active: false,
-        }));
-        summaries.sort_by_key(|entry| entry.id);
-        summaries
-    }
-    /// Duplication is an explicit copy; its Card occurrences receive fresh IDs.
-    pub fn duplicate(
-        &mut self,
-        id: WorkingSetId,
-        current: &mut Set,
-        name: impl Into<String>,
-    ) -> Option<WorkingSetId> {
-        let source = self.get(id, current)?.clone();
-        let mut copy = source.clone();
-        copy.copy_instructions_from(&source).ok()?;
-        Some(self.create(current, name, copy))
-    }
-}
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::StageState;
+    use woodshedding::rehearsal::Set;
+    #[test]
+    fn working_sets_keep_creation_order_after_switch_reopen_and_legacy_decode() {
+        let mut current = Set::default();
+        let mut sets = WorkingSets::default();
+        let first = sets.active_id;
+        let second = sets.create(&mut current, "", Set::default());
+        let third = sets.create(&mut current, "", Set::default());
+        let order = |sets: &WorkingSets, set: &Set| {
+            sets.summaries(set)
+                .into_iter()
+                .map(|s| s.id)
+                .collect::<Vec<_>>()
+        };
+        for selected in [first, third, second] {
+            assert!(sets.activate(selected, &mut current));
+            assert_eq!(order(&sets, &current), [first, second, third]);
+            sets = serde_json::from_value(serde_json::to_value(&sets).unwrap()).unwrap();
+        }
+        let mut legacy = serde_json::json!({
+            "active_id": 2, "active_name": "Second",
+            "inactive": [{"id": 3, "name": "Third", "set": current},
+                         {"id": 1, "name": "First", "set": current}]
+        });
+        let mut old: WorkingSets = serde_json::from_value(legacy.take()).unwrap();
+        let expected = [WorkingSetId(1), WorkingSetId(2), WorkingSetId(3)];
+        assert_eq!(order(&old, &current), expected);
+        old.activate(WorkingSetId(3), &mut current);
+        assert_eq!(order(&old, &current), expected);
+    }
+
+    #[test]
+    fn independent_devices_can_create_working_and_retained_sets_from_the_same_checkpoint() {
+        let mut first = WorkingSets::default();
+        let mut second: WorkingSets =
+            serde_json::from_value(serde_json::to_value(&first).unwrap()).unwrap();
+        assert_eq!(first.active_id, second.active_id);
+        let mut left = Set::default();
+        let mut right = Set::default();
+        let left_id = first.create(&mut left, "Practice", Set::default());
+        let right_id = second.create(&mut right, "Practice", Set::default());
+        assert_ne!(left_id, right_id);
+        let mut snapshots = crate::retained_sets::RetainedSets::default();
+        let mut other_snapshots = snapshots.clone();
+        assert_ne!(
+            snapshots.save_snapshot(&left, "Today"),
+            other_snapshots.save_snapshot(&right, "Today")
+        );
+    }
+
     #[test]
     fn switching_preserves_independent_edits_and_background_owner() {
         let mut active = Set::default();
@@ -175,7 +88,7 @@ mod tests {
         active.push(StageState::new().card_from_lens().unwrap());
         let old = active.cards[0].id;
         let mut bank: WorkingSets = serde_json::from_str("{}").unwrap();
-        assert_eq!(bank.active_id, WorkingSetId(1));
+        assert!(bank.active_id.is_assigned());
         assert!(bank.inactive.is_empty());
         let original = bank.active_id;
         let duplicate = bank.duplicate(original, &mut active, "Copy").unwrap();
@@ -184,6 +97,6 @@ mod tests {
         let mut bank: WorkingSets =
             serde_json::from_str(&serde_json::to_string(&bank).unwrap()).unwrap();
         let third = bank.create(&mut active, "", Set::default());
-        assert!(third.0 > duplicate.0);
+        assert_ne!(third, duplicate);
     }
 }

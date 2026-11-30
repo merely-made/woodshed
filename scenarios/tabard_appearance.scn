@@ -6,7 +6,7 @@ settle 3
 assert snap appearance-device-free == true
 assert snap appearance-authoring == true
 assert snap set-cards == 0
-assert snap working-set-id == 1
+assert snap working-set-name == Working Set 1
 assert snap song-bars == 0
 assert snap song-playing == false
 click .pill Settings
@@ -66,7 +66,7 @@ assert snap appearance-workshop == false
 assert snap appearance-mode == hc_light
 capture appearance_resized_applied
 assert snap set-cards == 0
-assert snap working-set-id == 1
+assert snap working-set-name == Working Set 1
 assert snap song-bars == 0
 assert snap song-playing == false
 log Shared Tabard appearance acceptance complete

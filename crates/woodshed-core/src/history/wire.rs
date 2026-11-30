@@ -9,7 +9,16 @@ struct FlatLog {
 
 impl Serialize for PracticeHistory {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.lineage.to_snapshot().serialize(serializer)
+        let mut snapshot = self.lineage.to_snapshot();
+        // Membership and owner bindings are unordered in the lineage. The other
+        // arrays carry positional references or record the order actually played.
+        for owner in &mut snapshot.owners {
+            owner.owned_visits.sort_unstable();
+        }
+        for visit in &mut snapshot.visits {
+            visit.bindings.sort_unstable_by_key(|binding| binding.owner);
+        }
+        snapshot.serialize(serializer)
     }
 }
 

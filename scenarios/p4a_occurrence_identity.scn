@@ -30,7 +30,7 @@ capture 01_three_occurrences
 # carries, then click its epoch-qualified target through the host pointer path.
 click-stage-node 1
 settle 2
-assert snap cursor-id == 2
+remember selected-card
 assert snap cursor-number == 2
 assert snap card-expanded == true
 capture 02_selected_by_identity
@@ -38,9 +38,9 @@ capture 02_selected_by_identity
 # Reorder it. The visible number follows order; the identity does not move.
 act move-selected-down
 settle 3
-assert snap cursor-id == 2
+same selected-card cursor-id
 assert snap cursor-number == 3
-assert event set-cursor id=2 number=3
+assert event set-cursor
 capture 03_reordered_same_identity
 
 # Relation visibility is a view state: the edges go, the occurrences stay.

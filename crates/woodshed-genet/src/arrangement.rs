@@ -141,6 +141,7 @@ pub(crate) fn seed_example(ui: &mut UiState) {
         ui.set.push(card);
     }
     ui.set.duplicate(2);
+    crate::scenario::number_fixture_cards(ui);
     ui.stage
         .select_card_shape_index(&mut ui.set.cards[3], 1)
         .unwrap();

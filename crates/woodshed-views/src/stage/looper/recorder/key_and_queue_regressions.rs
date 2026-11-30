@@ -41,6 +41,6 @@ fn two_queued_saved_bar_controls_keep_distinct_frozen_targets() {
     dispatch(&mut ui, HostAction::Clear(keys[0].clone()));
     dispatch(&mut ui, HostAction::Clear(keys[1].clone()));
     assert!(
-        matches!(&ui.audio_requests[..],[AudioRequest::Recorder(a),AudioRequest::Recorder(b)] if a.command==woodshed_core::audio::RecorderCommand::ClearSavedBar(0) && b.command==woodshed_core::audio::RecorderCommand::ClearSavedBar(1))
+        matches!(&ui.audio_requests[..],[AudioRequest::Recorder(a),AudioRequest::Recorder(b)] if a.command==woodshed_core::audio::RecorderCommand::ClearSavedBar(ui.song.bars[0].id) && b.command==woodshed_core::audio::RecorderCommand::ClearSavedBar(ui.song.bars[1].id))
     );
 }

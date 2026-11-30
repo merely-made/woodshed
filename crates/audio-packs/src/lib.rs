@@ -6,6 +6,7 @@
 
 mod definition;
 mod selection;
+#[cfg(feature = "filesystem")]
 pub mod files;
 pub mod samples;
 mod snapshot;
@@ -17,11 +18,9 @@ pub use samples::{SampleBank, SampleError};
 pub use snapshot::{ManifestFormat, PackIdentity, PackSnapshot};
 
 use audio_pattern::{SequencerPattern, midi::MidiExport};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    io::Read,
-    path::Path,
-};
+use std::collections::{BTreeMap, BTreeSet};
+#[cfg(feature = "filesystem")]
+use std::{io::Read, path::Path};
 
 pub(crate) const MAX_SOURCE: usize = 1_048_576;
 pub(crate) const MAX_ASSET: usize = 4_194_304;
@@ -134,6 +133,7 @@ impl LoadedPack {
 
     /// A manually installed directory is portable across desktop hosts. Exactly
     /// one manifest format is allowed, and every captured asset stays inside it.
+    #[cfg(feature = "filesystem")]
     pub fn from_directory(path: impl AsRef<Path>) -> Result<Self, PackError> {
         let root = path.as_ref().canonicalize()?;
         if !root.is_dir() {
@@ -192,6 +192,7 @@ pub fn bundled_drum_kit() -> Result<LoadedPack, PackError> {
     LoadedPack::from_snapshot(snapshot)
 }
 
+#[cfg(feature = "filesystem")]
 fn read_asset(root: &Path, relative: &str, limit: usize) -> Result<Vec<u8>, PackError> {
     if !definition::pack_path(relative) {
         return Err(PackError(format!("Invalid pack-relative path: {relative}")));
@@ -221,5 +222,5 @@ fn read_asset(root: &Path, relative: &str, limit: usize) -> Result<Vec<u8>, Pack
     Ok(bytes)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "filesystem"))]
 mod tests;

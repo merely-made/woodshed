@@ -81,8 +81,8 @@ impl UiState {
                                 }
                                 p.working_set_id.map(|owner| {
                                     format!(
-                                        "{} · Set {} · Card {}",
-                                        label, owner.0, p.occurrence_id.0
+                                        "{} · {}",
+                                        label, self.practice_card_caption(owner, p.occurrence_id)
                                     )
                                 })
                             })

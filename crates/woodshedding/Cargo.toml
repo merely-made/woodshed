@@ -21,6 +21,7 @@ blocks = ["dep:serde_json"]
 # Card/set vocabulary (the `rehearsal` module) derives serde so app and
 # future CLI/web shells share one persistable core. Pure data, no I/O.
 serde = { workspace = true }
+uuid = { workspace = true, features = ["js"] }
 roxmltree = "0.21.1"
 serde_json = { workspace = true, optional = true }
 

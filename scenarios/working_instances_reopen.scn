@@ -1,7 +1,7 @@
 settle 3
 assert snap overview-active == true
 assert snap working-sets == 2
-assert snap working-set-id == 2
+assert snap working-set-name == Working Set 1 copy
 assert snap explorations == 2
 assert snap exploration-id == 2
 assert snap catalog-root == 0
@@ -15,7 +15,7 @@ click .overview-node-title Working Set 1
 settle 3
 click .overview-open Open view
 settle 3
-assert snap working-set-id == 1
+assert snap working-set-name == Working Set 1
 assert snap set-cards == 2
 assert snap scale-cards == 0
 click .workspace-panel Overview

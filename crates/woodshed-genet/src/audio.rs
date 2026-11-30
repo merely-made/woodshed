@@ -1015,6 +1015,7 @@ impl AudioBackend for CpalBackend {
     }
 
     fn try_set_song(&mut self, doc: &SongDoc) -> Result<(), String> {
+        doc.validate_bar_ids()?;
         if doc
             .bars
             .iter()
@@ -1034,15 +1035,14 @@ impl AudioBackend for CpalBackend {
             .song();
         self.captures.remember(&current);
         let mut projected = to_song(doc);
-        // Saved bars retain their index-based compatibility custody. No Set
-        // capture is reassigned to that vector merely because source changed.
-        for (bar, buffer) in projected.bars.iter_mut().zip(&self.captures.saved_song) {
-            bar.audio_buffer = buffer.clone();
+        for (bar, authored) in projected.bars.iter_mut().zip(&doc.bars) {
+            bar.audio_buffer = self.captures.saved_song.get(&authored.id).cloned();
         }
         projected.playing = current.playing;
         self.with_output(|output| output.set_song(projected))?;
         self.backing_revision = self.backing_revision.wrapping_add(1);
         self.captures.plan = None;
+        self.captures.saved_bar_order = doc.bars.iter().map(|bar| bar.id).collect();
         if let Some(input) = &self.input {
             input.capture.set_enabled(false);
         }
@@ -1739,14 +1739,14 @@ mod tests {
 
     fn owned_plan(owner: u64) -> LoopPlan {
         LoopPlan {
-            owner: woodshed_core::working_sets::WorkingSetId(owner),
+            owner: woodshed_core::working_sets::WorkingSetId(owner.into()),
             name: "Owned backing".into(),
             one_shot: false,
             click: false,
             segments: vec![woodshed_core::loop_plan::LoopSegment {
                 seconds: None,
                 id: LoopSegmentId {
-                    set: woodshed_core::working_sets::WorkingSetId(owner),
+                    set: woodshed_core::working_sets::WorkingSetId(owner.into()),
                     card: woodshedding::rehearsal::CardId(7),
                 },
                 label: "Authored Card".into(),
@@ -1829,7 +1829,7 @@ mod tests {
         plan.segments = (0..3)
             .map(|index| {
                 let mut segment = base.clone();
-                segment.id.card = woodshedding::rehearsal::CardId(index + 7);
+                segment.id.card = woodshedding::rehearsal::CardId((index + 7) as u128);
                 // Accelerated deterministic musical clocks keep this host-route
                 // test small; the processor suite covers authored Bars/Seconds.
                 segment.bpm = 6_000.0;
@@ -1929,6 +1929,29 @@ mod tests {
     }
 
     #[test]
+    fn reordering_saved_bars_keeps_pcm_on_its_original_occurrence() {
+        let mut audio = backend(Box::new(|| panic!("reordering opened input")));
+        let mut doc = SongDoc::default();
+        doc.bars = vec![Default::default(), Default::default()];
+        audio.try_set_song(&doc).unwrap();
+        let mut accepted = audio.output.as_ref().unwrap().song();
+        let captured = woodshed_audio::SampleBuffer::new(
+            vec![0.1; accepted.bars[0].duration_samples(48_000.0) as usize], 48_000,
+        );
+        accepted.bars[0].audio_buffer = Some(captured.clone());
+        audio.output.as_mut().unwrap().set_song(accepted).unwrap();
+        render(&mut audio, 32);
+        doc.move_bar(0, 1);
+        doc.duplicate(1);
+        audio.try_set_song(&doc).unwrap();
+        render(&mut audio, 32);
+        let reopened = audio.output.as_ref().unwrap().song();
+        assert!(reopened.bars[0].audio_buffer.is_none());
+        assert!(Arc::ptr_eq(&reopened.bars[1].audio_buffer.as_ref().unwrap().data, &captured.data));
+        assert!(reopened.bars[2].audio_buffer.is_none());
+    }
+
+    #[test]
     fn frozen_saved_bar_queue_clears_distinct_pcm_and_refuses_replaced_source_or_session() {
         use woodshed_core::audio::{RecorderBacking, RecorderCommand, RecorderRequest};
         let mut audio = backend(Box::new(|| panic!("clear opened input")));
@@ -1951,7 +1974,7 @@ mod tests {
             .map(|index| RecorderRequest {
                 session: session.clone(),
                 backing: RecorderBacking::Saved(doc.clone()),
-                command: RecorderCommand::ClearSavedBar(index),
+                command: RecorderCommand::ClearSavedBar(doc.bars[index].id),
             })
             .collect();
         for request in &requests {
@@ -2035,7 +2058,7 @@ mod tests {
             .map(|index| RecorderRequest {
                 session: session.clone(),
                 backing: RecorderBacking::Saved(doc.clone()),
-                command: RecorderCommand::RecordSavedBar(index),
+                command: RecorderCommand::RecordSavedBar(doc.bars[index].id),
             })
             .collect();
         crate::sync::execute_recorder_request(
@@ -2072,7 +2095,7 @@ mod tests {
                 legacy_clock: false,
                 id: LoopSegmentId {
                     set: woodshed_core::working_sets::WorkingSetId(2),
-                    card: woodshedding::rehearsal::CardId(card),
+                    card: woodshedding::rehearsal::CardId(card as u128),
                 },
                 bpm: 60.0 * rate as f32 / frames as f32,
                 beats: 1,
@@ -2175,6 +2198,8 @@ mod tests {
     fn restoring_set_custody_leaves_saved_output_and_compatibility_pcm_untouched() {
         let mut audio = backend(Box::new(|| panic!("capture hydration opened input")));
         let mut saved = Song::new();
+        let id = woodshed_core::song::BarId::fresh();
+        audio.captures.saved_bar_order = vec![id];
         saved.name = "Saved backing".into();
         let legacy = woodshed_audio::SampleBuffer::new(
             vec![0.1; saved.bars[0].duration_samples(48000.0) as usize],
@@ -2199,7 +2224,7 @@ mod tests {
             &legacy.data
         ));
         assert!(Arc::ptr_eq(
-            &audio.captures.saved_song[0].as_ref().unwrap().data,
+            &audio.captures.saved_song[&id].data,
             &legacy.data
         ));
         audio.clear_stored_capture(incoming.id).unwrap();

@@ -30,10 +30,14 @@ fn backing_overview(admitted_loop_plan: Option<&LoopPlan>) -> OverviewSnapshot {
     };
     let mut set = Set::default();
     let mut sets = WorkingSets::default();
-    let editing = sets.create(&mut set, "Requested backing", Set::default());
+    sets.active_id = crate::working_sets::WorkingSetId(1);
+    sets.create(&mut set, "Requested backing", Set::default());
+    sets.active_id = crate::working_sets::WorkingSetId(2);
+    let editing = sets.active_id;
     let song = SongDoc {
         name: "Authored legacy form".into(),
         bars: vec![SongBar {
+            id: crate::song::BarId::fresh(),
             label: "Exact old material".into(),
             chord_label: "Custom pitches".into(),
             formula_name: "Custom formula".into(),
@@ -272,7 +276,7 @@ fn kept_context_projects_exact_pitch_relations_and_only_existing_owners() {
     };
     use woodshedding::pitch::PitchClass;
     let mut context = MusicalContext::default();
-    let mut keep = |owner, formula: &str, root| {
+    let mut keep = |owner: u128, formula: &str, root| {
         context
             .keep(
                 WorkingSetId(owner),
@@ -452,7 +456,7 @@ fn parked_catalog_set_keeps_its_relation_while_manual_unknown_set_is_focused() {
         && relation.kind == OverviewRelationKind::UsesCatalog));
 }
 
-fn take(set: crate::working_sets::WorkingSetId, card: u64) -> crate::loop_capture::LoopCaptureRef {
+fn take(set: crate::working_sets::WorkingSetId, card: u128) -> crate::loop_capture::LoopCaptureRef {
     crate::loop_capture::LoopCaptureRef {
         seconds: None,
         clock: None,

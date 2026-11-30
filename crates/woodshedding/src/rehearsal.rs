@@ -341,30 +341,7 @@ pub struct Timing {
     pub hold: Hold,
 }
 
-/// Stable identity for one staged Card occurrence.
-///
-/// It survives reorder, save/load, selection, and lowering into Rehearsal or
-/// Looper. Staging the same material twice yields two ids, because the
-/// occurrence is the thing being identified, not the material. Ids are minted
-/// by the owning [`Set`] and never reused within it, so a removed card's id
-/// cannot come back attached to different material (which is how a captured
-/// loop layer ends up on the wrong chord).
-///
-/// [`CardId::UNASSIGNED`] is what a Set saved before this existed
-/// deserializes with; [`Set::ensure_card_ids`] replaces it at load.
-#[derive(
-    Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
-pub struct CardId(pub u64);
-
-impl CardId {
-    /// The pre-identity value. Never handed out by [`Set::push`].
-    pub const UNASSIGNED: Self = Self(0);
-
-    pub fn is_assigned(self) -> bool {
-        self != Self::UNASSIGNED
-    }
-}
+pub use crate::identity::CardId;
 
 /// One card: a piece of material with the context to put it on the neck
 /// and play it.
@@ -460,10 +437,7 @@ pub struct Set {
     pub cursor: usize,
     #[serde(default)]
     pub loop_mode: LoopMode,
-    /// Highest occurrence id handed out so far. Monotonic, so removing a card
-    /// never frees its id for reuse.
-    #[serde(default)]
-    last_card_id: u64,
+
 }
 
 /// One staged Card as a graph node. `id` is the occurrence's stable identity;

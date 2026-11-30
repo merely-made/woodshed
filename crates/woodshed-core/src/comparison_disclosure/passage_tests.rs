@@ -232,9 +232,9 @@ fn sparse_reversed_selection_keeps_authored_order_repeated_identity_and_source_b
             .map(|o| o["occurrence_id"].clone())
             .collect::<Vec<_>>(),
         vec![
-            json!("set:7:card:1"),
-            json!("set:7:card:3"),
-            json!("set:7:card:4")
+            json!(occurrence_id(WorkingSetId(7), selected[0])),
+            json!(occurrence_id(WorkingSetId(7), selected[2])),
+            json!(occurrence_id(WorkingSetId(7), selected[3]))
         ]
     );
     assert_eq!(
@@ -252,8 +252,14 @@ fn sparse_reversed_selection_keeps_authored_order_repeated_identity_and_source_b
     let relations = value["relationships"].as_array().unwrap();
     assert_eq!(relations.len(), 4);
     for (index, (from, to)) in [
-        ("set:7:card:1", "set:7:card:3"),
-        ("set:7:card:3", "set:7:card:4"),
+        (
+            occurrence_id(WorkingSetId(7), selected[0]),
+            occurrence_id(WorkingSetId(7), selected[2]),
+        ),
+        (
+            occurrence_id(WorkingSetId(7), selected[2]),
+            occurrence_id(WorkingSetId(7), selected[3]),
+        ),
     ]
     .into_iter()
     .enumerate()
@@ -302,8 +308,14 @@ fn public_projection_wrappers_preserve_edited_overlap_fields_and_authored_eviden
         "Caller-supplied retained explanation"
     );
     assert_eq!(overlap["provenance"]["method"], "caller.overlap.method");
-    assert_eq!(overlap["from_occurrence"], "set:7:card:3");
-    assert_eq!(overlap["to_occurrence"], "set:7:card:1");
+    assert_eq!(
+        overlap["from_occurrence"],
+        occurrence_id(WorkingSetId(7), selected[2])
+    );
+    assert_eq!(
+        overlap["to_occurrence"],
+        occurrence_id(WorkingSetId(7), selected[0])
+    );
     let evidence = json!([
         {"adapter": DISCLOSURE_ADAPTER, "id": facts.occurrences[0].material.wire_key()},
         {"adapter": DISCLOSURE_ADAPTER, "id": facts.occurrences[2].material.wire_key()},

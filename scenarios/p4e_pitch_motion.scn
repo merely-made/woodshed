@@ -8,7 +8,7 @@ settle 3
 click-context-node chord:Minor@pc:9
 settle 3
 assert snap set-cards == 1
-assert snap cursor-id == 1
+assert snap cursor-number == 1
 assert text Pitch motion: 2 semitones total
 assert text G → A: 2 semitones
 assert text Shared tones: C E
@@ -26,7 +26,7 @@ click-context-node chord:Minor@pc:4
 settle 3
 assert snap graph-reading == Tonnetz
 assert snap set-cards == 1
-assert snap cursor-id == 1
+assert snap cursor-number == 1
 assert text Pitch motion: 1 semitone total
 assert text C → B: 1 semitone
 assert text Shared tones: E G

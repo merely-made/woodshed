@@ -3,7 +3,7 @@ use woodshedding::pitch::PitchClass;
 use woodshedding::rehearsal::{LoopMode, Material};
 
 fn fixture() -> Set {
-    Set::from_cards(
+    let mut set = Set::from_cards(
         [
             ("C Major", "Major", 0),
             ("C Major again", "Major", 0),
@@ -20,7 +20,12 @@ fn fixture() -> Set {
             card
         }),
         LoopMode::Off,
-    )
+    );
+    // These fixtures exercise legacy externally linked occurrence IRIs.
+    for (index, card) in set.cards.iter_mut().enumerate() {
+        card.id = CardId(index as u128 + 1);
+    }
+    set
 }
 
 fn read(set: &Set, owner: WorkingSetId) -> Result<SelectedMaterial, DisclosureError> {
