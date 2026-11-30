@@ -25,7 +25,9 @@ genet-scripted-dom = { git = "https://github.com/merely-made/genet.git", branch 
 # Named genet-probe until genet 7baa554c (2026-09-14); same crate, new name.
 taproot = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "main" }
-servo-media-player = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+# Genet's playback controller without its media fork (Eidetic's convergence
+# plan D15), so a host linking servo builds one servo-media.
+genet-media-controller = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 # Shared pure-std DSP primitives from the woodshed root, consumed through
 # the explicit shared-crate boundary as Hocket does: the WSOLA stretcher
 # behind the playback-rate dock lives there, not in a port-local copy.

@@ -6,13 +6,11 @@
 
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use redshank_model::MediaSource as RedshankSource;
-use servo_media_player::{
+use genet_media_controller::{
+    MediaInfo, MediaSource, PlaybackCommand, PlaybackController, PlaybackSink, PlaybackSource,
     PlayerError,
-    controller::{
-        MediaInfo, MediaSource, PlaybackCommand, PlaybackController, PlaybackSink, PlaybackSource,
-    },
 };
+use redshank_model::MediaSource as RedshankSource;
 
 use crate::Backend;
 
@@ -93,7 +91,7 @@ mod tests {
             }
             Ok(MediaInfo {
                 duration: Some(Duration::from_secs(1)),
-                capabilities: servo_media_player::controller::PlaybackCapabilities {
+                capabilities: genet_media_controller::PlaybackCapabilities {
                     seekable: true,
                     playback_rates: None,
                 },

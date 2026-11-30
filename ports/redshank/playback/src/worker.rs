@@ -262,7 +262,7 @@ fn stop_preview(
             backend,
             snapshot,
             token,
-            servo_media_player::controller::PlaybackCommand::Play,
+            genet_media_controller::PlaybackCommand::Play,
             "resume after preview",
         );
     }
@@ -298,7 +298,7 @@ fn fail_preview(
             backend,
             snapshot,
             token,
-            servo_media_player::controller::PlaybackCommand::Play,
+            genet_media_controller::PlaybackCommand::Play,
             "resume after preview failure",
         );
     }
@@ -314,17 +314,17 @@ fn start_preview(
     source: MediaSource,
 ) {
     let resume_main = preview.as_ref().map_or_else(
-        || controller.state() == servo_media_player::PlaybackState::Playing,
+        || controller.state() == genet_media_controller::PlaybackState::Playing,
         |active| active.resume_main,
     );
     stop_preview(preview, controller, backend, snapshot, token, false);
-    if controller.state() == servo_media_player::PlaybackState::Playing
+    if controller.state() == genet_media_controller::PlaybackState::Playing
         && !command(
             controller,
             backend,
             snapshot,
             token,
-            servo_media_player::controller::PlaybackCommand::Pause,
+            genet_media_controller::PlaybackCommand::Pause,
             "pause for preview",
         )
     {
@@ -358,7 +358,7 @@ fn start_preview(
         .as_mut()
         .expect("preview session was initialized")
         .controller
-        .command(servo_media_player::controller::PlaybackCommand::Load(
+        .command(genet_media_controller::PlaybackCommand::Load(
             controller_adapter::map_source(&source),
         ));
     if let Err(error) = load {
@@ -405,7 +405,7 @@ fn complete_preview(
     };
     let result = session
         .controller
-        .signal(servo_media_player::controller::PlaybackSignal::EndOfStream)
+        .signal(genet_media_controller::PlaybackSignal::EndOfStream)
         .map_err(|error| format!("Could not finish voice-note playback: {error:?}"))
         .and_then(|()| preview_snapshot(&mut session, PreviewState::Ended));
     let cleanup = session.backend.borrow_mut().clear();
@@ -436,7 +436,7 @@ fn complete_preview(
             backend,
             snapshot,
             token,
-            servo_media_player::controller::PlaybackCommand::Play,
+            genet_media_controller::PlaybackCommand::Play,
             "resume after preview",
         );
     }
@@ -444,15 +444,15 @@ fn complete_preview(
 
 fn product_state(controller: &controller_adapter::Controller) -> PlaybackState {
     match controller.terminal() {
-        Some(servo_media_player::controller::PlaybackTerminal::EndOfStream) => PlaybackState::Ended,
-        Some(servo_media_player::controller::PlaybackTerminal::Error(error)) => {
+        Some(genet_media_controller::PlaybackTerminal::EndOfStream) => PlaybackState::Ended,
+        Some(genet_media_controller::PlaybackTerminal::Error(error)) => {
             PlaybackState::Unavailable(error.clone())
         },
         None => match controller.state() {
-            servo_media_player::PlaybackState::Stopped
-            | servo_media_player::PlaybackState::Paused => PlaybackState::Paused,
-            servo_media_player::PlaybackState::Buffering => PlaybackState::Loading,
-            servo_media_player::PlaybackState::Playing => PlaybackState::Playing,
+            genet_media_controller::PlaybackState::Stopped
+            | genet_media_controller::PlaybackState::Paused => PlaybackState::Paused,
+            genet_media_controller::PlaybackState::Buffering => PlaybackState::Loading,
+            genet_media_controller::PlaybackState::Playing => PlaybackState::Playing,
         },
     }
 }
@@ -505,7 +505,7 @@ fn admit_rate(
         crate::backend::MAX_RATE_PERCENT,
     );
     controller
-        .command(servo_media_player::controller::PlaybackCommand::SetRate(
+        .command(genet_media_controller::PlaybackCommand::SetRate(
             f64::from(bounded) / 100.0,
         ))
         .map_err(|error| format!("controller rate failed: {error:?}"))?;
@@ -523,7 +523,7 @@ fn fail(
     error: impl std::fmt::Display,
 ) {
     let mut message = error.to_string();
-    if let Err(signal) = controller.signal(servo_media_player::controller::PlaybackSignal::Error(
+    if let Err(signal) = controller.signal(genet_media_controller::PlaybackSignal::Error(
         message.clone(),
     )) {
         message.push_str(&format!("; controller error signal failed: {signal:?}"));
@@ -547,7 +547,7 @@ fn command(
     backend: &controller_adapter::BackendRef,
     snapshot: &Arc<Mutex<SnapshotCell>>,
     token: Option<u64>,
-    command: servo_media_player::controller::PlaybackCommand,
+    command: genet_media_controller::PlaybackCommand,
     label: &str,
 ) -> bool {
     match controller.command(command) {
@@ -660,9 +660,9 @@ fn run_session(
                             &backend,
                             &snapshot,
                             token,
-                            servo_media_player::controller::PlaybackCommand::Seek(
-                                Duration::from_millis(resume_ms),
-                            ),
+                            genet_media_controller::PlaybackCommand::Seek(Duration::from_millis(
+                                resume_ms,
+                            )),
                             "resume seek",
                         )
                     {
@@ -684,7 +684,7 @@ fn run_session(
                         &backend,
                         &snapshot,
                         token,
-                        servo_media_player::controller::PlaybackCommand::Play,
+                        genet_media_controller::PlaybackCommand::Play,
                         "play",
                     ) {
                         continue;
@@ -704,7 +704,7 @@ fn run_session(
                         &backend,
                         &snapshot,
                         token,
-                        servo_media_player::controller::PlaybackCommand::Pause,
+                        genet_media_controller::PlaybackCommand::Pause,
                         "pause",
                     ) {
                         continue;
@@ -724,7 +724,7 @@ fn run_session(
                         &backend,
                         &snapshot,
                         token,
-                        servo_media_player::controller::PlaybackCommand::Stop,
+                        genet_media_controller::PlaybackCommand::Stop,
                         "stop",
                     ) {
                         continue;
@@ -748,9 +748,9 @@ fn run_session(
                         &backend,
                         &snapshot,
                         token,
-                        servo_media_player::controller::PlaybackCommand::Seek(
-                            Duration::from_millis(position),
-                        ),
+                        genet_media_controller::PlaybackCommand::Seek(Duration::from_millis(
+                            position,
+                        )),
                         "seek",
                     ) {
                         continue;
@@ -825,8 +825,7 @@ fn run_session(
         let pump = backend.borrow_mut().pump();
         match pump {
             Ok(PumpState::Ready) => {
-                if let Err(error) =
-                    controller.signal(servo_media_player::controller::PlaybackSignal::Ready)
+                if let Err(error) = controller.signal(genet_media_controller::PlaybackSignal::Ready)
                 {
                     fail(
                         &mut controller,
@@ -841,7 +840,7 @@ fn run_session(
             },
             Ok(PumpState::EndOfStream) => {
                 if let Err(error) =
-                    controller.signal(servo_media_player::controller::PlaybackSignal::EndOfStream)
+                    controller.signal(genet_media_controller::PlaybackSignal::EndOfStream)
                 {
                     fail(
                         &mut controller,
@@ -855,7 +854,7 @@ fn run_session(
                 }
             },
             Ok(PumpState::Idle)
-                if controller.state() == servo_media_player::PlaybackState::Playing =>
+                if controller.state() == genet_media_controller::PlaybackState::Playing =>
             {
                 if let Err(error) = project(&mut controller, &backend, &snapshot, token) {
                     fail(&mut controller, &backend, &snapshot, token, error);
@@ -880,13 +879,13 @@ fn run_session(
                         .as_mut()
                         .expect("preview pump requires a session")
                         .controller
-                        .signal(servo_media_player::controller::PlaybackSignal::Ready)
+                        .signal(genet_media_controller::PlaybackSignal::Ready)
                         .and_then(|()| {
                             preview
                                 .as_mut()
                                 .expect("preview pump requires a session")
                                 .controller
-                                .command(servo_media_player::controller::PlaybackCommand::Play)
+                                .command(genet_media_controller::PlaybackCommand::Play)
                         });
                     if let Err(error) = ready {
                         fail_preview(
@@ -920,7 +919,7 @@ fn run_session(
                 },
                 Ok(PumpState::Idle)
                     if preview.as_ref().is_some_and(|session| {
-                        session.controller.state() == servo_media_player::PlaybackState::Playing
+                        session.controller.state() == genet_media_controller::PlaybackState::Playing
                     }) =>
                 {
                     let playing = preview_snapshot(

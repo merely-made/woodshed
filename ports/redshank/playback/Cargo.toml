@@ -11,7 +11,7 @@ publish = false
 # Standalone Redshank keeps its existing native product default. Embedders
 # explicitly disable defaults and opt into the backend when installing audio.
 default = ["native"]
-native = ["dep:audio-primitives", "dep:blake3", "dep:firewheel", "dep:symphonia", "dep:servo-media-player", "dep:tempfile"]
+native = ["dep:audio-primitives", "dep:blake3", "dep:firewheel", "dep:symphonia", "dep:genet-media-controller", "dep:tempfile"]
 
 [dependencies]
 anyhow.workspace = true
@@ -21,7 +21,7 @@ firewheel = { workspace = true, optional = true }
 redshank-model.workspace = true
 symphonia = { workspace = true, optional = true }
 fetch.workspace = true
-servo-media-player = { workspace = true, optional = true }
+genet-media-controller = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
 
 [dev-dependencies]

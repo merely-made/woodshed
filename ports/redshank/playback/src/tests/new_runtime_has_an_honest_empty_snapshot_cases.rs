@@ -53,7 +53,7 @@ fn failed_remote_load_publishes_its_token_and_controller_error() {
 fn cached_source_receipt_requires_the_published_bytes() {
     let mut backend = Backend::new(own_fetch());
     backend
-        .load(&servo_media_player::controller::MediaSource::Local {
+        .load(&genet_media_controller::MediaSource::Local {
             path: "redshank-test://cached-integrity".into(),
         })
         .unwrap();
@@ -66,7 +66,7 @@ fn cached_source_receipt_requires_the_published_bytes() {
     synthetic_source(&path, 1);
     let bytes = fs::read(&path).unwrap();
     backend
-        .load(&servo_media_player::controller::MediaSource::Local {
+        .load(&genet_media_controller::MediaSource::Local {
             path: path.display().to_string(),
         })
         .unwrap();

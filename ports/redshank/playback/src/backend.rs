@@ -19,8 +19,8 @@ use firewheel::{
         writer::{PushStatus, StreamWriterState},
     },
 };
+use genet_media_controller::PlaybackRateRange;
 use redshank_model::RepresentationReceipt;
-use servo_media_player::controller::PlaybackRateRange;
 use symphonia::core::{
     codecs::audio::AudioDecoderOptions,
     errors::Error as SymphoniaError,
@@ -454,10 +454,10 @@ impl Backend {
 
     pub(super) fn load(
         &mut self,
-        source: &servo_media_player::controller::MediaSource,
-    ) -> Result<servo_media_player::controller::MediaInfo, String> {
+        source: &genet_media_controller::MediaSource,
+    ) -> Result<genet_media_controller::MediaInfo, String> {
         #[cfg(test)]
-        if let servo_media_player::controller::MediaSource::Local { path } = source
+        if let genet_media_controller::MediaSource::Local { path } = source
             && path.starts_with("redshank-test://")
         {
             self.decoder = None;
@@ -472,9 +472,9 @@ impl Backend {
             self.buffered_percent = 100;
             self.test_source = true;
             self.test_ready_sent = false;
-            return Ok(servo_media_player::controller::MediaInfo {
+            return Ok(genet_media_controller::MediaInfo {
                 duration: Some(Duration::from_secs(1)),
-                capabilities: servo_media_player::controller::PlaybackCapabilities {
+                capabilities: genet_media_controller::PlaybackCapabilities {
                     seekable: true,
                     playback_rates: rate_capability(),
                 },
@@ -482,13 +482,13 @@ impl Backend {
         }
         self.retire_sink()?;
         let (decoder, representation, source_label) = match source {
-            servo_media_player::controller::MediaSource::Local { path } => {
+            genet_media_controller::MediaSource::Local { path } => {
                 let path = Path::new(path);
                 let (decoder, representation) =
                     open_local(path).map_err(|error| error.to_string())?;
                 (decoder, representation, path.display().to_string())
             },
-            servo_media_player::controller::MediaSource::Http { url } => {
+            genet_media_controller::MediaSource::Http { url } => {
                 let (decoder, representation) =
                     open_http(self.fetch.clone(), url).map_err(|error| error.to_string())?;
                 let source_label = representation
@@ -497,7 +497,7 @@ impl Backend {
                     .unwrap_or_else(|| url.clone());
                 (decoder, representation, source_label)
             },
-            servo_media_player::controller::MediaSource::HostBlob { id } => {
+            genet_media_controller::MediaSource::HostBlob { id } => {
                 let reader = self
                     .blobs
                     .as_ref()
@@ -510,9 +510,9 @@ impl Backend {
         // A local or published cache object is wholly seekable; the HTTP range
         // source keeps only a sliding window, so it can claim no buffered head.
         self.buffered_percent = match source {
-            servo_media_player::controller::MediaSource::Local { .. }
-            | servo_media_player::controller::MediaSource::HostBlob { .. } => 100,
-            servo_media_player::controller::MediaSource::Http { .. } => 0,
+            genet_media_controller::MediaSource::Local { .. }
+            | genet_media_controller::MediaSource::HostBlob { .. } => 100,
+            genet_media_controller::MediaSource::Http { .. } => 0,
         };
         let duration = decoder.duration_ms.map(Duration::from_millis);
         self.decoder = Some(decoder);
@@ -529,9 +529,9 @@ impl Backend {
             self.test_source = false;
             self.test_ready_sent = false;
         }
-        Ok(servo_media_player::controller::MediaInfo {
+        Ok(genet_media_controller::MediaInfo {
             duration,
-            capabilities: servo_media_player::controller::PlaybackCapabilities {
+            capabilities: genet_media_controller::PlaybackCapabilities {
                 seekable: true,
                 playback_rates: rate_capability(),
             },
@@ -1034,7 +1034,7 @@ mod seek_tests {
         .unwrap();
         let mut backend = Backend::new(crate::own_fetch());
         backend
-            .load(&servo_media_player::controller::MediaSource::Local {
+            .load(&genet_media_controller::MediaSource::Local {
                 path: path.display().to_string(),
             })
             .unwrap();
@@ -1099,7 +1099,7 @@ mod seek_tests {
             writer.finalize().unwrap();
             let mut backend = Backend::new(crate::own_fetch());
             backend
-                .load(&servo_media_player::controller::MediaSource::Local {
+                .load(&genet_media_controller::MediaSource::Local {
                     path: path.display().to_string(),
                 })
                 .unwrap();
@@ -1138,7 +1138,7 @@ mod seek_tests {
                 writer.finalize().unwrap();
                 let mut backend = Backend::new(crate::own_fetch());
                 backend
-                    .load(&servo_media_player::controller::MediaSource::Local {
+                    .load(&genet_media_controller::MediaSource::Local {
                         path: path.display().to_string(),
                     })
                     .unwrap();
@@ -1309,14 +1309,14 @@ mod retained_blob_tests {
         });
         let mut admitted = Backend::new(crate::own_fetch()).with_blobs(Some(reader));
         admitted
-            .load(&servo_media_player::controller::MediaSource::HostBlob {
+            .load(&genet_media_controller::MediaSource::HostBlob {
                 id: "admitted".into(),
             })
             .unwrap();
         assert_eq!(admitted.representation.as_ref().unwrap(), &receipt);
         assert!(
             admitted
-                .load(&servo_media_player::controller::MediaSource::HostBlob { id: "other".into() })
+                .load(&genet_media_controller::MediaSource::HostBlob { id: "other".into() })
                 .is_err()
         );
         assert!(open_memory(vec![]).is_err());
@@ -1325,7 +1325,7 @@ mod retained_blob_tests {
         let mut backend = Backend::new(crate::own_fetch());
         assert!(
             backend
-                .load(&servo_media_player::controller::MediaSource::HostBlob {
+                .load(&genet_media_controller::MediaSource::HostBlob {
                     id: "absent".into()
                 })
                 .is_err()
