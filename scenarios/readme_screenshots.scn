@@ -1,0 +1,15 @@
+# README screenshots: the Stage as Woodshed opens, then the Related view of
+# the relationship example. Run with WOODSHED_SCENARIO set to this file, a
+# fresh WOODSHED_DATA_DIR and WOODSHED_CAPTURE_DIR. The window fills a
+# 1280x800 desktop's working area; README copies are scaled to 1600 wide.
+settle 90
+ui-zoom 1
+resize 1280 752
+settle 10
+capture 01_stage
+act relationship-example
+settle 10
+click .workspace-panel Related
+settle 5
+capture 02_related
+log woodshed readme screenshots complete
