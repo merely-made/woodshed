@@ -1,4 +1,4 @@
-# house hooks --no-decisions --deny --patches
+# house hooks --no-decisions --bans . --bans ports/hocket --bans ports/redshank --bans ports/ringdown --patches
 # Written by `house hooks` (eidetic, crates/house); `house hooks --check` fails when this file drifts from it.
 # `house` is on the PATH: cargo install --git https://github.com/merely-made/eidetic house
 fail_fast: true
@@ -21,9 +21,27 @@ repos:
         language: system
         files: '(^|/)(Cargo\.toml|rust-toolchain\.toml|[^/]+\.rs)$'
         pass_filenames: false
-      - id: dependency-bans
-        name: dependency bans
-        entry: cargo deny check bans
+      - id: convergence
+        name: convergence
+        entry: house convergence
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: convergence-ports-hocket
+        name: convergence ports/hocket
+        entry: house convergence --manifest ports/hocket/Cargo.toml
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: convergence-ports-redshank
+        name: convergence ports/redshank
+        entry: house convergence --manifest ports/redshank/Cargo.toml
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: convergence-ports-ringdown
+        name: convergence ports/ringdown
+        entry: house convergence --manifest ports/ringdown/Cargo.toml
         language: system
         pass_filenames: false
         always_run: true
