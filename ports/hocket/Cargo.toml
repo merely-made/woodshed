@@ -157,6 +157,10 @@ document-session-api = { git = "https://github.com/merely-made/genet.git", branc
 armillary = { git = "https://github.com/merely-made/armillary.git", branch = "main" }
 luggage = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 muniment = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
+# castellan-client takes the published eidetic, whose hodograph would sit beside
+# Cambium's git one (Eidetic's convergence plan, family one-source rule).
+eidetic = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
+hodograph = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.1" }
 genet-scripted-dom = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.2" }
 # Deliberately NO netrender patches here: `[patch.crates-io]` does not
