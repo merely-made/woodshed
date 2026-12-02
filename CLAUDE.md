@@ -87,9 +87,11 @@ paint-list crates; the shared host owns that assembly and they arrive
 transitively.
 
 Each directory under `ports/` is a nested Cargo workspace, not a member of the
-root workspace. Keep its lockfile, versions, product host, release tags, and
-validation commands independent. Shared libraries belong in root `crates/`;
-repository proximity does not authorize direct port-to-port dependencies.
+root workspace. Keep its versions, product host, release tags, and
+validation commands independent (`Cargo.lock` is untracked family-wide per D139;
+resolved sets ride as `house resolved` git notes). Shared libraries belong in
+root `crates/`; repository proximity does not authorize direct port-to-port
+dependencies.
 
 The instrument seam defaults to standard MIDI. Optional BLE-MIDI is another
 MidiOut connection using the single maintained supplier under vendor/; do not

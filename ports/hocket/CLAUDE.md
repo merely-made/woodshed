@@ -55,8 +55,9 @@ it to a Woodshed application crate or another port.
 
 ## Workspace tooling
 
-sem and weave are wired into this repo. Both are described once in
-`Code/CLAUDE.md`, which loads for any session at or below `Code`.
+sem is wired into this repo (`weave` was retired 2026-10-15). Workspace
+conventions and sem are described once in `Code/AGENTS.md` (imported by
+`Code/CLAUDE.md`), which loads for any session at or below `Code`.
 
 ## Documentation
 
