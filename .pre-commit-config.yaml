@@ -25,32 +25,32 @@ repos:
         name: convergence
         entry: house convergence
         language: system
+        files: '(^|/)(Cargo\.toml|rust-toolchain(\.toml)?|deny\.toml|duplicates\.toml|\.pre-commit-config\.yaml|\.cargo/.*|[^/]+\.rs)$'
         pass_filenames: false
-        always_run: true
       - id: convergence-ports-hocket
         name: convergence ports/hocket
         entry: house convergence --manifest ports/hocket/Cargo.toml
         language: system
+        files: '(^|/)(Cargo\.toml|rust-toolchain(\.toml)?|deny\.toml|duplicates\.toml|\.pre-commit-config\.yaml|\.cargo/.*|[^/]+\.rs)$'
         pass_filenames: false
-        always_run: true
       - id: convergence-ports-redshank
         name: convergence ports/redshank
         entry: house convergence --manifest ports/redshank/Cargo.toml
         language: system
+        files: '(^|/)(Cargo\.toml|rust-toolchain(\.toml)?|deny\.toml|duplicates\.toml|\.pre-commit-config\.yaml|\.cargo/.*|[^/]+\.rs)$'
         pass_filenames: false
-        always_run: true
       - id: convergence-ports-ringdown
         name: convergence ports/ringdown
         entry: house convergence --manifest ports/ringdown/Cargo.toml
         language: system
+        files: '(^|/)(Cargo\.toml|rust-toolchain(\.toml)?|deny\.toml|duplicates\.toml|\.pre-commit-config\.yaml|\.cargo/.*|[^/]+\.rs)$'
         pass_filenames: false
-        always_run: true
       - id: house-patches
         name: house patches
         entry: house patches --check
         language: system
+        files: '(^|/)(Cargo\.toml|rust-toolchain(\.toml)?|deny\.toml|duplicates\.toml|\.pre-commit-config\.yaml|\.cargo/.*|[^/]+\.rs)$'
         pass_filenames: false
-        always_run: true
       # No Cargo.lock is tracked; what cargo resolved rides on each commit as a
       # git note under refs/notes/resolved (`house resolved show <commit>`).
       - id: record-resolved
