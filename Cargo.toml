@@ -6,6 +6,7 @@ members = [
     "crates/woodshed-notation",
     "crates/woodshed-audio",
     "crates/audio-primitives",
+    "crates/audio-runtime",
     "crates/audio-pattern",
     "crates/audio-packs",
     "crates/audio-pack-views",
@@ -72,6 +73,9 @@ workbench = { git = "https://github.com/merely-made/graphshell.git", branch = "m
 # `audio-primitives` extraction. Pure std; consumed by woodshed-audio
 # here and cross-repo by strophe-engine via path-dep.
 audio-primitives = { path = "crates/audio-primitives", version = "0.1.0" }
+# The one Firewheel context and CPAL stream per process, shared by Woodshed,
+# Hocket and Redshank (2026-12-04).
+audio-runtime = { path = "crates/audio-runtime", version = "0.1.0" }
 audio-pattern = { path = "crates/audio-pattern", version = "0.1.0" }
 audio-packs = { path = "crates/audio-packs", version = "0.1.0" }
 audio-pack-views = { path = "crates/audio-pack-views", version = "0.1.0" }

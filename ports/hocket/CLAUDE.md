@@ -19,7 +19,8 @@ Read `design_docs/DOC_README.md` before planning or changing subsystem scope.
 
 ```
 crates/
-  hocket-engine/    Firewheel capture, playback, click, and device runtime
+  hocket-engine/    Firewheel capture, playback and click graph on the shared
+                    `audio-runtime` device stream
   hocket-headless/  Explicit manual audio-device demonstration (`--run`)
   hocket-genet/     Genet/winit application host and recorder adapters
 ```

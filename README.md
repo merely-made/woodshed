@@ -54,7 +54,7 @@ route, honest practice history, and an intelligible next step.
 
 ## Workspace
 
-- Twenty root workspace crates. Woodshed: `woodshedding` (pure theory and
+- Twenty-one root workspace crates. Woodshed: `woodshedding` (pure theory and
   practice model), `woodshed-notation` (chart, tab and staff leaves),
   `woodshed-core` (portable state and host seams), `music-domain` (admission
   of a complete practice candidate before it is saved), `woodshed-graph` (theory
@@ -62,6 +62,7 @@ route, honest practice history, and an intelligible next step.
   capture input), `woodshed-views` (Cambium product views), `woodshed-genet`
   (desktop application), `woodshed-web` (unshipped browser host) and
   `woodshed-instrument` (standard MIDI I/O and clock). Shared audio:
+  `audio-runtime` (the one Firewheel context and device stream per process),
   `audio-primitives` (pure-std DSP), `audio-pattern` (step patterns, sounds
   and MIDI-file export), `audio-packs` (kit admission and immutable
   snapshots) and `audio-pack-views` (Cambium kit controls). Shared recorder:

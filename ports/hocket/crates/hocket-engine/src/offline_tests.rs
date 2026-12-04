@@ -4,18 +4,12 @@
 //! Execute the production graph without enumerating or opening audio devices.
 
 use super::*;
-use audioadapter_buffers::direct::InterleavedSlice;
-use firewheel::{
-    ActivateInfo, backend::BackendProcessInfo, node::StreamStatus, nodes::stream::ReadStatus,
-    processor::FirewheelProcessor,
-};
-use std::time::Duration;
+use firewheel::nodes::stream::ReadStatus;
 
 pub(crate) struct Offline {
-    // Return the processor before the context is dropped.
-    processor: FirewheelProcessor,
     pub(crate) engine: Engine,
     pub(crate) frames: u64,
+    input_channels: u32,
 }
 
 impl Offline {
@@ -24,26 +18,15 @@ impl Offline {
     }
 
     fn with_input_channels(sample_rate: u32, input_channels: u32) -> Self {
-        let mut cx = FirewheelContext::new(FirewheelConfig {
-            num_graph_inputs: ChannelCount::MONO,
-            ..Default::default()
-        });
-        let processor = cx
-            .activate(ActivateInfo {
-                sample_rate: NonZeroU32::new(sample_rate).unwrap(),
-                max_block_frames: NonZeroU32::new(8192).unwrap(),
-                num_stream_in_channels: input_channels,
-                num_stream_out_channels: 2,
-                input_to_output_latency_seconds: 0.0,
-            })
-            .unwrap();
-        let mut engine = Engine::build_graph(cx, None, sample_rate).unwrap();
+        let runtime =
+            AudioRuntime::offline(graph_config(), sample_rate, input_channels, 2).unwrap();
+        let mut engine = Engine::build_graph(runtime).unwrap();
         engine.set_click_enabled(false);
-        engine.cx.update().unwrap();
+        engine.runtime.update().unwrap();
         let mut offline = Self {
-            processor,
             engine,
             frames: 0,
+            input_channels,
         };
         if input_channels > 0 {
             offline.block(&[0.0; 256]);
@@ -53,21 +36,16 @@ impl Offline {
 
     pub(crate) fn process(&mut self, input: &[f32]) -> Vec<f32> {
         let mut output = vec![0.0; input.len() * 2];
-        self.processor.process(
-            &InterleavedSlice::new(input, 1, input.len()).unwrap(),
-            &mut InterleavedSlice::new_mut(&mut output, 2, input.len()).unwrap(),
-            BackendProcessInfo {
-                frames: input.len(),
-                process_timestamp: None,
-                duration_since_stream_start: Duration::from_secs_f64(
-                    self.frames as f64 / self.engine.sample_rate as f64,
-                ),
-                input_stream_status: StreamStatus::empty(),
-                output_stream_status: StreamStatus::empty(),
-                dropped_frames: 0,
-                process_to_playback_delay: None,
-            },
-        );
+        // An output-only stream has no input frames to deliver.
+        let input_frames = if self.input_channels == 0 {
+            &[][..]
+        } else {
+            input
+        };
+        self.engine
+            .runtime
+            .render(input_frames, &mut output)
+            .unwrap();
         self.frames += input.len() as u64;
         output
     }
@@ -81,7 +59,7 @@ impl Offline {
     pub(crate) fn fast_bar(&mut self) {
         self.engine.set_tempo(600.0, 1, 4).unwrap();
         self.engine.set_click_enabled(false);
-        self.engine.cx.update().unwrap();
+        self.engine.runtime.update().unwrap();
         self.block(&[0.0; 256]);
         assert_eq!(self.engine.samples_per_bar(), 4800);
     }
@@ -130,27 +108,27 @@ fn sampler_resource_events_restart_existing_voice_and_swap_click_in_place() {
         .engine
         .play_layer(key, vec![0.25; 32], 1.0, true)
         .unwrap();
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.25);
     let id = offline.engine.voice_nodes[&key];
     offline
         .engine
         .play_layer(key, vec![-0.5; 64], 0.5, true)
         .unwrap();
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     assert_eq!(offline.engine.voice_nodes[&key], id);
     assert_eq!(offline.engine.voice_count(), 1);
     assert_level(&offline.block(&[0.0; 2048]), -0.25);
     offline.engine.set_layer_gain(key, 0.25);
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), -0.125);
     offline.engine.stop_layer(key);
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.0);
 
     let click_id = offline.engine.click_id;
     offline.engine.set_tempo(240.0, 3, 8).unwrap();
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     let click = offline.block(&[0.0; 2048]);
     assert_eq!(offline.engine.click_id, click_id);
     assert_eq!(offline.engine.samples_per_bar(), 18_000);
@@ -227,7 +205,7 @@ fn tempo_requeue_keeps_current_voice_until_keyed_replacement_boundary() {
         .engine
         .play_layer(key, vec![0.125; 48], 1.0, true)
         .unwrap();
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.125);
 
     offline.engine.set_tempo(480.0, 1, 4).unwrap();
@@ -239,7 +217,7 @@ fn tempo_requeue_keeps_current_voice_until_keyed_replacement_boundary() {
             .unwrap();
     }
     assert_eq!(offline.engine.pending_layers.len(), 1);
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     let mut waiting_blocks = 0;
     while !offline.engine.pending_layers.is_empty() {
         assert!(
@@ -271,9 +249,10 @@ fn reader_finish_drains_and_restart_discards_old_generation() {
         .unwrap();
     offline
         .engine
-        .cx
+        .runtime
+        .context_mut()
         .queue_event_for(offline.engine.reader_id, event.into());
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     let input: Vec<f32> = (0..17).map(|i| i as f32 / 32.0).collect();
     offline.process(&input);
     offline.engine.reader_state.finish_stream();
@@ -301,9 +280,10 @@ fn reader_finish_drains_and_restart_discards_old_generation() {
         .unwrap();
     offline
         .engine
-        .cx
+        .runtime
+        .context_mut()
         .queue_event_for(offline.engine.reader_id, event.into());
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     offline.process(&[-0.25; 5]);
     let mut restarted = [0.0; 5];
     assert_eq!(
@@ -394,27 +374,27 @@ fn rendered_gain_and_voice_mix_follow_linear_mute_solo_projection() {
         .engine
         .play_layer(second, vec![0.3; 32], 1.0, true)
         .unwrap();
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.5);
     // Muting removes a voice; solo's host projection removes every other key.
     offline.engine.stop_layer(second);
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.2);
     offline
         .engine
         .play_layer(second, vec![0.3; 32], 1.0, true)
         .unwrap();
     offline.engine.stop_layer(first);
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.3);
     offline.engine.set_layer_gain(second, 0.5);
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.15);
     offline.engine.set_layer_gain(second, 0.0);
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.0);
     offline.engine.set_layer_gain(second, 1.0);
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.3);
 }
 
@@ -426,7 +406,7 @@ fn source_sample_rate_preserves_one_shot_duration_after_device_change() {
         .engine
         .play_layer_at_sample_rate(key, vec![0.25; 4410], 44_100, 1.0, false)
         .unwrap();
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     let mut output = Vec::new();
     for _ in 0..12 {
         output.extend(offline.block(&[0.0; 512]));
@@ -435,7 +415,8 @@ fn source_sample_rate_preserves_one_shot_duration_after_device_change() {
     assert!(output[5120 * 2..].iter().all(|v| v.abs() < 1e-5));
     let state = offline
         .engine
-        .cx
+        .runtime
+        .context_mut()
         .node_state::<SamplerState>(offline.engine.voice_nodes[&key])
         .unwrap();
     assert!(!state.currently_playing());
@@ -454,7 +435,7 @@ fn active_voice_limit_rejects_queue_at_admission_and_existing_key_can_restart() 
             .play_layer(key, vec![0.0; 32], 1.0, true)
             .unwrap();
     }
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     let extra = Offline::key(32);
     assert!(matches!(
         offline.engine.play_layer(extra, vec![0.0; 32], 1.0, true),
@@ -591,7 +572,7 @@ fn pending_voice_reservations_reject_extra_immediate_or_queued_keys_before_tick(
         .engine
         .play_layer(extra, vec![0.0; 32], 1.0, true)
         .unwrap();
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     for _ in 0..25 {
         offline.block(&[0.0; 256]);
     }
@@ -614,7 +595,7 @@ fn immediate_start_supersedes_older_queued_pcm_for_the_same_key() {
         .play_layer_at_sample_rate(key, vec![0.125; 44], 44_100, 1.0, true)
         .unwrap();
     assert!(offline.engine.pending_layers.is_empty());
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     for _ in 0..25 {
         offline.block(&[0.0; 256]);
     }
@@ -855,7 +836,7 @@ fn queued_replay_rearms_deadline_after_tempo_restart() {
         .unwrap();
     offline.engine.set_tempo(300.0, 1, 4).unwrap();
     offline.engine.set_click_enabled(false);
-    offline.engine.cx.update().unwrap();
+    offline.engine.runtime.update().unwrap();
     for _ in 0..4 {
         offline.block(&[0.0; 256]);
     }

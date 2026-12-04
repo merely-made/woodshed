@@ -106,7 +106,7 @@ fn capture_feed_allocates_only_the_phrase_buffer_at_start() {
         }
         let before = offline.engine.pending_capture_progress();
         let allocs = feed(&mut offline.engine);
-        offline.engine.cx.update().unwrap();
+        offline.engine.runtime.update().unwrap();
         match (before, offline.engine.pending_capture_progress()) {
             (CapturePhase::Waiting { .. }, CapturePhase::Waiting { .. }) => {
                 assert_eq!(allocs, 0, "steady Waiting tick allocated");

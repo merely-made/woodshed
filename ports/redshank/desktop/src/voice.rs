@@ -265,7 +265,8 @@ where
     let capture_error = Arc::clone(capture_error);
     device
         .build_input_stream(
-            config,
+            // cpal 0.18 takes the configuration by value.
+            *config,
             move |input: &[T], _| {
                 let mut capture = samples
                     .lock()

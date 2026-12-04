@@ -12,23 +12,17 @@ use crate::{
     chord_audio::{ChordRender, render_chord},
     song::{PendingChange, Song, SongCursor},
 };
-use audioadapter_buffers::direct::InterleavedSlice;
+use audio_runtime::{AudioRuntime, RuntimeConfig};
 use firewheel::{
-    ActivateInfo, FirewheelConfig, FirewheelContext,
-    backend::BackendProcessInfo,
+    FirewheelConfig,
     channel_config::ChannelCount,
-    collector::{ArcGc, GlobalRtGc, OwnedGc},
-    cpal::{CpalConfig, CpalStream},
+    collector::{ArcGc, OwnedGc},
     event::NodeEventType,
-    node::{NodeID, StreamStatus},
-    processor::FirewheelProcessor,
+    node::NodeID,
 };
-use std::{
-    num::NonZeroU32,
-    sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-    },
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
 };
 
 mod clock;
@@ -99,10 +93,8 @@ pub struct OutputSnapshot {
 
 pub struct OutputRuntime {
     observation_id: u64,
-    // Streams/processors must return before context destruction.
-    stream: Option<CpalStream>,
-    offline_processor: Option<FirewheelProcessor>,
-    cx: FirewheelContext,
+    // The shared runtime drops its stream or processor before its context.
+    runtime: AudioRuntime,
     node: NodeID,
     shared: Arc<Shared>,
     returns: rtrb::Consumer<CompletedRecording>,
@@ -116,7 +108,6 @@ pub struct OutputRuntime {
     capture_requested: bool,
     selected_capture_requested: bool,
     native: bool,
-    device_errors: u64,
     last_error: Option<OutputError>,
     next_program_epoch: u64,
     active_program_cards: Option<usize>,
@@ -127,40 +118,27 @@ pub struct OutputRuntime {
 
 impl OutputRuntime {
     pub fn new() -> Result<Self, OutputError> {
-        let mut cx = context();
-        let stream = CpalStream::new(&mut cx, CpalConfig::default())
-            .map_err(|e| err(format!("output device: {e:?}")))?;
-        let rate = cx
-            .stream_info()
-            .ok_or_else(|| err("output has no stream info"))?
-            .sample_rate
-            .get();
-        Self::build(cx, Some(stream), None, rate)
+        let runtime = AudioRuntime::open(&RuntimeConfig {
+            graph: graph_config(),
+            ..Default::default()
+        })
+        .map_err(|e| err(e.to_string()))?;
+        Self::build(runtime)
     }
 
     /// Production graph/control without device enumeration or a native stream.
     pub fn offline(rate: u32) -> Result<Self, OutputError> {
         valid_rate(rate)?;
-        let mut cx = context();
-        let processor = cx
-            .activate(ActivateInfo {
-                sample_rate: NonZeroU32::new(rate).unwrap(),
-                max_block_frames: NonZeroU32::new(8192).unwrap(),
-                num_stream_in_channels: 0,
-                num_stream_out_channels: 2,
-                input_to_output_latency_seconds: 0.0,
-            })
-            .map_err(|e| err(format!("offline graph: {e:?}")))?;
-        Self::build(cx, None, Some(processor), rate)
+        let runtime =
+            AudioRuntime::offline(graph_config(), rate, 0, 2).map_err(|e| err(e.to_string()))?;
+        Self::build(runtime)
     }
 
-    fn build(
-        mut cx: FirewheelContext,
-        stream: Option<CpalStream>,
-        offline_processor: Option<FirewheelProcessor>,
-        rate: u32,
-    ) -> Result<Self, OutputError> {
+    fn build(mut runtime: AudioRuntime) -> Result<Self, OutputError> {
+        let rate = runtime.sample_rate();
         valid_rate(rate)?;
+        let native = runtime.is_native();
+        let cx = runtime.context_mut();
         let shared = Arc::new(Shared::default());
         let (return_tx, returns) = rtrb::RingBuffer::new(COMMAND_BOUND);
         let (program_transition_tx, program_transitions) =
@@ -171,14 +149,12 @@ impl OutputRuntime {
                 None,
             )
             .map_err(|e| err(format!("output node: {e:?}")))?;
-        cx.connect(node, cx.graph_out_node_id(), &[(0, 0), (1, 1)], false)
+        let out = cx.graph_out_node_id();
+        cx.connect(node, out, &[(0, 0), (1, 1)], false)
             .map_err(|e| err(format!("output wiring: {e:?}")))?;
-        let native = stream.is_some();
         let mut result = Self {
             observation_id: RUNTIME_OBSERVATION_IDS.fetch_add(1, Ordering::Relaxed),
-            stream,
-            offline_processor,
-            cx,
+            runtime,
             node,
             shared,
             returns,
@@ -192,7 +168,6 @@ impl OutputRuntime {
             capture_requested: false,
             selected_capture_requested: false,
             native,
-            device_errors: 0,
             last_error: None,
             next_program_epoch: 0,
             active_program_cards: None,
@@ -218,12 +193,12 @@ impl OutputRuntime {
         self.observation_id
     }
     pub fn native_stream_count(&self) -> usize {
-        usize::from(self.native && self.stream.is_some())
+        usize::from(self.native && self.runtime.is_native())
     }
     /// CPAL status messages observed by control-side service, including messages
     /// that did not stop the device. This is independent of capture-loss errors.
     pub fn device_error_count(&self) -> u64 {
-        self.device_errors
+        self.runtime.device_message_count()
     }
     pub fn snapshot(&self) -> OutputSnapshot {
         self.shared.snapshot()
@@ -260,13 +235,13 @@ impl OutputRuntime {
     /// Flush worker completions/events, reclaim resources, and observe device health.
     /// Hosts also service periodically while stopped to observe device failure.
     pub fn service(&mut self) -> Result<(), OutputError> {
-        if let Some(stream) = self.stream.as_mut() {
-            for problem in stream.poll_status() {
-                self.device_errors = self.device_errors.saturating_add(1);
-                self.last_error = Some(err(format!("output stream: {problem:?}")));
+        if self.runtime.is_native() {
+            let health = self.runtime.poll();
+            if let Some(problem) = health.messages.last() {
+                self.last_error = Some(err(format!("output stream: {problem}")));
             }
-            if !stream.all_streams_ok() {
-                self.stream = None;
+            if !health.all_ok() {
+                self.runtime.close();
                 let problem = err("output stream stopped; create a fresh runtime to retry");
                 self.last_error = Some(problem.clone());
                 return Err(problem);
@@ -306,10 +281,9 @@ impl OutputRuntime {
                 })?;
             }
         }
-        self.cx
+        self.runtime
             .update()
-            .map_err(|e| err(format!("output service: {e:?}")))?;
-        GlobalRtGc::collect();
+            .map_err(|e| err(format!("output service: {e}")))?;
         let s = self.snapshot();
         if self.shared.commands.load(Ordering::Acquire) == 0 && !s.capture_armed && !s.recording {
             self.capture_requested = false;
@@ -323,29 +297,12 @@ impl OutputRuntime {
         if !output.len().is_multiple_of(2) {
             return Err(err("offline output must have complete stereo frames"));
         }
-        let frames = output.len() / 2;
-        let processor = self
-            .offline_processor
-            .as_mut()
-            .ok_or_else(|| err("runtime is not offline"))?;
-        let input = InterleavedSlice::new(&[], 0, frames).unwrap();
-        let mut adapter = InterleavedSlice::new_mut(output, 2, frames).unwrap();
-        processor.process(
-            &input,
-            &mut adapter,
-            BackendProcessInfo {
-                frames,
-                process_timestamp: None,
-                duration_since_stream_start: std::time::Duration::from_secs_f64(
-                    self.shared.frames.load(Ordering::Acquire) as f64 / self.rate as f64,
-                ),
-                input_stream_status: StreamStatus::empty(),
-                output_stream_status: StreamStatus::empty(),
-                dropped_frames: 0,
-                process_to_playback_delay: None,
-            },
-        );
-        Ok(())
+        if !self.runtime.is_offline() {
+            return Err(err("runtime is not offline"));
+        }
+        self.runtime
+            .render(&[], output)
+            .map_err(|e| err(e.to_string()))
     }
 
     fn send_boundary(&mut self, command: Command) -> Result<(), OutputError> {
@@ -383,7 +340,7 @@ impl OutputRuntime {
         Ok(())
     }
     fn send(&mut self, command: Command) -> Result<(), OutputError> {
-        if self.native && self.stream.is_none() {
+        if self.native && !self.runtime.is_native() {
             return Err(err("output stream is inactive"));
         }
         self.shared
@@ -392,7 +349,8 @@ impl OutputRuntime {
                 (n < COMMAND_BOUND).then_some(n + 1)
             })
             .map_err(|_| err("output command queue is full"))?;
-        self.cx
+        self.runtime
+            .context_mut()
             .queue_event_for(self.node, NodeEventType::custom(command));
         Ok(())
     }
@@ -459,8 +417,8 @@ impl crate::calibration::ClickControl for OutputRuntime {
     }
 }
 
-fn context() -> FirewheelContext {
-    FirewheelContext::new(FirewheelConfig {
+fn graph_config() -> FirewheelConfig {
+    FirewheelConfig {
         num_graph_inputs: ChannelCount::ZERO,
         num_graph_outputs: ChannelCount::STEREO,
         initial_node_capacity: 4,
@@ -468,7 +426,7 @@ fn context() -> FirewheelContext {
         event_queue_capacity: COMMAND_BOUND,
         immediate_event_capacity: COMMAND_BOUND,
         ..Default::default()
-    })
+    }
 }
 fn valid_rate(rate: u32) -> Result<(), OutputError> {
     if (1000..=384_000).contains(&rate) {

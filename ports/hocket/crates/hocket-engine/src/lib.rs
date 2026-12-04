@@ -44,12 +44,12 @@ use audio_primitives::capture::{BarCountdown, CompletedTake};
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
+use audio_runtime::{AudioRuntime, RuntimeConfig};
 use firewheel::core::node::NodeID;
 use firewheel::nodes::stream::media_channel_config;
 use firewheel::{
     FirewheelConfig, FirewheelContext,
     channel_config::{ChannelCount, NonZeroChannelCount},
-    cpal::{CpalConfig, CpalInputConfig, CpalOutputConfig, CpalStream},
     dsp::volume::Volume,
     nodes::{
         peak_meter::{PeakMeterStereoNode, PeakMeterStereoState},
@@ -66,42 +66,9 @@ use audio_primitives::{OnsetDetector, estimate_bpm};
 // to construct a LayerKey.
 pub use hocket_model::TrackId as ModelTrackId;
 
-/// A selectable native audio device. `id` is a CPAL-stable identifier for
-/// host-local settings; it is not project/session state.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AudioDevice {
-    pub id: String,
-    pub name: String,
-    pub is_default: bool,
-}
-
-/// Available devices for the current system default audio host.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct AudioDevices {
-    pub inputs: Vec<AudioDevice>,
-    pub outputs: Vec<AudioDevice>,
-}
-
-/// Host-local device preference. `None` follows the system default.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct AudioDeviceSelection {
-    pub input_id: Option<String>,
-    pub output_id: Option<String>,
-}
-
-/// Enumerate input and output devices from Firewheel's CPAL backend.
-pub fn available_audio_devices() -> AudioDevices {
-    let host = firewheel::cpal::default_host_enumerator();
-    let map = |device: firewheel::cpal::DeviceInfo| AudioDevice {
-        id: device.id.to_string(),
-        name: device.name.unwrap_or_else(|| "unnamed device".to_string()),
-        is_default: device.is_default,
-    };
-    AudioDevices {
-        inputs: host.input_devices().into_iter().map(map).collect(),
-        outputs: host.output_devices().into_iter().map(map).collect(),
-    }
-}
+// Device listing and selection live in the shared runtime; re-exported so
+// hosts keep naming them through the engine.
+pub use audio_runtime::{AudioDevice, AudioDeviceSelection, AudioDevices, available_audio_devices};
 
 /// Soft cap on distinct active or accepted queued layer voices. Each voice is
 /// a `SamplerNode` added on playback and removed on `stop_layer`. Queued starts
@@ -138,9 +105,8 @@ impl LayerKey {
 ///
 /// Not `Send` (cpal streams aren't `Send` on most platforms).
 pub struct Engine {
-    // Drop the stream before the context; its processor must return first.
-    stream: Option<CpalStream>,
-    cx: FirewheelContext,
+    // The shared runtime drops its stream before its context.
+    runtime: AudioRuntime,
     meter_id: NodeID,
     click_id: NodeID,
     /// Tempo + meter for bar-phase math. Set at construction; future
@@ -259,28 +225,20 @@ impl Engine {
     /// Construct the engine for a host-local input/output preference. Missing
     /// or stale IDs intentionally fall back to the system default.
     pub fn new_with_audio_devices(selection: &AudioDeviceSelection) -> Result<Self, EngineError> {
-        let mut cx = FirewheelContext::new(FirewheelConfig {
-            num_graph_inputs: ChannelCount::new(1).expect("mono input channel count is valid"),
-            ..Default::default()
-        });
-
-        let stream = CpalStream::new(&mut cx, cpal_config(selection))
-            .map_err(|e| EngineError::CpalInit(format!("{e:?}")))?;
-        let sample_rate = cx
-            .stream_info()
-            .ok_or_else(|| EngineError::CpalInit("no stream info after start".into()))?
-            .sample_rate
-            .get();
-        Self::build_graph(cx, Some(stream), sample_rate)
+        let runtime = AudioRuntime::open(&RuntimeConfig {
+            graph: graph_config(),
+            selection: selection.clone(),
+            with_input: true,
+        })
+        .map_err(|e| EngineError::CpalInit(e.to_string()))?;
+        Self::build_graph(runtime)
     }
 
     // Shared construction also lets tests drive the exact graph with an offline
     // processor, without enumerating or opening a device.
-    fn build_graph(
-        mut cx: FirewheelContext,
-        stream: Option<CpalStream>,
-        sample_rate: u32,
-    ) -> Result<Self, EngineError> {
+    fn build_graph(mut runtime: AudioRuntime) -> Result<Self, EngineError> {
+        let sample_rate = runtime.sample_rate();
+        let cx = runtime.context_mut();
         let sr_nz = NonZeroU32::new(sample_rate)
             .ok_or_else(|| EngineError::Graph("zero graph sample rate".into()))?;
         let click_id = cx
@@ -309,7 +267,7 @@ impl Engine {
         cx.connect(meter_id, out_id, &[(0, 0), (1, 1)], false)
             .map_err(|e| EngineError::Graph(format!("meter→out: {e:?}")))?;
         queue_sampler_start(
-            &mut cx,
+            cx,
             click_id,
             click::render_click_loop(sample_rate, 120.0, 4, 4),
             1.0,
@@ -332,8 +290,7 @@ impl Engine {
             .clone();
 
         Ok(Self {
-            stream,
-            cx,
+            runtime,
             meter_id,
             click_id,
             bpm: 120.0,
@@ -364,20 +321,15 @@ impl Engine {
     /// not need to drain input separately; capture progresses purely
     /// from `tick`.
     pub fn tick(&mut self) -> Result<(), EngineError> {
-        let stream_error = self
-            .stream
-            .as_mut()
-            .and_then(|stream| stream.poll_status().last());
-        if self
-            .stream
-            .as_ref()
-            .is_some_and(|stream| !stream.all_streams_ok())
-        {
-            self.abort_incomplete_capture();
-            return Err(EngineError::Tick("audio device stream stopped".into()));
-        }
-        if let Some(error) = stream_error {
-            return Err(EngineError::Tick(format!("audio device: {error}")));
+        if self.runtime.is_native() {
+            let health = self.runtime.poll();
+            if !health.all_ok() {
+                self.abort_incomplete_capture();
+                return Err(EngineError::Tick("audio device stream stopped".into()));
+            }
+            if let Some(error) = health.messages.last() {
+                return Err(EngineError::Tick(format!("audio device: {error}")));
+            }
         }
         let input_error = if self.reader_state.overflow_occurred() {
             let rejected = self
@@ -398,9 +350,9 @@ impl Engine {
             self.drain_and_advance_capture();
         }
         self.advance_pending_layers()?;
-        self.cx
+        self.runtime
             .update()
-            .map_err(|e| EngineError::Tick(format!("{e:?}")))?;
+            .map_err(|e| EngineError::Tick(e.to_string()))?;
         match input_error {
             Some(error) => Err(error),
             None => Ok(()),
@@ -512,7 +464,8 @@ impl Engine {
     /// scheduling in this engine uses wrap-detection rather than
     /// absolute sample positions.
     pub fn click_in_bar_phase(&self) -> Option<usize> {
-        self.cx
+        self.runtime
+            .context()
             .node_state::<SamplerState>(self.click_id)
             .map(|s| s.playhead_frames().0.max(0) as usize)
     }
@@ -534,11 +487,9 @@ impl Engine {
     /// Whether the actual stream provides input to the live capture reader.
     /// An output-only CPAL fallback is valid for playback, but cannot record.
     pub fn input_available(&self) -> bool {
-        self.cx
-            .stream_info()
-            .is_some_and(|info| info.num_stream_in_channels > 0)
+        self.runtime.input_channels() > 0
             && self.reader_state.is_active()
-            && self.stream.as_ref().is_none_or(CpalStream::input_stream_ok)
+            && self.runtime.input_ok()
     }
 
     // --- Bar-aligned capture ---
@@ -689,7 +640,7 @@ impl Engine {
         let pending = PendingLayer {
             countdown: BarCountdown::new(1, last_in_bar_phase),
             start_deadline_frame: self.tempo_resync.is_none().then(|| {
-                self.cx.heartbeat().saturating_add(
+                self.runtime.context().heartbeat().saturating_add(
                     self.samples_per_bar()
                         .saturating_sub(last_in_bar_phase)
                         .max(1) as i64,
@@ -839,7 +790,7 @@ impl Engine {
             Some(p) => p,
             None => return Ok(()),
         };
-        let audio_frame = self.cx.heartbeat();
+        let audio_frame = self.runtime.context().heartbeat();
         let mut ready: Vec<PendingLayer> = Vec::new();
         let mut still_pending: Vec<PendingLayer> = Vec::new();
         for mut layer in std::mem::take(&mut self.pending_layers) {
@@ -921,17 +872,22 @@ impl Engine {
                 return Err(EngineError::NoFreeVoices);
             }
             let id = self
-                .cx
+                .runtime
+                .context_mut()
                 .add_node(SamplerNode::default(), None)
                 .map_err(|e| EngineError::Graph(format!("voice node: {e:?}")))?;
-            if let Err(e) = self.cx.connect(id, self.meter_id, &[(0, 0), (1, 1)], false) {
-                let _ = self.cx.remove_node(id);
+            if let Err(e) =
+                self.runtime
+                    .context_mut()
+                    .connect(id, self.meter_id, &[(0, 0), (1, 1)], false)
+            {
+                let _ = self.runtime.context_mut().remove_node(id);
                 return Err(EngineError::Graph(format!("voice→meter: {e:?}")));
             }
             id
         };
         queue_sampler_start(
-            &mut self.cx,
+            self.runtime.context_mut(),
             sampler_id,
             samples,
             gain,
@@ -951,7 +907,7 @@ impl Engine {
     pub fn stop_layer(&mut self, key: LayerKey) {
         self.pending_layers.retain(|pending| pending.key != key);
         if let Some(sampler_id) = self.voice_nodes.remove(&key) {
-            let _ = self.cx.remove_node(sampler_id);
+            let _ = self.runtime.context_mut().remove_node(sampler_id);
         }
     }
 
@@ -965,7 +921,8 @@ impl Engine {
                 volume: amplitude_volume(gain),
                 ..SamplerNode::default()
             };
-            self.cx
+            self.runtime
+                .context_mut()
                 .queue_event_for(sampler_id, node.sync_volume_event());
         }
     }
@@ -999,7 +956,7 @@ impl Engine {
         let beats_per_bar = beats_per_bar.max(1);
         let beat_unit = beat_unit.max(1);
         queue_sampler_start(
-            &mut self.cx,
+            self.runtime.context_mut(),
             self.click_id,
             click::render_click_loop(self.sample_rate, bpm, beats_per_bar, beat_unit),
             1.0,
@@ -1035,7 +992,8 @@ impl Engine {
             },
             ..SamplerNode::default()
         };
-        self.cx
+        self.runtime
+            .context_mut()
             .queue_event_for(self.click_id, node.sync_volume_event());
     }
 
@@ -1059,7 +1017,7 @@ impl Engine {
 
     /// Stop the audio stream. Also runs on drop.
     pub fn stop(&mut self) {
-        self.stream.take();
+        self.runtime.close();
         self.reader_state.stop_stream();
         self.pending_capture = PendingCapture::Idle;
         self.pending_layers.clear();
@@ -1072,17 +1030,10 @@ impl Drop for Engine {
     }
 }
 
-fn cpal_config(selection: &AudioDeviceSelection) -> CpalConfig {
-    let parse_device_id = |id: Option<&String>| id.and_then(|id| id.parse().ok());
-    CpalConfig {
-        output: CpalOutputConfig {
-            device_id: parse_device_id(selection.output_id.as_ref()),
-            ..Default::default()
-        },
-        input: Some(CpalInputConfig {
-            device_id: parse_device_id(selection.input_id.as_ref()),
-            ..Default::default()
-        }),
+fn graph_config() -> FirewheelConfig {
+    FirewheelConfig {
+        num_graph_inputs: ChannelCount::MONO,
+        ..Default::default()
     }
 }
 
@@ -1193,16 +1144,6 @@ mod tests {
     fn playback_speed_preserves_source_duration_across_device_rates() {
         assert!((playback_speed(44_100, 48_000) - 0.918_75).abs() < f64::EPSILON);
         assert!((playback_speed(48_000, 44_100) - 1.088_435_374).abs() < 1e-9);
-    }
-
-    #[test]
-    fn invalid_device_ids_fall_back_to_system_defaults() {
-        let config = cpal_config(&AudioDeviceSelection {
-            input_id: Some("not a CPAL device id".to_string()),
-            output_id: Some("also not a device id".to_string()),
-        });
-        assert!(config.output.device_id.is_none());
-        assert!(config.input.unwrap().device_id.is_none());
     }
 }
 

@@ -14,7 +14,7 @@ impl OutputRuntime {
         if handle.source_rate() == 0 || handle.source_rate() != self.rate {
             return Err(err("capture requires equal nonzero input/output rates"));
         }
-        if self.native && self.stream.is_none() {
+        if self.native && !self.runtime.is_native() {
             return Err(err("output stream is inactive"));
         }
         self.shared
@@ -27,7 +27,7 @@ impl OutputRuntime {
             self.shared.commands.fetch_sub(1, Ordering::Release);
             return Err(err("input consumer is already attached"));
         };
-        self.cx.queue_event_for(
+        self.runtime.context_mut().queue_event_for(
             self.node,
             NodeEventType::custom(Command::Capture(Some(OwnedGc::new(feed)))),
         );

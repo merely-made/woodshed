@@ -5,7 +5,7 @@ Historical source: [Audio ports rehome plan](archive_docs/2026-11-03/2026-09-09_
 Status (2026-11-03): **in progress; successor approved.**
 
 ## Ownership
-Hocket and Ringdown remain independently named nested workspaces; product execution, scheduling, media ownership and audio devices stay in their hosts. Shared primitives return facts rather than replacing product transport or custody. Rehome itself landed; audio foundation and packs retain open work (original 1–51, 129–153).
+Hocket and Ringdown remain independently named nested workspaces; product execution, scheduling and media ownership stay in their hosts. Opening the audio device moved to the shared `audio-runtime` crate on 2026-12-04 (below); each host still decides what a device failure means. Shared primitives return facts rather than replacing product transport or custody. Rehome itself landed; audio foundation and packs retain open work (original 1–51, 129–153).
 
 ## Work and done conditions
 Recheck F4/F5 portable seams and shared DSP against current owners before extraction. Preserve Hocket and Woodshed distinct capture scheduling, overflow and format contracts; qualify actual adapters and allocation guards. Retain input resampling, sample-accurate calibration, callback-safe output/recording, native handoff and project/reopen gates where not subsequently qualified (184–376, 396–692).
@@ -15,6 +15,22 @@ AP1/AP2 implemented and AP3 has bounded macOS/guitar evidence. Complete desktop 
 ## Deferred and limits
 Physical input, audibility and timing are not established by offline PCM; release terms and adapter provenance belong to Ringdown. No additional hardware operation is authorized by this draft.
 
+
+## Shared device runtime (2026-12-04)
+
+Mark ruled one root crate for the Firewheel context and CPAL stream after the 2026-12-04 audit found three copies (Woodshed output runtime, Hocket engine, Redshank playback), with Redshank also on a second cpal.
+
+`crates/audio-runtime` owns device listing and selection (moved from `hocket-engine`, which re-exports it), native or offline activation, the stream-before-context drop order, status polling and the control-side `update` with real-time garbage collection. It adds no nodes. Products build their graphs on `context_mut()` and keep their own failure policy: Woodshed closes the runtime on any stopped stream, Hocket aborts an incomplete capture, Redshank bails when output stops.
+
+Moved: Woodshed's `OutputRuntime`, Hocket's `Engine` and its offline test harness, Redshank's playback `AudioRuntime`. Redshank's direct cpal is now 0.18, matching Firewheel's.
+
+Evidence, 2026-12-04, Rust 1.100.1 on Linux, offline only: `audio-runtime` 6 tests; `woodshed-audio` 178 of 178, unchanged from the baseline at `56ea55e`; `hocket-engine` 39 unit and 3 integration tests, the 40th (invalid device ids fall back to defaults) moved into `audio-runtime`; `redshank-playback` 40 passed, 7 ignored; `redshank-desktop` 103 passed, 1 ignored, after one cpal 0.18 signature change in voice capture; `woodshed-genet` tests matching `audio` 111 passed; `hocket-genet`, `hocket-headless` and `woodshed-genet` compile. Redshank resolves one cpal (0.18.2). No device was opened and no headed or physical run was made.
+
+Open, each with its done condition:
+
+1. Input streams. `woodshed-audio`'s tuner input and Redshank's voice-note capture still open cpal directly. Done when they open input through `audio-runtime` and no crate outside it names `cpal`.
+2. One runtime per process. Woodshed embeds `hocket-views` and drives Hocket's recorder through its own output runtime today, which holds; a torn-out or docked surface must join the host's runtime rather than open a second stream. Done when a hosted surface receives a runtime handle from its host and a headed run shows one device stream with both graphs audible.
+3. Native qualification. Done when each product opens, plays and survives a device unplug on macOS, Windows and Linux with the shared runtime.
 
 ## Findings and progress
 

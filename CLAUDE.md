@@ -48,6 +48,10 @@ crates/
   audio-primitives/  Pure-std DSP helpers (click synth, onset/tempo,
                      latency, waveform projection, meter ballistics).
                      Shared cross-repo with hocket.
+  audio-runtime/     The one Firewheel context and CPAL stream per process:
+                     device listing and selection, native or offline
+                     activation, stream health. Adds no nodes. Shared by
+                     woodshed-audio, Hocket and Redshank.
   audio-pattern/     Shared existing step/sound model and MIDI-file bytes;
                      no file I/O, devices, UI or Firewheel.
   audio-packs/       Shared bounded kit/asset admission and immutable snapshots;
@@ -82,8 +86,9 @@ ports/
 
 Keep `woodshedding` and `audio-primitives` pure: no `cpal`, no UI, no file
 I/O. Portable pattern/sound kernels belong in `audio-pattern`; pack admission
-and sample-file I/O belong in `audio-packs`. Device-coupled runtime code stays
-in `woodshed-audio`, product composition in
+and sample-file I/O belong in `audio-packs`. Opening a device and owning the
+Firewheel context belong in `audio-runtime`; Woodshed's graph and its device
+policy stay in `woodshed-audio`, product composition in
 `woodshed-views`, host and native concerns in `woodshed-genet`. Do not
 re-add direct deps on genet-layout, genet-winit-host, netrender, or the
 paint-list crates; the shared host owns that assembly and they arrive

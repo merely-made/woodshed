@@ -4,10 +4,10 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow, bail};
+use audio_runtime::RuntimeConfig;
 use firewheel::{
     FirewheelConfig, FirewheelContext,
     channel_config::{ChannelCount, NonZeroChannelCount},
-    cpal::{CpalConfig, CpalStream},
     diff::{Diff, PathBuilder},
     node::NodeID,
     nodes::{
@@ -103,9 +103,8 @@ impl Output {
 }
 
 pub(super) struct AudioRuntime {
-    // Drop the backend before its graph context.
-    stream: CpalStream,
-    context: FirewheelContext,
+    // The shared runtime drops its stream before its graph context.
+    device: audio_runtime::AudioRuntime,
     generation: Arc<()>,
     output_channels: u32,
     /// One host-owned gain every decoded stream passes through.
@@ -115,23 +114,23 @@ pub(super) struct AudioRuntime {
 
 impl AudioRuntime {
     pub(super) fn new(volume_percent: u8) -> Result<Self> {
-        let mut context = FirewheelContext::new(FirewheelConfig {
-            num_graph_inputs: ChannelCount::ZERO,
+        let mut device = audio_runtime::AudioRuntime::open(&RuntimeConfig {
+            graph: FirewheelConfig {
+                num_graph_inputs: ChannelCount::ZERO,
+                ..Default::default()
+            },
             ..Default::default()
-        });
-        let stream = CpalStream::new(&mut context, CpalConfig::default())
-            .map_err(|error| anyhow!("could not start the default audio output: {error:?}"))?;
+        })
+        .map_err(|error| anyhow!("could not start the default audio output: {error}"))?;
         // The graph's output is stereo (Firewheel's default), and it maps onto the
         // first channels of whatever stream the device opened. A six-channel
         // device therefore still offers the graph two ports; connecting one edge
         // per device channel overflowed them (InPortOutOfRange, 2026-09-22).
-        let output_channels = stream
-            .info()
-            .num_stream_out_channels
-            .min(GRAPH_OUTPUT_CHANNELS);
+        let output_channels = device.output_channels().min(GRAPH_OUTPUT_CHANNELS);
         let channels = NonZeroChannelCount::new(output_channels)
             .context("the audio output reported no channels")?;
         let volume_params = VolumeNode::from_percent(f32::from(volume_percent));
+        let context = device.context_mut();
         let volume = context
             .add_node(volume_params, Some(VolumeNodeConfig { channels }))
             .map_err(|error| anyhow!("could not construct output gain: {error:?}"))?;
@@ -142,8 +141,7 @@ impl AudioRuntime {
             .connect(volume, context.graph_out_node_id(), &edges, false)
             .map_err(|error| anyhow!("could not connect the output gain: {error:?}"))?;
         Ok(Self {
-            stream,
-            context,
+            device,
             generation: Arc::new(()),
             output_channels,
             volume,
@@ -159,17 +157,19 @@ impl AudioRuntime {
         }
         let previous = self.volume_params;
         self.volume_params = next;
-        let mut queue = self.context.event_queue(self.volume);
+        let mut queue = self.device.context_mut().event_queue(self.volume);
         next.diff(&previous, PathBuilder::default(), &mut queue);
     }
 
     pub(super) fn sink(&mut self, source_rate: u32, source_channels: u32) -> Result<Sink> {
+        let output_rate = NonZeroU32::new(self.device.sample_rate())
+            .context("the audio output reported no sample rate")?;
         construct_sink(
-            &mut self.context,
+            self.device.context_mut(),
             self.volume,
             source_rate,
             source_channels,
-            self.stream.info().sample_rate,
+            output_rate,
             self.output_channels,
             Arc::clone(&self.generation),
         )
@@ -180,17 +180,18 @@ impl AudioRuntime {
     }
 
     pub(super) fn remove_sink(&mut self, sink: Sink) -> Result<()> {
-        retire_sink(&mut self.context, &self.generation, sink)
+        retire_sink(self.device.context_mut(), &self.generation, sink)
     }
 
     pub(super) fn tick(&mut self) -> Result<()> {
-        self.stream.log_status();
-        if !self.stream.output_stream_ok() {
+        // Status messages are drained here as before; only a stopped output
+        // ends playback. Firewheel's own tracing still records them.
+        if !self.device.poll().output_ok {
             bail!("audio output stopped; reopen playback to restart the device");
         }
-        self.context
+        self.device
             .update()
-            .map_err(|error| anyhow!("audio runtime update failed: {error:?}"))
+            .map_err(|error| anyhow!("audio runtime update failed: {error}"))
     }
 }
 
