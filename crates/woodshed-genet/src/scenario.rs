@@ -3564,6 +3564,13 @@ impl Automatable for Probe<'_, '_> {
         }
         let mut known = true;
         self.ctx.runner.update(|ui| match label {
+            "suggestion-model-folder-fixture" => {
+                if let Some(folder) = std::env::var_os("WOODSHED_SUGGEST_MODEL_DIR") {
+                    ui.app_settings.suggestions.suggestion_model_dir = Some(folder.into());
+                } else {
+                    known = false;
+                }
+            },
             "song-cache-example" => {
                 ui.stop_rehearsal();
                 ui.song = woodshed_core::song::SongDoc {

@@ -1,0 +1,27 @@
+[package]
+name = "woodshed-suggest-model"
+version = "0.1.0"
+description = "Model-backed typed practice suggestions and checkpoint replay"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+woodshed-core.workspace = true
+woodshedding = { workspace = true, features = ["suggestion-schema"] }
+distillery = { git = "https://github.com/merely-made/distillery.git", branch = "main", default-features = false, features = ["decision"] }
+blake3.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+muniment.workspace = true
+esp = { workspace = true, features = ["output-schema", "model-session"] }
+eidetic = { git = "https://github.com/merely-made/eidetic.git", branch = "main", default-features = false, features = ["product"] }
+
+[features]
+gpu = ["distillery/inference-gpu"]
+
+[lints]
+workspace = true

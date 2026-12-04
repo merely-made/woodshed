@@ -310,3 +310,36 @@ fn two_personas_share_pcm_only_through_distinct_artifacts_and_cannot_clobber_cip
     );
     assert_eq!(std::fs::read(&path).unwrap(), original);
 }
+
+#[test]
+fn accepted_suggestion_replay_reopens_in_its_sealed_persona_store() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = || SessionStore::new(SealedBackend::new(backend(directory.path()), [3; 32]));
+    let replay = b"private practice summary and recorded decision";
+    let reference = store().try_write_suggestion_replay(replay).unwrap();
+    let key = woodshed_core::storage::suggestion_replay_key(&reference.blake3).unwrap();
+    let filesystem = backend(directory.path());
+    assert_eq!(
+        ready(filesystem.list("suggestion-replay/")).unwrap(),
+        vec![key.clone()]
+    );
+    let ciphertext = ready(filesystem.get(&key)).unwrap().unwrap();
+    assert_eq!(ciphertext.len(), replay.len() + 40);
+    assert_eq!(
+        store().try_read_suggestion_replay(&reference).unwrap(),
+        replay
+    );
+    store().try_write_suggestion_replay(replay).unwrap();
+    assert_eq!(ready(filesystem.get(&key)).unwrap().unwrap(), ciphertext);
+    assert!(ready(filesystem.put("suggestion-replay/../session", replay)).is_err());
+    assert!(
+        SessionStore::new(PendingBackend::new())
+            .try_write_suggestion_replay(replay)
+            .is_err()
+    );
+    ready(filesystem.delete(&key)).unwrap();
+    assert_eq!(
+        store().try_read_suggestion_replay(&reference).unwrap_err(),
+        "replay record missing"
+    );
+}

@@ -18,6 +18,7 @@ members = [
     "crates/hocket-views",
     "crates/timed-text",
     "crates/woodshed-core",
+    "crates/woodshed-suggest-model",
     "crates/woodshed-views",
     "crates/woodshed-genet",
     "crates/woodshed-web",
@@ -28,6 +29,14 @@ members = [
     # See
     # design_docs/2026-08-27_smart_instrument_plan.md
     "crates/woodshed-instrument",
+]
+# Keep ordinary workspace builds on the pre-existing products and libraries.
+# Exercise the model adapter explicitly or through the desktop feature.
+default-members = [
+    "crates/audio-*", "crates/hocket-*", "crates/music-domain", "crates/timed-text",
+    "crates/wavicle", "crates/woodshedding", "crates/woodshed-audio", "crates/woodshed-core",
+    "crates/woodshed-genet", "crates/woodshed-graph", "crates/woodshed-instrument",
+    "crates/woodshed-notation", "crates/woodshed-views", "crates/woodshed-web",
 ]
 exclude = [
     "vendor/ble-peripheral-rust",
@@ -56,6 +65,8 @@ scenomise = { git = "https://github.com/merely-made/graphshell.git", branch = "m
 graphshell-endpoint = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false }
 vector-sheet = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 blake3 = "1"
+esp = { git = "https://github.com/merely-made/distillery.git", branch = "main", default-features = false }
+woodshed-suggest-model = { path = "crates/woodshed-suggest-model", version = "0.1.0" }
 # Internal crates
 woodshed-notation = { path = "crates/woodshed-notation", version = "0.1.0" }
 hocket-model = { path = "crates/hocket-model", version = "0.1.0" }

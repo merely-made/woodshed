@@ -1,7 +1,10 @@
 use super::*;
-use woodshed_core::storage::{MAX_PRACTICE_WAV_BYTES, practice_wav_key};
+use woodshed_core::storage::{
+    MAX_PRACTICE_WAV_BYTES, MAX_SUGGESTION_REPLAY_BYTES, practice_wav_key, suggestion_replay_key,
+};
 
 const PRACTICE_WAV_PREFIX: &str = "practice-wav/";
+const SUGGESTION_REPLAY_PREFIX: &str = "suggestion-replay/";
 const MAX_PRACTICE_WAV_FILE_BYTES: usize = MAX_PRACTICE_WAV_BYTES + 40;
 
 fn bounded_slot(key: &str) -> Option<(&'static str, usize)> {
@@ -9,6 +12,8 @@ fn bounded_slot(key: &str) -> Option<(&'static str, usize)> {
         Some(("Owner record", MAX_OWNER_FILE_BYTES))
     } else if key.starts_with("loop-pcm/") {
         Some(("Loop PCM", MAX_CAPTURE_FILE_BYTES))
+    } else if key.starts_with(SUGGESTION_REPLAY_PREFIX) {
+        Some(("Suggestion replay", MAX_SUGGESTION_REPLAY_BYTES + 40))
     } else if key.starts_with(PRACTICE_WAV_PREFIX) {
         Some(("Practice WAV", MAX_PRACTICE_WAV_FILE_BYTES))
     } else {
@@ -26,6 +31,15 @@ impl FsBackend {
     pub(super) fn path(&self, key: &str) -> Result<Option<PathBuf>, StoreError> {
         match key {
             "owner" | "session" | "settings" => Ok(Some(self.directory.join(key))),
+            _ if key.starts_with(SUGGESTION_REPLAY_PREFIX) => {
+                let digest = &key[SUGGESTION_REPLAY_PREFIX.len()..];
+                suggestion_replay_key(digest).map_err(StoreError::Backend)?;
+                Ok(Some(
+                    self.directory
+                        .join("suggestion-replay")
+                        .join(format!("{digest}.bin")),
+                ))
+            },
             _ if key.starts_with(PRACTICE_WAV_PREFIX) => {
                 let digest = &key[PRACTICE_WAV_PREFIX.len()..];
                 practice_wav_key(digest).map_err(StoreError::Backend)?;
@@ -191,29 +205,40 @@ impl Backend for FsBackend {
                 }
             }
         }
-        match std::fs::read_dir(self.directory.join("practice-wav")) {
-            Ok(entries) => {
-                for entry in entries {
-                    let entry = entry.map_err(|error| StoreError::Backend(error.to_string()))?;
-                    if !entry
-                        .file_type()
-                        .map_err(|error| StoreError::Backend(error.to_string()))?
-                        .is_file()
-                    {
-                        continue;
-                    }
-                    let name = entry.file_name();
-                    if let Some(digest) = name.to_str().and_then(|name| name.strip_suffix(".bin")) {
-                        if let Ok(key) = practice_wav_key(digest) {
-                            if key.starts_with(prefix) {
-                                keys.push(key);
+        for (directory, key_from_digest) in [
+            (
+                "practice-wav",
+                practice_wav_key as fn(&str) -> Result<String, String>,
+            ),
+            ("suggestion-replay", suggestion_replay_key),
+        ] {
+            match std::fs::read_dir(self.directory.join(directory)) {
+                Ok(entries) => {
+                    for entry in entries {
+                        let entry =
+                            entry.map_err(|error| StoreError::Backend(error.to_string()))?;
+                        if !entry
+                            .file_type()
+                            .map_err(|error| StoreError::Backend(error.to_string()))?
+                            .is_file()
+                        {
+                            continue;
+                        }
+                        let name = entry.file_name();
+                        if let Some(digest) =
+                            name.to_str().and_then(|name| name.strip_suffix(".bin"))
+                        {
+                            if let Ok(key) = key_from_digest(digest) {
+                                if key.starts_with(prefix) {
+                                    keys.push(key);
+                                }
                             }
                         }
                     }
-                }
-            },
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
-            Err(error) => return Err(StoreError::Backend(error.to_string())),
+                },
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
+                Err(error) => return Err(StoreError::Backend(error.to_string())),
+            }
         }
         Ok(keys)
     }

@@ -1,0 +1,25 @@
+# Run the model-enabled binary on an integrated GPU. The supplied model folder
+# must contain readable decoder and tokenizer configurations to reach the probe.
+settle 3
+ui-zoom 0.65
+act connected-practice-example
+act suggestion-model-folder-fixture
+click .pill Settings
+click .side-item Suggestions
+click .suggest-source
+assert text Source: Model
+click .pill Stage
+settle 3
+click .suggest-ask Suggest
+wait 1000
+settle 1
+assert text Model unavailable
+assert text adapter
+assert text Using Rules
+assert snap set-cards == 2
+assert snap accepted-suggestions == 0
+capture 01_model_fallback
+click .suggest-accept Accept
+settle 3
+assert snap set-cards == 3
+assert snap accepted-suggestions == 1

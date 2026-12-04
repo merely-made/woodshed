@@ -8,7 +8,11 @@ authors.workspace = true
 repository.workspace = true
 description = "Woodshed's desktop application over the shared Cambium desktop host: state, views, backends, and the self-drive lane. The native host itself is genet's."
 
+[features]
+model-suggestions = ["dep:woodshed-suggest-model", "woodshed-suggest-model/gpu"]
+
 [dependencies]
+woodshed-suggest-model = { workspace = true, optional = true }
 hound.workspace = true
 symphonia = { version = "0.6", default-features = false, features = ["wav", "pcm", "adpcm", "mp3"] }
 audio-packs.workspace = true
