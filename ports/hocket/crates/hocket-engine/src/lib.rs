@@ -4,7 +4,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // SPDX-License-Identifier: MPL-2.0
 
-//! Hocket audio engine, built on standalone Firewheel 0.14.
+//! Hocket audio engine, built on a shared Firewheel graph.
 //!
 //! ## Architecture
 //!
@@ -24,7 +24,7 @@
 //!  graph_in ──► stream_reader     (mono capture tap)
 //!
 //!  click_sampler ────┐
-//!  voice[0..N]   ────┼──► peak_meter ──► graph_out (stereo)
+//!  voice[0..N]   ────┼──► peak_meter ──► mount bus (stereo)
 //! ```
 //!
 //! - `click_sampler` plays the pre-rendered click loop endlessly.
@@ -39,17 +39,23 @@
 
 pub mod capture;
 pub mod click;
+mod layer_clock;
+mod layer_sample;
+
+use layer_clock::LayerClock;
+use layer_sample::{LayerCursor, LayerSample};
 
 use audio_primitives::capture::{BarCountdown, CompletedTake};
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
+use std::sync::Arc;
 
+use audio_runtime::{AudioMount, MountError, MountNeeds, RuntimeConfig};
 use firewheel::core::node::NodeID;
 use firewheel::nodes::stream::media_channel_config;
 use firewheel::{
     FirewheelConfig, FirewheelContext,
     channel_config::{ChannelCount, NonZeroChannelCount},
-    cpal::{CpalConfig, CpalInputConfig, CpalOutputConfig, CpalStream},
     dsp::volume::Volume,
     nodes::{
         peak_meter::{PeakMeterStereoNode, PeakMeterStereoState},
@@ -66,42 +72,11 @@ use audio_primitives::{OnsetDetector, estimate_bpm};
 // to construct a LayerKey.
 pub use hocket_model::TrackId as ModelTrackId;
 
-/// A selectable native audio device. `id` is a CPAL-stable identifier for
-/// host-local settings; it is not project/session state.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AudioDevice {
-    pub id: String,
-    pub name: String,
-    pub is_default: bool,
-}
-
-/// Available devices for the current system default audio host.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct AudioDevices {
-    pub inputs: Vec<AudioDevice>,
-    pub outputs: Vec<AudioDevice>,
-}
-
-/// Host-local device preference. `None` follows the system default.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct AudioDeviceSelection {
-    pub input_id: Option<String>,
-    pub output_id: Option<String>,
-}
-
-/// Enumerate input and output devices from Firewheel's CPAL backend.
-pub fn available_audio_devices() -> AudioDevices {
-    let host = firewheel::cpal::default_host_enumerator();
-    let map = |device: firewheel::cpal::DeviceInfo| AudioDevice {
-        id: device.id.to_string(),
-        name: device.name.unwrap_or_else(|| "unnamed device".to_string()),
-        is_default: device.is_default,
-    };
-    AudioDevices {
-        inputs: host.input_devices().into_iter().map(map).collect(),
-        outputs: host.output_devices().into_iter().map(map).collect(),
-    }
-}
+// Device listing and selection live in the shared runtime; re-exported so
+// hosts keep naming them through the engine.
+pub use audio_runtime::{
+    AudioDevice, AudioDeviceSelection, AudioDevices, AudioHost, available_audio_devices,
+};
 
 /// Soft cap on distinct active or accepted queued layer voices. Each voice is
 /// a `SamplerNode` added on playback and removed on `stop_layer`. Queued starts
@@ -125,6 +100,12 @@ pub struct LayerKey {
     pub layer_index: u16,
 }
 
+struct Voice {
+    node: NodeID,
+    cursor: Arc<LayerCursor>,
+    clock: LayerClock,
+}
+
 impl LayerKey {
     pub fn new(track_id: TrackId, layer_index: u16) -> Self {
         Self {
@@ -134,13 +115,11 @@ impl LayerKey {
     }
 }
 
-/// The Hocket audio engine. Owns the native stream separately from the graph.
+/// The Hocket audio engine. Owns its playback and capture nodes on the host's graph.
 ///
 /// Not `Send` (cpal streams aren't `Send` on most platforms).
 pub struct Engine {
-    // Drop the stream before the context; its processor must return first.
-    stream: Option<CpalStream>,
-    cx: FirewheelContext,
+    mount: AudioMount,
     meter_id: NodeID,
     click_id: NodeID,
     /// Tempo + meter for bar-phase math. Set at construction; future
@@ -155,7 +134,7 @@ pub struct Engine {
     ///
     /// Existing keys restart through resource/play events on the same node.
     /// New keys allocate a voice, bounded by `VOICE_POOL_SIZE`.
-    voice_nodes: BTreeMap<LayerKey, NodeID>,
+    voice_nodes: BTreeMap<LayerKey, Voice>,
     /// Bar-aligned capture state machine. Set by
     /// `arm_bar_aligned_capture`; advanced inside `tick`. See
     /// [`PendingCapture`].
@@ -259,81 +238,91 @@ impl Engine {
     /// Construct the engine for a host-local input/output preference. Missing
     /// or stale IDs intentionally fall back to the system default.
     pub fn new_with_audio_devices(selection: &AudioDeviceSelection) -> Result<Self, EngineError> {
-        let mut cx = FirewheelContext::new(FirewheelConfig {
-            num_graph_inputs: ChannelCount::new(1).expect("mono input channel count is valid"),
-            ..Default::default()
-        });
-
-        let stream = CpalStream::new(&mut cx, cpal_config(selection))
-            .map_err(|e| EngineError::CpalInit(format!("{e:?}")))?;
-        let sample_rate = cx
-            .stream_info()
-            .ok_or_else(|| EngineError::CpalInit("no stream info after start".into()))?
-            .sample_rate
-            .get();
-        Self::build_graph(cx, Some(stream), sample_rate)
+        let host = AudioHost::open(Self::runtime_config(selection))
+            .map_err(|e| EngineError::CpalInit(e.to_string()))?;
+        Self::mount(&host)
     }
 
-    // Shared construction also lets tests drive the exact graph with an offline
-    // processor, without enumerating or opening a device.
-    fn build_graph(
-        mut cx: FirewheelContext,
-        stream: Option<CpalStream>,
-        sample_rate: u32,
-    ) -> Result<Self, EngineError> {
-        let sr_nz = NonZeroU32::new(sample_rate)
-            .ok_or_else(|| EngineError::Graph("zero graph sample rate".into()))?;
-        let click_id = cx
-            .add_node(SamplerNode::default(), None)
-            .map_err(|e| EngineError::Graph(format!("click node: {e:?}")))?;
-        let reader_id = cx
-            .add_node(
-                StreamReaderNode,
-                Some(StreamReaderConfig {
-                    channels: NonZeroChannelCount::MONO,
-                }),
-            )
-            .map_err(|e| EngineError::Graph(format!("reader node: {e:?}")))?;
-        let meter_id = cx
-            .add_node(PeakMeterStereoNode { enabled: true }, None)
-            .map_err(|e| EngineError::Graph(format!("meter node: {e:?}")))?;
+    /// The standalone device and graph configuration, also used on restart.
+    pub fn runtime_config(selection: &AudioDeviceSelection) -> RuntimeConfig {
+        RuntimeConfig {
+            graph: graph_config(),
+            selection: selection.clone(),
+            with_input: true,
+        }
+    }
 
-        let in_id = cx.graph_in_node_id();
-        let out_id = cx.graph_out_node_id();
-        // The restored reader is an input-only sink. No monitor path or
-        // microphone-to-output connection is needed to keep capture alive.
-        cx.connect(in_id, reader_id, &[(0, 0)], false)
-            .map_err(|e| EngineError::Graph(format!("in→reader: {e:?}")))?;
-        cx.connect(click_id, meter_id, &[(0, 0), (1, 1)], false)
-            .map_err(|e| EngineError::Graph(format!("click→meter: {e:?}")))?;
-        cx.connect(meter_id, out_id, &[(0, 0), (1, 1)], false)
-            .map_err(|e| EngineError::Graph(format!("meter→out: {e:?}")))?;
-        queue_sampler_start(
-            &mut cx,
-            click_id,
-            click::render_click_loop(sample_rate, 120.0, 4, 4),
-            1.0,
-            1.0,
-            true,
-        );
+    /// Attach the engine to an existing host. Capture reads its first graph input.
+    pub fn mount(host: &AudioHost) -> Result<Self, EngineError> {
+        let mount = host.mount("Hocket", MountNeeds { input_channels: 1 })?;
+        let (sample_rate, click_id, reader_id, meter_id, reader_state, meter_state) =
+            mount.with(|m| {
+                let sample_rate = m.sample_rate();
+                let sr_nz = NonZeroU32::new(sample_rate)
+                    .ok_or_else(|| EngineError::Graph("zero graph sample rate".into()))?;
+                let click_id = m
+                    .add_node(SamplerNode::default(), None)
+                    .map_err(|e| EngineError::Graph(format!("click node: {e:?}")))?;
+                let reader_id = m
+                    .add_node(
+                        StreamReaderNode,
+                        Some(StreamReaderConfig {
+                            channels: NonZeroChannelCount::MONO,
+                        }),
+                    )
+                    .map_err(|e| EngineError::Graph(format!("reader node: {e:?}")))?;
+                let meter_id = m
+                    .add_node(PeakMeterStereoNode { enabled: true }, None)
+                    .map_err(|e| EngineError::Graph(format!("meter node: {e:?}")))?;
 
-        let mut reader_state = cx
-            .node_state::<StreamReaderState>(reader_id)
-            .ok_or_else(|| EngineError::Graph("reader state missing".into()))?
-            .clone();
-        let new_stream_event = reader_state
-            .start_stream(sr_nz, sr_nz, media_channel_config(0.5))
-            .map_err(|e| EngineError::Graph(format!("reader start: {e}")))?;
-        cx.queue_event_for(reader_id, new_stream_event.into());
+                let in_id = m.input();
+                let out_id = m.output();
+                // The restored reader is an input-only sink. No monitor path or
+                // microphone-to-output connection is needed to keep capture alive.
+                m.connect(in_id, reader_id, &[(0, 0)])
+                    .map_err(|e| EngineError::Graph(format!("in→reader: {e:?}")))?;
+                m.connect(click_id, meter_id, &[(0, 0), (1, 1)])
+                    .map_err(|e| EngineError::Graph(format!("click→meter: {e:?}")))?;
+                m.connect(meter_id, out_id, &[(0, 0), (1, 1)])
+                    .map_err(|e| EngineError::Graph(format!("meter→out: {e:?}")))?;
+                let cx = m.context();
+                queue_sampler_start(
+                    cx,
+                    click_id,
+                    vec![click::render_click_loop(sample_rate, 120.0, 4, 4)],
+                    1.0,
+                    1.0,
+                    true,
+                );
 
-        let meter_state = cx
-            .node_state::<PeakMeterStereoState>(meter_id)
-            .ok_or_else(|| EngineError::Graph("meter state missing".into()))?
-            .clone();
+                let mut reader_state = cx
+                    .node_state::<StreamReaderState>(reader_id)
+                    .ok_or_else(|| EngineError::Graph("reader state missing".into()))?
+                    .clone();
+                let new_stream_event = reader_state
+                    .start_stream(sr_nz, sr_nz, media_channel_config(0.5))
+                    .map_err(|e| EngineError::Graph(format!("reader start: {e}")))?;
+                cx.queue_event_for(reader_id, new_stream_event.into());
+
+                let meter_state = cx
+                    .node_state::<PeakMeterStereoState>(meter_id)
+                    .ok_or_else(|| EngineError::Graph("meter state missing".into()))?
+                    .clone();
+
+                Ok::<_, EngineError>((
+                    sample_rate,
+                    click_id,
+                    reader_id,
+                    meter_id,
+                    reader_state,
+                    meter_state,
+                ))
+            })??;
+        #[cfg(not(test))]
+        let _ = reader_id;
 
         Ok(Self {
-            stream,
-            cx,
+            mount,
             meter_id,
             click_id,
             bpm: 120.0,
@@ -356,29 +345,14 @@ impl Engine {
         })
     }
 
-    /// Drive everything: drain mic input + advance the bar-aligned
-    /// capture, advance queued bar-aligned layer playback, and flush
-    /// the Firewheel event queue. Call regularly (~every 15 ms).
-    ///
-    /// This is the single "advance the engine" call. The host does
-    /// not need to drain input separately; capture progresses purely
-    /// from `tick`.
+    /// The process owner services this host once per frame.
+    pub fn host(&self) -> &AudioHost {
+        self.mount.host()
+    }
+
+    /// Drain microphone input and advance bar-aligned capture and playback.
     pub fn tick(&mut self) -> Result<(), EngineError> {
-        let stream_error = self
-            .stream
-            .as_mut()
-            .and_then(|stream| stream.poll_status().last());
-        if self
-            .stream
-            .as_ref()
-            .is_some_and(|stream| !stream.all_streams_ok())
-        {
-            self.abort_incomplete_capture();
-            return Err(EngineError::Tick("audio device stream stopped".into()));
-        }
-        if let Some(error) = stream_error {
-            return Err(EngineError::Tick(format!("audio device: {error}")));
-        }
+        self.mount.with(|_| ())?;
         let input_error = if self.reader_state.overflow_occurred() {
             let rejected = self
                 .reader_state
@@ -398,9 +372,6 @@ impl Engine {
             self.drain_and_advance_capture();
         }
         self.advance_pending_layers()?;
-        self.cx
-            .update()
-            .map_err(|e| EngineError::Tick(format!("{e:?}")))?;
         match input_error {
             Some(error) => Err(error),
             None => Ok(()),
@@ -512,9 +483,14 @@ impl Engine {
     /// scheduling in this engine uses wrap-detection rather than
     /// absolute sample positions.
     pub fn click_in_bar_phase(&self) -> Option<usize> {
-        self.cx
-            .node_state::<SamplerState>(self.click_id)
-            .map(|s| s.playhead_frames().0.max(0) as usize)
+        self.mount
+            .with(|m| {
+                m.context()
+                    .node_state::<SamplerState>(self.click_id)
+                    .map(|s| s.playhead_frames().0.max(0) as usize)
+            })
+            .ok()
+            .flatten()
     }
 
     /// Samples remaining until the next click bar boundary. Returns
@@ -534,11 +510,7 @@ impl Engine {
     /// Whether the actual stream provides input to the live capture reader.
     /// An output-only CPAL fallback is valid for playback, but cannot record.
     pub fn input_available(&self) -> bool {
-        self.cx
-            .stream_info()
-            .is_some_and(|info| info.num_stream_in_channels > 0)
-            && self.reader_state.is_active()
-            && self.stream.as_ref().is_none_or(CpalStream::input_stream_ok)
+        self.reader_state.is_active() && self.mount.with(|m| m.input_ok()).unwrap_or(false)
     }
 
     // --- Bar-aligned capture ---
@@ -686,10 +658,11 @@ impl Engine {
         let last_in_bar_phase = self
             .click_in_bar_phase()
             .ok_or_else(|| EngineError::Graph("click bar-phase unavailable".into()))?;
+        let audio_frame = self.mount.with(|m| m.context().heartbeat())?;
         let pending = PendingLayer {
             countdown: BarCountdown::new(1, last_in_bar_phase),
             start_deadline_frame: self.tempo_resync.is_none().then(|| {
-                self.cx.heartbeat().saturating_add(
+                audio_frame.saturating_add(
                     self.samples_per_bar()
                         .saturating_sub(last_in_bar_phase)
                         .max(1) as i64,
@@ -839,7 +812,7 @@ impl Engine {
             Some(p) => p,
             None => return Ok(()),
         };
-        let audio_frame = self.cx.heartbeat();
+        let audio_frame = self.mount.with(|m| m.context().heartbeat())?;
         let mut ready: Vec<PendingLayer> = Vec::new();
         let mut still_pending: Vec<PendingLayer> = Vec::new();
         for mut layer in std::mem::take(&mut self.pending_layers) {
@@ -913,33 +886,82 @@ impl Engine {
         gain: f32,
         looping: bool,
     ) -> Result<(), EngineError> {
-        self.check_voice_capacity(key)?;
-        let sampler_id = if let Some(&id) = self.voice_nodes.get(&key) {
-            id
-        } else {
-            if self.voice_nodes.len() >= VOICE_POOL_SIZE {
-                return Err(EngineError::NoFreeVoices);
-            }
-            let id = self
-                .cx
-                .add_node(SamplerNode::default(), None)
-                .map_err(|e| EngineError::Graph(format!("voice node: {e:?}")))?;
-            if let Err(e) = self.cx.connect(id, self.meter_id, &[(0, 0), (1, 1)], false) {
-                let _ = self.cx.remove_node(id);
-                return Err(EngineError::Graph(format!("voice→meter: {e:?}")));
-            }
-            id
-        };
-        queue_sampler_start(
-            &mut self.cx,
-            sampler_id,
-            samples,
-            gain,
-            playback_speed(sample_rate, self.sample_rate),
-            looping,
-        );
+        self.start_layer(key, samples, sample_rate, gain, looping, None)
+    }
 
-        self.voice_nodes.insert(key, sampler_id);
+    /// Start a looping stem at the position of the source being retired in
+    /// this graph update. A source that has never sounded starts at zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the voice pool is full or the graph cannot start the sampler.
+    pub fn play_stem_following(
+        &mut self,
+        key: LayerKey,
+        samples: Vec<f32>,
+        sample_rate: u32,
+        gain: f32,
+        source: Option<LayerKey>,
+    ) -> Result<(), EngineError> {
+        let cursor = source
+            .and_then(|key| self.voice_nodes.get(&key))
+            .map(|v| v.cursor.clone());
+        self.start_layer(key, samples, sample_rate, gain, true, cursor)
+    }
+
+    fn start_layer(
+        &mut self,
+        key: LayerKey,
+        samples: Vec<f32>,
+        sample_rate: u32,
+        gain: f32,
+        looping: bool,
+        source: Option<Arc<LayerCursor>>,
+    ) -> Result<(), EngineError> {
+        self.check_voice_capacity(key)?;
+        let clock = self
+            .voice_nodes
+            .get(&key)
+            .map(|v| v.clock.clone())
+            .unwrap_or_default();
+        let sample = LayerSample::new(
+            samples,
+            sample_rate,
+            source,
+            clock.clone(),
+            self.sample_rate,
+        );
+        let cursor = sample.cursor();
+        let sampler_id = self.mount.with(|m| {
+            let id = if let Some(voice) = self.voice_nodes.get(&key) {
+                voice.node
+            } else {
+                let id = m.add_node(clock.clone(), None)?;
+                if let Err(error) = m.connect(id, self.meter_id, &[(0, 0), (1, 1)]) {
+                    m.remove_node(id)?;
+                    return Err(error);
+                }
+                id
+            };
+            queue_sampler_start(
+                m.context(),
+                id,
+                sample,
+                gain,
+                playback_speed(sample_rate, self.sample_rate),
+                looping,
+            );
+            Ok(id)
+        })??;
+
+        self.voice_nodes.insert(
+            key,
+            Voice {
+                node: sampler_id,
+                cursor,
+                clock,
+            },
+        );
         // Immediate admission supersedes an older next-bar request for this
         // key; it must not restart the voice later with retired PCM.
         self.pending_layers.retain(|pending| pending.key != key);
@@ -948,26 +970,32 @@ impl Engine {
 
     /// Cancel the layer's accepted queued start and remove its active voice.
     /// No-op if the key has neither a queued nor an assigned voice.
-    pub fn stop_layer(&mut self, key: LayerKey) {
-        self.pending_layers.retain(|pending| pending.key != key);
-        if let Some(sampler_id) = self.voice_nodes.remove(&key) {
-            let _ = self.cx.remove_node(sampler_id);
+    pub fn stop_layer(&mut self, key: LayerKey) -> Result<(), EngineError> {
+        if let Some(voice) = self.voice_nodes.get(&key) {
+            self.mount.with(|m| m.remove_node(voice.node))??;
+            self.voice_nodes.remove(&key);
         }
+        self.pending_layers.retain(|pending| pending.key != key);
+        Ok(())
     }
 
     /// Update the gain on a playing layer. No-op if the key has no
     /// voice assigned.
     ///
     /// Sends a volume parameter event to the active sampler.
-    pub fn set_layer_gain(&mut self, key: LayerKey, gain: f32) {
-        if let Some(&sampler_id) = self.voice_nodes.get(&key) {
+    pub fn set_layer_gain(&mut self, key: LayerKey, gain: f32) -> Result<(), EngineError> {
+        if let Some(voice) = self.voice_nodes.get(&key) {
+            let sampler_id = voice.node;
             let node = SamplerNode {
                 volume: amplitude_volume(gain),
                 ..SamplerNode::default()
             };
-            self.cx
-                .queue_event_for(sampler_id, node.sync_volume_event());
+            self.mount.with(|m| {
+                m.context()
+                    .queue_event_for(sampler_id, node.sync_volume_event())
+            })?;
         }
+        Ok(())
     }
 
     /// Re-render the click loop at a new tempo / bar length and swap it
@@ -998,14 +1026,21 @@ impl Engine {
         let bpm = bpm.max(1.0);
         let beats_per_bar = beats_per_bar.max(1);
         let beat_unit = beat_unit.max(1);
-        queue_sampler_start(
-            &mut self.cx,
-            self.click_id,
-            click::render_click_loop(self.sample_rate, bpm, beats_per_bar, beat_unit),
-            1.0,
-            1.0,
-            true,
-        );
+        self.mount.with(|m| {
+            queue_sampler_start(
+                m.context(),
+                self.click_id,
+                vec![click::render_click_loop(
+                    self.sample_rate,
+                    bpm,
+                    beats_per_bar,
+                    beat_unit,
+                )],
+                1.0,
+                1.0,
+                true,
+            )
+        })?;
         self.bpm = bpm;
         self.beats_per_bar = beats_per_bar;
         self.beat_unit = beat_unit;
@@ -1026,7 +1061,7 @@ impl Engine {
     /// clock is toggled off/on. Patches the click sampler's volume so it keeps
     /// running on its grid but goes silent — bar-phase math that reads
     /// the click's playhead is unaffected.
-    pub fn set_click_enabled(&mut self, enabled: bool) {
+    pub fn set_click_enabled(&mut self, enabled: bool) -> Result<(), EngineError> {
         let node = SamplerNode {
             volume: if enabled {
                 Volume::Linear(1.0)
@@ -1035,8 +1070,11 @@ impl Engine {
             },
             ..SamplerNode::default()
         };
-        self.cx
-            .queue_event_for(self.click_id, node.sync_volume_event());
+        self.mount.with(|m| {
+            m.context()
+                .queue_event_for(self.click_id, node.sync_volume_event())
+        })?;
+        Ok(())
     }
 
     /// Is `key` currently assigned to a voice (i.e. nominally
@@ -1057,9 +1095,10 @@ impl Engine {
         self.voice_nodes.len()
     }
 
-    /// Stop the audio stream. Also runs on drop.
+    /// Stop capture and remove this engine’s nodes from its host.
     pub fn stop(&mut self) {
-        self.stream.take();
+        self.mount.unmount();
+        self.voice_nodes.clear();
         self.reader_state.stop_stream();
         self.pending_capture = PendingCapture::Idle;
         self.pending_layers.clear();
@@ -1072,17 +1111,10 @@ impl Drop for Engine {
     }
 }
 
-fn cpal_config(selection: &AudioDeviceSelection) -> CpalConfig {
-    let parse_device_id = |id: Option<&String>| id.and_then(|id| id.parse().ok());
-    CpalConfig {
-        output: CpalOutputConfig {
-            device_id: parse_device_id(selection.output_id.as_ref()),
-            ..Default::default()
-        },
-        input: Some(CpalInputConfig {
-            device_id: parse_device_id(selection.input_id.as_ref()),
-            ..Default::default()
-        }),
+fn graph_config() -> FirewheelConfig {
+    FirewheelConfig {
+        num_graph_inputs: ChannelCount::MONO,
+        ..Default::default()
     }
 }
 
@@ -1096,7 +1128,7 @@ fn playback_speed(source_sample_rate: u32, engine_sample_rate: u32) -> f64 {
 fn queue_sampler_start(
     cx: &mut FirewheelContext,
     id: NodeID,
-    samples: Vec<f32>,
+    sample: impl firewheel::core::sample_resource::SampleResource + Send + Sync + 'static,
     gain: f32,
     speed: f64,
     looping: bool,
@@ -1112,7 +1144,7 @@ fn queue_sampler_start(
         ..Default::default()
     };
     node.start_or_restart();
-    cx.queue_event_for(id, SamplerNode::set_sample_event(vec![samples]));
+    cx.queue_event_for(id, SamplerNode::set_sample_event(sample));
     cx.queue_event_for(id, node.sync_volume_event());
     cx.queue_event_for(id, node.sync_speed_event());
     cx.queue_event_for(id, node.sync_repeat_mode_event());
@@ -1183,6 +1215,12 @@ impl std::fmt::Display for EngineError {
     }
 }
 
+impl From<MountError> for EngineError {
+    fn from(error: MountError) -> Self {
+        Self::Graph(error.to_string())
+    }
+}
+
 impl std::error::Error for EngineError {}
 
 #[cfg(test)]
@@ -1193,16 +1231,6 @@ mod tests {
     fn playback_speed_preserves_source_duration_across_device_rates() {
         assert!((playback_speed(44_100, 48_000) - 0.918_75).abs() < f64::EPSILON);
         assert!((playback_speed(48_000, 44_100) - 1.088_435_374).abs() < 1e-9);
-    }
-
-    #[test]
-    fn invalid_device_ids_fall_back_to_system_defaults() {
-        let config = cpal_config(&AudioDeviceSelection {
-            input_id: Some("not a CPAL device id".to_string()),
-            output_id: Some("also not a device id".to_string()),
-        });
-        assert!(config.output.device_id.is_none());
-        assert!(config.input.unwrap().device_id.is_none());
     }
 }
 

@@ -10,6 +10,7 @@
 //! clipboard, updater, appearance and window policy.
 
 mod packs;
+mod stems;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -47,6 +48,7 @@ enum ProjectStatus {
     HandoffAccepted,
     AudioCopied,
     AudioPasted,
+    StemNotice(String),
     Error(String),
 }
 
@@ -121,6 +123,9 @@ pub struct AppState {
     project_requests: RequestIds,
     project_generation: u64,
     pending_project: Option<PendingProject>,
+    stems_status: stems::StemsStatus,
+    stems_worker: ActorHandle<crate::stems_io::StemRequest>,
+    stems_path: PathBuf,
     project_worker: ActorHandle<ProjectRequest>,
     /// What the app is actually doing about updates. Host-local presentation
     /// state: it never enters a project or a hand-off.
@@ -174,6 +179,7 @@ impl AppState {
     /// A new, empty looper-pedal session. Captures append real playable layers.
     pub fn new(
         project_worker: ActorHandle<ProjectRequest>,
+        stems_worker: ActorHandle<crate::stems_io::StemRequest>,
         update_worker: ActorHandle<crate::update::worker::UpdateCommand>,
         update_settings: crate::update::UpdateSettings,
         identity: Result<LocalIdentity, String>,
@@ -185,6 +191,7 @@ impl AppState {
             InMemoryStore::new(),
             BTreeSet::new(),
             project_worker,
+            stems_worker,
             update_worker,
             update_settings,
             identity,
@@ -199,6 +206,7 @@ impl AppState {
         store: InMemoryStore,
         missing_media: BTreeSet<MediaRef>,
         project_worker: ActorHandle<ProjectRequest>,
+        stems_worker: ActorHandle<crate::stems_io::StemRequest>,
         update_worker: ActorHandle<crate::update::worker::UpdateCommand>,
         update_settings: crate::update::UpdateSettings,
         identity: Result<LocalIdentity, String>,
@@ -234,6 +242,9 @@ impl AppState {
             project_status: ProjectStatus::Idle,
             project_requests: RequestIds::default(),
             project_generation: 0,
+            stems_status: stems::StemsStatus::Idle,
+            stems_worker,
+            stems_path: crate::stems_io::settings_path(),
             pending_project: None,
             project_worker,
             update_status: crate::update::UpdateStatus::Idle,
@@ -270,7 +281,7 @@ impl AppState {
     }
 
     pub fn protect_appearance_exports(&mut self) {
-        let mut paths = vec![crate::update::settings_path()];
+        let mut paths = vec![crate::update::settings_path(), self.stems_path.clone()];
         paths.extend(self.project_path.clone());
         self.appearance.protect_media(paths);
         self.appearance
@@ -315,6 +326,7 @@ impl AppState {
             ProjectStatus::RecipientSet(fingerprint) => format!("handing to {fingerprint}"),
             ProjectStatus::HandoffAccepted => "hand-off accepted".to_string(),
             ProjectStatus::AudioCopied => "loop audio copied".to_string(),
+            ProjectStatus::StemNotice(notice) => notice.clone(),
             ProjectStatus::AudioPasted => "audio pasted as a layer".to_string(),
             ProjectStatus::Error(message) => format!("project error: {message}"),
             ProjectStatus::Idle => {
@@ -791,6 +803,7 @@ impl AppState {
     }
 
     fn retire_project_work(&mut self) {
+        self.cancel_stems();
         self.project_generation = self.project_generation.wrapping_add(1);
         self.pending_project = None;
         self.incoming = None;
@@ -1277,6 +1290,11 @@ impl AppState {
         self.apply_audio_device_selection();
         self.recorder
             .service(&mut self.audio, Self::now_ms(), delta);
+        if let Some(error) = self.audio.take_device_failure() {
+            self.restart_audio_devices(self.applied_audio_input, self.applied_audio_output);
+            self.audio_status = format!("{error}; {}", self.audio_status);
+            self.recorder.report_audio_status(self.audio_status.clone());
+        }
     }
 
     fn apply_audio_device_selection(&mut self) {
@@ -1293,17 +1311,21 @@ impl AppState {
             return;
         }
 
+        self.stop_all();
+        self.restart_audio_devices(input, output);
+    }
+
+    fn restart_audio_devices(&mut self, input: usize, output: usize) {
+        self.recorder.audio_restarted();
         let selection = AudioDeviceSelection {
             input_id: selected_device_id(&self.audio_devices.inputs, input),
             output_id: selected_device_id(&self.audio_devices.outputs, output),
         };
-        self.stop_all();
         match self.audio.restart(&selection) {
             Ok(()) => {
                 self.applied_audio_input = input;
                 self.applied_audio_output = output;
                 self.audio_status = "audio switched".into();
-                self.recorder.audio_restarted();
             },
             Err(error) => {
                 self.audio_input_select.selected = 0;
@@ -1314,7 +1336,6 @@ impl AppState {
                     Ok(()) => {
                         self.audio_status =
                             format!("audio switch failed: {error}; restored default");
-                        self.recorder.audio_restarted();
                     },
                     Err(fallback) => {
                         self.audio_status = format!("audio unavailable: {error}; {fallback}")

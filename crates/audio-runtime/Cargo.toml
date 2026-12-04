@@ -1,0 +1,21 @@
+[package]
+name = "audio-runtime"
+version = "0.1.0"
+description = "One Firewheel context and CPAL stream per process: device listing and selection, native or offline activation, stream health, and the control-side update. Products add their own nodes."
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+rust-version = "1.97.1"
+publish = false
+
+[dependencies]
+# The only crate in the audio wing that opens a device. Products reach
+# Firewheel's node and graph types through the re-export below, so every
+# graph in a process agrees on one Firewheel.
+firewheel = { workspace = true }
+audioadapter-buffers = { workspace = true }
+
+[lints]
+workspace = true

@@ -4,18 +4,12 @@
 //! Execute the production graph without enumerating or opening audio devices.
 
 use super::*;
-use audioadapter_buffers::direct::InterleavedSlice;
-use firewheel::{
-    ActivateInfo, backend::BackendProcessInfo, node::StreamStatus, nodes::stream::ReadStatus,
-    processor::FirewheelProcessor,
-};
-use std::time::Duration;
+use firewheel::nodes::stream::ReadStatus;
 
 pub(crate) struct Offline {
-    // Return the processor before the context is dropped.
-    processor: FirewheelProcessor,
     pub(crate) engine: Engine,
     pub(crate) frames: u64,
+    input_channels: u32,
 }
 
 impl Offline {
@@ -24,26 +18,14 @@ impl Offline {
     }
 
     fn with_input_channels(sample_rate: u32, input_channels: u32) -> Self {
-        let mut cx = FirewheelContext::new(FirewheelConfig {
-            num_graph_inputs: ChannelCount::MONO,
-            ..Default::default()
-        });
-        let processor = cx
-            .activate(ActivateInfo {
-                sample_rate: NonZeroU32::new(sample_rate).unwrap(),
-                max_block_frames: NonZeroU32::new(8192).unwrap(),
-                num_stream_in_channels: input_channels,
-                num_stream_out_channels: 2,
-                input_to_output_latency_seconds: 0.0,
-            })
-            .unwrap();
-        let mut engine = Engine::build_graph(cx, None, sample_rate).unwrap();
-        engine.set_click_enabled(false);
-        engine.cx.update().unwrap();
+        let host = AudioHost::offline(graph_config(), sample_rate, input_channels, 2).unwrap();
+        let mut engine = Engine::mount(&host).unwrap();
+        engine.set_click_enabled(false).unwrap();
+        engine.host().service().unwrap();
         let mut offline = Self {
-            processor,
             engine,
             frames: 0,
+            input_channels,
         };
         if input_channels > 0 {
             offline.block(&[0.0; 256]);
@@ -53,35 +35,36 @@ impl Offline {
 
     pub(crate) fn process(&mut self, input: &[f32]) -> Vec<f32> {
         let mut output = vec![0.0; input.len() * 2];
-        self.processor.process(
-            &InterleavedSlice::new(input, 1, input.len()).unwrap(),
-            &mut InterleavedSlice::new_mut(&mut output, 2, input.len()).unwrap(),
-            BackendProcessInfo {
-                frames: input.len(),
-                process_timestamp: None,
-                duration_since_stream_start: Duration::from_secs_f64(
-                    self.frames as f64 / self.engine.sample_rate as f64,
-                ),
-                input_stream_status: StreamStatus::empty(),
-                output_stream_status: StreamStatus::empty(),
-                dropped_frames: 0,
-                process_to_playback_delay: None,
-            },
-        );
+        // An output-only stream has no input frames to deliver.
+        let input_frames = if self.input_channels == 0 {
+            &[][..]
+        } else {
+            input
+        };
+        self.engine
+            .host()
+            .render(input_frames, &mut output)
+            .unwrap();
         self.frames += input.len() as u64;
         output
     }
 
     pub(crate) fn block(&mut self, input: &[f32]) -> Vec<f32> {
         let output = self.process(input);
-        self.engine.tick().unwrap();
+        self.tick().unwrap();
         output
+    }
+
+    fn tick(&mut self) -> Result<(), EngineError> {
+        let result = self.engine.tick();
+        self.engine.host().service().unwrap();
+        result
     }
 
     pub(crate) fn fast_bar(&mut self) {
         self.engine.set_tempo(600.0, 1, 4).unwrap();
-        self.engine.set_click_enabled(false);
-        self.engine.cx.update().unwrap();
+        self.engine.set_click_enabled(false).unwrap();
+        self.engine.host().service().unwrap();
         self.block(&[0.0; 256]);
         assert_eq!(self.engine.samples_per_bar(), 4800);
     }
@@ -123,6 +106,54 @@ fn input_only_reader_captures_without_monitor_and_keeps_silence() {
 }
 
 #[test]
+fn stem_handoff_follows_the_render_clock_through_wraps_and_repeated_separation() {
+    let mut audio = Offline::new(48_000);
+    let source = Offline::key(0);
+    let first = Offline::key(1);
+    let second = Offline::key(2);
+    let pcm: Vec<_> = (0..1003).map(|i| (i % 13) as f32 / 16.0).collect();
+    // Exactly the same periodic waveform as Firewheel's linear interpolation
+    // of the 16 kHz source, stored at the 48 kHz output rate.
+    let full_rate: Vec<_> = (0..pcm.len() * 3)
+        .map(|i| {
+            let a = pcm[i / 3];
+            let b = pcm[(i / 3 + 1) % pcm.len()];
+            a + (b - a) * (i % 3) as f32 / 3.0
+        })
+        .collect();
+    audio
+        .engine
+        .play_layer_at_sample_rate(source, pcm, 16_000, 1.0, true)
+        .unwrap();
+    audio.engine.host().service().unwrap();
+    let mut played = 4151;
+    audio.process(&vec![0.0; played]);
+
+    for (from, to) in [(source, first), (first, second)] {
+        audio
+            .engine
+            .play_stem_following(to, full_rate.clone(), 48_000, 1.0, Some(from))
+            .unwrap();
+        audio.engine.stop_layer(from).unwrap();
+        // The old graph plays another callback after the owner queued the
+        // switch. Taking a snapshot in the owner would now be 377 frames late.
+        audio.process(&[0.0; 377]);
+        played += 377;
+        audio.engine.host().service().unwrap();
+        let output = audio.process(&[0.0; 1703]);
+        for (i, frame) in output.as_chunks::<2>().0.iter().enumerate() {
+            let expected = full_rate[(played + i) % full_rate.len()];
+            assert!(
+                frame.iter().all(|sample| (sample - expected).abs() < 1e-5),
+                "frame {i} of handoff to {to:?}: got {}, expected {expected}",
+                frame[0]
+            );
+        }
+        played += output.len() / 2;
+    }
+}
+
+#[test]
 fn sampler_resource_events_restart_existing_voice_and_swap_click_in_place() {
     let mut offline = Offline::new(48_000);
     let key = Offline::key(0);
@@ -130,27 +161,27 @@ fn sampler_resource_events_restart_existing_voice_and_swap_click_in_place() {
         .engine
         .play_layer(key, vec![0.25; 32], 1.0, true)
         .unwrap();
-    offline.engine.cx.update().unwrap();
+    offline.engine.host().service().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.25);
-    let id = offline.engine.voice_nodes[&key];
+    let id = offline.engine.voice_nodes[&key].node;
     offline
         .engine
         .play_layer(key, vec![-0.5; 64], 0.5, true)
         .unwrap();
-    offline.engine.cx.update().unwrap();
-    assert_eq!(offline.engine.voice_nodes[&key], id);
+    offline.engine.host().service().unwrap();
+    assert_eq!(offline.engine.voice_nodes[&key].node, id);
     assert_eq!(offline.engine.voice_count(), 1);
     assert_level(&offline.block(&[0.0; 2048]), -0.25);
-    offline.engine.set_layer_gain(key, 0.25);
-    offline.engine.cx.update().unwrap();
+    offline.engine.set_layer_gain(key, 0.25).unwrap();
+    offline.engine.host().service().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), -0.125);
-    offline.engine.stop_layer(key);
-    offline.engine.cx.update().unwrap();
+    offline.engine.stop_layer(key).unwrap();
+    offline.engine.host().service().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.0);
 
     let click_id = offline.engine.click_id;
     offline.engine.set_tempo(240.0, 3, 8).unwrap();
-    offline.engine.cx.update().unwrap();
+    offline.engine.host().service().unwrap();
     let click = offline.block(&[0.0; 2048]);
     assert_eq!(offline.engine.click_id, click_id);
     assert_eq!(offline.engine.samples_per_bar(), 18_000);
@@ -227,11 +258,11 @@ fn tempo_requeue_keeps_current_voice_until_keyed_replacement_boundary() {
         .engine
         .play_layer(key, vec![0.125; 48], 1.0, true)
         .unwrap();
-    offline.engine.cx.update().unwrap();
+    offline.engine.host().service().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.125);
 
     offline.engine.set_tempo(480.0, 1, 4).unwrap();
-    offline.engine.set_click_enabled(false);
+    offline.engine.set_click_enabled(false).unwrap();
     for level in [0.75, 0.375] {
         offline
             .engine
@@ -239,7 +270,7 @@ fn tempo_requeue_keeps_current_voice_until_keyed_replacement_boundary() {
             .unwrap();
     }
     assert_eq!(offline.engine.pending_layers.len(), 1);
-    offline.engine.cx.update().unwrap();
+    offline.engine.host().service().unwrap();
     let mut waiting_blocks = 0;
     while !offline.engine.pending_layers.is_empty() {
         assert!(
@@ -271,9 +302,13 @@ fn reader_finish_drains_and_restart_discards_old_generation() {
         .unwrap();
     offline
         .engine
-        .cx
-        .queue_event_for(offline.engine.reader_id, event.into());
-    offline.engine.cx.update().unwrap();
+        .mount
+        .with(|m| {
+            m.context()
+                .queue_event_for(offline.engine.reader_id, event.into())
+        })
+        .unwrap();
+    offline.engine.host().service().unwrap();
     let input: Vec<f32> = (0..17).map(|i| i as f32 / 32.0).collect();
     offline.process(&input);
     offline.engine.reader_state.finish_stream();
@@ -301,9 +336,13 @@ fn reader_finish_drains_and_restart_discards_old_generation() {
         .unwrap();
     offline
         .engine
-        .cx
-        .queue_event_for(offline.engine.reader_id, event.into());
-    offline.engine.cx.update().unwrap();
+        .mount
+        .with(|m| {
+            m.context()
+                .queue_event_for(offline.engine.reader_id, event.into())
+        })
+        .unwrap();
+    offline.engine.host().service().unwrap();
     offline.process(&[-0.25; 5]);
     let mut restarted = [0.0; 5];
     assert_eq!(
@@ -336,7 +375,7 @@ fn reader_overflow_aborts_capture_and_next_capture_is_clean() {
         .unwrap()
         .rejected_source_frames;
     assert!(rejected > 0);
-    assert!(matches!(offline.engine.tick(), Err(EngineError::InputOverflow(n)) if n == rejected));
+    assert!(matches!(offline.tick(), Err(EngineError::InputOverflow(n)) if n == rejected));
     assert_eq!(
         offline.engine.pending_capture_progress(),
         CapturePhase::Idle
@@ -349,6 +388,32 @@ fn reader_overflow_aborts_capture_and_next_capture_is_clean() {
         offline.engine.take_bar_aligned_capture().unwrap(),
         vec![-0.25; 128]
     );
+}
+
+#[test]
+fn hosted_engines_tick_independently_and_stop_only_their_own_audio() {
+    let mut offline = Offline::new(48_000);
+    let host = offline.engine.host().clone();
+    let mut other = Engine::mount(&host).unwrap();
+    other.set_click_enabled(false).unwrap();
+    let key = Offline::key(0);
+    offline
+        .engine
+        .play_layer(key, vec![0.125; 32], 1.0, true)
+        .unwrap();
+    other.play_layer(key, vec![0.25; 32], 1.0, true).unwrap();
+    offline.engine.tick().unwrap();
+    other.tick().unwrap();
+    assert_level(&offline.process(&[0.0; 2048]), 0.0);
+    host.service().unwrap();
+    assert_level(&offline.process(&[0.0; 2048]), 0.375);
+
+    other.stop();
+    assert_eq!(host.mount_labels().len(), 1);
+    assert!(other.set_click_enabled(true).is_err());
+    drop(other);
+    host.service().unwrap();
+    assert_level(&offline.process(&[0.0; 2048]), 0.125);
 }
 
 #[test]
@@ -394,27 +459,27 @@ fn rendered_gain_and_voice_mix_follow_linear_mute_solo_projection() {
         .engine
         .play_layer(second, vec![0.3; 32], 1.0, true)
         .unwrap();
-    offline.engine.cx.update().unwrap();
+    offline.engine.host().service().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.5);
     // Muting removes a voice; solo's host projection removes every other key.
-    offline.engine.stop_layer(second);
-    offline.engine.cx.update().unwrap();
+    offline.engine.stop_layer(second).unwrap();
+    offline.engine.host().service().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.2);
     offline
         .engine
         .play_layer(second, vec![0.3; 32], 1.0, true)
         .unwrap();
-    offline.engine.stop_layer(first);
-    offline.engine.cx.update().unwrap();
+    offline.engine.stop_layer(first).unwrap();
+    offline.engine.host().service().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.3);
-    offline.engine.set_layer_gain(second, 0.5);
-    offline.engine.cx.update().unwrap();
+    offline.engine.set_layer_gain(second, 0.5).unwrap();
+    offline.engine.host().service().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.15);
-    offline.engine.set_layer_gain(second, 0.0);
-    offline.engine.cx.update().unwrap();
+    offline.engine.set_layer_gain(second, 0.0).unwrap();
+    offline.engine.host().service().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.0);
-    offline.engine.set_layer_gain(second, 1.0);
-    offline.engine.cx.update().unwrap();
+    offline.engine.set_layer_gain(second, 1.0).unwrap();
+    offline.engine.host().service().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.3);
 }
 
@@ -426,19 +491,24 @@ fn source_sample_rate_preserves_one_shot_duration_after_device_change() {
         .engine
         .play_layer_at_sample_rate(key, vec![0.25; 4410], 44_100, 1.0, false)
         .unwrap();
-    offline.engine.cx.update().unwrap();
+    offline.engine.host().service().unwrap();
     let mut output = Vec::new();
     for _ in 0..12 {
         output.extend(offline.block(&[0.0; 512]));
     }
     assert!(output[4096 * 2..4352 * 2].iter().all(|v| *v > 0.2));
     assert!(output[5120 * 2..].iter().all(|v| v.abs() < 1e-5));
-    let state = offline
+    offline
         .engine
-        .cx
-        .node_state::<SamplerState>(offline.engine.voice_nodes[&key])
+        .mount
+        .with(|m| {
+            let state = m
+                .context()
+                .node_state::<SamplerState>(offline.engine.voice_nodes[&key].node)
+                .unwrap();
+            assert!(!state.currently_playing());
+        })
         .unwrap();
-    assert!(!state.currently_playing());
 }
 
 #[test]
@@ -454,7 +524,7 @@ fn active_voice_limit_rejects_queue_at_admission_and_existing_key_can_restart() 
             .play_layer(key, vec![0.0; 32], 1.0, true)
             .unwrap();
     }
-    offline.engine.cx.update().unwrap();
+    offline.engine.host().service().unwrap();
     let extra = Offline::key(32);
     assert!(matches!(
         offline.engine.play_layer(extra, vec![0.0; 32], 1.0, true),
@@ -495,7 +565,7 @@ fn stopping_one_queued_layer_preserves_other_stored_rate_start_without_resurrect
         .play_layer_at_next_bar_at_sample_rate(retained, vec![0.125; 44], 44_100, 1.0, true)
         .unwrap();
     // This is the engine operation used by target mute and StopAll/reset.
-    offline.engine.stop_layer(cancelled);
+    offline.engine.stop_layer(cancelled).unwrap();
     assert_eq!(offline.engine.pending_layers.len(), 1);
     assert_eq!(offline.engine.pending_layers[0].key, retained);
     assert_eq!(offline.engine.pending_layers[0].sample_rate, 44_100);
@@ -520,7 +590,7 @@ fn stopping_all_queued_keys_before_boundary_allows_only_replacement_project_to_s
             .unwrap();
     }
     for key in old {
-        offline.engine.stop_layer(key);
+        offline.engine.stop_layer(key).unwrap();
     }
     assert!(offline.engine.pending_layers.is_empty());
     let replacement = Offline::key(2);
@@ -586,12 +656,15 @@ fn pending_voice_reservations_reject_extra_immediate_or_queued_keys_before_tick(
     assert_eq!(accepted.sample_rate, 44_100);
     assert_eq!(accepted.samples, vec![0.125; 44]);
     // Cancelling a reservation releases it immediately for another key.
-    offline.engine.stop_layer(keys[VOICE_POOL_SIZE / 2 + 1]);
+    offline
+        .engine
+        .stop_layer(keys[VOICE_POOL_SIZE / 2 + 1])
+        .unwrap();
     offline
         .engine
         .play_layer(extra, vec![0.0; 32], 1.0, true)
         .unwrap();
-    offline.engine.cx.update().unwrap();
+    offline.engine.host().service().unwrap();
     for _ in 0..25 {
         offline.block(&[0.0; 256]);
     }
@@ -614,7 +687,7 @@ fn immediate_start_supersedes_older_queued_pcm_for_the_same_key() {
         .play_layer_at_sample_rate(key, vec![0.125; 44], 44_100, 1.0, true)
         .unwrap();
     assert!(offline.engine.pending_layers.is_empty());
-    offline.engine.cx.update().unwrap();
+    offline.engine.host().service().unwrap();
     for _ in 0..25 {
         offline.block(&[0.0; 256]);
     }
@@ -631,10 +704,7 @@ fn completed_capture_survives_later_background_reader_overflow() {
     for _ in 0..4 {
         offline.process(&[0.5; 8192]);
     }
-    assert!(matches!(
-        offline.engine.tick(),
-        Err(EngineError::InputOverflow(_))
-    ));
+    assert!(matches!(offline.tick(), Err(EngineError::InputOverflow(_))));
     assert_eq!(
         offline.engine.pending_capture_progress(),
         CapturePhase::Complete
@@ -648,6 +718,12 @@ fn completed_capture_survives_later_background_reader_overflow() {
 #[test]
 fn output_only_stream_refuses_both_capture_modes() {
     let mut offline = Offline::with_input_channels(48_000, 0);
+    offline
+        .engine
+        .play_layer(Offline::key(0), vec![0.25; 32], 1.0, true)
+        .unwrap();
+    offline.engine.host().service().unwrap();
+    assert_level(&offline.block(&[0.0; 2048]), 0.25);
     assert!(!offline.engine.input_available());
     assert!(matches!(
         offline.engine.start_free_capture(),
@@ -680,7 +756,7 @@ fn ramp(start_frame: u64, frames: usize) -> Vec<f32> {
 fn tempo_change_rearms_waiting_capture_on_the_restarted_grid() {
     let mut offline = Offline::new(48_000);
     offline.engine.set_tempo(300.0, 1, 4).unwrap();
-    offline.engine.set_click_enabled(false);
+    offline.engine.set_click_enabled(false).unwrap();
     offline.block(&[0.0; 256]);
     offline.block(&[0.0; 256]);
     assert_eq!(offline.engine.samples_per_bar(), 9600);
@@ -692,7 +768,7 @@ fn tempo_change_rearms_waiting_capture_on_the_restarted_grid() {
     // The playhead restarts at bar 0 on a 4800-frame bar. The stale 8000+
     // reading must not look like a wrap, and the phrase must be one *new* bar.
     offline.engine.set_tempo(600.0, 1, 4).unwrap();
-    offline.engine.set_click_enabled(false);
+    offline.engine.set_click_enabled(false).unwrap();
     let changed_at = offline.frames;
     let mut started_at = None;
     for _ in 0..80 {
@@ -793,7 +869,7 @@ fn wait_only_start_begins_with_an_empty_capture() {
             offline.engine.reader_state.discard_frames();
             assert_eq!(offline.engine.reader_state.available_frames(), 0);
         }
-        offline.engine.tick().unwrap();
+        offline.tick().unwrap();
         if batch_start == 4512 {
             break;
         }
@@ -854,8 +930,8 @@ fn queued_replay_rearms_deadline_after_tempo_restart() {
         .play_layer_at_next_bar(key, vec![0.2; 48], 1.0, true)
         .unwrap();
     offline.engine.set_tempo(300.0, 1, 4).unwrap();
-    offline.engine.set_click_enabled(false);
-    offline.engine.cx.update().unwrap();
+    offline.engine.set_click_enabled(false).unwrap();
+    offline.engine.host().service().unwrap();
     for _ in 0..4 {
         offline.block(&[0.0; 256]);
     }
@@ -878,20 +954,14 @@ fn repeated_input_overflow_still_services_playback_and_stop_graph_changes() {
     for _ in 0..4 {
         offline.process(&[0.25; 8192]);
     }
-    assert!(matches!(
-        offline.engine.tick(),
-        Err(EngineError::InputOverflow(_))
-    ));
+    assert!(matches!(offline.tick(), Err(EngineError::InputOverflow(_))));
     let audible = offline.process(&[0.0; 4096]);
     assert_level(&audible, 0.375);
-    offline.engine.stop_layer(key);
+    offline.engine.stop_layer(key).unwrap();
     for _ in 0..4 {
         offline.process(&[0.25; 8192]);
     }
-    assert!(matches!(
-        offline.engine.tick(),
-        Err(EngineError::InputOverflow(_))
-    ));
+    assert!(matches!(offline.tick(), Err(EngineError::InputOverflow(_))));
     let stopped = offline.process(&[0.0; 4096]);
     assert_level(&stopped, 0.0);
 }

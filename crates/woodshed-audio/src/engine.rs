@@ -4,13 +4,16 @@
 pub enum AudioError {
     NoOutputDevice,
     NoInputDevice,
-    UnsupportedSampleFormat(cpal::SampleFormat),
-    // cpal 0.18 collapsed its per-operation error enums into one
-    // `cpal::Error`; the variants stay split here to keep which
-    // operation failed in the message.
-    StreamConfig(cpal::Error),
-    StreamBuild(cpal::Error),
-    StreamPlay(cpal::Error),
+    Input(audio_runtime::InputError),
+}
+
+impl From<audio_runtime::InputError> for AudioError {
+    fn from(error: audio_runtime::InputError) -> Self {
+        match error {
+            audio_runtime::InputError::NoDevice => Self::NoInputDevice,
+            error => Self::Input(error),
+        }
+    }
 }
 
 impl std::fmt::Display for AudioError {
@@ -18,15 +21,7 @@ impl std::fmt::Display for AudioError {
         match self {
             Self::NoOutputDevice => f.write_str("no audio output device available"),
             Self::NoInputDevice => f.write_str("no audio input device available"),
-            Self::UnsupportedSampleFormat(fmt) => {
-                write!(
-                    f,
-                    "audio device sample format {fmt:?} is not supported (need f32)"
-                )
-            },
-            Self::StreamConfig(e) => write!(f, "stream config: {e}"),
-            Self::StreamBuild(e) => write!(f, "stream build: {e}"),
-            Self::StreamPlay(e) => write!(f, "stream play: {e}"),
+            Self::Input(error) => error.fmt(f),
         }
     }
 }

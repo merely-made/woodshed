@@ -26,8 +26,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{Stream, StreamConfig};
+use audio_runtime::{AudioDeviceSelection, InputRequest, InputStream};
 use pitch_detection::detector::PitchDetector as McLeodTrait;
 use pitch_detection::detector::mcleod::McLeodDetector;
 use pitch_detector::core::NoteName as PdNoteName;
@@ -249,10 +248,7 @@ impl LooperCaptureAnalyzer {
         let (producer, consumer, control) = capture_feed::channel(LOOPER_CAPTURE_RING_LIMIT);
         Self {
             producer,
-            handle: LooperCaptureHandle {
-                control,
-                consumer: Arc::new(Mutex::new(Some(consumer))),
-            },
+            handle: LooperCaptureHandle::new(control, consumer),
         }
     }
 
@@ -271,7 +267,7 @@ impl Analyzer for LooperCaptureAnalyzer {
     }
 }
 
-/// Cloneable control handle. The mutex protects only the one-time transfer
+/// Cloneable control handle. The mutex protects only the exclusive transfer
 /// of consumer ownership on a control thread; callbacks never acquire it.
 #[derive(Clone)]
 pub struct LooperCaptureHandle {
@@ -279,7 +275,47 @@ pub struct LooperCaptureHandle {
     consumer: Arc<Mutex<Option<CaptureFeedConsumer>>>,
 }
 
+/// The output processor holds this lease behind Firewheel's OwnedGc. Its
+/// destructor runs during control-thread collection, never in the callback.
+pub(crate) struct CaptureLease {
+    reader: Option<CaptureFeedConsumer>,
+    home: LooperCaptureHandle,
+}
+
+impl std::ops::Deref for CaptureLease {
+    type Target = CaptureFeedConsumer;
+    fn deref(&self) -> &Self::Target {
+        self.reader.as_ref().expect("live capture lease")
+    }
+}
+
+impl std::ops::DerefMut for CaptureLease {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.reader.as_mut().expect("live capture lease")
+    }
+}
+
+impl Drop for CaptureLease {
+    fn drop(&mut self) {
+        *self.home.consumer.lock().unwrap_or_else(|e| e.into_inner()) = self.reader.take();
+    }
+}
+
 impl LooperCaptureHandle {
+    pub(crate) fn new(control: CaptureFeedControl, consumer: CaptureFeedConsumer) -> Self {
+        Self {
+            control,
+            consumer: Arc::new(Mutex::new(Some(consumer))),
+        }
+    }
+
+    pub(crate) fn lend_consumer(&self) -> Option<CaptureLease> {
+        self.take_consumer().map(|reader| CaptureLease {
+            reader: Some(reader),
+            home: self.clone(),
+        })
+    }
+
     /// Change capture generation on enable/disable edges. Earlier samples
     /// remain bounded in the queue but cannot enter a later take.
     pub fn set_enabled(&self, on: bool) {
@@ -423,66 +459,56 @@ impl InputEngineBuilder {
         }
     }
 
-    /// Open the cpal input stream and start running the analyzers.
-    pub fn build(mut self) -> Result<InputEngine, AudioError> {
-        let host = cpal::default_host();
-        let device = host
-            .default_input_device()
-            .ok_or(AudioError::NoInputDevice)?;
-        let supported = device
-            .default_input_config()
-            .map_err(AudioError::StreamConfig)?;
-        let sample_format = supported.sample_format();
-        let config: StreamConfig = supported.into();
-        let channels = config.channels as usize;
-        let source_rate = config.sample_rate;
-        let sample_rate_hz = source_rate as f32;
+    /// Open the default input and start running the analyzers.
+    ///
+    /// # Errors
+    /// Returns the input device or stream startup error.
+    pub fn build(self) -> Result<InputEngine, AudioError> {
+        self.build_with_selection(&AudioDeviceSelection::default())
+    }
 
+    /// Prepare the analyzers at the selected input's rate before capture starts.
+    ///
+    /// # Errors
+    /// Returns the input device or stream startup error.
+    pub fn build_with_selection(
+        mut self,
+        selection: &AudioDeviceSelection,
+    ) -> Result<InputEngine, AudioError> {
+        let input = InputRequest {
+            device_id: selection.input_id.as_deref(),
+        }
+        .resolve()?;
+        let source_rate = input.sample_rate();
         self.prepare_analyzers(source_rate);
+        let sample_rate_hz = source_rate as f32;
         let health = self.health;
         let callback_health = health.clone();
         let mut analyzers = self.analyzers;
-        // Reusable scratch buffer for the per-callback mono downmix.
-        // Grows on first callback then stays sized.
-        let mut mono: Vec<f32> = Vec::with_capacity(2048);
-
-        let stream = match sample_format {
-            cpal::SampleFormat::F32 => device
-                .build_input_stream(
-                    config,
-                    move |data: &[f32], _: &cpal::InputCallbackInfo| {
-                        mono.clear();
-                        mono.reserve(data.len() / channels.max(1));
-                        for frame in data.chunks(channels) {
-                            let mean = frame.iter().copied().sum::<f32>() / channels as f32;
-                            mono.push(mean);
-                        }
-                        let now = Instant::now();
-                        for analyzer in analyzers.iter_mut() {
-                            analyzer.process(&mono, sample_rate_hz, now);
-                        }
-                    },
-                    move |err| callback_health.report_failure(format!("audio input stream: {err}")),
-                    None,
-                )
-                .map_err(AudioError::StreamBuild)?,
-            other => return Err(AudioError::UnsupportedSampleFormat(other)),
-        };
-        stream.play().map_err(AudioError::StreamPlay)?;
-
-        Ok(InputEngine {
-            _stream: stream,
-            source_rate,
-            health,
-        })
+        let mut mono = Vec::with_capacity(2048);
+        let stream = input.open(
+            move |data, channels| {
+                mono.clear();
+                mono.reserve(data.len() / channels.max(1));
+                for frame in data.chunks(channels) {
+                    let mean = frame.iter().copied().sum::<f32>() / channels as f32;
+                    mono.push(mean);
+                }
+                let now = Instant::now();
+                for analyzer in &mut analyzers {
+                    analyzer.process(&mono, sample_rate_hz, now);
+                }
+            },
+            move |err| callback_health.report_failure(format!("audio input stream: {err}")),
+        )?;
+        Ok(InputEngine { stream, health })
     }
 }
 
 /// Running input engine. Holding this alive keeps the cpal stream
 /// running. Drop it to stop capture.
 pub struct InputEngine {
-    _stream: Stream,
-    source_rate: u32,
+    stream: InputStream,
     health: InputHealth,
 }
 
@@ -492,12 +518,12 @@ impl InputEngine {
     }
 
     pub fn sample_rate_hz(&self) -> f32 {
-        self.source_rate as f32
+        self.source_rate() as f32
     }
 
     /// Actual configured input rate, without a provisional default or cast.
     pub fn source_rate(&self) -> u32 {
-        self.source_rate
+        self.stream.sample_rate()
     }
 }
 

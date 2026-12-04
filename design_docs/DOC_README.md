@@ -3,7 +3,7 @@
 Canonical first-reference document for project documentation. Read this
 before any other doc in this directory.
 
-Rust policy (2026-10-13; working version reconciled 2026-11-03): working toolchain 1.99.1 and shared MSRV 1.97.1, qualified separately. Canonical policy: `mere/design_docs/2026-08-12_family_composition_thesis_brief.md`, section "Shared Rust toolchain and minimum version".
+Rust policy (2026-10-13; working version reconciled 2026-11-03): `rust-toolchain.toml` follows the `stable` channel, last reconciled on 1.99.1; shared MSRV 1.97.1, qualified separately. Canonical policy: `mere/design_docs/2026-08-12_family_composition_thesis_brief.md`, section "Shared Rust toolchain and minimum version".
 
 Murm source adoption (2026-10-13) is tracked in
 `murm/design_docs/archive_docs/2026-11-02/2026-10-13_murm_family_move_plan.md`. Active consumer roots
@@ -24,6 +24,11 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
 
 ## Active Plans
 
+- [Typed practice suggestions](2026-12-04_practice_suggestions_plan.md)
+  — A suggestion is a pick from a rules-ranked menu or a 2 to 8 role
+  progression, admitted like hand-staged material and accepted by the player.
+  Rules source first; Distillery's `decision` as an optional in-process model
+  source. Ready for implementation, handed to Codex.
 - [Woodshed's practice data in a Woodshed mere](2026-11-05_woodshed_mere_plan.md)
   — W1–W3 cover pure music validation, globally minted occurrence and bar
   identities, and authored/device records in the local sealed checkpoint. W4–W6
@@ -105,6 +110,9 @@ source keeps the original body, rulings and receipts.
   macOS/guitar evidence. Open: shared DSP and F4/F5 seams, desktop matrix,
   latency, broader instruments and pack restoration. Historical source:
   [2026-09-09 plan](archive_docs/2026-11-03/2026-09-09_audio_ports_rehome_plan.md).
+- [Microphone input through audio-runtime](2026-12-04_audio_runtime_input_plan.md#evidence) passed Linux software qualification for Woodshed, Redshank and Hocket.
+- [Hosted audio](2026-12-04_audio_host_mounts_plan.md#evidence) passed Linux offline qualification for mixing product graphs and removing a mount during playback.
+- [Stems from a Hocket layer](2026-12-04_hocket_stems_plan.md#evidence) is implemented and qualified with the tiny CPU checkpoint and offline playback.
 - [Genet host and platform acceptance](2026-11-03_genet_host_cross_platform_plan.md)
   — **In progress.** Desktop migration and S5 parity cut are complete. Open:
   desktop clipping and scroll reachability with cross-platform runs; the

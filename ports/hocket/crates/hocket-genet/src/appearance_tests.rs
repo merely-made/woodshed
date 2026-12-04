@@ -30,6 +30,7 @@ pub(super) fn mounted_with_runtime(dir: &tempfile::TempDir, runtime: Rc<RefCell<
     >(wake, |_, _| {});
     let mut state = AppState::new(
         project,
+        crate::stems_io::spawn_stems_worker(Arc::new(|| {})).0,
         updates,
         Default::default(),
         Err("pending identity in CPU appearance receipt".into()),
@@ -253,4 +254,16 @@ fn standalone_uses_one_shared_recorder_status_node() {
         )
         .is_empty()
     }));
+}
+
+#[test]
+fn separate_stems_is_reachable_from_the_desktop_toolbar() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut host = mounted(&dir);
+    let head = host.state().history.head;
+    let command = Selector::role("button")
+        .with_attr("aria-label", "Split the armed track's newest layer into stem tracks");
+    assert!(host.click_on(&command));
+    assert!(host.state().project_status_label().contains("stem"));
+    assert_eq!(host.state().history.head, head);
 }

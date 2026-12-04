@@ -514,3 +514,5 @@ fn later_unmute_supersedes_a_still_failed_stop_without_late_silencing() {
 
 #[path = "tests/capture.rs"]
 mod capture;
+
+mod stems;

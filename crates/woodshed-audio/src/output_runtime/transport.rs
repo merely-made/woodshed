@@ -132,15 +132,15 @@ impl OutputRuntime {
         if self.program_owns_output() {
             return Err(err("stop the prepared program before starting backing"));
         }
-        self.cancel_worker();
         self.send(Command::Playing(true))?;
+        self.cancel_worker();
         self.song.playing = true;
         Ok(())
     }
 
     pub fn stop(&mut self) -> Result<(), OutputError> {
-        self.cancel_worker();
         self.send(Command::Playing(false))?;
+        self.cancel_worker();
         self.song.playing = false;
         Ok(())
     }
@@ -149,8 +149,9 @@ impl OutputRuntime {
         if self.selected_capture_requested {
             return Err(err("stop selected capture before rewinding backing"));
         }
+        self.send(Command::Rewind)?;
         self.cancel_worker();
-        self.send(Command::Rewind)
+        Ok(())
     }
 
     pub fn bar_count(&self) -> usize {

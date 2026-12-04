@@ -23,10 +23,10 @@ ble-midi = ["woodshed-instrument/ble-midi"]
 audio-primitives = { workspace = true }
 audio-pattern.workspace = true
 audio-packs.workspace = true
-cpal = { workspace = true }
+# The process's one Firewheel context and device stream.
+audio-runtime = { workspace = true }
 firewheel = { workspace = true }
 rtrb = { workspace = true }
-audioadapter-buffers = { workspace = true }
 pitch-detector = { workspace = true }
 pitch-detection = { workspace = true }
 hound = { workspace = true }

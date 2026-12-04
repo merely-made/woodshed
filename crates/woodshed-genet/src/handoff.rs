@@ -389,13 +389,12 @@ impl Service {
             return Err("Finish opening your Woodshed practice before sending a recording.".into());
         }
         let importing = command.is_import();
-        if importing
-            && !shared
+        if importing {
+            shared
                 .backend
-                .as_ref()
-                .is_some_and(|backend| backend.output_stream_count() == 1)
-        {
-            return Err("Woodshed has no native audio output stream.".into());
+                .as_mut()
+                .ok_or("Woodshed has no native audio output stream.")?
+                .request_native_output()?;
         }
         match command {
             Command::ImportWav {

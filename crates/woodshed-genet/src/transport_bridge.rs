@@ -308,11 +308,12 @@ fn read_command(path: &Path) -> io::Result<Option<Command>> {
 }
 
 fn native_backend(shared: &mut Shared) -> Result<&mut CpalBackend, String> {
-    shared
+    let backend = shared
         .backend
         .as_mut()
-        .filter(|backend| backend.output_stream_count() == 1)
-        .ok_or_else(|| "Transport requires a native audio output stream".into())
+        .ok_or("Transport requires a native audio output stream")?;
+    backend.request_native_output()?;
+    Ok(backend)
 }
 
 fn set_playing(shared: &mut Shared, ctx: &mut Ctx<'_>, playing: bool) -> Result<(), String> {

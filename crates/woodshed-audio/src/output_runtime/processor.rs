@@ -5,7 +5,7 @@ use super::clock::{
 };
 use super::listening::{ListeningSnapshot, PreparedListening};
 use super::*;
-use crate::capture_feed::CaptureFeedConsumer;
+use crate::input::CaptureLease;
 use audio_primitives::capture::CompletedTake;
 use firewheel::{
     channel_config::{ChannelConfig, ChannelCount},
@@ -151,7 +151,7 @@ pub(super) enum Command {
         buffer: Option<ArcGc<SampleBuffer>>,
     },
     CancelPreview,
-    Capture(Option<OwnedGc<CaptureFeedConsumer>>),
+    Capture(Option<OwnedGc<CaptureLease>>),
     Arm {
         bar_idx: usize,
         seek: bool,
@@ -249,7 +249,7 @@ struct Processor {
     backing: Option<OwnedGc<PreparedBacking>>,
     click: Option<OwnedGc<PreparedClick>>,
     backing_rhythm: bool,
-    feed: Option<OwnedGc<CaptureFeedConsumer>>,
+    feed: Option<OwnedGc<CaptureLease>>,
     take: Option<OwnedGc<Recording>>,
     completed: Option<CompletedRecording>,
     generation: u64,

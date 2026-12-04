@@ -9,8 +9,9 @@ impl OutputRuntime {
     }
 
     pub fn cancel_preview(&mut self) -> Result<(), OutputError> {
+        self.send(Command::CancelPreview)?;
         self.cancel_worker();
-        self.send(Command::CancelPreview)
+        Ok(())
     }
 
     /// Admit an exact resolved Card duration, without generic audition minima.
@@ -103,6 +104,8 @@ impl OutputRuntime {
         }
         if replace {
             self.send(Command::CancelPreview)?;
+        } else {
+            self.mount.with(|_| ())?;
         }
         let revision = self.preview.request(
             ChordRender {

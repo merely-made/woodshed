@@ -14,23 +14,12 @@ impl OutputRuntime {
         if handle.source_rate() == 0 || handle.source_rate() != self.rate {
             return Err(err("capture requires equal nonzero input/output rates"));
         }
-        if self.native && self.stream.is_none() {
-            return Err(err("output stream is inactive"));
-        }
-        self.shared
-            .commands
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
-                (n < COMMAND_BOUND).then_some(n + 1)
-            })
-            .map_err(|_| err("output command queue is full"))?;
-        let Some(feed) = handle.take_consumer() else {
-            self.shared.commands.fetch_sub(1, Ordering::Release);
-            return Err(err("input consumer is already attached"));
-        };
-        self.cx.queue_event_for(
-            self.node,
-            NodeEventType::custom(Command::Capture(Some(OwnedGc::new(feed)))),
-        );
+        self.send_with(|| {
+            let feed = handle
+                .lend_consumer()
+                .ok_or_else(|| err("input consumer is already attached"))?;
+            Ok(Command::Capture(Some(OwnedGc::new(feed))))
+        })?;
         self.capture_attached = true;
         Ok(())
     }

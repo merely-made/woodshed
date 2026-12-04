@@ -289,7 +289,7 @@ impl Processor {
                 }
                 if let Some(take) = self.take.as_mut() {
                     let sample = self.feed.as_mut().and_then(|feed| {
-                        audio_primitives::capture::InputFeed::pop_sample(&mut **feed)
+                        audio_primitives::capture::InputFeed::pop_sample(&mut ***feed)
                     });
                     if let Some(value) = sample {
                         let target = take.scope.selected().unwrap_or(self.cursor.bar_idx);

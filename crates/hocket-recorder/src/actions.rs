@@ -7,6 +7,14 @@
 use super::*;
 
 impl Recorder {
+    pub(super) fn new_track_at(&self, index: usize, name: String) -> Track {
+        Track::new_with_mode(
+            name,
+            TrackColor::from_palette_index(index),
+            self.session.default_playback_mode,
+        )
+    }
+
     pub(super) fn apply(
         &mut self,
         action: RecorderAction,
@@ -52,11 +60,7 @@ impl Recorder {
             },
             RecorderAction::AddTrack => {
                 let index = self.session.tracks.len();
-                let track = Track::new_with_mode(
-                    format!("track {}", index + 1),
-                    TrackColor::from_palette_index(index),
-                    self.session.default_playback_mode,
-                );
+                let track = self.new_track_at(index, format!("track {}", index + 1));
                 self.history
                     .commit(Edit::AddTrack { track }, &mut self.session, now);
             },

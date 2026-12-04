@@ -26,8 +26,10 @@ pub(super) struct ListeningSnapshot {
     pub playing: bool,
 }
 
+#[derive(Clone)]
 pub(super) struct PreparedListening {
-    source: Vec<f32>,
+    source: Arc<Vec<f32>>,
+    source_rate: u32,
     source_frames: usize,
     channels: usize,
     state: ListeningSnapshot,
@@ -173,38 +175,46 @@ impl OutputRuntime {
         if source.len() != sample_count {
             return Err(err("truncated listening WAV data"));
         }
+        self.install_listening(PreparedListening {
+            source: Arc::new(source),
+            source_frames,
+            source_rate: spec.sample_rate,
+            channels,
+            state: ListeningSnapshot::default(),
+        })
+    }
+
+    pub(super) fn install_listening(
+        &mut self,
+        mut source: PreparedListening,
+    ) -> Result<(), OutputError> {
         let revision = self.listening_revision.wrapping_add(1);
-        let region_frames = (u64::from(end - start) * u64::from(self.rate)
-            + u64::from(spec.sample_rate) / 2)
-            / u64::from(spec.sample_rate);
+        let rate = u64::from(source.source_rate);
+        source.state = ListeningSnapshot {
+            revision,
+            region_frames: ((source.source_frames as u64 * u64::from(self.rate) + rate / 2) / rate)
+                .max(1),
+            ..Default::default()
+        };
         self.send(Command::Listening {
-            data: Some(OwnedGc::new(PreparedListening {
-                source,
-                source_frames,
-                channels,
-                state: ListeningSnapshot {
-                    revision,
-                    region_frames: region_frames.max(1),
-                    ..Default::default()
-                },
-            })),
+            data: Some(OwnedGc::new(source.clone())),
         })?;
         self.listening_revision = revision;
-        self.listening_loaded = true;
+        self.listening_source = Some(source);
         Ok(())
     }
 
     pub fn set_listening_wav_playing(&mut self, playing: bool) -> Result<(), OutputError> {
-        if !self.listening_loaded {
+        if self.listening_source.is_none() {
             return Err(err("select a marked listening region first"));
         }
         self.send(Command::ListeningPlaying(playing))
     }
 
     pub fn clear_listening_wav(&mut self) -> Result<(), OutputError> {
-        if self.listening_loaded {
+        if self.listening_source.is_some() {
             self.send(Command::Listening { data: None })?;
-            self.listening_loaded = false;
+            self.listening_source = None;
         }
         Ok(())
     }
@@ -212,7 +222,7 @@ impl OutputRuntime {
     pub fn listening_wav_observation(&self) -> Option<ListeningWavObservation> {
         let snapshot = self.snapshot();
         let region = snapshot.listening;
-        (self.listening_loaded && region.revision == self.listening_revision).then_some(
+        (self.listening_source.is_some() && region.revision == self.listening_revision).then_some(
             ListeningWavObservation {
                 stream_epoch: self.observation_id(),
                 device_frames: snapshot.device_frames,

@@ -48,6 +48,13 @@ crates/
   audio-primitives/  Pure-std DSP helpers (click synth, onset/tempo,
                      latency, waveform projection, meter ballistics).
                      Shared cross-repo with hocket.
+  audio-stems/       Shared stem separation over ESP. Loads a user-supplied
+                     checkpoint, resamples and splits mono audio. Device-free,
+                     independent of the UI and product types.
+  audio-runtime/     The one Firewheel context and CPAL stream per process,
+                     shared through mounts: device listing and selection,
+                     native or offline activation, stream health. Products
+                     add nodes only inside their mount.
   audio-pattern/     Shared existing step/sound model and MIDI-file bytes;
                      no file I/O, devices, UI or Firewheel.
   audio-packs/       Shared bounded kit/asset admission and immutable snapshots;
@@ -61,10 +68,13 @@ crates/
   hocket-project/   Portable recorder media, projects, export and handoff.
   hocket-recorder/  Device-free recorder transitions and host audio seams.
   hocket-views/     Mount-scoped reusable Cambium recorder surface.
-  woodshed-audio/    Real-time audio: cpal drivers, tuner-grade pitch
-                     detection, MIDI, looping, calibration.
+  woodshed-audio/    Input analyzers and output graph on audio-runtime,
+                     tuner-grade pitch detection, MIDI, looping, calibration.
   woodshed-core/     Portable application state, persistence payloads, and
                      host-facing seams. No windowing, no browser APIs.
+  music-domain/      Side-effect-free admission of a complete practice
+                     candidate against its own snapshot.
+  wavicle/           Pure-Rust WavPack v5 codec.
   woodshed-views/    Cambium product views and CSS themes. No window
                      chrome, no audio drivers.
   woodshed-genet/    The desktop application binary, composed on the
@@ -79,12 +89,14 @@ ports/
 
 Keep `woodshedding` and `audio-primitives` pure: no `cpal`, no UI, no file
 I/O. Portable pattern/sound kernels belong in `audio-pattern`; pack admission
-and sample-file I/O belong in `audio-packs`. Device-coupled runtime code stays
-in `woodshed-audio`, product composition in
-`woodshed-views`, host and native concerns in `woodshed-genet`. Do not
-re-add direct deps on genet-layout, genet-winit-host, netrender, or the
-paint-list crates; the shared host owns that assembly and they arrive
-transitively.
+and sample-file I/O belong in `audio-packs`. Opening a device and owning the
+Firewheel context belong in `audio-runtime`; Woodshed's graph and its device
+policy stay in `woodshed-audio`, product composition in
+`woodshed-views`, host and native concerns in `woodshed-genet`. Products connect
+to their mount's bus. Only the host connects to the graph output. The
+process owner services the host once per frame. Do not re-add direct deps
+on genet-layout, genet-winit-host, netrender, or the paint-list crates. The
+shared host owns that assembly and they arrive transitively.
 
 Each directory under `ports/` is a nested Cargo workspace, not a member of the
 root workspace. Keep its versions, product host, release tags, and
@@ -143,8 +155,8 @@ files before committing.
   project; we own the theory model.
 - Do not add features beyond the active plan's current feature target
   without surfacing the scope change first.
-- Rust versions are pinned by the family: `rust-toolchain.toml` sets the
-  working toolchain (1.99.1) and `Cargo.toml` sets `rust-version` (MSRV
-  1.97.1). Change them only as part of the family repin, per
+- Rust versions are set by the family: `rust-toolchain.toml` follows the
+  `stable` channel (last reconciled on 1.99.1, 2026-11-03) and `Cargo.toml`
+  sets `rust-version` (MSRV 1.97.1). Change them only as part of the family repin, per
   `mere/design_docs/2026-08-12_family_composition_thesis_brief.md`, section
   "Shared Rust toolchain and minimum version".

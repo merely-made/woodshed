@@ -11,6 +11,7 @@ fn make_state(project: ActorHandle<ProjectRequest>) -> AppState {
     );
     AppState::new(
         project,
+        crate::stems_io::spawn_stems_worker(Arc::new(|| {})).0,
         updater,
         Default::default(),
         Err("CPU correlation fixture".into()),

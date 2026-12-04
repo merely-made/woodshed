@@ -44,13 +44,13 @@ impl OutputRuntime {
         {
             return Err(err("a prepared program already owns the output lane"));
         }
-        self.next_program_epoch = self.next_program_epoch.wrapping_add(1).max(1);
-        let epoch = ProgramEpoch(self.next_program_epoch);
+        let epoch = ProgramEpoch(self.next_program_epoch.wrapping_add(1).max(1));
         let card_count = prepared.cards.len();
         self.send(Command::ProgramStart {
             data: Some(OwnedGc::new(prepared)),
             epoch,
         })?;
+        self.next_program_epoch = epoch.0;
         self.active_program_cards = Some(card_count);
         self.requested_program_revision = 0;
         Ok(epoch)

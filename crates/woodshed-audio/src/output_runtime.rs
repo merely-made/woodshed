@@ -12,29 +12,24 @@ use crate::{
     chord_audio::{ChordRender, render_chord},
     song::{PendingChange, Song, SongCursor},
 };
-use audioadapter_buffers::direct::InterleavedSlice;
+use audio_runtime::{AudioHost, AudioMount, MountError, MountNeeds, RuntimeConfig};
 use firewheel::{
-    ActivateInfo, FirewheelConfig, FirewheelContext,
-    backend::BackendProcessInfo,
+    FirewheelConfig,
     channel_config::ChannelCount,
-    collector::{ArcGc, GlobalRtGc, OwnedGc},
-    cpal::{CpalConfig, CpalStream},
+    collector::{ArcGc, OwnedGc},
     event::NodeEventType,
-    node::{NodeID, StreamStatus},
-    processor::FirewheelProcessor,
+    node::NodeID,
 };
-use std::{
-    num::NonZeroU32,
-    sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-    },
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
 };
 
 mod clock;
 mod listening;
 mod preview;
 mod processor;
+mod recovery;
 #[cfg(test)]
 mod tests;
 pub use clock::{
@@ -68,6 +63,11 @@ impl std::fmt::Display for OutputError {
     }
 }
 impl std::error::Error for OutputError {}
+impl From<MountError> for OutputError {
+    fn from(error: MountError) -> Self {
+        Self(error.to_string())
+    }
+}
 fn err(message: impl Into<String>) -> OutputError {
     OutputError(message.into())
 }
@@ -99,10 +99,8 @@ pub struct OutputSnapshot {
 
 pub struct OutputRuntime {
     observation_id: u64,
-    // Streams/processors must return before context destruction.
-    stream: Option<CpalStream>,
-    offline_processor: Option<FirewheelProcessor>,
-    cx: FirewheelContext,
+    mount: AudioMount,
+    owns_host: bool,
     node: NodeID,
     shared: Arc<Shared>,
     returns: rtrb::Consumer<CompletedRecording>,
@@ -115,70 +113,65 @@ pub struct OutputRuntime {
     capture_attached: bool,
     capture_requested: bool,
     selected_capture_requested: bool,
-    native: bool,
-    device_errors: u64,
     last_error: Option<OutputError>,
     next_program_epoch: u64,
     active_program_cards: Option<usize>,
     requested_program_revision: u64,
     listening_revision: u64,
-    listening_loaded: bool,
+    listening_source: Option<listening::PreparedListening>,
 }
 
 impl OutputRuntime {
     pub fn new() -> Result<Self, OutputError> {
-        let mut cx = context();
-        let stream = CpalStream::new(&mut cx, CpalConfig::default())
-            .map_err(|e| err(format!("output device: {e:?}")))?;
-        let rate = cx
-            .stream_info()
-            .ok_or_else(|| err("output has no stream info"))?
-            .sample_rate
-            .get();
-        Self::build(cx, Some(stream), None, rate)
+        let host = AudioHost::open(RuntimeConfig {
+            graph: graph_config(),
+            ..Default::default()
+        })
+        .map_err(|e| err(e.to_string()))?;
+        Self::build(&host, true)
     }
 
     /// Production graph/control without device enumeration or a native stream.
     pub fn offline(rate: u32) -> Result<Self, OutputError> {
         valid_rate(rate)?;
-        let mut cx = context();
-        let processor = cx
-            .activate(ActivateInfo {
-                sample_rate: NonZeroU32::new(rate).unwrap(),
-                max_block_frames: NonZeroU32::new(8192).unwrap(),
-                num_stream_in_channels: 0,
-                num_stream_out_channels: 2,
-                input_to_output_latency_seconds: 0.0,
-            })
-            .map_err(|e| err(format!("offline graph: {e:?}")))?;
-        Self::build(cx, None, Some(processor), rate)
+        let host =
+            AudioHost::offline(graph_config(), rate, 0, 2).map_err(|e| err(e.to_string()))?;
+        Self::build(&host, true)
     }
 
-    fn build(
-        mut cx: FirewheelContext,
-        stream: Option<CpalStream>,
-        offline_processor: Option<FirewheelProcessor>,
-        rate: u32,
-    ) -> Result<Self, OutputError> {
-        valid_rate(rate)?;
+    /// Attach the practice graph to a host serviced by the embedding application.
+    ///
+    /// # Errors
+    /// Returns an error if the host cannot accept a stereo practice graph.
+    pub fn mount(host: &AudioHost) -> Result<Self, OutputError> {
+        Self::build(host, false)
+    }
+
+    /// The process owner can lend this host to other product surfaces.
+    pub fn host(&self) -> &AudioHost {
+        self.mount.host()
+    }
+
+    fn build(host: &AudioHost, owns_host: bool) -> Result<Self, OutputError> {
+        let mount = host.mount("Woodshed", MountNeeds::default())?;
         let shared = Arc::new(Shared::default());
         let (return_tx, returns) = rtrb::RingBuffer::new(COMMAND_BOUND);
         let (program_transition_tx, program_transitions) =
             rtrb::RingBuffer::new(PROGRAM_TRANSITION_BOUND);
-        let node = cx
-            .add_node(
+        let (node, rate) = mount.with(|m| -> Result<_, OutputError> {
+            let rate = m.sample_rate();
+            valid_rate(rate)?;
+            let node = m.add_node(
                 OutputNode::new(shared.clone(), return_tx, program_transition_tx),
                 None,
-            )
-            .map_err(|e| err(format!("output node: {e:?}")))?;
-        cx.connect(node, cx.graph_out_node_id(), &[(0, 0), (1, 1)], false)
-            .map_err(|e| err(format!("output wiring: {e:?}")))?;
-        let native = stream.is_some();
+            )?;
+            m.connect(node, m.output(), &[(0, 0), (1, 1)])?;
+            Ok((node, rate))
+        })??;
         let mut result = Self {
             observation_id: RUNTIME_OBSERVATION_IDS.fetch_add(1, Ordering::Relaxed),
-            stream,
-            offline_processor,
-            cx,
+            mount,
+            owns_host,
             node,
             shared,
             returns,
@@ -191,14 +184,12 @@ impl OutputRuntime {
             capture_attached: false,
             capture_requested: false,
             selected_capture_requested: false,
-            native,
-            device_errors: 0,
             last_error: None,
             next_program_epoch: 0,
             active_program_cards: None,
             requested_program_revision: 0,
             listening_revision: 0,
-            listening_loaded: false,
+            listening_source: None,
         };
         result.set_click_pattern(SequencerPattern::metronome(
             120.0,
@@ -218,12 +209,12 @@ impl OutputRuntime {
         self.observation_id
     }
     pub fn native_stream_count(&self) -> usize {
-        usize::from(self.native && self.stream.is_some())
+        usize::from(self.mount.is_current() && self.host().is_native())
     }
     /// CPAL status messages observed by control-side service, including messages
     /// that did not stop the device. This is independent of capture-loss errors.
     pub fn device_error_count(&self) -> u64 {
-        self.device_errors
+        self.host().device_message_count()
     }
     pub fn snapshot(&self) -> OutputSnapshot {
         self.shared.snapshot()
@@ -257,26 +248,47 @@ impl OutputRuntime {
             || s.preview_voices != 0
     }
 
-    /// Flush worker completions/events, reclaim resources, and observe device health.
-    /// Hosts also service periodically while stopped to observe device failure.
+    /// Publish completed takes and queue pending preview work. Standalone instances
+    /// also service their host. Embedders call this before the process-wide service.
     pub fn service(&mut self) -> Result<(), OutputError> {
-        if let Some(stream) = self.stream.as_mut() {
-            for problem in stream.poll_status() {
-                self.device_errors = self.device_errors.saturating_add(1);
-                self.last_error = Some(err(format!("output stream: {problem:?}")));
+        // Completed media belongs to the product even after its host closes.
+        self.collect_takes();
+        self.mount.with(|_| ())?;
+        if let Some(completion) = (self.shared.commands.load(Ordering::Acquire) < COMMAND_BOUND)
+            .then(|| self.preview.take_completion())
+            .flatten()
+        {
+            if completion.revision == self.shared.preview_revision.load(Ordering::Acquire) {
+                self.send(Command::Preview {
+                    revision: completion.revision,
+                    buffer: Some(ArcGc::new(completion.buffer)),
+                })?;
             }
-            if !stream.all_streams_ok() {
-                self.stream = None;
+        }
+        if self.owns_host {
+            let health = self
+                .host()
+                .service()
+                .map_err(|e| err(format!("output service: {e}")))?;
+            if let Some(problem) = health.messages.last() {
+                self.last_error = Some(err(format!("output stream: {problem}")));
+            }
+            if !health.all_ok() {
                 let problem = err("output stream stopped; create a fresh runtime to retry");
                 self.last_error = Some(problem.clone());
                 return Err(problem);
             }
-        } else if self.native {
-            return Err(self
-                .last_error
-                .clone()
-                .unwrap_or_else(|| err("output stream is inactive")));
         }
+        let s = self.snapshot();
+        if self.shared.commands.load(Ordering::Acquire) == 0 && !s.capture_armed && !s.recording {
+            self.capture_requested = false;
+            self.selected_capture_requested = false;
+            self.song.pending.clear();
+        }
+        Ok(())
+    }
+
+    fn collect_takes(&mut self) {
         while let Ok(mut take) = self.returns.pop() {
             if take.stamp.valid
                 && take.stamp.generation == self.shared.generation.load(Ordering::Acquire)
@@ -295,57 +307,19 @@ impl OutputRuntime {
                 ));
             }
         }
-        if let Some(completion) = (self.shared.commands.load(Ordering::Acquire) < COMMAND_BOUND)
-            .then(|| self.preview.take_completion())
-            .flatten()
-        {
-            if completion.revision == self.shared.preview_revision.load(Ordering::Acquire) {
-                self.send(Command::Preview {
-                    revision: completion.revision,
-                    buffer: Some(ArcGc::new(completion.buffer)),
-                })?;
-            }
-        }
-        self.cx
-            .update()
-            .map_err(|e| err(format!("output service: {e:?}")))?;
-        GlobalRtGc::collect();
-        let s = self.snapshot();
-        if self.shared.commands.load(Ordering::Acquire) == 0 && !s.capture_armed && !s.recording {
-            self.capture_requested = false;
-            self.selected_capture_requested = false;
-            self.song.pending.clear();
-        }
-        Ok(())
     }
 
     pub fn render_offline(&mut self, output: &mut [f32]) -> Result<(), OutputError> {
         if !output.len().is_multiple_of(2) {
             return Err(err("offline output must have complete stereo frames"));
         }
-        let frames = output.len() / 2;
-        let processor = self
-            .offline_processor
-            .as_mut()
-            .ok_or_else(|| err("runtime is not offline"))?;
-        let input = InterleavedSlice::new(&[], 0, frames).unwrap();
-        let mut adapter = InterleavedSlice::new_mut(output, 2, frames).unwrap();
-        processor.process(
-            &input,
-            &mut adapter,
-            BackendProcessInfo {
-                frames,
-                process_timestamp: None,
-                duration_since_stream_start: std::time::Duration::from_secs_f64(
-                    self.shared.frames.load(Ordering::Acquire) as f64 / self.rate as f64,
-                ),
-                input_stream_status: StreamStatus::empty(),
-                output_stream_status: StreamStatus::empty(),
-                dropped_frames: 0,
-                process_to_playback_delay: None,
-            },
-        );
-        Ok(())
+        if !self.owns_host {
+            return Err(err("the embedding host owns offline rendering"));
+        }
+        self.mount.with(|_| ())?;
+        self.host()
+            .render(&[], output)
+            .map_err(|e| err(e.to_string()))
     }
 
     fn send_boundary(&mut self, command: Command) -> Result<(), OutputError> {
@@ -379,22 +353,31 @@ impl OutputRuntime {
         self.cancel_worker();
         self.shared.generation.store(generation, Ordering::Release);
         self.song = song;
-        self.listening_loaded = false;
+        self.listening_source = None;
         Ok(())
     }
     fn send(&mut self, command: Command) -> Result<(), OutputError> {
-        if self.native && self.stream.is_none() {
-            return Err(err("output stream is inactive"));
-        }
-        self.shared
-            .commands
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
-                (n < COMMAND_BOUND).then_some(n + 1)
-            })
-            .map_err(|_| err("output command queue is full"))?;
-        self.cx
-            .queue_event_for(self.node, NodeEventType::custom(command));
-        Ok(())
+        self.send_with(|| Ok(command))
+    }
+
+    // Acquire the graph and reserve capacity before taking a one-shot input feed.
+    fn send_with(
+        &mut self,
+        command: impl FnOnce() -> Result<Command, OutputError>,
+    ) -> Result<(), OutputError> {
+        self.mount.with(|m| {
+            let pending = &self.shared.commands;
+            // Only this control handle submits commands. The processor only
+            // decreases the count, so space remains available while we prepare.
+            if pending.load(Ordering::Acquire) >= COMMAND_BOUND {
+                return Err(err("output command queue is full"));
+            }
+            let command = command()?;
+            pending.fetch_add(1, Ordering::AcqRel);
+            m.context()
+                .queue_event_for(self.node, NodeEventType::custom(command));
+            Ok(())
+        })?
     }
     fn program_owns_output(&self) -> bool {
         let status = self.snapshot().program.status;
@@ -459,8 +442,8 @@ impl crate::calibration::ClickControl for OutputRuntime {
     }
 }
 
-fn context() -> FirewheelContext {
-    FirewheelContext::new(FirewheelConfig {
+fn graph_config() -> FirewheelConfig {
+    FirewheelConfig {
         num_graph_inputs: ChannelCount::ZERO,
         num_graph_outputs: ChannelCount::STEREO,
         initial_node_capacity: 4,
@@ -468,7 +451,7 @@ fn context() -> FirewheelContext {
         event_queue_capacity: COMMAND_BOUND,
         immediate_event_capacity: COMMAND_BOUND,
         ..Default::default()
-    })
+    }
 }
 fn valid_rate(rate: u32) -> Result<(), OutputError> {
     if (1000..=384_000).contains(&rate) {

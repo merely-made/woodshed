@@ -187,20 +187,49 @@ fn top(state: &AppState) -> Child {
                         .attr("aria-label", "Copy the loop mix to the clipboard as audio"),
                     |state: &mut AppState, _| state.copy_audio(),
                 ),
-                clickable(
-                    el("div", text("Paste audio"))
-                        .attr("class", "project-command")
-                        .attr("role", "button")
-                        .attr(
-                            "aria-label",
-                            "Paste clipboard audio as a new layer on the armed track",
-                        ),
-                    |state: &mut AppState, _| state.paste_audio(),
+                (
+                    clickable(
+                        el("div", text("Paste audio"))
+                            .attr("class", "project-command")
+                            .attr("role", "button")
+                            .attr(
+                                "aria-label",
+                                "Paste clipboard audio as a new layer on the armed track",
+                            ),
+                        |state: &mut AppState, _| state.paste_audio(),
+                    ),
+                    stems_command(state),
                 ),
             ),
         )
         .attr("class", "top"),
     )
+}
+
+fn stems_command(state: &AppState) -> Child {
+    let fraction = state.stems_fraction();
+    let label = fraction.map_or_else(
+        || "Separate stems".to_owned(),
+        |f| format!("Cancel stems ({:.0}%)", f * 100.0),
+    );
+    let accessible = if fraction.is_some() {
+        label.clone()
+    } else {
+        "Split the armed track's newest layer into stem tracks".into()
+    };
+    Box::new(clickable(
+        el("div", text(label))
+            .attr("class", "project-command")
+            .attr("role", "button")
+            .attr("aria-label", accessible),
+        |state: &mut AppState, _| {
+            if state.stems_fraction().is_some() {
+                state.cancel_stems()
+            } else {
+                state.separate_stems()
+            }
+        },
+    ))
 }
 
 fn export_length_control(state: &AppState) -> Child {

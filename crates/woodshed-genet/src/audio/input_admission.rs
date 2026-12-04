@@ -281,6 +281,7 @@ impl CpalBackend {
     }
 
     pub(super) fn request_capture(&mut self, index: usize, selected: bool) -> Result<(), String> {
+        self.retry_output()?;
         self.finish_session_reset()?;
         if self.loop_capture_busy() {
             return Err("Capture is already armed or active.".into());

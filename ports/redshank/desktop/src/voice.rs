@@ -7,10 +7,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use cpal::{
-    Device, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig,
-    traits::{DeviceTrait, HostTrait, StreamTrait},
-};
+use audio_runtime::{InputError, InputRequest, InputStream};
 use redshank_model::{AudioCaptureHost, NoteBody};
 
 const MAX_CAPTURE_SECONDS: u64 = 10 * 60;
@@ -25,10 +22,7 @@ struct CaptureBuffer {
 }
 
 impl CaptureBuffer {
-    fn accept<T: Sample>(&mut self, input: &[T], channels: usize)
-    where
-        f32: FromSample<T>,
-    {
+    fn accept(&mut self, input: &[f32], channels: usize) {
         if self.stopped {
             return;
         }
@@ -37,8 +31,7 @@ impl CaptureBuffer {
                 self.limit_reached = true;
                 break;
             }
-            let mono = frame.iter().copied().map(f32::from_sample).sum::<f32>()
-                / frame.len().max(1) as f32;
+            let mono = frame.iter().copied().sum::<f32>() / frame.len().max(1) as f32;
             self.samples.push(mono);
         }
         self.limit_reached |= self.samples.len() == self.max_frames;
@@ -46,7 +39,7 @@ impl CaptureBuffer {
 }
 
 struct ActiveCapture {
-    stream: Option<Stream>,
+    stream: Option<InputStream>,
     samples: Arc<Mutex<CaptureBuffer>>,
     error: Arc<Mutex<Option<String>>>,
     sample_rate: u32,
@@ -80,18 +73,12 @@ impl LocalVoiceCapture {
     }
 
     pub(super) fn is_available() -> bool {
-        cpal::default_host()
-            .default_input_device()
-            .and_then(|device| device.default_input_config().ok())
-            .is_some()
+        audio_runtime::default_input_available()
     }
 
     /// The default input device's name, for the Capture settings readout.
     pub(super) fn label() -> Option<String> {
-        cpal::default_host()
-            .default_input_device()
-            .and_then(|device| device.description().ok())
-            .map(|description| description.name().to_owned())
+        audio_runtime::default_input_name()
     }
 
     pub(super) fn active_error(&self) -> Option<String> {
@@ -187,17 +174,10 @@ impl AudioCaptureHost for LocalVoiceCapture {
         if self.active.is_some() {
             return Err("A voice note is already recording".into());
         }
-        let host = cpal::default_host();
-        let device = host
-            .default_input_device()
-            .ok_or("No microphone is available")?;
-        let supported = device
-            .default_input_config()
-            .map_err(|error| format!("Could not read the microphone configuration: {error}"))?;
-        let sample_format = supported.sample_format();
-        let config: StreamConfig = supported.into();
-        let sample_rate = config.sample_rate;
-        let channels = usize::from(config.channels);
+        let input = InputRequest::default()
+            .resolve()
+            .map_err(microphone_error)?;
+        let sample_rate = input.sample_rate();
         let max_frames =
             usize::try_from(u64::from(sample_rate) * MAX_CAPTURE_SECONDS).unwrap_or(usize::MAX);
         let samples = Arc::new(Mutex::new(CaptureBuffer {
@@ -207,22 +187,24 @@ impl AudioCaptureHost for LocalVoiceCapture {
             limit_reached: false,
         }));
         let error = Arc::new(Mutex::new(None));
-        let stream = match sample_format {
-            SampleFormat::I8 => input_stream::<i8>(&device, &config, channels, &samples, &error),
-            SampleFormat::I16 => input_stream::<i16>(&device, &config, channels, &samples, &error),
-            SampleFormat::I32 => input_stream::<i32>(&device, &config, channels, &samples, &error),
-            SampleFormat::I64 => input_stream::<i64>(&device, &config, channels, &samples, &error),
-            SampleFormat::U8 => input_stream::<u8>(&device, &config, channels, &samples, &error),
-            SampleFormat::U16 => input_stream::<u16>(&device, &config, channels, &samples, &error),
-            SampleFormat::U32 => input_stream::<u32>(&device, &config, channels, &samples, &error),
-            SampleFormat::U64 => input_stream::<u64>(&device, &config, channels, &samples, &error),
-            SampleFormat::F32 => input_stream::<f32>(&device, &config, channels, &samples, &error),
-            SampleFormat::F64 => input_stream::<f64>(&device, &config, channels, &samples, &error),
-            other => Err(format!("The microphone uses unsupported {other} samples")),
-        }?;
-        stream
-            .play()
-            .map_err(|error| format!("Could not start the microphone: {error}"))?;
+        let capture_samples = Arc::clone(&samples);
+        let capture_error = Arc::clone(&error);
+        let stream = input
+            .open(
+                move |frames, channels| {
+                    capture_samples
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner())
+                        .accept(frames, channels);
+                },
+                move |error| {
+                    *capture_error
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner()) =
+                        Some(format!("Microphone input stopped: {error}"));
+                },
+            )
+            .map_err(microphone_error)?;
         self.active = Some(ActiveCapture {
             stream: Some(stream),
             samples,
@@ -250,37 +232,16 @@ impl AudioCaptureHost for LocalVoiceCapture {
     }
 }
 
-fn input_stream<T>(
-    device: &Device,
-    config: &StreamConfig,
-    channels: usize,
-    samples: &Arc<Mutex<CaptureBuffer>>,
-    capture_error: &Arc<Mutex<Option<String>>>,
-) -> Result<Stream, String>
-where
-    T: SizedSample,
-    f32: FromSample<T>,
-{
-    let samples = Arc::clone(samples);
-    let capture_error = Arc::clone(capture_error);
-    device
-        .build_input_stream(
-            config,
-            move |input: &[T], _| {
-                let mut capture = samples
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                capture.accept(input, channels);
-            },
-            move |error| {
-                *capture_error
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner()) =
-                    Some(format!("Microphone input stopped: {error}"));
-            },
-            None,
-        )
-        .map_err(|error| format!("Could not open the microphone: {error}"))
+fn microphone_error(error: InputError) -> String {
+    match error {
+        InputError::NoDevice => "No microphone is available".into(),
+        InputError::Config(e) => format!("Could not read the microphone configuration: {e}"),
+        InputError::UnsupportedFormat(format) => {
+            format!("The microphone uses unsupported {format} samples")
+        },
+        InputError::Build(e) => format!("Could not open the microphone: {e}"),
+        InputError::Play(e) => format!("Could not start the microphone: {e}"),
+    }
 }
 
 pub(super) fn write_blob(
