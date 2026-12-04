@@ -10,6 +10,8 @@
 #![forbid(unsafe_code)]
 
 pub mod host_policy;
+mod stems;
+pub use stems::{StemPlayback, StemSource, StemVoice};
 
 use audio_primitives::{MeterBallistics, PeakMeterSmoother, WaveformPeak};
 use hocket_model::{
@@ -294,32 +296,55 @@ impl Recorder {
         if self.imported_replay.len() >= ACTION_BOUND {
             return Err("recorder import queue is full".into());
         }
-        if samples.is_empty()
-            || sample_rate == 0
-            || samples.iter().any(|sample| !sample.is_finite())
-        {
-            return Err("imported audio is empty or invalid".into());
-        }
+        Self::validate_import(samples, sample_rate)?;
         let t = self
             .session
             .track(track)
             .ok_or("import track is unavailable")?;
         let index =
             u16::try_from(t.layers.len()).map_err(|_| "imported layer exceeds recorder bound")?;
+        Ok(self.commit_import(
+            LayerKey {
+                track_id: track,
+                layer_index: index,
+            },
+            samples,
+            sample_rate,
+            now,
+            Layer::new,
+        ))
+    }
+
+    fn validate_import(samples: &[f32], rate: u32) -> Result<(), String> {
+        if samples.is_empty() || rate == 0 || samples.iter().any(|sample| !sample.is_finite()) {
+            return Err("imported audio is empty or invalid".into());
+        }
+        Ok(())
+    }
+
+    fn commit_import(
+        &mut self,
+        key: LayerKey,
+        samples: &[f32],
+        sample_rate: u32,
+        now: u64,
+        layer: impl FnOnce(PhraseId) -> Layer,
+    ) -> PhraseId {
         let media = self.store.put(samples, sample_rate);
         let phrase = Phrase::new(media, self.session.bars_per_phrase, self.session.bpm, now);
         let id = phrase.id;
         self.history.commit(
             Edit::AppendLayer {
-                track_id: track,
-                layer: Layer::new(id),
+                track_id: key.track_id,
+                layer: layer(id),
                 phrase,
             },
             &mut self.session,
             now,
         );
-        self.imported_replay.push((track, index, id));
-        Ok(id)
+        self.imported_replay
+            .push((key.track_id, key.layer_index, id));
+        id
     }
 
     pub fn audio_restarted(&mut self) {

@@ -54,6 +54,7 @@ impl Recorder {
     }
 
     pub(super) fn reconcile_all(&mut self, audio: &mut impl RecorderAudio) {
+        self.solo.retain(|id| self.session.track(*id).is_some());
         self.stop_voices(audio);
         for index in 0..self.session.tracks.len() {
             self.reconcile_track(audio, index);

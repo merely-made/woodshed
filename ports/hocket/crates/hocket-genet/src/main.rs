@@ -21,6 +21,7 @@ mod project_io;
 mod recorder_audio;
 mod scenario;
 mod state;
+mod stems_io;
 mod theme;
 mod update;
 mod view;
@@ -48,6 +49,7 @@ type AppRunner = Runner<AppState, Logic, Child>;
 /// here, where the host hooks can service them.
 struct Runtime {
     project_updates: Option<Receiver<ProjectReply>>,
+    stem_updates: Option<Receiver<stems_io::StemReply>>,
     update_statuses: Option<Receiver<update::UpdateStatus>>,
     waveform_cache: leaves::WaveformCache,
     scenario: Option<scenario::Run>,
@@ -58,6 +60,7 @@ impl Runtime {
     fn new(scenario: Option<scenario::Run>) -> Self {
         Self {
             project_updates: None,
+            stem_updates: None,
             update_statuses: None,
             waveform_cache: leaves::WaveformCache::new(),
             scenario,
@@ -74,6 +77,7 @@ fn boot_state(
 ) -> Init<AppState, Logic> {
     let wake: Wake = host_wake.callback();
     let (project_worker, project_updates) = spawn_project_worker(wake.clone());
+    let (stems_worker, stem_updates) = stems_io::spawn_stems_worker(wake.clone());
     let (update_worker, update_statuses) =
         update::worker::spawn_update_worker(wake, build_transport());
     let update_settings =
@@ -87,11 +91,13 @@ fn boot_state(
     {
         let mut runtime = runtime.borrow_mut();
         runtime.project_updates = Some(project_updates);
+        runtime.stem_updates = Some(stem_updates);
         runtime.update_statuses = Some(update_statuses);
     }
     let identity = LocalIdentity::open_default().map_err(|error| error.to_string());
     let mut state = AppState::new(
         project_worker,
+        stems_worker,
         update_worker,
         update_settings,
         identity,
@@ -118,6 +124,11 @@ fn drain_worker_updates(ctx: &mut AppCtx<'_, AppState, Logic, Child>, runtime: &
     {
         ctx.runner
             .update(|state| state.apply_project_update(update));
+    }
+    if let Some(updates) = &runtime.stem_updates {
+        for reply in updates.try_iter() {
+            ctx.runner.update(|state| state.apply_stem_reply(reply));
+        }
     }
     while let Some(status) = runtime
         .update_statuses

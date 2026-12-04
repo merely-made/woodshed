@@ -8,7 +8,7 @@
 use hocket_engine::{AudioDeviceSelection, AudioHost, Engine};
 use hocket_recorder::{
     AudioAvailability, AudioObservation, CaptureCompletion, CaptureMode, CapturePhase,
-    CaptureToken, LayerKey, RecorderAudio,
+    CaptureToken, LayerKey, RecorderAudio, StemPlayback, StemVoice,
 };
 
 pub struct DesktopRecorderAudio {
@@ -16,6 +16,36 @@ pub struct DesktopRecorderAudio {
     engine: Result<Engine, String>,
     accepted: Option<(CaptureToken, u32, CaptureMode)>,
     device_failure: Option<String>,
+    stem_handoffs: Vec<StemHandoff>,
+}
+
+struct StemHandoff {
+    source: Option<LayerKey>,
+    voices: Vec<StemVoice>,
+}
+
+impl StemHandoff {
+    fn start(self, engine: &mut Engine) -> Result<(), hocket_engine::EngineError> {
+        let keys: Vec<_> = self.voices.iter().map(|v| key(v.key)).collect();
+        let started = self
+            .voices
+            .into_iter()
+            .try_for_each(|v| {
+                engine.play_layer_at_sample_rate(key(v.key), v.samples, v.sample_rate, v.gain, true)
+            })
+            .and_then(|()| {
+                if let Some(source) = self.source {
+                    engine.stop_layer(key(source))?;
+                }
+                Ok(())
+            });
+        if started.is_err() {
+            for key in keys {
+                engine.stop_layer(key)?;
+            }
+        }
+        started
+    }
 }
 
 impl DesktopRecorderAudio {
@@ -34,6 +64,7 @@ impl DesktopRecorderAudio {
             engine,
             accepted: None,
             device_failure: None,
+            stem_handoffs: Vec::new(),
         }
     }
 
@@ -52,6 +83,7 @@ impl DesktopRecorderAudio {
                 .inspect(|engine| self.host = Some(engine.host().clone()))
                 .map_err(|e| e.to_string())
         };
+        self.stem_handoffs.clear();
         self.engine.as_ref().map(|_| ()).map_err(Clone::clone)
     }
 
@@ -119,7 +151,26 @@ impl RecorderAudio for DesktopRecorderAudio {
         let service = host.service_with(|health| {
             tick_error = match health.messages.last() {
                 Some(message) => Some(message.clone()),
-                None => engine.tick().err().map(|e| e.to_string()),
+                None => engine
+                    .tick()
+                    .and_then(|()| {
+                        // Start the stems and retire the source in the same graph update.
+                        let mut i = 0;
+                        while i < self.stem_handoffs.len() {
+                            if self.stem_handoffs[i]
+                                .voices
+                                .iter()
+                                .any(|voice| engine.is_layer_assigned(key(voice.key)))
+                            {
+                                self.stem_handoffs.swap_remove(i).start(engine)?;
+                            } else {
+                                i += 1;
+                            }
+                        }
+                        Ok(())
+                    })
+                    .err()
+                    .map(|e| e.to_string()),
             };
         });
         let failure = match service {
@@ -234,6 +285,21 @@ impl RecorderAudio for DesktopRecorderAudio {
         gain: f32,
         aligned: bool,
     ) -> Result<(), String> {
+        if aligned {
+            // A tempo replay before the boundary updates this member of the
+            // admitted group and keeps the group's common start.
+            if let Some(voice) = self
+                .stem_handoffs
+                .iter_mut()
+                .flat_map(|h| &mut h.voices)
+                .find(|voice| voice.key == layer)
+            {
+                voice.samples = samples;
+                voice.sample_rate = sample_rate;
+                voice.gain = gain;
+                return Ok(());
+            }
+        }
         let engine = self.engine()?;
         if aligned {
             engine.play_layer_at_next_bar_at_sample_rate(
@@ -246,107 +312,80 @@ impl RecorderAudio for DesktopRecorderAudio {
         } else {
             engine.play_layer_at_sample_rate(key(layer), samples, sample_rate, gain, true)
         }
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+        for handoff in &mut self.stem_handoffs {
+            if handoff.source == Some(layer) {
+                // A new unmute supersedes the requested source retirement.
+                handoff.source = None;
+            }
+        }
+        Ok(())
     }
+
     fn stop_layer(&mut self, layer: LayerKey) -> Result<(), String> {
         self.engine()?
             .stop_layer(key(layer))
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+        let mut i = 0;
+        while i < self.stem_handoffs.len() {
+            let handoff = &mut self.stem_handoffs[i];
+            if handoff.source == Some(layer) {
+                handoff.source = None;
+            }
+            handoff.voices.retain(|v| v.key != layer);
+            if handoff.voices.is_empty() {
+                if let Some(source) = handoff.source {
+                    self.engine()?
+                        .stop_layer(key(source))
+                        .map_err(|e| e.to_string())?;
+                }
+                self.stem_handoffs.swap_remove(i);
+            } else {
+                i += 1;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl StemPlayback for DesktopRecorderAudio {
+    fn queue_stem_group(
+        &mut self,
+        source: Option<LayerKey>,
+        voices: Vec<StemVoice>,
+    ) -> Result<(), String> {
+        if self
+            .stem_handoffs
+            .iter()
+            .flat_map(|h| &h.voices)
+            .any(|v| Some(v.key) == source)
+        {
+            return Err("wait for the source stem to start before separating it again".into());
+        }
+        let engine = self.engine()?;
+        // Each silent next-bar start reserves a real engine slot. Any one of
+        // them becoming due triggers every member in the same graph update,
+        // even when the device crossed a bar between two reservations.
+        for (i, voice) in voices.iter().enumerate() {
+            if let Err(error) = engine.play_layer_at_next_bar_at_sample_rate(
+                key(voice.key),
+                vec![0.0],
+                voice.sample_rate,
+                0.0,
+                true,
+            ) {
+                for reserved in &voices[..i] {
+                    engine
+                        .stop_layer(key(reserved.key))
+                        .map_err(|e| e.to_string())?;
+                }
+                return Err(error.to_string());
+            }
+        }
+        self.stem_handoffs.push(StemHandoff { source, voices });
+        Ok(())
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use hocket_model::SessionId;
-
-    #[test]
-    fn next_bar_layer_is_audible_in_the_first_render_after_the_due_poll() {
-        let graph = Engine::runtime_config(&AudioDeviceSelection::default()).graph;
-        let host = AudioHost::offline(graph, 48_000, 1, 2).unwrap();
-        let mut audio = DesktopRecorderAudio::from_engine(Ok(Engine::mount(&host).unwrap()));
-        audio.set_clock(600.0, 1, 4, false).unwrap();
-        for _ in 0..4 {
-            assert!(audio.poll().error.is_none());
-            host.render(&[0.0; 256], &mut [0.0; 512]).unwrap();
-        }
-        let remaining = audio.engine().unwrap().samples_to_next_bar().unwrap();
-        let key = LayerKey {
-            track_id: hocket_model::TrackId::new(),
-            layer_index: 0,
-        };
-        audio
-            .play_layer(key, vec![0.25; 32], 48_000, 1.0, true)
-            .unwrap();
-        let frames = remaining + 128;
-        let mut before = vec![0.0; frames * 2];
-        host.render(&vec![0.0; frames], &mut before).unwrap();
-        assert!(before.iter().all(|sample| sample.abs() < 1e-5));
-        assert_eq!(audio.engine().unwrap().pending_layer_count(), 1);
-
-        assert!(audio.poll().error.is_none());
-        assert_eq!(audio.engine().unwrap().voice_count(), 1);
-        let mut after = [0.0; 2048];
-        host.render(&[0.0; 1024], &mut after).unwrap();
-        assert!(
-            after[1024..]
-                .iter()
-                .all(|sample| (sample - 0.25).abs() < 1e-5)
-        );
-    }
-
-    #[test]
-    fn device_loss_retires_capture_and_restart_remounts_on_the_same_host() {
-        let selection = AudioDeviceSelection::default();
-        let host =
-            AudioHost::offline(Engine::runtime_config(&selection).graph, 48_000, 1, 2).unwrap();
-        let mut audio = DesktopRecorderAudio::from_engine(Ok(Engine::mount(&host).unwrap()));
-        assert!(audio.poll().error.is_none());
-        host.render(&[0.0; 256], &mut [0.0; 512]).unwrap();
-        let token = CaptureToken {
-            session: SessionId::new(),
-            epoch: SessionId::new(),
-            generation: 0,
-        };
-        let generation = host.generation();
-        let peer = host.mount("peer", Default::default()).unwrap();
-        peer.with(|_| assert!(audio.restart(&selection).is_err()))
-            .unwrap();
-        audio.begin_capture(token, CaptureMode::Free).unwrap();
-        let busy = peer.with(|_| audio.poll()).unwrap();
-        assert!(busy.error.is_some());
-        assert!(busy.retired_capture.is_none());
-        assert!(audio.take_device_failure().is_none());
-        assert!(audio.restart(&selection).is_err());
-        assert_eq!(host.generation(), generation);
-
-        host.render(&[0.5; 128], &mut [0.0; 256]).unwrap();
-        host.close();
-        let loss = audio.poll();
-        assert!(loss.error.is_some());
-        assert!(loss.completed.is_none());
-        assert_eq!(loss.retired_capture, Some(token));
-        assert!(audio.take_device_failure().is_some());
-        assert!(audio.accepted.is_none());
-        assert_eq!(audio.availability().sample_rate, 0);
-        audio.restart(&selection).unwrap();
-        assert_eq!(host.mount_labels().len(), 1);
-        assert_eq!(audio.availability().sample_rate, 48_000);
-        assert!(audio.poll().error.is_none());
-        host.render(&[0.0; 256], &mut [0.0; 512]).unwrap();
-        assert!(audio.availability().input);
-        assert!(audio.poll().completed.is_none());
-
-        audio.begin_capture(token, CaptureMode::Free).unwrap();
-        host.render(&[0.25; 64], &mut [0.0; 128]).unwrap();
-        assert!(audio.poll().error.is_none());
-        audio.stop_free_capture(token).unwrap();
-        host.close();
-        let loss = audio.poll();
-        assert!(loss.error.is_some());
-        assert!(loss.retired_capture.is_none());
-        let complete = loss.completed.unwrap();
-        assert_eq!(complete.token, token);
-        assert_eq!(complete.samples, [0.25; 64]);
-    }
-}
+mod tests;

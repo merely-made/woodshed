@@ -48,6 +48,9 @@ crates/
   audio-primitives/  Pure-std DSP helpers (click synth, onset/tempo,
                      latency, waveform projection, meter ballistics).
                      Shared cross-repo with hocket.
+  audio-stems/       Shared stem separation over ESP. Loads a user-supplied
+                     checkpoint, resamples and splits mono audio. Device-free,
+                     independent of the UI and product types.
   audio-runtime/     The one Firewheel context and CPAL stream per process,
                      shared through mounts: device listing and selection,
                      native or offline activation, stream health. Products

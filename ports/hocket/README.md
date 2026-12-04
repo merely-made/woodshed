@@ -75,6 +75,24 @@ Release cutting is documented in `design_docs/RELEASING.md`. Hocket's tags use
 `hocket-v*`; its signed updater manifest must stay on a Hocket-only URL because
 the shared repository has one global latest release.
 
+## Separate stems
+
+Arm a track and choose **Separate stems** to split its newest layer. Hocket runs BS-RoFormer on the CPU. While it runs, the command shows progress and lets you cancel. Each result becomes a track with one layer at the model’s sample rate. The source stays in the project, muted.
+
+During live playback, the stems start together from the beginning of the layer at the next bar. A longer loop can therefore change position at the switch. Separation quality depends on the checkpoint. WAV mix export currently requires all audible layers to share a sample rate.
+
+Put `stems.json` beside Hocket’s update settings, or set `HOCKET_STEMS_SETTINGS` to its location. Point it at your checkpoint and matching YAML. Relative paths resolve from the settings file’s directory.
+
+```json
+{
+  "checkpoint": "models/model.ckpt",
+  "config": "models/config.yaml",
+  "precision": "full"
+}
+```
+
+Precision defaults to `full` and also accepts `half`.
+
 ## License
 
 MPL-2.0 (see [`LICENSE`](LICENSE)). Provenance is recorded in

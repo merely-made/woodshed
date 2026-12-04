@@ -53,6 +53,7 @@ hocket-model = { workspace = true }
 hocket-engine = { workspace = true }
 hocket-project = { workspace = true }
 hocket-recorder = { workspace = true }
+audio-stems = { workspace = true }
 hocket-views = { workspace = true }
 audio-primitives = { workspace = true }
 cambium = { workspace = true }

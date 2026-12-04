@@ -7,6 +7,7 @@ members = [
     "crates/woodshed-audio",
     "crates/audio-primitives",
     "crates/audio-runtime",
+    "crates/audio-stems",
     "crates/audio-pattern",
     "crates/audio-packs",
     "crates/audio-pack-views",
@@ -76,6 +77,7 @@ audio-primitives = { path = "crates/audio-primitives", version = "0.1.0" }
 # The one Firewheel context and CPAL stream per process, shared by Woodshed,
 # Hocket and Redshank (2026-12-04).
 audio-runtime = { path = "crates/audio-runtime", version = "0.1.0" }
+audio-stems = { path = "crates/audio-stems", version = "0.1.0" }
 audio-pattern = { path = "crates/audio-pattern", version = "0.1.0" }
 audio-packs = { path = "crates/audio-packs", version = "0.1.0" }
 audio-pack-views = { path = "crates/audio-pack-views", version = "0.1.0" }

@@ -34,6 +34,8 @@ transitions and reusable Cambium views. The root
 `../../crates/audio-primitives` path dependency provides shared pure DSP helpers. Hocket remains its own nested workspace and release. Do not couple
 it to a Woodshed application crate or another port.
 
+`audio-stems` supplies model separation for `hocket-genet` only, off the audio thread.
+
 ## Boundaries
 
 - Keep `hocket-model` independent of UI and audio frameworks. Session edits
