@@ -1,15 +1,15 @@
 # Hosted audio: one runtime, many mounts
 
 **Date:** 2026-12-04
-**Status:** ready for implementation; no open decisions.
-**Parent:** [Audio foundation and packs](2026-11-03_audio_ports_rehome_plan.md#shared-device-runtime-2026-12-04), open item 2 ("one runtime per process").
+**Status:** implemented and qualified offline on Linux. Native qualification remains open.
+**Parent:** [Audio foundation and packs](2026-11-03_audio_ports_rehome_plan.md#shared-device-runtime-2026-12-04), item 2 ("one runtime per process").
 **Decided:** markik, 2026-12-04: the host lends its runtime. A process has one `AudioRuntime`. A hosted, docked or torn-out surface adds its nodes through a handle that the host gives it, and a torn-out window in the same process keeps that handle. A separate audio process may come later behind the same handle.
 **Implementer:** handed to Codex. Claude reviews the result against this plan.
 **Order:** land after the [microphone input plan](2026-12-04_audio_runtime_input_plan.md). Both edit `audio-runtime`, and this one doesn't touch input streams.
 
 ## Goal
 
-Today each product owns an `AudioRuntime` and wires its nodes straight to `graph_out_node_id()`:
+At the baseline, each product owned an `AudioRuntime` and wired its nodes straight to `graph_out_node_id()`:
 
 - Woodshed: `woodshed-audio/src/output_runtime.rs`.
 - Hocket: `hocket-engine/src/lib.rs`, `Engine { runtime }`.
@@ -208,4 +208,40 @@ Not covered:
 
 ## Evidence
 
-_To be filled in by the implementer: commit, baseline and final test counts, the `rg` outputs._
+Implementation [`3c3f81444e43`](https://github.com/merely-made/woodshed/commit/3c3f81444e43), compared with `9858e3490916`. The package tests, headless check and audio-runtime Clippy check ran on Linux with `--locked --offline`. The root and Redshank used Rust 1.100.0. Hocket used its pinned Rust 1.99.1.
+
+| Package | Baseline passed | Final passed | Ignored |
+| --- | ---: | ---: | ---: |
+| audio-runtime | 10 | 23 | 0 |
+| woodshed-audio | 178 | 181 | 0 |
+| woodshed-genet (audio filter) | 111 | 115 | 0 |
+| hocket-engine | 42 | 43 | 0 |
+| hocket-genet | 97 | 100 | 2 |
+| redshank-playback | 40 | 43 | 7 |
+| redshank-desktop | 103 | 103 | 1 |
+| **Total** | 581 | 608 | 10 |
+
+The full Woodshed desktop suite also passed (377 passed, 8 ignored), including the 115 tests in its audio filter. Hocket headless passed `cargo check`, both Hocket capture allocation tests passed, and `cargo clippy -p audio-runtime --tests` passed. The seven package rows retain their baseline ignored counts. Cargo updated Redshank's lock after the removal of a direct test dependency. All external package versions, sources and checksums match the baseline. After the commit hook added unused patch entries to the root lock, Cargo regenerated it to match the tested copy byte for byte. The commit’s resolved note carries all nine tested locks.
+
+**Shared output.** The Woodshed proof feeds a constant of 0.125 into the right channel. Before the owner flushes the click, the left channel is silent. After the flush, the left contains the click and the right exceeds the left by 0.125 in every frame. Dropping Woodshed removes its two nodes and restores the sibling's original samples. Redshank's public mounted player also decodes a WAV on its worker and sends the samples through the host.
+
+**Timing and recovery.** Hocket schedules its due layer between the owner’s health check and graph update. The first block following the bar crossing contains that layer. A full Firewheel queue retains pending topology and events for the next service after the processor drains. A stopped stream invalidates every mount. After simulated device loss, Woodshed's desktop Play command restored the backing and gain. Record reused the existing microphone, and a hosted surface left recovery to its owner. An incompatible kit left the host closed for a later retry. Retained takes still require an output rate compatible with their backing. A physical stream shared by two audible surfaces and device unplug on macOS, Windows and Linux remain open under parent item 3.
+
+Both source searches below cover `crates` and `ports`, including tests. Matches are sorted by path.
+
+```text
+$ rg -n 'graph_out_node_id' crates ports --glob '*.rs' | LC_ALL=C sort
+crates/audio-runtime/src/host.rs:231:        if let Err(error) = context.connect(bus, context.graph_out_node_id(), &ports, false) {
+crates/audio-runtime/tests/host.rs:157:        let physical_out = m.context().graph_out_node_id();
+
+$ rg -n 'AudioRuntime::(open|offline)' crates ports --glob '*.rs' | LC_ALL=C sort
+crates/audio-runtime/src/host.rs:148:        Ok(Self::new(AudioRuntime::open(&config)?, config.graph, None))
+crates/audio-runtime/src/host.rs:161:        let runtime = AudioRuntime::offline(graph, sample_rate, inputs, outputs)?;
+crates/audio-runtime/src/host.rs:345:                AudioRuntime::offline(config.graph, format.rate, format.inputs, format.outputs)?
+crates/audio-runtime/src/host.rs:347:            None => AudioRuntime::open(&config)?,
+crates/audio-runtime/src/lib.rs:412:        let mut rt = AudioRuntime::offline(stereo_out(), 48_000, 0, 2).unwrap();
+crates/audio-runtime/src/lib.rs:425:        let mut rt = AudioRuntime::offline(stereo_out(), 48_000, 0, 2).unwrap();
+crates/audio-runtime/src/lib.rs:438:        let mut rt = AudioRuntime::offline(stereo_out(), 48_000, 0, 2).unwrap();
+crates/audio-runtime/src/lib.rs:466:            AudioRuntime::offline(stereo_out(), 0, 0, 2),
+crates/audio-runtime/src/lib.rs:473:        let mut rt = AudioRuntime::offline(stereo_out(), 44_100, 0, 2).unwrap();
+```

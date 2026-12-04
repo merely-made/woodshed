@@ -20,17 +20,15 @@ Physical input, audibility and timing are not established by offline PCM; releas
 
 Mark ruled one root crate for the Firewheel context and CPAL stream after the 2026-12-04 audit found three copies (Woodshed output runtime, Hocket engine, Redshank playback), with Redshank also on a second cpal.
 
-`crates/audio-runtime` owns device listing and selection (moved from `hocket-engine`, which re-exports it), native or offline activation, the stream-before-context drop order, status polling and the control-side `update` with real-time garbage collection. It adds no nodes. Products build their graphs on `context_mut()` and keep their own failure policy: Woodshed closes the runtime on any stopped stream, Hocket aborts an incomplete capture, Redshank bails when output stops.
-
-Moved: Woodshed's `OutputRuntime`, Hocket's `Engine` and its offline test harness, Redshank's playback `AudioRuntime`. Redshank's direct cpal is now 0.18, matching Firewheel's.
+`crates/audio-runtime` owns device listing and selection (moved from `hocket-engine`, which re-exports it), native or offline activation, the stream-before-context drop order, status polling and the control-side `update` with real-time garbage collection. The first migration moved Woodshed's output, Hocket's engine and offline harness, and Redshank playback onto that crate. Products initially added nodes directly to the context. They now build inside a mount and connect to its bus. The host owns the shared output stream. Woodshed and Redshank open separate microphone streams on demand through the same crate.
 
 Evidence, 2026-12-04, Rust 1.100.1 on Linux, offline only: `audio-runtime` 6 tests; `woodshed-audio` 178 of 178, unchanged from the baseline at `56ea55e`; `hocket-engine` 39 unit and 3 integration tests, the 40th (invalid device ids fall back to defaults) moved into `audio-runtime`; `redshank-playback` 40 passed, 7 ignored; `redshank-desktop` 103 passed, 1 ignored, after one cpal 0.18 signature change in voice capture; `woodshed-genet` tests matching `audio` 111 passed; `hocket-genet`, `hocket-headless` and `woodshed-genet` compile. Redshank resolves one cpal (0.18.2). No device was opened and no headed or physical run was made.
 
-Open, each with its done condition:
+Follow-up work and qualification:
 
 1. Input streams complete in `3b0f097d0c41`. Woodshed and Redshank open their microphones through `audio-runtime`. The device-free suites passed across all three workspaces. [Checks and CPAL dependency audit](2026-12-04_audio_runtime_input_plan.md#evidence).
-2. One runtime per process. Woodshed embeds `hocket-views` and drives Hocket's recorder through its own output runtime today, which holds; a torn-out or docked surface must join the host's runtime rather than open a second stream. Done when a hosted surface receives a runtime handle from its host and a headed run shows one device stream with both graphs audible.
-3. Native qualification. Done when each product opens, plays and survives a device unplug on macOS, Windows and Linux with the shared runtime.
+2. Shared host and product mounts complete in software. The offline proof mixes Woodshed's click with a sibling signal and removes Woodshed while the sibling keeps playing. [Implementation and checks](2026-12-04_audio_host_mounts_plan.md#evidence).
+3. Native qualification remains open. Verify both graphs sound together on one device stream in a headed process, and that each product opens, plays and survives a device unplug on macOS, Windows and Linux.
 
 ## Findings and progress
 
