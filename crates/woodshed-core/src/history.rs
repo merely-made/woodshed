@@ -378,6 +378,33 @@ impl PracticeHistory {
         self.len() == 0
     }
 
+    /// Aggregate the facts a suggestion may cite in one pass. No event payloads or
+    /// authored Card snapshots enter the prompt.
+    pub(crate) fn subject_summaries(&self) -> Vec<SubjectSummary> {
+        let mut rows = std::collections::HashMap::new();
+        for (_, visit) in self.lineage.visits() {
+            let row = rows.entry(visit.entry).or_insert_with(|| SubjectSummary {
+                id: self
+                    .lineage
+                    .entry(visit.entry)
+                    .expect("admitted visit entry")
+                    .key
+                    .clone(),
+                ..Default::default()
+            });
+            row.engagement_count += 1;
+            if visit.context.kind.is_practice() {
+                row.practiced_ms = row
+                    .practiced_ms
+                    .saturating_add(visit.context.practiced_ms.unwrap_or(0));
+            }
+            if visit.context.dated {
+                row.last_seen_ms = Some(row.last_seen_ms.unwrap_or(0).max(visit.created_at_ms));
+            }
+        }
+        rows.into_values().collect()
+    }
+
     fn visits_of<'a>(&'a self, subject_id: &str) -> impl Iterator<Item = &'a Engagement> + 'a {
         let entry = self.lineage.entry_id_by_key(&subject_id.to_string());
         self.lineage
@@ -385,6 +412,14 @@ impl PracticeHistory {
             .filter(move |(_, visit)| Some(visit.entry) == entry)
             .map(|(_, visit)| &visit.context)
     }
+}
+
+#[derive(Default)]
+pub(crate) struct SubjectSummary {
+    pub id: String,
+    pub engagement_count: u64,
+    pub practiced_ms: u64,
+    pub last_seen_ms: Option<u64>,
 }
 
 type HistorySnapshot = hodograph::StemmaSnapshot<String, (), String, Engagement>;

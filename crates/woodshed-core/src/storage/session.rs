@@ -91,6 +91,9 @@ pub struct PersistedSession {
     /// Typed catalog engagement used by Related ranking and future history
     /// views. Defaults empty for sessions written before the field existed.
     pub practice_history: crate::history::PracticeHistory,
+    /// Provenance of accepted practice suggestions. Replay bytes live in sealed companions.
+    #[serde(default, skip_serializing_if = "crate::suggestions::SuggestionLedger::is_empty")]
+    pub suggestions: crate::suggestions::SuggestionLedger,
     /// Desktop-host workspace presentation policy, encoded by Woodshed's view
     /// layer. The portable core retains these opaque bytes in the existing
     /// session slot without learning the shared Workbench schema.
@@ -144,7 +147,7 @@ impl PersistedSession {
         music_domain::validate_checkpoint(&self.music_candidate())
     }
 
-    fn music_candidate(&self) -> music_domain::WoodshedCandidate<'_> {
+    pub(crate) fn music_candidate(&self) -> music_domain::WoodshedCandidate<'_> {
         let looper_source = match self.looper.source {
             crate::loop_plan::LooperSource::SavedSong => None,
             crate::loop_plan::LooperSource::Set(id) => Some(id),
@@ -180,6 +183,7 @@ impl PersistedSession {
             looper: crate::loop_plan::LooperConfig::default(),
             loop_captures: LoopCaptureManifest::default(),
             practice_history: practice_history.clone(),
+            suggestions: Default::default(),
             workspace_json: None,
             scope_navigation_json: None,
             relationship_reading_json: None,

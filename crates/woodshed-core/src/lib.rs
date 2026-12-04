@@ -57,6 +57,7 @@ pub mod stage_candidates;
 pub mod stage_context;
 pub mod stage_scene;
 pub mod storage;
+pub mod suggestions;
 pub mod tonnetz;
 pub mod working_sets;
 

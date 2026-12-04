@@ -29,21 +29,21 @@ pub trait Partition: Sized {
 // types never contain a second, default-filled copy of the live product model.
 macro_rules! partition {
     ($whole:ident => $auth:ident, $local:ident {
-        authored { $($a:ident: $at:ty),* $(,)? }
-        device { $($d:ident: $dt:ty),* $(,)? }
-        split { $($s:ident: $st:ty),* $(,)? }
+        authored { $( $(#[$am:meta])* $a:ident: $at:ty),* $(,)? }
+        device { $( $(#[$dm:meta])* $d:ident: $dt:ty),* $(,)? }
+        split { $( $(#[$sm:meta])* $s:ident: $st:ty),* $(,)? }
     }) => {
         #[derive(Clone, Debug, Serialize, Deserialize)]
         #[serde(deny_unknown_fields)]
         pub struct $auth {
-            $(pub $a: $at,)*
-            $(pub $s: <$st as Partition>::Authored,)*
+            $( $(#[$am])* pub $a: $at,)*
+            $( $(#[$sm])* pub $s: <$st as Partition>::Authored,)*
         }
         #[derive(Clone, Debug, Serialize, Deserialize)]
         #[serde(deny_unknown_fields)]
         pub struct $local {
-            $(pub $d: $dt,)*
-            $(pub $s: <$st as Partition>::Device,)*
+            $( $(#[$dm])* pub $d: $dt,)*
+            $( $(#[$sm])* pub $s: <$st as Partition>::Device,)*
         }
         impl Partition for $whole {
             type Authored = $auth;
@@ -237,6 +237,8 @@ partition!(PersistedSession => AuthoredSession, DeviceSession {
         musical_context: crate::musical_context::MusicalContext, song: crate::song::SongDoc,
         looper: crate::loop_plan::LooperConfig, loop_captures: crate::loop_capture::LoopCaptureManifest,
         practice_history: crate::history::PracticeHistory,
+        #[serde(default, skip_serializing_if = "crate::suggestions::SuggestionLedger::is_empty")]
+        suggestions: crate::suggestions::SuggestionLedger,
         personal_relations: Option<crate::personal_relations::PersistedPersonalRelationJournal>,
         arpeggio_direction: ArpeggioDirection, arpeggio_inversion: u8, exercise_starting_fret: u8
     }
