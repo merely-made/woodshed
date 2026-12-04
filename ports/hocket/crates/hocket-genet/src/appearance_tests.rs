@@ -132,6 +132,14 @@ fn shared_fields_keep_usable_height_and_titlebar_controls_stay_inside_the_viewpo
     host.layout_at(1180.0, 700.0);
     click(&mut host, "toggle-appearance");
     click(&mut host, "edit-appearance");
+    let bar = host.with_dom(|dom| {
+        taproot::matching_classes(dom, &Selector::class("cambium-title-bar"))[0]
+    });
+    let before = host.visible_rect(bar).expect("visible application title bar");
+    host.move_to(300.0, 250.0);
+    host.wheel(0.0, 4000.0);
+    assert_eq!(host.visible_rect(bar), Some(before));
+    host.wheel(0.0, -4000.0);
     for (width, height) in [(420.0, 1000.0), (1180.0, 700.0)] {
         host.layout_at(width, height);
         for field in ["name", "seed-hex"] {

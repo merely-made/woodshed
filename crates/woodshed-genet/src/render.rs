@@ -156,13 +156,19 @@ pub(super) fn desktop_root(ui: &UiState, commands: &WindowCommands, frame: Windo
             "div",
             (
                 desktop_chrome(commands, frame),
-                decision,
-                persona_decision,
-                draft_decision,
-                practice_open_notice,
-                stage_root(ui),
+                el(
+                    "div",
+                    (
+                        decision,
+                        persona_decision,
+                        draft_decision,
+                        practice_open_notice,
+                        stage_root(ui),
+                    ),
+                )
+                .attr("class", "cambium-window-body woodshed-body"),
             ),
         )
-        .attr("class", "desktop-frame"),
+        .attr("class", "desktop-frame cambium-window"),
     )
 }

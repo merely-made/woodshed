@@ -460,3 +460,40 @@ fn native_frame_owns_window_ornamentation_without_hiding_application_content() {
         h.with_dom(|dom| taproot::matching_classes(dom, &Selector::class("woodshed-workshop"))[0]);
     assert!(h.visible_rect(editor).is_some());
 }
+
+#[test]
+fn scrolling_settings_preserves_the_desktop_title_bar() {
+    let mut ui = UiState::new();
+    ui.section = woodshed_core::storage::AppSection::Settings;
+    ui.app_settings.page = woodshed_core::settings::SettingsPage::AudioMidi;
+    let mut host = cambium_genet_winit_host::Harness::with_command_init(
+        move |commands| {
+            let commands = commands.clone();
+            Init {
+                sheet: appearance::stylesheet(&ui),
+                state: ui,
+                logic: Box::new(move |ui: &UiState| desktop_root(ui, &commands, WindowFrame::App))
+                    as Logic,
+                fonts: vec![],
+                images: vec![],
+            }
+        },
+        cambium_genet_winit_host::inert_hooks(),
+        HostOptions {
+            window_frame: WindowFrame::App,
+            ..Default::default()
+        },
+    );
+    host.layout_at(720.0, 340.0);
+    let bar = host.with_dom(|dom| {
+        taproot::matching_classes(dom, &taproot::Selector::class("cambium-title-bar"))[0]
+    });
+    let before = host.painted_rect(bar).unwrap();
+    host.move_to(360.0, 230.0);
+    host.wheel(0.0, 220.0);
+    assert!(host.element_scroll_total() > 0.0, "settings must scroll");
+    assert_eq!(host.viewport_scroll().1, 0.0);
+    assert_eq!(host.visible_rect(bar), Some(before));
+    host.wheel(0.0, 10000.0);
+    assert_eq!(host.visible_rect(bar), Some(before));
+}

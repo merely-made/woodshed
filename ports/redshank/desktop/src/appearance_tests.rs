@@ -427,6 +427,14 @@ fn narrow_editor_keeps_parent_actions_visible_and_saves_through_shared_controls(
         &mut host,
         Selector::role("button").with_attr("data-action", "edit-appearance"),
     );
+    let bar = host.with_dom(|dom| {
+        taproot::matching_classes(dom, &Selector::class("cambium-title-bar"))[0]
+    });
+    let before = host.visible_rect(bar).expect("visible application title bar");
+    host.move_to(300.0, 250.0);
+    host.wheel(0.0, 4000.0);
+    assert_eq!(host.visible_rect(bar), Some(before));
+    host.wheel(0.0, -4000.0);
     for action in ["back-to-redshank", "apply-to-redshank"] {
         let selector = Selector::role("button").with_attr("data-action", action);
         let node = host.with_dom(|dom| {

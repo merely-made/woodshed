@@ -21,7 +21,8 @@ const STYLESHEET_RASTER_KEY: u64 = 0x7461_6261_7264_6373;
 
 const HOST_CHROME_CSS: &str = "
 .desktop-frame { padding: 0; }
-.desktop-frame > .root { padding: 8px 16px 16px; }
+.woodshed-body { display: flex; flex-direction: column; }
+.woodshed-body > .root { padding: 8px 16px 16px; overflow: auto; }
 .desktop-frame > .cambium-title-bar { --titlebar-padding: 16px; --titlebar-min-height: 42px; }
 .woodshed-mark { font-weight: 700; padding: 3px 6px; border: 1px solid currentColor; border-radius: 4px; }
 ";

@@ -8,7 +8,7 @@ use crate::appearance::PRODUCT_DEFAULT;
 use crate::appearance::{Child, DesktopState};
 
 pub const EDITOR_CSS: &str = "
-.redshank-editor { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.redshank-editor { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }
 .redshank-editor > .tabard-workshop { flex: 1; min-height: 0; }
 .redshank-editor-controls { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: #fff; color: #253247; }
 .redshank-editor-controls button { display: block; padding: 8px 12px; border: 1px solid currentColor; }
