@@ -44,6 +44,11 @@ fn next_bar_layer_is_audible_in_the_first_render_after_the_due_poll() {
 
 #[test]
 fn sounding_source_hands_off_to_both_stems_together_even_if_reservations_straddle_a_bar() {
+    // A free-length loop lasts longer than a bar. Its value identifies its
+    // position, including the wrap back to the start.
+    let length = 7512;
+    let ramp = |frame: usize| 0.1 + (frame % length) as f32 / length as f32 * 0.4;
+    let pcm: Vec<_> = (0..length).map(ramp).collect();
     let graph = Engine::runtime_config(&AudioDeviceSelection::default()).graph;
     let host = AudioHost::offline(graph, 48_000, 1, 2).unwrap();
     let mut audio = DesktopRecorderAudio::from_engine(Ok(Engine::mount(&host).unwrap()));
@@ -53,7 +58,7 @@ fn sounding_source_hands_off_to_both_stems_together_even_if_reservations_straddl
     recorder.click = false;
     let track = recorder.session.tracks[0].id;
     recorder
-        .append_imported_audio(track, &[0.25; 64], 48_000, 0)
+        .append_imported_audio(track, &pcm, 48_000, 0)
         .unwrap();
     recorder.session.track_mut(track).unwrap().layers[0].gain = 0.5;
     recorder.service(&mut audio, 1, 0.016);
@@ -63,15 +68,19 @@ fn sounding_source_hands_off_to_both_stems_together_even_if_reservations_straddl
         layer_index: 0,
     };
     audio
-        .play_layer(source, vec![0.25; 64], 48_000, 0.5, false)
+        .play_layer(source, pcm.clone(), 48_000, 0.5, false)
         .unwrap();
     for _ in 0..4 {
         assert!(audio.poll().error.is_none());
         host.render(&[0.0; 256], &mut [0.0; 512]).unwrap();
     }
     let stems = vec![
-        ("vocals".into(), vec![0.5; 64], 48_000),
-        ("drums".into(), vec![0.25; 64], 48_000),
+        ("vocals".into(), pcm.clone(), 48_000),
+        (
+            "drums".into(),
+            pcm.iter().step_by(2).copied().collect(),
+            24_000,
+        ),
     ];
     let ids = recorder
         .append_stem_tracks_with_audio(occurrence, &stems, 2, &mut audio)
@@ -88,7 +97,8 @@ fn sounding_source_hands_off_to_both_stems_together_even_if_reservations_straddl
     let frames = audio.engine().unwrap().samples_to_next_bar().unwrap() + 64;
     let mut before = vec![0.0; frames * 2];
     host.render(&vec![0.0; frames], &mut before).unwrap();
-    assert!(before.iter().all(|s| (s - 0.125).abs() < 1e-5));
+    let source_position = 1024 + frames;
+    assert!((before[before.len() - 1] - ramp(source_position - 1) * 0.5).abs() < 1e-5);
     // Move the second reservation to the following bar, as can happen
     // when the stream advances while the UI owner submits the group.
     audio
@@ -101,9 +111,20 @@ fn sounding_source_hands_off_to_both_stems_together_even_if_reservations_straddl
     assert!(audio.engine().unwrap().is_layer_assigned(key(stem)));
     assert!(audio.engine().unwrap().is_layer_assigned(key(second)));
     assert_eq!(audio.engine().unwrap().pending_layer_count(), 0);
-    let mut after = [0.0; 2048];
-    host.render(&[0.0; 1024], &mut after).unwrap();
-    assert!(after[1024..].iter().all(|s| (s - 0.375).abs() < 1e-5));
+    let mut after = vec![0.0; length * 2];
+    host.render(&vec![0.0; length], &mut after).unwrap();
+    for (i, channels) in after.as_chunks::<2>().0.iter().enumerate().skip(256) {
+        let position = (source_position + i) % length;
+        // The 24 kHz stem interpolates the last odd frame across the loop seam.
+        if position + 1 != length {
+            assert!(
+                (channels[0] - ramp(position)).abs() < 0.0001,
+                "handoff frame {i}: got {}, expected {}",
+                channels[0],
+                ramp(position)
+            );
+        }
+    }
 }
 
 #[test]
@@ -171,8 +192,7 @@ fn whole_group_refusal_at_voice_limit_preserves_sounding_source_and_history() {
 #[test]
 fn device_loss_retires_capture_and_restart_remounts_on_the_same_host() {
     let selection = AudioDeviceSelection::default();
-    let host =
-        AudioHost::offline(Engine::runtime_config(&selection).graph, 48_000, 1, 2).unwrap();
+    let host = AudioHost::offline(Engine::runtime_config(&selection).graph, 48_000, 1, 2).unwrap();
     let mut audio = DesktopRecorderAudio::from_engine(Ok(Engine::mount(&host).unwrap()));
     assert!(audio.poll().error.is_none());
     host.render(&[0.0; 256], &mut [0.0; 512]).unwrap();

@@ -79,7 +79,7 @@ the shared repository has one global latest release.
 
 Arm a track and choose **Separate stems** to split its newest layer. Hocket runs BS-RoFormer on the CPU. While it runs, the command shows progress and lets you cancel. Each result becomes a track with one layer at the model’s sample rate. The source stays in the project, muted.
 
-During live playback, the stems start together from the beginning of the layer at the next bar. A longer loop can therefore change position at the switch. Separation quality depends on the checkpoint. WAV mix export currently requires all audible layers to share a sample rate.
+During live playback, the stems take over together at the next bar, at the position the source loop has reached. If the source has not started playing, the stems start at the beginning. Separation quality depends on the checkpoint. WAV mix export currently requires all audible layers to share a sample rate.
 
 Put `stems.json` beside Hocket’s update settings, or set `HOCKET_STEMS_SETTINGS` to its location. Point it at your checkpoint and matching YAML. Relative paths resolve from the settings file’s directory.
 

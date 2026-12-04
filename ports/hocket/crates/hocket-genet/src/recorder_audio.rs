@@ -31,7 +31,13 @@ impl StemHandoff {
             .voices
             .into_iter()
             .try_for_each(|v| {
-                engine.play_layer_at_sample_rate(key(v.key), v.samples, v.sample_rate, v.gain, true)
+                engine.play_stem_following(
+                    key(v.key),
+                    v.samples,
+                    v.sample_rate,
+                    v.gain,
+                    self.source.map(key),
+                )
             })
             .and_then(|()| {
                 if let Some(source) = self.source {

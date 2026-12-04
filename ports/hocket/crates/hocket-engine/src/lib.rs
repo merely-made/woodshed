@@ -39,10 +39,16 @@
 
 pub mod capture;
 pub mod click;
+mod layer_clock;
+mod layer_sample;
+
+use layer_clock::LayerClock;
+use layer_sample::{LayerCursor, LayerSample};
 
 use audio_primitives::capture::{BarCountdown, CompletedTake};
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
+use std::sync::Arc;
 
 use audio_runtime::{AudioMount, MountError, MountNeeds, RuntimeConfig};
 use firewheel::core::node::NodeID;
@@ -94,6 +100,12 @@ pub struct LayerKey {
     pub layer_index: u16,
 }
 
+struct Voice {
+    node: NodeID,
+    cursor: Arc<LayerCursor>,
+    clock: LayerClock,
+}
+
 impl LayerKey {
     pub fn new(track_id: TrackId, layer_index: u16) -> Self {
         Self {
@@ -122,7 +134,7 @@ pub struct Engine {
     ///
     /// Existing keys restart through resource/play events on the same node.
     /// New keys allocate a voice, bounded by `VOICE_POOL_SIZE`.
-    voice_nodes: BTreeMap<LayerKey, NodeID>,
+    voice_nodes: BTreeMap<LayerKey, Voice>,
     /// Bar-aligned capture state machine. Set by
     /// `arm_bar_aligned_capture`; advanced inside `tick`. See
     /// [`PendingCapture`].
@@ -277,7 +289,7 @@ impl Engine {
                 queue_sampler_start(
                     cx,
                     click_id,
-                    click::render_click_loop(sample_rate, 120.0, 4, 4),
+                    vec![click::render_click_loop(sample_rate, 120.0, 4, 4)],
                     1.0,
                     1.0,
                     true,
@@ -874,12 +886,57 @@ impl Engine {
         gain: f32,
         looping: bool,
     ) -> Result<(), EngineError> {
+        self.start_layer(key, samples, sample_rate, gain, looping, None)
+    }
+
+    /// Start a looping stem at the position of the source being retired in
+    /// this graph update. A source that has never sounded starts at zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the voice pool is full or the graph cannot start the sampler.
+    pub fn play_stem_following(
+        &mut self,
+        key: LayerKey,
+        samples: Vec<f32>,
+        sample_rate: u32,
+        gain: f32,
+        source: Option<LayerKey>,
+    ) -> Result<(), EngineError> {
+        let cursor = source
+            .and_then(|key| self.voice_nodes.get(&key))
+            .map(|v| v.cursor.clone());
+        self.start_layer(key, samples, sample_rate, gain, true, cursor)
+    }
+
+    fn start_layer(
+        &mut self,
+        key: LayerKey,
+        samples: Vec<f32>,
+        sample_rate: u32,
+        gain: f32,
+        looping: bool,
+        source: Option<Arc<LayerCursor>>,
+    ) -> Result<(), EngineError> {
         self.check_voice_capacity(key)?;
+        let clock = self
+            .voice_nodes
+            .get(&key)
+            .map(|v| v.clock.clone())
+            .unwrap_or_default();
+        let sample = LayerSample::new(
+            samples,
+            sample_rate,
+            source,
+            clock.clone(),
+            self.sample_rate,
+        );
+        let cursor = sample.cursor();
         let sampler_id = self.mount.with(|m| {
-            let id = if let Some(&id) = self.voice_nodes.get(&key) {
-                id
+            let id = if let Some(voice) = self.voice_nodes.get(&key) {
+                voice.node
             } else {
-                let id = m.add_node(SamplerNode::default(), None)?;
+                let id = m.add_node(clock.clone(), None)?;
                 if let Err(error) = m.connect(id, self.meter_id, &[(0, 0), (1, 1)]) {
                     m.remove_node(id)?;
                     return Err(error);
@@ -889,7 +946,7 @@ impl Engine {
             queue_sampler_start(
                 m.context(),
                 id,
-                samples,
+                sample,
                 gain,
                 playback_speed(sample_rate, self.sample_rate),
                 looping,
@@ -897,7 +954,14 @@ impl Engine {
             Ok(id)
         })??;
 
-        self.voice_nodes.insert(key, sampler_id);
+        self.voice_nodes.insert(
+            key,
+            Voice {
+                node: sampler_id,
+                cursor,
+                clock,
+            },
+        );
         // Immediate admission supersedes an older next-bar request for this
         // key; it must not restart the voice later with retired PCM.
         self.pending_layers.retain(|pending| pending.key != key);
@@ -907,8 +971,8 @@ impl Engine {
     /// Cancel the layer's accepted queued start and remove its active voice.
     /// No-op if the key has neither a queued nor an assigned voice.
     pub fn stop_layer(&mut self, key: LayerKey) -> Result<(), EngineError> {
-        if let Some(&id) = self.voice_nodes.get(&key) {
-            self.mount.with(|m| m.remove_node(id))??;
+        if let Some(voice) = self.voice_nodes.get(&key) {
+            self.mount.with(|m| m.remove_node(voice.node))??;
             self.voice_nodes.remove(&key);
         }
         self.pending_layers.retain(|pending| pending.key != key);
@@ -920,7 +984,8 @@ impl Engine {
     ///
     /// Sends a volume parameter event to the active sampler.
     pub fn set_layer_gain(&mut self, key: LayerKey, gain: f32) -> Result<(), EngineError> {
-        if let Some(&sampler_id) = self.voice_nodes.get(&key) {
+        if let Some(voice) = self.voice_nodes.get(&key) {
+            let sampler_id = voice.node;
             let node = SamplerNode {
                 volume: amplitude_volume(gain),
                 ..SamplerNode::default()
@@ -965,7 +1030,12 @@ impl Engine {
             queue_sampler_start(
                 m.context(),
                 self.click_id,
-                click::render_click_loop(self.sample_rate, bpm, beats_per_bar, beat_unit),
+                vec![click::render_click_loop(
+                    self.sample_rate,
+                    bpm,
+                    beats_per_bar,
+                    beat_unit,
+                )],
                 1.0,
                 1.0,
                 true,
@@ -1058,7 +1128,7 @@ fn playback_speed(source_sample_rate: u32, engine_sample_rate: u32) -> f64 {
 fn queue_sampler_start(
     cx: &mut FirewheelContext,
     id: NodeID,
-    samples: Vec<f32>,
+    sample: impl firewheel::core::sample_resource::SampleResource + Send + Sync + 'static,
     gain: f32,
     speed: f64,
     looping: bool,
@@ -1074,7 +1144,7 @@ fn queue_sampler_start(
         ..Default::default()
     };
     node.start_or_restart();
-    cx.queue_event_for(id, SamplerNode::set_sample_event(vec![samples]));
+    cx.queue_event_for(id, SamplerNode::set_sample_event(sample));
     cx.queue_event_for(id, node.sync_volume_event());
     cx.queue_event_for(id, node.sync_speed_event());
     cx.queue_event_for(id, node.sync_repeat_mode_event());

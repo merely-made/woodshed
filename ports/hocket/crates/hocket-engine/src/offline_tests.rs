@@ -106,6 +106,54 @@ fn input_only_reader_captures_without_monitor_and_keeps_silence() {
 }
 
 #[test]
+fn stem_handoff_follows_the_render_clock_through_wraps_and_repeated_separation() {
+    let mut audio = Offline::new(48_000);
+    let source = Offline::key(0);
+    let first = Offline::key(1);
+    let second = Offline::key(2);
+    let pcm: Vec<_> = (0..1003).map(|i| (i % 13) as f32 / 16.0).collect();
+    // Exactly the same periodic waveform as Firewheel's linear interpolation
+    // of the 16 kHz source, stored at the 48 kHz output rate.
+    let full_rate: Vec<_> = (0..pcm.len() * 3)
+        .map(|i| {
+            let a = pcm[i / 3];
+            let b = pcm[(i / 3 + 1) % pcm.len()];
+            a + (b - a) * (i % 3) as f32 / 3.0
+        })
+        .collect();
+    audio
+        .engine
+        .play_layer_at_sample_rate(source, pcm, 16_000, 1.0, true)
+        .unwrap();
+    audio.engine.host().service().unwrap();
+    let mut played = 4151;
+    audio.process(&vec![0.0; played]);
+
+    for (from, to) in [(source, first), (first, second)] {
+        audio
+            .engine
+            .play_stem_following(to, full_rate.clone(), 48_000, 1.0, Some(from))
+            .unwrap();
+        audio.engine.stop_layer(from).unwrap();
+        // The old graph plays another callback after the owner queued the
+        // switch. Taking a snapshot in the owner would now be 377 frames late.
+        audio.process(&[0.0; 377]);
+        played += 377;
+        audio.engine.host().service().unwrap();
+        let output = audio.process(&[0.0; 1703]);
+        for (i, frame) in output.as_chunks::<2>().0.iter().enumerate() {
+            let expected = full_rate[(played + i) % full_rate.len()];
+            assert!(
+                frame.iter().all(|sample| (sample - expected).abs() < 1e-5),
+                "frame {i} of handoff to {to:?}: got {}, expected {expected}",
+                frame[0]
+            );
+        }
+        played += output.len() / 2;
+    }
+}
+
+#[test]
 fn sampler_resource_events_restart_existing_voice_and_swap_click_in_place() {
     let mut offline = Offline::new(48_000);
     let key = Offline::key(0);
@@ -115,13 +163,13 @@ fn sampler_resource_events_restart_existing_voice_and_swap_click_in_place() {
         .unwrap();
     offline.engine.host().service().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.25);
-    let id = offline.engine.voice_nodes[&key];
+    let id = offline.engine.voice_nodes[&key].node;
     offline
         .engine
         .play_layer(key, vec![-0.5; 64], 0.5, true)
         .unwrap();
     offline.engine.host().service().unwrap();
-    assert_eq!(offline.engine.voice_nodes[&key], id);
+    assert_eq!(offline.engine.voice_nodes[&key].node, id);
     assert_eq!(offline.engine.voice_count(), 1);
     assert_level(&offline.block(&[0.0; 2048]), -0.25);
     offline.engine.set_layer_gain(key, 0.25).unwrap();
@@ -456,7 +504,7 @@ fn source_sample_rate_preserves_one_shot_duration_after_device_change() {
         .with(|m| {
             let state = m
                 .context()
-                .node_state::<SamplerState>(offline.engine.voice_nodes[&key])
+                .node_state::<SamplerState>(offline.engine.voice_nodes[&key].node)
                 .unwrap();
             assert!(!state.currently_playing());
         })
