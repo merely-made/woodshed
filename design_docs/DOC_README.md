@@ -24,6 +24,11 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
 
 ## Active Plans
 
+- [Typed practice suggestions](2026-12-04_practice_suggestions_plan.md)
+  — A suggestion is a pick from a rules-ranked menu or a 2 to 8 role
+  progression, admitted like hand-staged material and accepted by the player.
+  Rules source first; Distillery's `decision` as an optional in-process model
+  source. Ready for implementation, handed to Codex.
 - [Woodshed's practice data in a Woodshed mere](2026-11-05_woodshed_mere_plan.md)
   — W1–W3 cover pure music validation, globally minted occurrence and bar
   identities, and authored/device records in the local sealed checkpoint. W4–W6
