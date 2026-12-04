@@ -4,6 +4,7 @@
 //! Modes: raw, idle, chord, scale, render, song. Each mode owns one output
 //! stream. Runtime processing blocks are graph blocks, not CPAL callbacks.
 //! Every mode requires output progress and zero device events to qualify.
+use audio_runtime::cpal;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::sync::{
     Arc,

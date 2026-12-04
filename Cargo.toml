@@ -152,7 +152,6 @@ tabard = { git = "https://github.com/merely-made/graphshell.git", branch = "main
 tabard-workshop = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 
 # Audio
-cpal = "0.18"
 firewheel = { git = "https://github.com/mark-ik/firewheel.git", branch = "main", default-features = false, features = ["std", "cpal"] }
 rtrb = "0.3"
 audioadapter-buffers = "5.2"

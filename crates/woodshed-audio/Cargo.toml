@@ -25,7 +25,6 @@ audio-pattern.workspace = true
 audio-packs.workspace = true
 # The process's one Firewheel context and device stream.
 audio-runtime = { workspace = true }
-cpal = { workspace = true }
 firewheel = { workspace = true }
 rtrb = { workspace = true }
 pitch-detector = { workspace = true }

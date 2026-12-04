@@ -12,12 +12,16 @@
 //! device did since the last call; whether a stopped input aborts a capture or
 //! a stopped output asks for a fresh runtime is the caller's decision.
 
+mod input;
+
 use std::fmt;
 use std::num::NonZeroU32;
 use std::time::Duration;
 
 use audioadapter_buffers::direct::InterleavedSlice;
 pub use firewheel;
+/// Raw CPAL access for backend diagnostics.
+pub use firewheel::cpal::cpal;
 use firewheel::{
     ActivateInfo, FirewheelConfig, FirewheelContext,
     backend::BackendProcessInfo,
@@ -25,6 +29,10 @@ use firewheel::{
     cpal::{CpalConfig, CpalInputConfig, CpalOutputConfig, CpalStream, CpalStreamInfo},
     node::StreamStatus,
     processor::FirewheelProcessor,
+};
+pub use input::{
+    ConfiguredInput, InputError, InputRequest, InputStream, default_input_available,
+    default_input_name, open_input,
 };
 
 const OFFLINE_BLOCK: NonZeroU32 = match NonZeroU32::new(OFFLINE_MAX_BLOCK_FRAMES) {

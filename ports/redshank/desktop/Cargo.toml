@@ -20,7 +20,7 @@ url.workspace = true
 timed-text.workspace = true
 blake3.workspace = true
 cambium-desktop.workspace = true
-cpal.workspace = true
+audio-runtime.workspace = true
 # Taproot supplies the scenario grammar; Mesquite owns driving and captures.
 taproot.workspace = true
 mandrake.workspace = true
