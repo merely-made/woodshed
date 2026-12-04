@@ -87,6 +87,7 @@ mod rehearsal;
 mod related;
 mod scale_patterns;
 mod set_tray;
+pub mod suggestions;
 mod settings;
 mod shapes;
 mod templates;
@@ -1130,6 +1131,7 @@ pub struct UiState {
     pub audio_pack: Option<audio_packs::PackSelection>,
     pub pack_actions: Vec<audio_pack_views::PackAction>,
     pub pack_busy: bool,
+    pub suggestions: suggestions::SuggestionTray,
     pub pack_notice: String,
     /// Host-reflected recorder projection; PCM stays shared and never enters Session.
     pub recorder_observation: looper::RecorderObservation,
@@ -1529,6 +1531,7 @@ impl UiState {
             audio_pack: None,
             pack_actions: Vec::new(),
             pack_busy: false,
+            suggestions: Default::default(),
             pack_notice: String::new(),
             looper: LooperConfig::default(),
             recorder_observation: Default::default(),
@@ -2602,6 +2605,7 @@ impl UiState {
             &self.practice_history,
         );
         session.audio_pack = self.audio_pack.clone();
+        session.suggestions = self.suggestions.ledger.clone();
         session.retained_sets = self.retained_sets.clone();
         session.working_sets = self.working_sets.clone();
         session.looper = self.looper.clone();
@@ -2640,6 +2644,10 @@ impl UiState {
         self.overview_projection = Default::default();
         session.restore(&mut self.stage, &app_settings);
         self.audio_pack = session.audio_pack.clone();
+        self.suggestions = suggestions::SuggestionTray {
+            ledger: session.suggestions.clone(),
+            ..Default::default()
+        };
         self.pack_actions.clear();
         self.pack_busy = false;
         self.pack_notice.clear();

@@ -14,6 +14,8 @@ use crate::loop_capture::{
 pub use crate::settings::RelatedSettings;
 
 pub mod partition;
+mod replay;
+pub use replay::{suggestion_replay_key, MAX_SUGGESTION_REPLAY_BYTES};
 mod session;
 pub use session::{AppSection, PersistedSession, SessionLoad, decode_session};
 

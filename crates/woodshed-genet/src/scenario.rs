@@ -505,6 +505,7 @@ impl mandrake::Product for Product {
                 || scenario_cursor_wait
                 || practice_clock_wait
                 || export_wait
+                || ctx.runner.state().suggestions.busy
                 || ctx.runner.state().pack_busy
                 || ctx.runner.state().loop_export_busy
                 || capture_pending
@@ -2395,6 +2396,28 @@ impl Snapshot<'_, '_> {
                 .to_string()
             })
             .with_field("set-cards", observed.cards.to_string())
+            .with_field(
+                "accepted-suggestions",
+                ui.suggestions.ledger.accepted.len().to_string(),
+            )
+            .with_field(
+                "declined-suggestions",
+                ui.suggestions.declined.len().to_string(),
+            )
+            .with_field(
+                "suggested-cards",
+                ui.set
+                    .cards
+                    .iter()
+                    .filter(|card| {
+                        matches!(
+                            card.from,
+                            Some(woodshedding::rehearsal::Recipe::Suggestion { .. })
+                        )
+                    })
+                    .count()
+                    .to_string(),
+            )
             .with_field("pack-loaded", ui.audio_pack.is_some().to_string())
             .with_field("pack-busy", ui.pack_busy.to_string())
             .with_field("pack-notice", ui.pack_notice.clone())
@@ -4499,3 +4522,6 @@ impl Probe<'_, '_> {
         }
     }
 }
+
+#[cfg(test)]
+mod mounted_suggestions;

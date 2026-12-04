@@ -498,6 +498,7 @@ pub(super) fn view(ui: &UiState) -> UiChild {
                     (
                         el("div", text(format!("Set · {} cards", ui.set.cards.len())))
                             .attr("class", "set-heading"),
+                        super::suggestions::ask_button(ui),
                         clickable(
                             el(
                                 "div",
@@ -564,6 +565,7 @@ pub(super) fn view(ui: &UiState) -> UiChild {
                     ),
                 )
                 .attr("class", "set-toolbar"),
+                super::suggestions::row(ui),
                 content,
             ),
         )

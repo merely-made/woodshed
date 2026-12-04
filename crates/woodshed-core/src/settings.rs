@@ -33,15 +33,17 @@ pub enum SettingsPage {
     Looper,
     AudioMidi,
     Accessibility,
+    Suggestions,
 }
 
 impl SettingsPage {
-    pub const ALL: [(SettingsPage, &'static str); 12] = [
+    pub const ALL: [(SettingsPage, &'static str); 13] = [
         (Self::General, "General"),
         (Self::Appearance, "Appearance"),
         (Self::Instrument, "Instrument"),
         (Self::Tuning, "Tuning"),
         (Self::Stage, "Stage"),
+        (Self::Suggestions, "Suggestions"),
         (Self::Fretboard, "Fretboard"),
         (Self::Metronome, "Metronome"),
         (Self::Tuner, "Tuner"),
@@ -388,6 +390,9 @@ pub struct WindowSettings {
     pub maximized: bool,
 }
 
+mod suggestions;
+pub use suggestions::{SuggestionPlacement, SuggestionSettings, SuggestionSourceChoice};
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
@@ -415,6 +420,8 @@ pub struct AppSettings {
     pub audio_midi: AudioMidiSettings,
     #[serde(flatten)]
     pub accessibility: AccessibilitySettings,
+    #[serde(flatten)]
+    pub suggestions: SuggestionSettings,
 }
 
 #[cfg(test)]

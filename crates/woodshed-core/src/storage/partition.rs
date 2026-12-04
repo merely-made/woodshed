@@ -95,6 +95,25 @@ partition!(FretboardSettings => AuthoredFretboard, DeviceFretboard {
     device { board_layout: String, orientation: String }
     split {}
 });
+partition!(SuggestionSettings => AuthoredSuggestions, DeviceSuggestions {
+    authored {
+        suggestions_enabled: bool, suggestion_source: SuggestionSourceChoice,
+        suggestion_menu_size: usize, suggestion_compose: bool, suggestion_context_subjects: usize,
+        suggestion_max_tokens: usize, suggestion_keep_replay: bool
+    }
+    device { suggestion_model_dir: Option<std::path::PathBuf>, suggestion_model_placement: SuggestionPlacement }
+    split {}
+});
+impl Default for AuthoredSuggestions {
+    fn default() -> Self {
+        SuggestionSettings::default().into_parts().0
+    }
+}
+impl Default for DeviceSuggestions {
+    fn default() -> Self {
+        SuggestionSettings::default().into_parts().1
+    }
+}
 partition!(AppSettings => AuthoredSettings, DeviceSettings {
     authored {
         appearance: AppearanceSettings, instrument: InstrumentSettings, tuning: TuningSettings,
@@ -102,7 +121,7 @@ partition!(AppSettings => AuthoredSettings, DeviceSettings {
         looper: LooperSettings, accessibility: AccessibilitySettings
     }
     device { page: SettingsPage }
-    split { stage: StageSettings, fretboard: FretboardSettings, audio_midi: AudioMidiSettings }
+    split { stage: StageSettings, fretboard: FretboardSettings, audio_midi: AudioMidiSettings, #[serde(default)] suggestions: SuggestionSettings }
 });
 // A pedal mapping follows the person. MIDI ports, connections and audio devices
 // are currently runtime state; this exhaustive split prevents future port choices

@@ -271,6 +271,7 @@ pub struct Shared {
     pub capture_persistence: crate::capture_persistence::CapturePersistence,
     pub wav_export: crate::wav_export::WavExport,
     pub pack_io: crate::pack_io::PackIo,
+    pub suggest: crate::suggest::SuggestHost,
     pub midi_diagnostics: crate::midi_diagnostics::DiagnosticExport,
 
     /// Rebuild signatures for the custom-paint leaves: a leaf is re-rendered
@@ -350,6 +351,7 @@ impl Shared {
             capture_persistence: Default::default(),
             wav_export: Default::default(),
             pack_io: Default::default(),
+            suggest: Default::default(),
             midi_diagnostics: Default::default(),
             neighborhood_sig: 0,
             set_graph_sig: 0,

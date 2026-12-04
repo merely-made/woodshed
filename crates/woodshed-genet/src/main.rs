@@ -38,6 +38,7 @@ mod midi;
 mod midi_diagnostics;
 mod music_export;
 mod pack_io;
+mod suggest;
 mod paths;
 mod pedal_inputs;
 mod persona;
@@ -142,6 +143,7 @@ fn boot_state(
     ui.enable_practice_clock();
     shared.wav_export.set_wake(wake.callback());
     shared.pack_io.set_wake(wake.callback());
+    shared.suggest.set_wake(wake.callback());
     shared.midi_diagnostics.set_wake(wake.callback());
     shared.capture_persistence.set_wake(wake.callback());
     ui.event_clock = Some(drive::wall_time_ms);
@@ -413,6 +415,7 @@ fn hooks(
             let mut shared = wake_shared.borrow_mut();
             wav_export::poll(&mut shared, ctx);
             pack_io::poll(&mut shared, ctx);
+            suggest::poll(&mut shared, ctx);
             midi_diagnostics::poll(&mut shared, ctx);
             if *ctx.close {
                 return;

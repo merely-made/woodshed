@@ -1,0 +1,6 @@
+# Reopen the same practice profile in a fresh process.
+settle 3
+assert snap set-cards == 3
+assert snap suggested-cards == 1
+assert snap accepted-suggestions == 1
+assert snap declined-suggestions == 0

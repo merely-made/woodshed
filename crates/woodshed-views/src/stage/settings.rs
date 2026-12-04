@@ -5,6 +5,8 @@ use woodshedding::rehearsal::SetGraphEdgeKind;
 
 use super::{BoardLayout, SettingsPage, UiChild, UiState};
 
+mod suggestions;
+
 #[derive(Clone, Copy)]
 enum PedalField {
     Channel,
@@ -447,6 +449,7 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
         SettingsPage::Appearance => appearance_page(ui),
         SettingsPage::Instrument => instrument_page(ui),
         SettingsPage::Tuning => tuning_page(ui),
+        SettingsPage::Suggestions => suggestions::page(ui),
         SettingsPage::Stage => stage_page(ui),
         SettingsPage::Fretboard => fretboard_page(ui),
         SettingsPage::Metronome => metronome_page(ui),

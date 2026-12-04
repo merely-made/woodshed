@@ -1,0 +1,83 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SuggestionSourceChoice {
+    #[default]
+    Rules,
+    Model,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SuggestionPlacement {
+    #[default]
+    ResidentQ8,
+    ResidentF32,
+    StreamedF32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SuggestionSettings {
+    pub suggestions_enabled: bool,
+    pub suggestion_source: SuggestionSourceChoice,
+    pub suggestion_menu_size: usize,
+    pub suggestion_compose: bool,
+    pub suggestion_context_subjects: usize,
+    pub suggestion_model_dir: Option<std::path::PathBuf>,
+    pub suggestion_model_placement: SuggestionPlacement,
+    pub suggestion_max_tokens: usize,
+    pub suggestion_keep_replay: bool,
+}
+
+impl Default for SuggestionSettings {
+    fn default() -> Self {
+        Self {
+            suggestions_enabled: true,
+            suggestion_source: SuggestionSourceChoice::Rules,
+            suggestion_menu_size: 12,
+            suggestion_compose: true,
+            suggestion_context_subjects: 16,
+            suggestion_model_dir: None,
+            suggestion_model_placement: SuggestionPlacement::ResidentQ8,
+            suggestion_max_tokens: 256,
+            suggestion_keep_replay: true,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{settings::AppSettings, storage::partition::decode_settings};
+    use serde_json::Value;
+    #[test]
+    fn suggestions_settings_keep_local_placement_and_read_pre_suggestion_checkpoints() {
+        let mut settings = AppSettings::default();
+        settings.suggestions.suggestion_source = SuggestionSourceChoice::Model;
+        settings.suggestions.suggestion_model_dir = Some("/models/practice".into());
+        settings.suggestions.suggestion_model_placement = SuggestionPlacement::StreamedF32;
+        let mut wire: Value =
+            serde_json::from_str(&settings.clone().into_local_checkpoint().unwrap()).unwrap();
+        assert_eq!(
+            wire["authored"]["suggestions"]["suggestion_source"],
+            "Model"
+        );
+        assert!(
+            wire["authored"]["suggestions"]
+                .get("suggestion_model_dir")
+                .is_none()
+        );
+        assert_eq!(
+            wire["device"]["suggestions"]["suggestion_model_placement"],
+            "StreamedF32"
+        );
+        assert_eq!(decode_settings(&wire.to_string()).unwrap(), settings);
+        for owner in ["authored", "device"] {
+            wire[owner].as_object_mut().unwrap().remove("suggestions");
+        }
+        assert_eq!(
+            decode_settings(&wire.to_string()).unwrap().suggestions,
+            SuggestionSettings::default()
+        );
+    }
+}

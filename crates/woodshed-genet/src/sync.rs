@@ -40,6 +40,7 @@ pub fn after_dispatch(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     }
     shared.full_dispatch_syncs = shared.full_dispatch_syncs.saturating_add(1);
     crate::pack_io::after_dispatch(shared, ctx);
+    crate::suggest::after_dispatch(shared, ctx);
     push_backend(shared, ctx);
     crate::wav_export::after_dispatch(shared, ctx);
     crate::music_export::after_dispatch(shared, ctx);

@@ -328,6 +328,7 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .set-relation-pair {{ color: {text}; font-size: 11px; }}
 .set-relation-kind {{ color: {text_dim}; font-size: 10px; margin-top: 2px; }}
 .set-relation-explanation {{ color: {text_dim}; font-size: 10px; margin-top: 2px; }}
+.suggestion-row {{ display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }}
 .set-toolbar {{ display: flex; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }}
 .set-heading {{ color: {text}; font-size: 15px; font-weight: 700; margin-right: auto; padding-right: 10px; }}
 .set-cards {{ display: flex; flex-wrap: wrap; }}

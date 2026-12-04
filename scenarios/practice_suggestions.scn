@@ -1,0 +1,46 @@
+# Use an isolated profile and follow with practice_suggestions_reopen.scn.
+settle 3
+ui-zoom 0.65
+act connected-practice-example
+settle 3
+assert snap set-cards == 2
+assert snap accepted-suggestions == 0
+click .suggest-ask Suggest
+wait 1000
+settle 1
+assert text Rules
+assert snap set-cards == 2
+click .suggest-preview
+settle 3
+assert snap cursor-number == 1
+assert snap accepted-suggestions == 0
+capture 01_offer
+click .suggest-decline Decline
+settle 3
+assert snap set-cards == 2
+assert snap accepted-suggestions == 0
+assert snap declined-suggestions == 1
+click .suggest-ask Suggest
+wait 1000
+settle 1
+click .workspace-panel Overview
+settle 3
+click .overview-duplicate-set Duplicate Set
+settle 3
+assert snap working-set-name == Working Set 1 copy
+click .pill Stage
+settle 3
+click .suggest-accept Accept
+settle 3
+assert text The working Set changed
+assert snap accepted-suggestions == 0
+assert snap set-cards == 2
+click .suggest-next Next
+wait 1000
+settle 1
+click .suggest-accept Accept
+settle 3
+assert snap set-cards == 3
+assert snap suggested-cards == 1
+assert snap accepted-suggestions == 1
+capture 02_accepted
