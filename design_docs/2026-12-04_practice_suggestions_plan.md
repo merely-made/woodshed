@@ -1,7 +1,7 @@
 # Typed practice suggestions
 
 **Date:** 2026-12-04
-**Status:** ready for implementation; no open decisions.
+**Status:** implemented in Woodshed. The rules and integrated-GPU fallback scenarios passed. The default tree still includes ESP through cartography, and the RTX run is pending. See [qualification](#qualification).
 **Parent:** Woodshed audit, December 2026 (Distillery and ESP integration, second slice after stems).
 **Implementer:** handed to Codex. Claude reviews the result against this plan.
 
@@ -185,7 +185,7 @@ gpu = ["distillery/inference-gpu"]
 - `ModelSource::new(decider: distillery::decision::ModelDecider)` implements `SuggestionSource`: build `schema(menu.len(), compose)`, append the numbered menu to `context.render()`, call `decider.decide_until(text, &schema, max_tokens, cancelled)`, deserialize `decision.value` into `Suggestion`, fill `Origin::Model` from `decision.provider`, `decision.checkpoint.session`, `decision.tokens`, and BLAKE3 of the canonical schema and context bytes. `replay` is `serde_json::to_vec(&(schema, &decision.checkpoint))` when the setting is on.
 - `ModelSource::verify(&self, replay: &[u8]) -> Result<Suggestion, String>` calls `ModelDecider::replay(&schema, &checkpoint)`.
 - With `gpu`: `open(dir, model_id, placement) -> Result<ModelSource, String>` reads `tokenizer_config.json`, builds `chat_prompt` with the system and ask strings below, and calls `distillery::decision_checkpoint::load_checkpoint`. A machine with no discrete GPU gets `Unavailable` with Distillery's own message.
-- System string: "You help a guitarist choose what to practice next. Choose one of the offered operations." Ask string: "Choose one operation and give a one-sentence reason." Keep both as constants; they are part of the session identity through the template hash.
+- System string: "You help a guitarist choose what to practice next. Choose one of the offered operations." Ask string: "Choose one operation and give a one-sentence reason." Keep both as constants. The checkpoint contains the rendered prompt. Distillery records the chat template hash in the session identity.
 
 Tests use a stub `InferenceProvider` that emits a fixed document, as Distillery's `Typist` does. They need no weights and no GPU. One ignored test runs a real turn when `WOODSHED_SUGGEST_MODEL_DIR` is set.
 
@@ -254,3 +254,17 @@ Each step is one commit to `main`. Run the listed commands; a step is done when 
 - **Sharing one wgpu device with the renderer.** Distillery opens its own device for the decoder. The model competes with the UI for the GPU while a decision runs.
 - **Model download, model browsing, mesh placement, or a Distillery decision endpoint.** The alternatives S2 passed over would add these.
 - **Stems and docked-surface audio.** Planned in a separate thread. If that work adds a workspace dependency on the Distillery repository first, reuse its declaration instead of adding a second one.
+
+## Qualification
+
+The rules source, worker, and optional model source share the same admission and acceptance path. Acceptance rechecks the original working Set identity and contents. An accepted menu pick also records the catalog identity and, for a catalog progression, the original key so the pick remains interpretable after reopening with replay disabled.
+
+The Mac test run passed 347 core, 312 view and 384 desktop unit tests. The `woodshedding` runs passed 208 unit tests without schema support and 210 with it. Both runs passed five doc tests. Five CPU model tests exercised both proposal kinds, ESP grammar compilation at the maximum menu size, cancellation, the token limit, opt-out, and acceptance followed by sealed checkpoint replay.
+
+The desktop scenario drives the Suggest, preview, Decline, Accept and Next controls. It switches working Sets while an offer is visible and checks that accepting the stale offer leaves the ledger and Set intact. The Mac run used the supplier’s persona keeper. A second process opened the same sealed store and restored the accepted Cards and ledger. [Scenario](../scenarios/practice_suggestions.scn) · [Reopen scenario](../scenarios/practice_suggestions_reopen.scn)
+
+With the desktop’s `model-suggestions` feature enabled, `cargo check -p woodshed-genet --features model-suggestions` passed. On the Apple M4, the mounted scenario opened a local Qwen3 configuration and reached the Metal adapter probe. The tray displayed the driver’s “no DiscreteGpu adapter at index 0” reason and “Using Rules.” Accepting the offer advanced the Set from two Cards to three and the ledger from zero entries to one. Both desktop scenarios ran in the windowless host. The locked macOS console presented zero frames during the separate windowed runs. [Fallback scenario](../scenarios/practice_suggestions_model_fallback.scn)
+
+The existing cartography canvas includes ESP on the default desktop dependency tree. This path was present on the unmodified Woodshed baseline `39e8c5ad`, through `woodshed-views → mere-cartography → esp`. The default host excludes `woodshed-suggest-model`, Distillery’s decision driver, Burn and the mesh runtime. The original zero-ESP condition remains open.
+
+Real Qwen3 generation on the RTX host is pending. Run the model crate’s ignored `local_qwen3_practice_turn_replays` test with the `gpu` feature and `WOODSHED_SUGGEST_MODEL_DIR` set on that host.

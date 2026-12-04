@@ -72,6 +72,8 @@ crates/
                      tuner-grade pitch detection, MIDI, looping, calibration.
   woodshed-core/     Portable application state, persistence payloads, and
                      host-facing seams. No windowing, no browser APIs.
+  woodshed-suggest-model/ Optional Distillery decision source and replay for
+                     typed practice suggestions on the desktop worker.
   music-domain/      Side-effect-free admission of a complete practice
                      candidate against its own snapshot.
   wavicle/           Pure-Rust WavPack v5 codec.
