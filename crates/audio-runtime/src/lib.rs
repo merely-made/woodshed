@@ -1,17 +1,14 @@
 //! One audio device runtime for Woodshed, Hocket and Redshank.
 //!
-//! [`AudioRuntime`] owns a Firewheel context and the backend that drives it:
-//! a native CPAL stream, or an offline processor that tests and renders pull
-//! by hand. Products build their own graphs on [`AudioRuntime::context_mut`];
-//! this crate never adds a node. It owns what every product had copied:
-//! device listing and selection, activation, the stream-before-context drop
-//! order, status polling, and the control-side `update` with real-time
-//! garbage collection.
+//! The process owner opens an [`AudioHost`] and services it once per frame.
+//! Products add their nodes inside an [`AudioMount`]. Each mount owns a bus
+//! into the shared output and can retire independently.
 //!
-//! Policy stays with the product. [`AudioRuntime::poll`] reports what the
-//! device did since the last call; whether a stopped input aborts a capture or
-//! a stopped output asks for a fresh runtime is the caller's decision.
+//! [`AudioRuntime`] drives the underlying Firewheel context with either a
+//! native CPAL stream or an offline processor.
 
+mod host;
+pub use host::{AudioHost, AudioMount, MountCx, MountError, MountId, MountNeeds};
 mod input;
 
 use std::fmt;

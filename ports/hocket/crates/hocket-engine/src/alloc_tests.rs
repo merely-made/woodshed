@@ -7,8 +7,7 @@
 //! what Hocket actually runs per control tick. Hocket's capture feed is *not*
 //! on the audio thread: `Engine::tick` runs on the host's ~60 fps tick, so the
 //! guard covers [`Engine::drain_and_advance_capture`] and
-//! [`Engine::advance_pending_layers`], not `tick` as a whole (`FirewheelContext::
-//! update` and stream polling allocate by design and are out of scope).
+//! [`Engine::advance_pending_layers`], with host service outside the measurement.
 //!
 //! What this pins:
 //! - steady `Waiting` ticks (drained and wait-only), steady `Recording` ticks
@@ -106,7 +105,7 @@ fn capture_feed_allocates_only_the_phrase_buffer_at_start() {
         }
         let before = offline.engine.pending_capture_progress();
         let allocs = feed(&mut offline.engine);
-        offline.engine.runtime.update().unwrap();
+        offline.engine.host().service().unwrap();
         match (before, offline.engine.pending_capture_progress()) {
             (CapturePhase::Waiting { .. }, CapturePhase::Waiting { .. }) => {
                 assert_eq!(allocs, 0, "steady Waiting tick allocated");

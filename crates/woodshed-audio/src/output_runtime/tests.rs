@@ -191,10 +191,8 @@ fn feed(
     let (mut producer, consumer, control) = crate::capture_feed::channel(capacity);
     producer.prepare(runtime.rate);
     control.set_enabled(true);
-    runtime
-        .send(Command::Capture(Some(OwnedGc::new(consumer))))
-        .unwrap();
-    runtime.capture_attached = true;
+    let handle = crate::LooperCaptureHandle::new(control.clone(), consumer);
+    runtime.attach_capture_handle(&handle).unwrap();
     runtime.service().unwrap();
     render(runtime, 1);
     (producer, control)
@@ -573,3 +571,25 @@ mod backing;
 
 #[path = "tests/replacement.rs"]
 mod replacement;
+
+#[test]
+fn rejected_mount_operations_leave_an_admitted_preview_intact() {
+    let mut r = runtime();
+    let host = r.host().clone();
+    let sibling = host.mount("sibling", MountNeeds::default()).unwrap();
+    r.preview_note(220.0, 0.2).unwrap();
+    let revision = r.shared.preview_revision.load(Ordering::Acquire);
+    sibling
+        .with(|_| {
+            assert!(r.preview_note(330.0, 0.2).is_err());
+            assert!(r.cancel_preview().is_err());
+            assert!(r.play().is_err());
+            assert!(r.stop().is_err());
+            assert!(r.rewind().is_err());
+            assert_eq!(r.shared.preview_revision.load(Ordering::Acquire), revision);
+        })
+        .unwrap();
+    host.close();
+    assert!(r.preview_note(330.0, 0.2).is_err());
+    assert_eq!(r.shared.preview_revision.load(Ordering::Acquire), revision);
+}

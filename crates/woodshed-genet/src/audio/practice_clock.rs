@@ -21,6 +21,7 @@ use woodshed_views::stage::{
 #[derive(Default)]
 pub(super) struct PracticeClockHost {
     active: Option<BoundProgram>,
+    output_id: Option<u64>,
     music: super::music_clock::MusicClockHost,
 }
 
@@ -44,7 +45,22 @@ impl super::CpalBackend {
         if !ui.practice_clock_managed {
             return false;
         }
-        let Some(output) = self.output.as_mut() else {
+        let interrupted = self
+            .practice_clock
+            .output_id
+            .is_some_and(|id| self.output_observation_id() != Some(id));
+        let requested =
+            ui.rehearsal_running || live_kind(ui).is_some() || ui.music_practice_requested();
+        let bound = self.practice_clock.active.is_some() || self.practice_clock.music.active();
+        if requested && !bound && self.output.as_ref().is_none_or(|o| !o.output_is_current()) {
+            let _ = self.retry_output();
+        }
+        let Some(output) = self
+            .output
+            .as_mut()
+            .filter(|o| o.output_is_current() && !(interrupted && bound))
+        else {
+            self.practice_clock = PracticeClockHost::default();
             if ui.rehearsal_running {
                 ui.stop_rehearsal();
                 ui.card_timing_notice = Some(
@@ -60,6 +76,7 @@ impl super::CpalBackend {
             }
             return false;
         };
+        self.practice_clock.output_id = Some(output.observation_id());
         self.practice_clock.sync(output, ui)
     }
 }

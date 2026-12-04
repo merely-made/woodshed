@@ -301,8 +301,12 @@ pub(super) fn set_playing(
     let backend = shared
         .backend
         .as_mut()
-        .filter(|backend| backend.output_stream_count() == 1)
         .ok_or("Playing a practice recording requires a native audio output stream.")?;
+    if playing {
+        backend.request_native_output()?;
+    } else if backend.output_stream_count() != 1 {
+        return Err("Playing a practice recording requires a native audio output stream.".into());
+    }
     if let Some(bytes) = initial {
         if phrase.region_only {
             backend.set_extracted_wav(&bytes)?;

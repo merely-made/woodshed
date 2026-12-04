@@ -29,6 +29,7 @@ mod microphone_access;
 mod mixed_loop_tests;
 mod music_clock;
 mod music_program;
+mod output_recovery;
 mod practice_clock;
 pub(crate) use loop_projection::CaptureSnapshot;
 use loop_projection::LoopCaptures;
@@ -163,6 +164,8 @@ pub struct CpalBackend {
     /// One context, device stream and sample clock serve all output lanes.
     output: Option<OutputRuntime>,
     native_output: bool,
+    retry_native_open: bool,
+    gain: f32,
     heartbeat: Option<OutputHeartbeat>,
     transport_bridge_active: bool,
     last_metronome: Option<TransportState>,
@@ -249,11 +252,14 @@ impl CpalBackend {
         let output_rate = self
             .output
             .as_ref()
-            .filter(|_| !self.native_output || self.output_stream_count() != 0)
+            .filter(|o| {
+                o.output_is_current() && (!self.native_output || self.output_stream_count() != 0)
+            })
             .map(OutputRuntime::sample_rate);
         let (snapshot, capture_busy) = self
             .output
             .as_ref()
+            .filter(|output| output.output_is_current())
             .map(OutputRuntime::capture_observation)
             .unwrap_or_default();
         let capture_busy = capture_busy || self.pending_capture.is_some();
@@ -436,7 +442,10 @@ impl CpalBackend {
     }
 
     pub(crate) fn set_output_gain(&mut self, gain: f32) -> Result<(), String> {
-        self.with_output(|output| output.set_output_gain(gain))
+        self.retry_output()?;
+        self.with_output(|output| output.set_output_gain(gain))?;
+        self.gain = gain.clamp(0.0, 1.0);
+        Ok(())
     }
 
     pub(crate) fn validate_listening_wav(
@@ -458,6 +467,9 @@ impl CpalBackend {
     }
 
     pub(crate) fn set_listening_wav_playing(&mut self, playing: bool) -> Result<(), String> {
+        if playing {
+            self.retry_output()?;
+        }
         self.with_output(|output| output.set_listening_wav_playing(playing))
     }
 
@@ -506,7 +518,7 @@ impl CpalBackend {
             && self
                 .output
                 .as_ref()
-                .is_some_and(|output| output.song().playing)
+                .is_some_and(|output| output.output_is_current() && output.song().playing)
     }
 
     /// Acknowledging published status separates an actual new UI Play from
@@ -525,7 +537,7 @@ impl CpalBackend {
                 && self
                     .output
                     .as_ref()
-                    .is_some_and(OutputRuntime::needs_service))
+                    .is_some_and(|output| output.output_is_current() && output.needs_service()))
     }
 
     /// Register both completion wakeups and the bounded idle context service.
@@ -547,6 +559,9 @@ impl CpalBackend {
         if let Some(output) = &mut self.output {
             let result = output.service();
             let problem = result.err().or_else(|| output.last_error().cloned());
+            if !output.output_is_current() {
+                self.retire_output_capture();
+            }
             if let Some(error) = problem {
                 self.output_failure(error);
             }
@@ -602,10 +617,10 @@ impl CpalBackend {
         &mut self,
         preview: &woodshed_core::card_timing::CardPreview,
     ) -> Result<(), String> {
-        let output = self
-            .output
-            .as_mut()
-            .ok_or_else(|| "Audio output is unavailable.".to_string())?;
+        if !preview.0.is_empty() {
+            self.retry_output()?;
+        }
+        let output = self.output.as_mut().ok_or("Audio output is unavailable.")?;
         // The view checks unmarked availability before declaring silence.
         // Silence still requires the output to retire the preceding preview.
         if preview.0.is_empty() {
@@ -649,7 +664,9 @@ impl CpalBackend {
                 .as_ref()
                 .map(|reason| AudioStreamStatus::Failed(reason.clone()))
                 .unwrap_or(AudioStreamStatus::Unavailable),
-            Some(_) if !self.native_output => AudioStreamStatus::Offline,
+            Some(output) if output.output_is_current() && !self.native_output => {
+                AudioStreamStatus::Offline
+            },
             Some(_) if self.output_stream_count() == 0 => {
                 AudioStreamStatus::Failed("The output stream is no longer active.".into())
             },
@@ -715,7 +732,9 @@ impl CpalBackend {
     /// on the first tuner, calibration, or recording request. Missing devices
     /// degrade and [`error`](AudioBackend::error) reports the failure.
     pub fn new() -> Self {
-        Self::with_runtime(OutputRuntime::new())
+        let mut backend = Self::with_runtime(OutputRuntime::new());
+        backend.retry_native_open = backend.output.is_none();
+        backend
     }
 
     fn with_runtime(runtime: Result<OutputRuntime, OutputError>) -> Self {
@@ -730,6 +749,8 @@ impl CpalBackend {
             practice_clock: practice_clock::PracticeClockHost::default(),
             output,
             native_output,
+            retry_native_open: false,
+            gain: 1.0,
             heartbeat: None,
             transport_bridge_active: false,
             last_metronome: None,
@@ -947,7 +968,14 @@ impl CpalBackend {
 
 impl AudioBackend for CpalBackend {
     fn set_metronome(&mut self, transport: TransportState) {
+        if !transport.playing && self.output.as_ref().is_some_and(|o| !o.output_is_current()) {
+            self.last_metronome = None;
+            return;
+        }
         if self.last_metronome == Some(transport) {
+            return;
+        }
+        if transport.playing && self.retry_output().is_err() {
             return;
         }
         let restore_pattern = self.last_metronome.is_none();
@@ -1101,7 +1129,7 @@ impl AudioBackend for CpalBackend {
             || self
                 .output
                 .as_ref()
-                .is_some_and(OutputRuntime::capture_busy)
+                .is_some_and(|output| output.output_is_current() && output.capture_busy())
     }
 
     fn loop_stop_record(&mut self) {
@@ -1111,6 +1139,9 @@ impl AudioBackend for CpalBackend {
 
     fn set_song_transport(&mut self, playing: bool) {
         if self.song_transport_requested != playing {
+            if playing && self.retry_output().is_err() {
+                return;
+            }
             let accepted = if playing {
                 self.with_output(OutputRuntime::play)
             } else {
@@ -1137,6 +1168,9 @@ impl AudioBackend for CpalBackend {
     }
 
     fn preview_pitches(&mut self, pitches_hz: &[f32], duration_secs: f32, strum_ms: f32) {
+        if self.retry_output().is_err() {
+            return;
+        }
         let _ =
             self.with_output(|output| output.preview_pitches(pitches_hz, duration_secs, strum_ms));
     }
@@ -1149,16 +1183,25 @@ impl AudioBackend for CpalBackend {
         gap_secs: f32,
         strum_ms: f32,
     ) {
+        if self.retry_output().is_err() {
+            return;
+        }
         let _ = self.with_output(|output| {
             output.preview_phrase(before_hz, after_hz, chord_duration_secs, gap_secs, strum_ms)
         });
     }
 
     fn preview_note(&mut self, freq_hz: f32, duration_secs: f32) {
+        if self.retry_output().is_err() {
+            return;
+        }
         let _ = self.with_output(|output| output.preview_note(freq_hz, duration_secs));
     }
 
     fn calibration_start(&mut self) {
+        if self.retry_output().is_err() {
+            return;
+        }
         if !self.ensure_input() {
             self.pending_calibration = self.input_admission_pending();
             return;
@@ -1273,7 +1316,7 @@ impl AudioBackend for CpalBackend {
     fn song_recording(&self) -> bool {
         self.output
             .as_ref()
-            .map(|output| output.snapshot().recording)
+            .map(|output| output.output_is_current() && output.snapshot().recording)
             .unwrap_or(false)
     }
 
@@ -1316,6 +1359,8 @@ mod tests {
             Ok(InputStream::Test)
         })
     }
+
+    mod output_recovery;
 
     fn render(audio: &mut CpalBackend, frames: usize) {
         audio.process_for_test(frames);

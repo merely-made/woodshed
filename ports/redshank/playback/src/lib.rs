@@ -6,7 +6,6 @@
 
 use std::{
     sync::{Arc, Mutex, mpsc},
-    thread,
     time::Instant,
 };
 
@@ -34,7 +33,11 @@ pub fn realign_local(
 #[cfg(feature = "native")]
 mod controller_adapter;
 #[cfg(feature = "native")]
+mod hosted;
+#[cfg(feature = "native")]
 mod http_range;
+#[cfg(feature = "native")]
+pub use hosted::PlaybackMount;
 #[cfg(feature = "native")]
 mod output;
 #[cfg(feature = "native")]
@@ -208,31 +211,67 @@ impl PlaybackRuntime {
 
     /// Start with a bounded host-blob source, for retained private audio.
     pub fn start_with_blobs(fetch: Arc<dyn Fetch>, blobs: Option<HostBlobReader>) -> Self {
+        #[cfg(feature = "native")]
+        {
+            Self::spawn(fetch, blobs, None).expect("spawn Redshank playback worker")
+        }
+        #[cfg(not(feature = "native"))]
+        {
+            drop((fetch, blobs));
+            let (runtime, _) = Self::channel();
+            runtime.inner.snapshot.lock().unwrap().value.state =
+                PlaybackState::Unavailable("Native audio is not included in this build".into());
+            runtime
+        }
+    }
+
+    /// Start the playback worker on an existing host. Drive the returned
+    /// mount on the host's thread each frame. Decoding and fetching stay on
+    /// the worker, including while previewing a voice note.
+    ///
+    /// # Errors
+    /// Returns an error if the host cannot admit the graph or the playback
+    /// worker thread cannot start.
+    #[cfg(feature = "native")]
+    pub fn mount(
+        host: &audio_runtime::AudioHost,
+        fetch: Arc<dyn Fetch>,
+        blobs: Option<HostBlobReader>,
+    ) -> Result<(Self, PlaybackMount)> {
+        let (mount, client) = PlaybackMount::new(host)?;
+        Ok((Self::spawn(fetch, blobs, Some(client))?, mount))
+    }
+
+    #[cfg(feature = "native")]
+    fn spawn(
+        fetch: Arc<dyn Fetch>,
+        blobs: Option<HostBlobReader>,
+        hosted: Option<hosted::HostedClient>,
+    ) -> Result<Self> {
+        let (runtime, receiver) = Self::channel();
+        let snapshot = Arc::clone(&runtime.inner.snapshot);
+        std::thread::Builder::new()
+            .name("redshank-playback".into())
+            .spawn(move || worker::run(receiver, snapshot, fetch, blobs, hosted))?;
+        Ok(runtime)
+    }
+
+    fn channel() -> (Self, mpsc::Receiver<PlaybackCommand>) {
         let (sender, receiver) = mpsc::channel();
         let snapshot = Arc::new(Mutex::new(SnapshotCell {
             value: PlaybackSnapshot::default(),
             wake: None,
             last_wake: Instant::now(),
         }));
-        #[cfg(feature = "native")]
-        let worker_snapshot = Arc::clone(&snapshot);
-        #[cfg(not(feature = "native"))]
-        {
-            drop((receiver, fetch, blobs));
-            snapshot.lock().unwrap().value.state =
-                PlaybackState::Unavailable("Native audio is not included in this build".into());
-        }
-        #[cfg(feature = "native")]
-        thread::Builder::new()
-            .name("redshank-playback".into())
-            .spawn(move || worker::run(receiver, worker_snapshot, fetch, blobs))
-            .expect("spawn Redshank playback worker");
-        Self {
-            inner: Arc::new(RuntimeInner {
-                commands: sender,
-                snapshot,
-            }),
-        }
+        (
+            Self {
+                inner: Arc::new(RuntimeInner {
+                    commands: sender,
+                    snapshot,
+                }),
+            },
+            receiver,
+        )
     }
 
     pub fn command(&self, command: PlaybackCommand) -> Result<()> {

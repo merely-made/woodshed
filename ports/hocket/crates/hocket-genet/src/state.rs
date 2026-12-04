@@ -1277,6 +1277,11 @@ impl AppState {
         self.apply_audio_device_selection();
         self.recorder
             .service(&mut self.audio, Self::now_ms(), delta);
+        if let Some(error) = self.audio.take_device_failure() {
+            self.restart_audio_devices(self.applied_audio_input, self.applied_audio_output);
+            self.audio_status = format!("{error}; {}", self.audio_status);
+            self.recorder.report_audio_status(self.audio_status.clone());
+        }
     }
 
     fn apply_audio_device_selection(&mut self) {
@@ -1293,17 +1298,21 @@ impl AppState {
             return;
         }
 
+        self.stop_all();
+        self.restart_audio_devices(input, output);
+    }
+
+    fn restart_audio_devices(&mut self, input: usize, output: usize) {
+        self.recorder.audio_restarted();
         let selection = AudioDeviceSelection {
             input_id: selected_device_id(&self.audio_devices.inputs, input),
             output_id: selected_device_id(&self.audio_devices.outputs, output),
         };
-        self.stop_all();
         match self.audio.restart(&selection) {
             Ok(()) => {
                 self.applied_audio_input = input;
                 self.applied_audio_output = output;
                 self.audio_status = "audio switched".into();
-                self.recorder.audio_restarted();
             },
             Err(error) => {
                 self.audio_input_select.selected = 0;
@@ -1314,7 +1323,6 @@ impl AppState {
                     Ok(()) => {
                         self.audio_status =
                             format!("audio switch failed: {error}; restored default");
-                        self.recorder.audio_restarted();
                     },
                     Err(fallback) => {
                         self.audio_status = format!("audio unavailable: {error}; {fallback}")

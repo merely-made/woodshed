@@ -571,8 +571,16 @@ fn run_session(
     fetch: Arc<dyn Fetch>,
     blobs: Option<crate::HostBlobReader>,
     controls: &mut Controls,
+    hosted: Option<crate::hosted::HostedClient>,
 ) {
-    let backend = Rc::new(RefCell::new(Backend::new(fetch).with_blobs(blobs)));
+    let audio = Rc::new(RefCell::new(
+        hosted
+            .map(crate::output::Output::hosted)
+            .unwrap_or_default(),
+    ));
+    let backend = Rc::new(RefCell::new(
+        Backend::with_audio(audio.clone(), fetch).with_blobs(blobs),
+    ));
     controls.restore_gain(&mut backend.borrow_mut());
     let mut controller = controller_adapter::controller(backend.clone());
     let mut token = None;
@@ -822,7 +830,8 @@ fn run_session(
         }
         // Drop the mutable adapter borrow before controller signals call back
         // through the source/sink traits.
-        let pump = backend.borrow_mut().pump();
+        let pump = audio.borrow_mut().tick().map_err(|error| error.to_string());
+        let pump = pump.and_then(|()| backend.borrow_mut().pump());
         match pump {
             Ok(PumpState::Ready) => {
                 if let Err(error) = controller.signal(genet_media_controller::PlaybackSignal::Ready)
@@ -958,6 +967,7 @@ pub(super) fn run(
     snapshot: Arc<Mutex<SnapshotCell>>,
     fetch: Arc<dyn Fetch>,
     blobs: Option<crate::HostBlobReader>,
+    hosted: Option<crate::hosted::HostedClient>,
 ) {
     let mut controls = Controls::default();
     loop {
@@ -968,6 +978,7 @@ pub(super) fn run(
                 fetch.clone(),
                 blobs.clone(),
                 &mut controls,
+                hosted.clone(),
             );
         }))
         .is_ok()

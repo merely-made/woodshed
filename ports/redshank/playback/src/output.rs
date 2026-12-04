@@ -4,9 +4,9 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow, bail};
-use audio_runtime::RuntimeConfig;
+use audio_runtime::{AudioHost, AudioMount, MountCx, MountNeeds, RuntimeConfig};
 use firewheel::{
-    FirewheelConfig, FirewheelContext,
+    FirewheelConfig,
     channel_config::{ChannelCount, NonZeroChannelCount},
     diff::{Diff, PathBuilder},
     node::NodeID,
@@ -19,7 +19,10 @@ use firewheel::{
     },
 };
 
-use crate::backend::Sink;
+use crate::{
+    backend::Sink,
+    hosted::{HostedClient, WriterRequest},
+};
 
 pub(super) const BUFFER_LOW_WATER_SECONDS: f64 = 0.40;
 
@@ -29,21 +32,24 @@ fn stream_buffer_config() -> ResamplingChannelConfig {
     media_channel_config(1.0)
 }
 
-/// Firewheel's default `num_graph_outputs`: the ports the graph's output node has.
-const GRAPH_OUTPUT_CHANNELS: u32 = 2;
-
 /// One gain authority shared by episode and voice-note backends. Desired gain
 /// exists before a device does, so whichever stream opens output applies it.
 pub(super) struct Output {
-    pub(super) runtime: Option<AudioRuntime>,
+    destination: Destination,
     volume_percent: u8,
     duck_percent: Option<u8>,
+}
+
+enum Destination {
+    // A standalone worker opens the default device only after decoding a packet.
+    Standalone(Option<PlaybackGraph>),
+    Hosted(HostedClient),
 }
 
 impl Default for Output {
     fn default() -> Self {
         Self {
-            runtime: None,
+            destination: Destination::Standalone(None),
             volume_percent: 100,
             duck_percent: None,
         }
@@ -51,6 +57,18 @@ impl Default for Output {
 }
 
 impl Output {
+    pub(super) fn hosted(client: HostedClient) -> Self {
+        Self {
+            destination: Destination::Hosted(client),
+            ..Self::default()
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn unopened(&self) -> bool {
+        matches!(self.destination, Destination::Standalone(None))
+    }
+
     pub(super) fn volume_percent(&self) -> u8 {
         self.volume_percent
     }
@@ -81,67 +99,103 @@ impl Output {
 
     fn apply_gain(&mut self) {
         let gain = self.effective_volume();
-        if let Some(runtime) = self.runtime.as_mut() {
-            runtime.set_volume(gain);
+        match &mut self.destination {
+            Destination::Standalone(Some(graph)) => graph.set_volume(gain),
+            Destination::Hosted(client) => client.set_volume(gain),
+            Destination::Standalone(None) => {},
         }
     }
 
-    fn open(&mut self) -> Result<()> {
-        if self.runtime.is_none() {
-            self.runtime = Some(AudioRuntime::new(self.effective_volume())?);
+    pub(super) fn sink(
+        &mut self,
+        rate: u32,
+        channels: u32,
+        request: &mut Option<Arc<WriterRequest>>,
+    ) -> Result<Option<Sink>> {
+        let gain = self.effective_volume();
+        match &mut self.destination {
+            Destination::Standalone(slot) => {
+                if slot.is_none() {
+                    let host = AudioHost::open(RuntimeConfig {
+                        graph: FirewheelConfig {
+                            num_graph_inputs: ChannelCount::ZERO,
+                            ..Default::default()
+                        },
+                        ..Default::default()
+                    })
+                    .context("could not start the default audio output")?;
+                    *slot = Some(PlaybackGraph::mount(&host, gain)?);
+                }
+                slot.as_mut()
+                    .expect("initialized playback output")
+                    .sink(rate, channels)
+                    .map(Some)
+            },
+            Destination::Hosted(client) => client.sink(rate, channels, request),
+        }
+    }
+
+    pub(super) fn owns_sink(&self, sink: &Sink) -> bool {
+        match &self.destination {
+            Destination::Standalone(graph) => graph
+                .as_ref()
+                .is_some_and(|graph| Arc::ptr_eq(&graph.generation, &sink.generation)),
+            Destination::Hosted(client) => client.is_current(),
+        }
+    }
+
+    pub(super) fn remove_sink(&mut self, sink: Sink) -> Result<()> {
+        match &mut self.destination {
+            Destination::Standalone(Some(graph)) => graph.remove_sink(sink),
+            // A hosted writer's lease has expired. Its driver removes the node on its next tick.
+            _ => sink.stop(),
+        }
+    }
+
+    /// Called once per worker iteration, including while a voice preview is active.
+    pub(super) fn tick(&mut self) -> Result<()> {
+        if let Destination::Standalone(slot) = &mut self.destination
+            && let Some(graph) = slot
+        {
+            let health = graph.mount.host().service();
+            if !health.as_ref().is_ok_and(|health| health.output_ok) {
+                slot.take();
+                health.context("audio runtime update failed")?;
+                bail!("audio output stopped; reopen playback to restart the device");
+            }
         }
         Ok(())
     }
-
-    pub(super) fn sink(&mut self, rate: u32, channels: u32) -> Result<Sink> {
-        self.open()?;
-        self.runtime
-            .as_mut()
-            .expect("output was initialized")
-            .sink(rate, channels)
-    }
 }
 
-pub(super) struct AudioRuntime {
-    // The shared runtime drops its stream before its graph context.
-    device: audio_runtime::AudioRuntime,
+/// Redshank's episode and preview share this gain, then feed their mount's bus.
+pub(super) struct PlaybackGraph {
+    pub(super) mount: AudioMount,
     generation: Arc<()>,
     output_channels: u32,
-    /// One host-owned gain every decoded stream passes through.
     volume: NodeID,
     volume_params: VolumeNode,
 }
 
-impl AudioRuntime {
-    pub(super) fn new(volume_percent: u8) -> Result<Self> {
-        let mut device = audio_runtime::AudioRuntime::open(&RuntimeConfig {
-            graph: FirewheelConfig {
-                num_graph_inputs: ChannelCount::ZERO,
-                ..Default::default()
-            },
-            ..Default::default()
-        })
-        .map_err(|error| anyhow!("could not start the default audio output: {error}"))?;
-        // The graph's output is stereo (Firewheel's default), and it maps onto the
-        // first channels of whatever stream the device opened. A six-channel
-        // device therefore still offers the graph two ports; connecting one edge
-        // per device channel overflowed them (InPortOutOfRange, 2026-09-22).
-        let output_channels = device.output_channels().min(GRAPH_OUTPUT_CHANNELS);
-        let channels = NonZeroChannelCount::new(output_channels)
-            .context("the audio output reported no channels")?;
-        let volume_params = VolumeNode::from_percent(f32::from(volume_percent));
-        let context = device.context_mut();
-        let volume = context
-            .add_node(volume_params, Some(VolumeNodeConfig { channels }))
-            .map_err(|error| anyhow!("could not construct output gain: {error:?}"))?;
-        let edges: Vec<_> = (0..output_channels)
-            .map(|channel| (channel, channel))
-            .collect();
-        context
-            .connect(volume, context.graph_out_node_id(), &edges, false)
-            .map_err(|error| anyhow!("could not connect the output gain: {error:?}"))?;
+impl PlaybackGraph {
+    pub(super) fn mount(host: &AudioHost, gain: u8) -> Result<Self> {
+        let mount = host.mount("Redshank", MountNeeds::default())?;
+        let volume_params = VolumeNode::from_percent(f32::from(gain));
+        // A native device may expose fewer channels than the graph, or vice versa.
+        let stream_channels = host.stream_info().map(|info| info.num_stream_out_channels);
+        let (volume, output_channels) = mount.with(|cx| -> Result<_> {
+            let output_channels = cx
+                .output_channels()
+                .min(stream_channels.unwrap_or(u32::MAX));
+            let channels = NonZeroChannelCount::new(output_channels)
+                .context("the audio output reported no channels")?;
+            let volume = cx.add_node(volume_params, Some(VolumeNodeConfig { channels }))?;
+            let edges: Vec<_> = (0..output_channels).map(|ch| (ch, ch)).collect();
+            cx.connect(volume, cx.output(), &edges)?;
+            Ok((volume, output_channels))
+        })??;
         Ok(Self {
-            device,
+            mount,
             generation: Arc::new(()),
             output_channels,
             volume,
@@ -149,61 +203,67 @@ impl AudioRuntime {
         })
     }
 
-    /// Output volume in percent, applied as a smoothed Firewheel gain.
     pub(super) fn set_volume(&mut self, percent: u8) {
         let next = VolumeNode::from_percent(f32::from(percent));
-        if next == self.volume_params {
-            return;
+        if next != self.volume_params
+            && self
+                .mount
+                .with(|cx| {
+                    next.diff(
+                        &self.volume_params,
+                        PathBuilder::default(),
+                        &mut cx.context().event_queue(self.volume),
+                    );
+                })
+                .is_ok()
+        {
+            self.volume_params = next;
         }
-        let previous = self.volume_params;
-        self.volume_params = next;
-        let mut queue = self.device.context_mut().event_queue(self.volume);
-        next.diff(&previous, PathBuilder::default(), &mut queue);
     }
 
-    pub(super) fn sink(&mut self, source_rate: u32, source_channels: u32) -> Result<Sink> {
-        let output_rate = NonZeroU32::new(self.device.sample_rate())
-            .context("the audio output reported no sample rate")?;
-        construct_sink(
-            self.device.context_mut(),
-            self.volume,
-            source_rate,
-            source_channels,
-            output_rate,
-            self.output_channels,
-            Arc::clone(&self.generation),
-        )
+    pub(super) fn sink(&self, rate: u32, channels: u32) -> Result<Sink> {
+        self.mount.with(|cx| {
+            construct_sink(
+                cx,
+                self.volume,
+                rate,
+                channels,
+                self.output_channels,
+                Arc::clone(&self.generation),
+            )
+        })?
     }
 
-    pub(super) fn owns_sink(&self, sink: &Sink) -> bool {
-        Arc::ptr_eq(&self.generation, &sink.generation)
-    }
-
-    pub(super) fn remove_sink(&mut self, sink: Sink) -> Result<()> {
-        retire_sink(self.device.context_mut(), &self.generation, sink)
-    }
-
-    pub(super) fn tick(&mut self) -> Result<()> {
-        // Status messages are drained here as before; only a stopped output
-        // ends playback. Firewheel's own tracing still records them.
-        if !self.device.poll().output_ok {
-            bail!("audio output stopped; reopen playback to restart the device");
+    fn remove_sink(&self, sink: Sink) -> Result<()> {
+        let stop = sink.stop();
+        if !Arc::ptr_eq(&self.generation, &sink.generation) {
+            return stop;
         }
-        self.device
-            .update()
-            .map_err(|error| anyhow!("audio runtime update failed: {error}"))
+        let remove = self
+            .mount
+            .with(|cx| cx.remove_node(sink.node))
+            .and_then(|result| result)
+            .context("could not remove retired audio node");
+        match (stop, remove) {
+            (Ok(()), result) => result,
+            (Err(error), Ok(())) => Err(error),
+            (Err(stop), Err(remove)) => Err(anyhow!(
+                "could not stop retired audio: {stop}; additionally {remove}"
+            )),
+        }
     }
 }
 
 fn construct_sink(
-    context: &mut FirewheelContext,
+    context: &mut MountCx<'_>,
     volume: NodeID,
     source_rate: u32,
     source_channels: u32,
-    output_rate: NonZeroU32,
     output_channels: u32,
     generation: Arc<()>,
 ) -> Result<Sink> {
+    let output_rate = NonZeroU32::new(context.sample_rate())
+        .context("the audio output reported no sample rate")?;
     let source_rate =
         NonZeroU32::new(source_rate).context("decoded stream has zero sample rate")?;
     let channels = NonZeroChannelCount::new(source_channels)
@@ -232,16 +292,17 @@ fn construct_sink(
     };
     let result = (|| {
         context
-            .connect(writer, volume, &edges, false)
+            .connect(writer, volume, &edges)
             .map_err(|error| anyhow!("could not connect audio graph: {error:?}"))?;
         let mut state = context
+            .context()
             .node_state::<StreamWriterState>(writer)
             .context("Firewheel stream writer missing")?
             .clone();
         let event = state
             .start_stream(source_rate, output_rate, stream_buffer_config())
             .map_err(|_| anyhow!("could not start decoded audio stream"))?;
-        context.queue_event_for(writer, event.into());
+        context.context().queue_event_for(writer, event.into());
         Ok(Sink {
             state: Arc::new(Mutex::new(state)),
             node: writer,
@@ -258,201 +319,89 @@ fn construct_sink(
     result
 }
 
-fn retire_sink(context: &mut FirewheelContext, generation: &Arc<()>, sink: Sink) -> Result<()> {
-    let stop = sink.stop();
-    if !Arc::ptr_eq(generation, &sink.generation) {
-        return stop;
-    }
-    let remove = context
-        .remove_node(sink.node)
-        .map(|_| ())
-        .map_err(|error| anyhow!("could not remove retired audio node: {error:?}"));
-    match (stop, remove) {
-        (Ok(()), Ok(())) => Ok(()),
-        (Err(stop), Ok(())) => Err(stop),
-        (Ok(()), Err(remove)) => Err(remove),
-        (Err(stop), Err(remove)) => Err(anyhow!(
-            "could not stop retired audio: {stop}; additionally {remove}"
-        )),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::backend::{RateStage, consume_frames};
-    use audioadapter_buffers::direct::InterleavedSlice;
-    use firewheel::{
-        ActivateInfo, backend::BackendProcessInfo, node::StreamStatus,
-        processor::FirewheelProcessor,
-    };
-    use std::time::Duration;
+    fn offline_graph(output_rate: u32, channels: usize) -> PlaybackGraph {
+        let host = AudioHost::offline(
+            FirewheelConfig {
+                num_graph_inputs: ChannelCount::ZERO,
+                num_graph_outputs: ChannelCount::new(channels as u32).unwrap(),
+                ..Default::default()
+            },
+            output_rate,
+            0,
+            channels as u32,
+        )
+        .unwrap();
+        PlaybackGraph::mount(&host, 100).unwrap()
+    }
 
     struct OfflineSink {
-        processor: FirewheelProcessor,
-        context: FirewheelContext,
+        graph: PlaybackGraph,
         sink: Sink,
         channels: usize,
-        output_rate: u32,
-        output_frames: u64,
     }
 
     impl OfflineSink {
         fn new(source_rate: u32, output_rate: u32, channels: usize) -> Self {
-            let mut context = FirewheelContext::new(FirewheelConfig {
-                num_graph_inputs: ChannelCount::ZERO,
-                num_graph_outputs: ChannelCount::new(channels as u32).unwrap(),
-                ..Default::default()
-            });
-            let writer = context
-                .add_node(
-                    StreamWriterNode,
-                    Some(StreamWriterConfig {
-                        channels: NonZeroChannelCount::new(channels as u32).unwrap(),
-                        check_for_silence: false,
-                    }),
-                )
-                .unwrap();
-            let edges: Vec<_> = (0..channels as u32).map(|ch| (ch, ch)).collect();
-            context
-                .connect(writer, context.graph_out_node_id(), &edges, false)
-                .unwrap();
-            let mut state = context
-                .node_state::<StreamWriterState>(writer)
-                .unwrap()
-                .clone();
-            let processor = context
-                .activate(ActivateInfo {
-                    sample_rate: NonZeroU32::new(output_rate).unwrap(),
-                    max_block_frames: NonZeroU32::new(8192).unwrap(),
-                    num_stream_in_channels: 0,
-                    num_stream_out_channels: channels as u32,
-                    input_to_output_latency_seconds: 0.0,
-                })
-                .unwrap();
-            let event = state
-                .start_stream(
-                    NonZeroU32::new(source_rate).unwrap(),
-                    NonZeroU32::new(output_rate).unwrap(),
-                    stream_buffer_config(),
-                )
-                .unwrap();
-            context.queue_event_for(writer, event.into());
-            context.update().unwrap();
+            let graph = offline_graph(output_rate, channels);
+            let sink = graph.sink(source_rate, channels as u32).unwrap();
             let mut offline = Self {
-                processor,
-                context,
-                sink: Sink {
-                    state: Arc::new(Mutex::new(state)),
-                    node: writer,
-                    rate: source_rate,
-                    channels,
-                    generation: Arc::new(()),
-                },
+                graph,
+                sink,
                 channels,
-                output_rate,
-                output_frames: 0,
             };
             offline.block(1);
             offline
         }
 
         fn block(&mut self, frames: usize) -> Vec<f32> {
-            self.context.update().unwrap();
+            let host = self.graph.mount.host();
+            host.service().unwrap();
             let mut samples = vec![0.0; frames * self.channels];
-            let input = InterleavedSlice::new(&[], 0, frames).unwrap();
-            let mut output =
-                InterleavedSlice::new_mut(&mut samples, self.channels, frames).unwrap();
-            self.processor.process(
-                &input,
-                &mut output,
-                BackendProcessInfo {
-                    frames,
-                    process_timestamp: None,
-                    duration_since_stream_start: Duration::from_secs_f64(
-                        self.output_frames as f64 / f64::from(self.output_rate),
-                    ),
-                    input_stream_status: StreamStatus::empty(),
-                    output_stream_status: StreamStatus::empty(),
-                    dropped_frames: 0,
-                    process_to_playback_delay: None,
-                },
-            );
-            self.output_frames += frames as u64;
+            host.render(&[], &mut samples).unwrap();
             samples
         }
     }
 
+    fn node_count(graph: &PlaybackGraph) -> usize {
+        graph.mount.with(|cx| cx.context().nodes().count()).unwrap()
+    }
+
     #[test]
     fn rejected_stream_admission_retires_its_graph_node() {
-        let mut context = FirewheelContext::new(Default::default());
-        let volume = context.add_node(VolumeNode::default(), None).unwrap();
-        let baseline = context.nodes().count();
+        let graph = offline_graph(48000, 2);
+        let baseline = node_count(&graph);
         for rate in [1, 999, u32::MAX] {
-            assert!(
-                construct_sink(
-                    &mut context,
-                    volume,
-                    rate,
-                    1,
-                    NonZeroU32::new(48000).unwrap(),
-                    2,
-                    Arc::new(()),
-                )
-                .is_err()
-            );
-            assert_eq!(context.nodes().count(), baseline);
+            assert!(graph.sink(rate, 1).is_err());
+            assert_eq!(node_count(&graph), baseline);
         }
-        let sink = construct_sink(
-            &mut context,
-            volume,
-            8000,
-            1,
-            NonZeroU32::new(48000).unwrap(),
-            2,
-            Arc::new(()),
-        )
-        .unwrap();
-        assert_eq!(context.nodes().count(), baseline + 1);
-        sink.stop().unwrap();
-        context.remove_node(sink.node).unwrap();
-        assert_eq!(context.nodes().count(), baseline);
+        let sink = graph.sink(8000, 1).unwrap();
+        assert_eq!(node_count(&graph), baseline + 1);
+        graph.remove_sink(sink).unwrap();
+        assert_eq!(node_count(&graph), baseline);
     }
 
     #[test]
     fn old_generation_retirement_cannot_remove_a_new_contexts_sink() {
-        let mut old_context = FirewheelContext::new(Default::default());
-        let old_volume = old_context.add_node(VolumeNode::default(), None).unwrap();
-        let old_generation = Arc::new(());
-        let old_sink = construct_sink(
-            &mut old_context,
-            old_volume,
-            8000,
-            1,
-            NonZeroU32::new(48000).unwrap(),
-            2,
-            old_generation,
-        )
-        .unwrap();
-        let mut context = FirewheelContext::new(Default::default());
-        let volume = context.add_node(VolumeNode::default(), None).unwrap();
-        let generation = Arc::new(());
-        let sink = construct_sink(
-            &mut context,
-            volume,
-            8000,
-            1,
-            NonZeroU32::new(48000).unwrap(),
-            2,
-            Arc::clone(&generation),
-        )
-        .unwrap();
-        // Different graphs can reuse the same arena NodeID.
+        let old_graph = offline_graph(48000, 2);
+        let old_sink = old_graph.sink(8000, 1).unwrap();
+        drop(old_graph);
+        let graph = offline_graph(48000, 2);
+        let baseline = node_count(&graph);
+        let sink = graph.sink(8000, 1).unwrap();
         assert_eq!(old_sink.node, sink.node);
-        retire_sink(&mut context, &generation, old_sink).unwrap();
-        assert!(context.contains_node(sink.node));
-        retire_sink(&mut context, &generation, sink).unwrap();
-        assert_eq!(context.nodes().count(), 3);
+        graph.remove_sink(old_sink).unwrap();
+        assert!(
+            graph
+                .mount
+                .with(|cx| cx.context().contains_node(sink.node))
+                .unwrap()
+        );
+        graph.remove_sink(sink).unwrap();
+        assert_eq!(node_count(&graph), baseline);
     }
 
     #[test]

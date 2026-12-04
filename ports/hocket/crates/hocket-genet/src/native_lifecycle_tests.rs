@@ -332,6 +332,34 @@ fn stop_free_capture(state: &mut AppState, audio: &mut Audio, token: CaptureToke
 }
 
 #[test]
+fn device_loss_during_capture_remounts_and_retires_the_recorders_ticket() {
+    use hocket_engine::{AudioHost, Engine};
+
+    let (mut state, _requests) = fixture();
+    let graph = Engine::runtime_config(&AudioDeviceSelection::default()).graph;
+    let host = AudioHost::offline(graph, 48_000, 1, 2).unwrap();
+    state.audio = DesktopRecorderAudio::from_engine(Ok(Engine::mount(&host).unwrap()));
+    state.tick();
+    host.render(&[0.0; 256], &mut [0.0; 512]).unwrap();
+    state.recorder.toggle_master_clock();
+    state.recorder.arm(0);
+    state.tick();
+    state.recorder.toggle_record();
+    state.tick();
+    assert!(state.active_capture_token().is_some());
+
+    host.render(&[0.5; 128], &mut [0.0; 256]).unwrap();
+    host.close();
+    let closed = host.generation();
+    state.tick();
+    assert!(state.active_capture_token().is_none());
+    assert!(state.session.tracks[0].layers.is_empty());
+    assert!(host.generation() > closed);
+    assert_eq!(host.mount_labels().len(), 1);
+    assert_eq!(state.audio.availability().sample_rate, 48_000);
+}
+
+#[test]
 fn accept_during_free_capture_keeps_ticket_payload_and_playable_outgoing_take() {
     let (mut state, _requests) = fixture();
     let (envelope, key) = handoff(&state);

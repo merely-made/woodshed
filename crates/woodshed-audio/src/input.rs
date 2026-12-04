@@ -248,10 +248,7 @@ impl LooperCaptureAnalyzer {
         let (producer, consumer, control) = capture_feed::channel(LOOPER_CAPTURE_RING_LIMIT);
         Self {
             producer,
-            handle: LooperCaptureHandle {
-                control,
-                consumer: Arc::new(Mutex::new(Some(consumer))),
-            },
+            handle: LooperCaptureHandle::new(control, consumer),
         }
     }
 
@@ -270,7 +267,7 @@ impl Analyzer for LooperCaptureAnalyzer {
     }
 }
 
-/// Cloneable control handle. The mutex protects only the one-time transfer
+/// Cloneable control handle. The mutex protects only the exclusive transfer
 /// of consumer ownership on a control thread; callbacks never acquire it.
 #[derive(Clone)]
 pub struct LooperCaptureHandle {
@@ -278,7 +275,47 @@ pub struct LooperCaptureHandle {
     consumer: Arc<Mutex<Option<CaptureFeedConsumer>>>,
 }
 
+/// The output processor holds this lease behind Firewheel's OwnedGc. Its
+/// destructor runs during control-thread collection, never in the callback.
+pub(crate) struct CaptureLease {
+    reader: Option<CaptureFeedConsumer>,
+    home: LooperCaptureHandle,
+}
+
+impl std::ops::Deref for CaptureLease {
+    type Target = CaptureFeedConsumer;
+    fn deref(&self) -> &Self::Target {
+        self.reader.as_ref().expect("live capture lease")
+    }
+}
+
+impl std::ops::DerefMut for CaptureLease {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.reader.as_mut().expect("live capture lease")
+    }
+}
+
+impl Drop for CaptureLease {
+    fn drop(&mut self) {
+        *self.home.consumer.lock().unwrap_or_else(|e| e.into_inner()) = self.reader.take();
+    }
+}
+
 impl LooperCaptureHandle {
+    pub(crate) fn new(control: CaptureFeedControl, consumer: CaptureFeedConsumer) -> Self {
+        Self {
+            control,
+            consumer: Arc::new(Mutex::new(Some(consumer))),
+        }
+    }
+
+    pub(crate) fn lend_consumer(&self) -> Option<CaptureLease> {
+        self.take_consumer().map(|reader| CaptureLease {
+            reader: Some(reader),
+            home: self.clone(),
+        })
+    }
+
     /// Change capture generation on enable/disable edges. Earlier samples
     /// remain bounded in the queue but cannot enter a later take.
     pub fn set_enabled(&self, on: bool) {

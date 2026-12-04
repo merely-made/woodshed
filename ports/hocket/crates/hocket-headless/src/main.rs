@@ -131,11 +131,22 @@ fn demonstrate(engine: &mut Engine) -> Result<(), String> {
             armed = true;
         }
 
-        // Advance the engine: drains mic input, advances the
-        // bar-aligned capture + queued layers, flushes Firewheel.
-        if let Err(err) = engine.tick() {
-            return Err(format!("engine tick error: {err}"));
+        let host = engine.host().clone();
+        let mut tick = Ok(());
+        let health = host
+            .service_with(|health| {
+                if health.messages.is_empty() {
+                    tick = engine.tick();
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        if !health.all_ok() {
+            return Err("audio device stream stopped".into());
         }
+        if let Some(message) = health.messages.last() {
+            return Err(format!("audio device: {message}"));
+        }
+        tick.map_err(|e| format!("engine tick error: {e}"))?;
 
         // Promote capture to replay when complete.
         if !replay_scheduled {
@@ -192,7 +203,9 @@ fn demonstrate(engine: &mut Engine) -> Result<(), String> {
         thread::sleep(TICK_INTERVAL);
     }
 
-    engine.stop_layer(demo_layer_key);
+    engine
+        .stop_layer(demo_layer_key)
+        .map_err(|e| e.to_string())?;
 
     if !replay_scheduled {
         return Err("capture did not complete and queue replay within the 12-second demo".into());

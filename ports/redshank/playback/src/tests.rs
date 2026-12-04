@@ -102,3 +102,85 @@ fn fundamental(samples: &[f32], channels: usize, channel: usize) -> f32 {
 mod new_runtime_has_an_honest_empty_snapshot_cases;
 mod retiming_delivers_the_inverse_of_the_rate_in_cases;
 mod supplied_stereo_fixtures_preserve_two_distinct_channels_cases;
+
+#[test]
+fn mounted_playback_decodes_on_the_worker_and_renders_through_the_hosts_stream() {
+    use audio_runtime::{AudioHost, MountNeeds};
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("tones.wav");
+    synthetic_source(&path, 1);
+    let host = AudioHost::offline(Default::default(), 48_000, 0, 2).unwrap();
+    let sibling = host.mount("sibling", MountNeeds::default()).unwrap();
+    let (playback, mut driver) = PlaybackRuntime::mount(&host, own_fetch(), None).unwrap();
+    playback
+        .command(PlaybackCommand::Load {
+            token: 17,
+            source: MediaSource::Local {
+                path: path.display().to_string(),
+            },
+            resume_ms: 0,
+        })
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut played = false;
+    let mut audible = false;
+    loop {
+        driver.tick().unwrap();
+        host.service().unwrap();
+        let mut block = [0.0; 512];
+        host.render(&[], &mut block).unwrap();
+        audible |= block.iter().any(|s| s.abs() > 0.1);
+        let state = playback.snapshot();
+        assert!(
+            !matches!(state.state, PlaybackState::Unavailable(_)),
+            "{state:?}"
+        );
+        if !played && state.state == PlaybackState::Paused {
+            playback.command(PlaybackCommand::Play).unwrap();
+            played = true;
+        }
+        if state.state == PlaybackState::Ended {
+            assert_eq!(state.load_token, Some(17));
+            break;
+        }
+        assert!(Instant::now() < deadline, "{state:?}");
+        thread::sleep(Duration::from_millis(1));
+    }
+    assert!(played && audible);
+    drop(driver);
+    assert!(sibling.is_current());
+    assert_eq!(host.mount_labels().len(), 1);
+}
+
+#[test]
+fn dropping_the_mount_retires_a_pending_load_without_an_owner_frame() {
+    use audio_runtime::{AudioHost, MountNeeds};
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("tones.wav");
+    synthetic_source(&path, 1);
+    let host = AudioHost::offline(Default::default(), 48_000, 0, 2).unwrap();
+    let sibling = host.mount("sibling", MountNeeds::default()).unwrap();
+    let (playback, driver) = PlaybackRuntime::mount(&host, own_fetch(), None).unwrap();
+    playback
+        .command(PlaybackCommand::Load {
+            token: 31,
+            source: MediaSource::Local {
+                path: path.display().to_string(),
+            },
+            resume_ms: 0,
+        })
+        .unwrap();
+    // The worker remains responsive while its writer is waiting for admission.
+    inspect_controls(&playback);
+    drop(driver);
+    let state = wait_for(&playback, |s| {
+        matches!(s.state, PlaybackState::Unavailable(_))
+    });
+    assert!(
+        matches!(state.state, PlaybackState::Unavailable(ref e) if e.contains("mount was retired")),
+        "{state:?}"
+    );
+    assert_eq!(state.load_token, Some(31));
+    assert!(sibling.is_current());
+    assert_eq!(host.mount_labels().len(), 1);
+}

@@ -48,10 +48,10 @@ crates/
   audio-primitives/  Pure-std DSP helpers (click synth, onset/tempo,
                      latency, waveform projection, meter ballistics).
                      Shared cross-repo with hocket.
-  audio-runtime/     The one Firewheel context and CPAL stream per process:
-                     device listing and selection, native or offline
-                     activation, stream health. Adds no nodes. Shared by
-                     woodshed-audio, Hocket and Redshank.
+  audio-runtime/     The one Firewheel context and CPAL stream per process,
+                     shared through mounts: device listing and selection,
+                     native or offline activation, stream health. Products
+                     add nodes only inside their mount.
   audio-pattern/     Shared existing step/sound model and MIDI-file bytes;
                      no file I/O, devices, UI or Firewheel.
   audio-packs/       Shared bounded kit/asset admission and immutable snapshots;
@@ -89,10 +89,11 @@ I/O. Portable pattern/sound kernels belong in `audio-pattern`; pack admission
 and sample-file I/O belong in `audio-packs`. Opening a device and owning the
 Firewheel context belong in `audio-runtime`; Woodshed's graph and its device
 policy stay in `woodshed-audio`, product composition in
-`woodshed-views`, host and native concerns in `woodshed-genet`. Do not
-re-add direct deps on genet-layout, genet-winit-host, netrender, or the
-paint-list crates; the shared host owns that assembly and they arrive
-transitively.
+`woodshed-views`, host and native concerns in `woodshed-genet`. Products connect
+to their mount's bus. Only the host connects to the graph output. The
+process owner services the host once per frame. Do not re-add direct deps
+on genet-layout, genet-winit-host, netrender, or the paint-list crates. The
+shared host owns that assembly and they arrive transitively.
 
 Each directory under `ports/` is a nested Cargo workspace, not a member of the
 root workspace. Keep its versions, product host, release tags, and

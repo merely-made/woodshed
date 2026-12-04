@@ -31,8 +31,9 @@ use symphonia::core::{
 };
 
 use crate::{
+    hosted::WriterRequest,
     http_range::{DEFAULT_CACHE_BYTES, HttpRangeSource},
-    output::{AudioRuntime, BUFFER_LOW_WATER_SECONDS, Output},
+    output::{BUFFER_LOW_WATER_SECONDS, Output},
 };
 
 /// Slowest and fastest rates the dock may ask for. Outside this the WSOLA
@@ -363,6 +364,8 @@ pub(super) struct Backend {
     blobs: Option<crate::HostBlobReader>,
     decoder: Option<Decoder>,
     sink: Option<Sink>,
+    // A live lease until this backend seeks, clears or drops.
+    writer_request: Option<Arc<WriterRequest>>,
     /// Decoded source frames waiting to be retimed.
     pending: Vec<f32>,
     /// Retimed output frames waiting for the sink.
@@ -391,6 +394,7 @@ pub(super) struct Backend {
 }
 
 impl Backend {
+    #[cfg(test)]
     pub(super) fn new(fetch: Arc<dyn Fetch>) -> Self {
         Self::with_audio(Rc::new(RefCell::new(Output::default())), fetch)
     }
@@ -402,6 +406,7 @@ impl Backend {
             blobs: None,
             decoder: None,
             sink: None,
+            writer_request: None,
             pending: Vec::new(),
             stretched: Vec::new(),
             stage: None,
@@ -442,14 +447,14 @@ impl Backend {
     }
 
     fn retire_sink(&mut self) -> Result<(), String> {
+        self.writer_request.take();
         let Some(sink) = self.sink.take() else {
             return Ok(());
         };
-        if let Some(audio) = self.audio.borrow_mut().runtime.as_mut() {
-            audio.remove_sink(sink).map_err(|error| error.to_string())
-        } else {
-            sink.stop().map_err(|error| error.to_string())
-        }
+        self.audio
+            .borrow_mut()
+            .remove_sink(sink)
+            .map_err(|error| error.to_string())
     }
 
     pub(super) fn load(
@@ -754,26 +759,12 @@ impl Backend {
                 PumpState::Idle
             });
         }
-        if self.sink.as_ref().is_some_and(|sink| {
-            self.audio
-                .borrow()
-                .runtime
-                .as_ref()
-                .is_none_or(|audio| !audio.owns_sink(sink))
-        }) {
+        if self
+            .sink
+            .as_ref()
+            .is_some_and(|sink| !self.audio.borrow().owns_sink(sink))
+        {
             return Err("shared audio output was retired; reload this stream to restart".into());
-        }
-        let audio_tick = self
-            .audio
-            .borrow_mut()
-            .runtime
-            .as_mut()
-            .map(AudioRuntime::tick);
-        if let Some(Err(error)) = audio_tick {
-            // Retire the failed backend before reporting Unavailable. A later
-            // load must open a fresh CpalStream, not reuse a stopped device.
-            self.audio.borrow_mut().runtime.take();
-            return Err(error.to_string());
         }
         if self.decoder.is_none() {
             return Ok(PumpState::Idle);
@@ -794,12 +785,14 @@ impl Backend {
             .and_then(|decoder| decoder.channels.map(|channels| (decoder.rate, channels)))
             .ok_or("first decoded frame did not report a channel layout")?;
         if self.sink.is_none() {
-            self.sink = Some(
-                self.audio
-                    .borrow_mut()
-                    .sink(rate, channels)
-                    .map_err(|error| error.to_string())?,
-            );
+            self.sink = self
+                .audio
+                .borrow_mut()
+                .sink(rate, channels, &mut self.writer_request)
+                .map_err(|error| error.to_string())?;
+            if self.sink.is_none() {
+                return Ok(PumpState::Idle);
+            }
             // The stage output clock and the new sink accepted-frame clock
             // start together, which is what makes the position mapping exact.
             self.stage = Some(RateStage::new(rate, channels as usize, self.rate_percent));
@@ -1040,7 +1033,7 @@ mod seek_tests {
             .unwrap();
         assert_eq!(backend.pump().unwrap(), PumpState::EndOfStream);
         assert_eq!(backend.position().unwrap(), Duration::ZERO);
-        assert!(backend.sink.is_none() && backend.audio.borrow().runtime.is_none());
+        assert!(backend.sink.is_none() && backend.audio.borrow().unopened());
     }
 
     #[test]
@@ -1075,7 +1068,7 @@ mod seek_tests {
         assert_eq!(preview.effective_volume(), 37);
         assert_eq!(episode.output_levels(), (37, None));
         assert_eq!(preview.rate_percent(), UNITY_RATE_PERCENT);
-        assert!(episode.audio.borrow().runtime.is_none());
+        assert!(episode.audio.borrow().unopened());
     }
 
     #[test]
@@ -1110,7 +1103,7 @@ mod seek_tests {
             assert_eq!(backend.position().unwrap(), end);
             assert!(backend.pending.is_empty());
             assert!(backend.sink.is_none());
-            assert!(backend.audio.borrow().runtime.is_none());
+            assert!(backend.audio.borrow().unopened());
         }
     }
 
