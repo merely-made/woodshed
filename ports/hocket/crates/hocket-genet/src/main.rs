@@ -291,21 +291,12 @@ fn appearance_dispatch(ctx: &mut AppCtx<'_, AppState, Logic, Child>) {
     }
 }
 
-/// The update transport this run uses.
-///
-/// Luggage is the family's Rust-native pipeline. `HOCKET_UPDATE_TRANSPORT`
-/// keeps Velopack selectable while the two paths remain under evaluation.
+/// The update transport this run uses: none is compiled in.
 fn build_transport() -> Box<dyn update::UpdateTransport> {
-    match std::env::var("HOCKET_UPDATE_TRANSPORT").as_deref() {
-        Ok("velopack") => Box::new(update::velopack_transport::VelopackTransport::new()),
-        _ => Box::new(update::luggage_transport::LuggageTransport::new()),
-    }
+    Box::new(update::NoTransport)
 }
 
 fn main() {
-    // Velopack lifecycle hooks may restart or exit; do this before creating an
-    // audio device or native window.
-    velopack::VelopackApp::build().run();
     if std::env::args().any(|arg| arg == "--update-now") {
         let settings =
             update::UpdateSettingsProvider::load_or_default(update::settings_path()).settings();
