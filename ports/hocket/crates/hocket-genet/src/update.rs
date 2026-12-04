@@ -23,8 +23,6 @@
 //!   reports motion that is not happening.
 
 pub mod cli;
-pub mod luggage_transport;
-pub mod velopack_transport;
 pub mod worker;
 
 use std::fmt;
@@ -475,11 +473,9 @@ pub fn after_download(settings: UpdateSettings, version: String) -> UpdateStatus
     UpdateStatus::ReadyToRestart { version }
 }
 
-/// The per-platform mechanism.
-///
-/// Desktop is Velopack; a surface Velopack does not serve (a service worker,
-/// firmware offered over the mesh) implements this instead of reimplementing
-/// the policy above it.
+/// The mechanism that fetches and applies an update: the seam an adapter
+/// over an existing release tool plugs into. None is compiled in now
+/// ([`NoTransport`]).
 pub trait UpdateTransport: Send {
     /// Whether this build can actually self-update.
     fn availability(&self) -> Result<(), Unsupported>;
@@ -517,6 +513,31 @@ impl UpdateTransport for Box<dyn UpdateTransport> {
 
     fn apply_and_restart(&self) -> Result<(), String> {
         (**self).apply_and_restart()
+    }
+}
+
+/// No update mechanism: every check reports that this build has none.
+pub struct NoTransport;
+
+impl UpdateTransport for NoTransport {
+    fn availability(&self) -> Result<(), Unsupported> {
+        Err(Unsupported::NoTransport)
+    }
+
+    fn current_version(&self) -> String {
+        env!("CARGO_PKG_VERSION").to_string()
+    }
+
+    fn check(&self, _: UpdateChannel) -> Result<CheckOutcome, String> {
+        Err(Unsupported::NoTransport.to_string())
+    }
+
+    fn download(&self, _: &str) -> Result<(), String> {
+        Err(Unsupported::NoTransport.to_string())
+    }
+
+    fn apply_and_restart(&self) -> Result<(), String> {
+        Err(Unsupported::NoTransport.to_string())
     }
 }
 

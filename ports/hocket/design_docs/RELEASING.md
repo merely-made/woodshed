@@ -1,22 +1,28 @@
 # Releasing Hocket
 
-The pipeline is Rust end to end: [`cargo-packager`](https://crates.io/crates/cargo-packager)
-builds the installer, [`luggage`](https://github.com/merely-made/mere/tree/main/crates/system/luggage)
-(mere) checks the feed and applies the update. No .NET, on any host.
+[`cargo-packager`](https://crates.io/crates/cargo-packager) builds and signs
+the installer on each host. No .NET, on any host.
 
-Verified on Windows 2026-07-24 (see the auto-update plan's H4 receipts).
+Hocket has no update mechanism. Mark, 2026-12-04: "we are not doing this
+weird bespoke approach. We are going to rely upon established standards as
+intended for these simple tasks, not overengineer replacement
+implementations." The Luggage feed and manifest, the Luggage transport and
+the Velopack transport are deleted; `UpdateTransport` stays as the seam and
+`NoTransport` reports that this build has none. The stored update policy
+(`update-settings.json`) and the status layer stay, and report "unsupported".
+Which established tool carries an update is not chosen. The withdrawn
+pipeline is in git history and in
+`archive_docs/2026-11-03/2026-07-24_auto-update_plan.md`.
 
 Since the 2026-09-09 source rehome, releases live in the Woodshed repository
 under product-qualified tags such as `hocket-v0.2.0`. Do not use an unqualified
-`v0.2.0` tag. Hocket's signed update manifest must have a stable product-only
-URL; the `github:merely-made/woodshed` shorthand follows the repository's one
-global latest release and can therefore resolve to another product.
+`v0.2.0` tag: the `github:merely-made/woodshed` shorthand follows the
+repository's one global latest release and can resolve to another product.
 
 ## Once per machine
 
 ```sh
-cargo install cargo-packager --locked
-cargo install --path <mere>/crates/system/luggage --bin luggage-manifest
+cargo install cargo-packager
 ```
 
 ## Once, ever: the release key
@@ -25,101 +31,25 @@ cargo install --path <mere>/crates/system/luggage --bin luggage-manifest
 cargo packager signer generate --path <somewhere outside every repo>/hocket.key
 ```
 
-Keep the private key offline and out of every repo. The `.pub` beside it is
-the `HOCKET_UPDATE_PUBKEY` value shipped to clients; it is already in the
-base64 form luggage wants.
+Keep the private key offline and out of every repo.
 
 ## Per release, per host
 
 Hosts pack their own format: `nsis` on Windows, `app` on macOS, `appimage`
-on Linux. Each host adds its entry to the same `luggage.json`.
+on Linux.
 
 ```sh
 # 1. Bump the version in crates/hocket-genet/Cargo.toml.
 
-# 2. Pack + sign. The manifest's before-packaging-command rebuilds first —
+# 2. Pack + sign. The manifest's before-packaging-command rebuilds first:
 #    see the traps below for why that is not optional.
 export CARGO_PACKAGER_SIGN_PRIVATE_KEY=<path to hocket.key>
 export CARGO_PACKAGER_SIGN_PRIVATE_KEY_PASSWORD=
 cargo packager -p hocket-genet --release --formats nsis   # or app / appimage
-
-# 3. Stage the artifact + its .sig in the feed, then add this host's entry.
-luggage-manifest --artifact <feed>/hocket-genet_<ver>_x64-setup.exe \
-                 --version <ver> --format nsis
 ```
 
-`luggage-manifest` computes the BLAKE3 digest, reads the `.sig`, and merges
-into an existing `luggage.json` when the version matches — so the Mac and
-Linux entries can be added later without redoing the Windows one.
-
-### 4. Sign the manifest itself — not optional
-
-```sh
-cargo packager signer sign <feed>/luggage.json     # writes luggage.json.sig
-```
-
-Do this **last**, after every host has added its entry, because any later
-edit invalidates the signature.
-
-The artifact signature proves the bytes are ours. It says nothing about the
-*version and URL announced around them*, so without a signed manifest anyone
-who controls the feed can advertise an old signed build as a new version and
-roll clients backwards onto a release with a known flaw. Updaters therefore
-refuse an unsigned manifest by default (`require_signed_manifest`), and
-`luggage-manifest` prints the signing command as a reminder.
-
-### Per-host artifact shapes
-
-What luggage downloads is not always what `cargo packager` emits:
-
-| Host | Pack format | Artifact the manifest points at |
-| --- | --- | --- |
-| Windows | `nsis` | the `…-setup.exe` as packed |
-| Linux | `appimage` | the `.AppImage` itself (luggage writes the downloaded bytes straight over the running AppImage) |
-| macOS | `app` | the **`.app.tar.gz`** the packer emits beside the bundle (luggage gunzips and untars) — *not* the `.app` itself |
-
-macOS is the one to watch: `--formats app` writes both `Hocket.app` and a
-signed `Hocket.app.tar.gz`. Install the bundle, but point the manifest at
-the tarball:
-
-```sh
-cargo packager -p hocket-genet --release --formats app
-luggage-manifest --artifact target/release/Hocket.app.tar.gz \
-                 --version <ver> --format app
-```
-
-(An earlier version of this file claimed the tarball had to be made by hand,
-inferred from the format docs. Observed behaviour on 2026-07-24: the packer
-already produces and signs it.)
-
-For a directory feed the default `file://` URL is right. For a published
-feed pass `--url` with the URL the artifact will actually live at. A Hocket
-GitHub release uses
+A Hocket GitHub release puts each artifact and its `.sig` at
 `https://github.com/merely-made/woodshed/releases/download/hocket-v<ver>/<file>`.
-Publish the signed `luggage.json` at a stable Hocket-only URL for clients; do
-not point them at the repository-wide latest-release shorthand.
-
-## Running the update
-
-```sh
-export HOCKET_UPDATE_FEED=<dir | stable Hocket-only https:// URL>
-export HOCKET_UPDATE_PUBKEY=$(cat hocket.key.pub)
-hocket-genet --update-now                 # or just launch the app
-```
-
-The policy is a stored device setting now, not an environment variable:
-`update-settings.json` holds `policy` (`off` | `notify` | `download-then-ask` |
-`automatic`), `channel`, and `check_interval_secs`. `HOCKET_UPDATE_POLICY` is
-no longer read. To run against an isolated policy without touching the real
-file, point `HOCKET_SETTINGS` at a scratch path:
-
-```sh
-export HOCKET_SETTINGS=/tmp/hocket-release-check/update-settings.json
-```
-
-`--update-now` runs the flow in the terminal and prints each real state; the
-app does the same in the background and shows it in the top bar. Both honour
-the policy, so `notify` reports an available version without fetching it.
 
 ## Working across the release machines
 
@@ -170,15 +100,12 @@ Both are handled by the `before-packaging-command` in
 `crates/hocket-genet/Cargo.toml`, which cleans that one crate and rebuilds
 before packing. Do not "simplify" it away.
 
-**After packing, check the binary matches the label:**
-
-```sh
-./target/release/hocket-genet --update-now | head -1   # must print the new version
-```
+**After packing, check the binary matches the label:** run the packed
+binary and confirm it reports the new version.
 
 ## macOS: Gatekeeper (a different job from the signatures above)
 
-The minisign signatures prove the update bytes and the manifest are ours.
+The minisign signature proves the artifact's bytes are ours.
 Code signing and notarization are what stop macOS warning the user at
 install. Both are wanted; neither replaces the other.
 
@@ -251,16 +178,13 @@ Mac, so `spctl` is the check that matters — not `codesign` alone.
 
 - Windows Authenticode: a purchasing decision (Azure Trusted Signing, or an
   EV certificate). Unsigned still installs; users meet SmartScreen.
-- Publishing the feed (upload to GitHub Releases / a host) — the acceptance
-  runs used local directory feeds.
-- One signing key in one place: the per-host acceptance keypairs are a test
-  artefact, since a client trusts exactly one public key.
+- Publishing a release (upload to GitHub Releases or a host).
+- Updating an installed Hocket: unassessed since the 2026-12-04 ruling above.
 
+## Release trust
 
-## Release trust and distribution follow-up
-
-H1–H4's three-host update cycles were historical acceptance, with local feeds and per-host test keys. Before a public release, separately establish OS installation trust: on macOS prepare the appropriate Developer ID signing and notarization credentials and verify the packaged app; on Windows choose an appropriate code-signing arrangement and verify installation/trust on the target system. Verify present account, credentials and platform requirements at execution time. Signed artifact and manifest authenticity are distinct from OS installer trust. Use the product-specific stable Hocket manifest URL already required above, and a deliberate release signing key instead of the three acceptance keys. [Auto-update:329–357; RELEASING:9–13,22–30,55–69,95–100.]
-
-Update policy remains configurable: off, check-and-notify, download-then-ask and automatic, with channel and cadence; displayed states must correspond to actual operation. Verify signatures before apply, preserve a usable prior version on failure and refuse self-update for unsupported install channels. [Auto-update:16–28.] The device-local setting exists; an interactive settings editor and live worker restart remain separate product decisions.
-
-The old plan proposes future content-addressed P2P distribution with incremental blob transfer, manifest announcements over mesh and bytes over IP. This is a direction to reconcile with the current Luggage/Murm/transport owners, not evidence those current carriers implement it. Other historical optional work: cross-host Cargo.lock friction, ShortTtl relock enforcement and possible Velopack retirement after sufficient Luggage operation. [Auto-update:347–361.] Do not treat historical prices or provider availability as current.
+Before a public release, establish OS installation trust separately from the
+artifact signature: on macOS, Developer ID signing and notarization, verified
+on the packaged app; on Windows, a code-signing arrangement verified on the
+target system. Use one deliberate release signing key, not the three
+acceptance keys of the withdrawn update runs.

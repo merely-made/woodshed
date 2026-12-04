@@ -80,14 +80,14 @@ before any other doc in this directory.
   retired 2026-08-06 by the update-settings plan above. Configurable auto-update: a platform-neutral
   policy/status layer (four real policies, a status variant per real state,
   no placebo spinner) over an `UpdateTransport` seam, driven by an armillary
-  worker off the UI thread. Default transport is **luggage** (mere's
-  `cargo-packager-updater` fork); Velopack stays selectable as the A/B.
+  worker off the UI thread. Its Luggage and Velopack transports were deleted
+  2026-12-04 (no update system of our own; see RELEASING.md); the seam stays.
   Proven end to end on Windows: an installed 0.1.0 updated itself to 0.2.0
   through a signed feed, and a tampered artifact was refused. macOS and
   Linux legs remain, plus the in-app action buttons and OS install-trust
   signing.
 - [RELEASING.md](RELEASING.md)
-  - How to cut a Hocket release: `cargo-packager` + `luggage-manifest`, the
+  - How to cut a Hocket release with `cargo-packager` (no update mechanism): the
   signing key, per-host formats, and the two silent packaging traps that
   will otherwise ship a mislabelled binary.
 - [2026-07-11_real_waveforms_meter_ballistics_plan.md](archive_docs/2026-11-03/2026-07-11_real_waveforms_meter_ballistics_plan.md) **(historical record)**

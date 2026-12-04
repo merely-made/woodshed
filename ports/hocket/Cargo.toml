@@ -122,14 +122,6 @@ mandrake = { git = "https://github.com/merely-made/graphshell.git", branch = "ma
 tabard = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 tabard-workshop = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["native-host"] }
 
-# Auto-update (2026-07-24 auto-update plan). Luggage is the family's update
-# pipeline (the cargo-packager-updater fork living in mere; ruled 2026-07-24):
-# signed manifests over pluggable feeds, packed with upstream's cargo-packager
-# CLI, Rust everywhere. Velopack stays wired as the A/B alternative
-# (HOCKET_UPDATE_TRANSPORT=velopack) until one of the two retires.
-luggage = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
-velopack = "1.2.0"
-
 # Audio file decoding/encoding; native I/O is supplied by Firewheel.
 hound = "3.5"
 
@@ -157,7 +149,6 @@ document-session-api = { git = "https://github.com/merely-made/genet.git", branc
 # Promoted sources shared with immutable older Mere suppliers.
 # Canonical promoted families; keep registry and Git consumers type-identical.
 armillary = { git = "https://github.com/merely-made/armillary.git", branch = "main" }
-luggage = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 muniment = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 # castellan-client takes the published eidetic, whose hodograph would sit beside
 # Cambium's git one (Eidetic's convergence plan, family one-source rule).

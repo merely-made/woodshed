@@ -9,7 +9,7 @@ repository.workspace = true
 description = "Hocket's recorder and appearance views on the shared Cambium desktop host."
 
 # Packaging (2026-07-24 auto-update plan). `cargo packager` builds the
-# installers luggage then updates from: NSIS on Windows, .app on macOS,
+# installers: NSIS on Windows, .app on macOS,
 # AppImage on Linux. Pure Rust toolchain, no .NET.
 [package.metadata.packager]
 product-name = "Hocket"
@@ -36,7 +36,7 @@ before-packaging-command = "cargo clean -p hocket-genet --release && cargo build
 
 # macOS code signing (2026-07-24). This is OS *install trust* — Gatekeeper
 # not warning at install — and is a different job from the minisign
-# signatures luggage checks, which prove the update bytes and manifest are
+# signatures an updater checks, which prove the update bytes and manifest are
 # ours. Both are wanted.
 #
 # The identity must match `security find-identity -v -p codesigning` on the
@@ -62,8 +62,6 @@ mandrake = { workspace = true }
 tabard = { workspace = true }
 tabard-workshop = { workspace = true }
 sprigging = { workspace = true }
-luggage = { workspace = true }
-velopack = { workspace = true }
 cambium-desktop = { workspace = true }
 genet-clipboard = { workspace = true }
 taproot = { workspace = true }
