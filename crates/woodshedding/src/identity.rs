@@ -46,6 +46,7 @@ macro_rules! identity {
 }
 
 identity!(CardId);
+identity!(SuggestionId);
 identity!(WorkingSetId);
 identity!(SavedSetId);
 identity!(BarId);

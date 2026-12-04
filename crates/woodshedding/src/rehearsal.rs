@@ -199,6 +199,11 @@ impl Material {
 /// Where a card came from: the recipe that stamped it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Recipe {
+    /// A private ledger entry identifies the accepted suggestion.
+    Suggestion {
+        id: crate::identity::SuggestionId,
+        source: String,
+    },
     Progression {
         name: String,
         key: PitchClass,

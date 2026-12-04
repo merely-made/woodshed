@@ -50,6 +50,7 @@ fn source_label(source: &Option<Recipe>) -> String {
         Some(Recipe::Exercise { name }) => format!("from {name}"),
         Some(Recipe::PracticeSet { name }) => format!("from {name}"),
         Some(Recipe::Song { name, bar }) => format!("from {name} · bar {}", bar + 1),
+        Some(Recipe::Suggestion { source, .. }) => format!("suggested by {source}"),
         None => "staged directly".into(),
     }
 }

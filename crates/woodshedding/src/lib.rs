@@ -33,5 +33,6 @@ pub mod progression;
 pub mod rehearsal;
 pub mod scale;
 pub mod scale_pattern;
+pub mod suggestion;
 pub mod timing;
 pub mod tuning;

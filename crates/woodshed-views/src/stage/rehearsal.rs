@@ -7,6 +7,7 @@ use crate::fretboard_leaf::REHEARSAL_FRETBOARD_LEAF_KEY;
 
 fn recipe_line(recipe: &Recipe) -> String {
     match recipe {
+        Recipe::Suggestion { source, .. } => format!("suggested by {source}"),
         Recipe::Progression { name, .. } => format!("from {name}"),
         Recipe::Exercise { name } => format!("from {name}"),
         Recipe::PracticeSet { name } => format!("from {name}"),

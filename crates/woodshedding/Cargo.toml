@@ -16,6 +16,7 @@ categories = ["multimedia::audio", "data-structures"]
 # Block-adapter logic for a host's Djot block pane (`blocks`): plain Rust over this
 # crate's types, reading the `woodshed` source attribute as JSON. Off by default.
 blocks = ["dep:serde_json"]
+suggestion-schema = ["dep:serde_json"]
 
 [dependencies]
 # Card/set vocabulary (the `rehearsal` module) derives serde so app and
