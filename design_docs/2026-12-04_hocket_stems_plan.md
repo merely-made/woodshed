@@ -1,7 +1,7 @@
 # Stems from a Hocket layer
 
 **Date:** 2026-12-04
-**Status:** ready for implementation; no open decisions.
+**Status:** implemented and qualified on Linux with the tiny CPU checkpoint and offline audio.
 **Parent:** [ESP audio plan](https://github.com/merely-made/distillery/blob/main/design_docs/implementation_strategy/2026-11-23_esp_audio_plan.md), A1 open item 4 ("a host").
 **Decided:** markik, 2026-12-04: the first Distillery/ESP slice is stems. `esp::audio::separation` splits a recorded Hocket layer, and the stems come back as Hocket layers. Woodshed backing reuses the shared crate later.
 **Implementer:** handed to Codex. Claude reviews the result against this plan.
@@ -222,4 +222,25 @@ Not covered:
 
 ## Evidence
 
-_To be filled in by the implementer: commits in both repos, test counts, and the `rg` outputs._
+Distillery published [the ESP config and device change](https://github.com/merely-made/distillery/commit/ac1b2da26e401ce13324ed166e47acc7bde1ad17) first. [Woodshed's implementation](https://github.com/merely-made/woodshed/commit/4fa761320ca7b80634036a4a3722f46be660070e) uses that revision in the root and Hocket workspaces. The baselines were Distillery `948421ec` and Woodshed `c67a7627`.
+
+| Package | Baseline passed | Final passed | Ignored in the ordinary run |
+| --- | ---: | ---: | ---: |
+| ESP with `audio-separation` | 124 | 127 | 3 |
+| audio-stems | New | 7 | 1 |
+| hocket-recorder | 39 | 45 | 0 |
+| hocket-genet | 100 | 107 | 3 |
+
+All seven CPU separation parity cases passed in ESP. Woodshed ran its package checks with `--locked --offline`. Clippy passed for `audio-stems --tests`, and `cargo check -p hocket-headless` passed from the Hocket workspace. The Hocket baseline comes from the preceding host-mounts run on identical package source. The desktop suite adds one opt-in checkpoint test to its two existing ignores.
+
+On 2026-12-03 (US Eastern), a ThinkPad L14 Gen 1 with a Ryzen 3 PRO 4450U ran both opt-in tests on the Flex CPU backend. The first separated ten seconds of synthetic mono and checked names, output lengths and progress. The second submitted an armed 8 kHz layer through Hocket's desktop worker and checked the imported layers and source mute. Both used Distillery's checked-in `crates/esp/tests/fixtures/roformer/tiny.ckpt`, with the matching tiny model geometry, a 1 kHz fixture rate and two named outputs. Full-size trained weights, listening quality and physical audio were untested.
+
+An offline 48 kHz render verified that a playing source persists until both stems start in one graph update, including when their reservations straddle a bar. A second render occupied 31 of 32 voices and verified that a two-stem split preserved the source PCM, history and media store. Playback starts the stems from frame zero at the next bar, so a multi-bar or free-running source can change position there. Each added track, layer and the source mute has its own undo step. WAV mix export retains its existing requirement that audible layers share a sample rate.
+
+Cargo updated both affected locks from the previous resolved note. The commit hook appended five unused patch records to the root lock. Cargo regenerated the tested bytes before the resolved note was recorded. The seven other locks stayed byte-identical. The resolved native dependency tree for `hocket-engine` matched the baseline. The two dependency searches returned the following lines.
+
+```text
+crates/audio-stems/Cargo.toml:15:esp = { git = "https://github.com/merely-made/distillery.git", branch = "main", default-features = false, features = ["audio-separation"] }
+crates/audio-stems/src/lib.rs:12:pub use esp::audio::separation::Precision;
+crates/audio-stems/src/lib.rs:13:use esp::audio::separation::{BsRoformer, Config, Device, StereoBuffer, Weights};
+```

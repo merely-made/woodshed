@@ -112,7 +112,7 @@ source keeps the original body, rulings and receipts.
   [2026-09-09 plan](archive_docs/2026-11-03/2026-09-09_audio_ports_rehome_plan.md).
 - [Microphone input through audio-runtime](2026-12-04_audio_runtime_input_plan.md#evidence) passed Linux software qualification for Woodshed, Redshank and Hocket.
 - [Hosted audio](2026-12-04_audio_host_mounts_plan.md#evidence) passed Linux offline qualification for mixing product graphs and removing a mount during playback.
-- [Stems from a Hocket layer](2026-12-04_hocket_stems_plan.md) is ready for implementation.
+- [Stems from a Hocket layer](2026-12-04_hocket_stems_plan.md#evidence) is implemented and qualified with the tiny CPU checkpoint and offline playback.
 - [Genet host and platform acceptance](2026-11-03_genet_host_cross_platform_plan.md)
   — **In progress.** Desktop migration and S5 parity cut are complete. Open:
   desktop clipping and scroll reachability with cross-platform runs; the
