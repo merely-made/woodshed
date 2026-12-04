@@ -1,3 +1,5 @@
+# Follows stable on purpose; the family last reconciled on 1.99.1 (2026-11-03).
+# MSRV is `rust-version` in Cargo.toml.
 [toolchain]
 channel = "stable"
 components = ["clippy", "rustfmt"]

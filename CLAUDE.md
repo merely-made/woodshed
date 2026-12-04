@@ -65,6 +65,9 @@ crates/
                      detection, MIDI, looping, calibration.
   woodshed-core/     Portable application state, persistence payloads, and
                      host-facing seams. No windowing, no browser APIs.
+  music-domain/      Side-effect-free admission of a complete practice
+                     candidate against its own snapshot.
+  wavicle/           Pure-Rust WavPack v5 codec.
   woodshed-views/    Cambium product views and CSS themes. No window
                      chrome, no audio drivers.
   woodshed-genet/    The desktop application binary, composed on the
@@ -143,8 +146,8 @@ files before committing.
   project; we own the theory model.
 - Do not add features beyond the active plan's current feature target
   without surfacing the scope change first.
-- Rust versions are pinned by the family: `rust-toolchain.toml` sets the
-  working toolchain (1.99.1) and `Cargo.toml` sets `rust-version` (MSRV
-  1.97.1). Change them only as part of the family repin, per
+- Rust versions are set by the family: `rust-toolchain.toml` follows the
+  `stable` channel (last reconciled on 1.99.1, 2026-11-03) and `Cargo.toml`
+  sets `rust-version` (MSRV 1.97.1). Change them only as part of the family repin, per
   `mere/design_docs/2026-08-12_family_composition_thesis_brief.md`, section
   "Shared Rust toolchain and minimum version".

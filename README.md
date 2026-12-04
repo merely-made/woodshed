@@ -54,9 +54,10 @@ route, honest practice history, and an intelligible next step.
 
 ## Workspace
 
-- Nineteen root workspace crates. Woodshed: `woodshedding` (pure theory and
+- Twenty root workspace crates. Woodshed: `woodshedding` (pure theory and
   practice model), `woodshed-notation` (chart, tab and staff leaves),
-  `woodshed-core` (portable state and host seams), `woodshed-graph` (theory
+  `woodshed-core` (portable state and host seams), `music-domain` (admission
+  of a complete practice candidate before it is saved), `woodshed-graph` (theory
   catalog as a content graph), `woodshed-audio` (Firewheel output, tuner and
   capture input), `woodshed-views` (Cambium product views), `woodshed-genet`
   (desktop application), `woodshed-web` (unshipped browser host) and
@@ -69,23 +70,38 @@ route, honest practice history, and an intelligible next step.
   recorder controller) and `hocket-views` (embeddable recorder surface).
   Also `timed-text` (bounded WebVTT transcript cues) and `wavicle` (a pure-Rust WavPack v5 codec). Smart-instrument control
   is not yet connected to the product views.
-- `ports/` holds the independently released Hocket, Redshank, and Ringdown
-  products. Each is an embeddable nested Cargo workspace with its own lockfile,
-  package versions, release tags, and validation commands. Shared audio code
-  stays in the root `crates/` directory.
+- `ports/` holds the Hocket, Redshank, and Ringdown products. Each is an
+  embeddable nested Cargo workspace with its own lockfile, package versions,
+  release tags, and validation commands. Hocket and Redshank take the shared
+  root crates by path, and those crates are unpublished, so both ports build
+  only inside this checkout. Shared audio code stays in the root `crates/`
+  directory.
 
 ## Use
 
 ```sh
-cargo run -p woodshed-genet     # the desktop app
+house resolved show HEAD --write  # restore the recorded lockfiles
+cargo run -p woodshed-genet       # the desktop app
 scripts/validate-workspace.sh lockfile woodshed
 scripts/validate-workspace.sh test woodshed
 ```
 
 The manifest takes Graphshell, Genet and the other family repositories from
 git on their `main` branches, with no sibling checkouts needed. `Cargo.lock`
-is not tracked. A gitignored `.cargo/config.toml` may redirect those sources
-to sibling paths for local development.
+is not tracked. What cargo resolved for each commit is kept as a git note
+under `refs/notes/resolved`, holding the root, port and fixture lockfiles.
+`house resolved show <commit> --write` (from `house` in
+[Eidetic](https://github.com/merely-made/eidetic)) fetches the note if it is
+missing and writes those lockfiles. The validation and packaging scripts run
+`--locked`, so restore the lockfiles before running them on a fresh clone.
+Without them, a build resolves every family repository at its current `main`.
+A gitignored `.cargo/config.toml` may redirect those sources to sibling paths
+for local development.
+
+Toolchain: `rust-toolchain.toml` follows the `stable` channel, so the
+compiler is whatever stable rustup installs (1.100.1 on 2026-12-04). The
+family last reconciled the workspace on 1.99.1 (2026-11-03). The minimum
+supported version is 1.97.1, set as `rust-version` in `Cargo.toml`.
 
 Linux builds need ALSA, Fontconfig, D-Bus development headers, and `pkg-config`
 (`libasound2-dev libfontconfig1-dev libdbus-1-dev pkg-config` on Ubuntu).

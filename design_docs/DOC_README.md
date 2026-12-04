@@ -3,7 +3,7 @@
 Canonical first-reference document for project documentation. Read this
 before any other doc in this directory.
 
-Rust policy (2026-10-13; working version reconciled 2026-11-03): working toolchain 1.99.1 and shared MSRV 1.97.1, qualified separately. Canonical policy: `mere/design_docs/2026-08-12_family_composition_thesis_brief.md`, section "Shared Rust toolchain and minimum version".
+Rust policy (2026-10-13; working version reconciled 2026-11-03): `rust-toolchain.toml` follows the `stable` channel, last reconciled on 1.99.1; shared MSRV 1.97.1, qualified separately. Canonical policy: `mere/design_docs/2026-08-12_family_composition_thesis_brief.md`, section "Shared Rust toolchain and minimum version".
 
 Murm source adoption (2026-10-13) is tracked in
 `murm/design_docs/archive_docs/2026-11-02/2026-10-13_murm_family_move_plan.md`. Active consumer roots
