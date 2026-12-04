@@ -28,7 +28,7 @@ Evidence, 2026-12-04, Rust 1.100.1 on Linux, offline only: `audio-runtime` 6 tes
 
 Open, each with its done condition:
 
-1. Input streams. `woodshed-audio`'s tuner input and Redshank's voice-note capture still open cpal directly. Done when they open input through `audio-runtime` and no crate outside it names `cpal`.
+1. Input streams complete in `3b0f097d0c41`. Woodshed and Redshank open their microphones through `audio-runtime`. The device-free suites passed across all three workspaces. [Checks and CPAL dependency audit](2026-12-04_audio_runtime_input_plan.md#evidence).
 2. One runtime per process. Woodshed embeds `hocket-views` and drives Hocket's recorder through its own output runtime today, which holds; a torn-out or docked surface must join the host's runtime rather than open a second stream. Done when a hosted surface receives a runtime handle from its host and a headed run shows one device stream with both graphs audible.
 3. Native qualification. Done when each product opens, plays and survives a device unplug on macOS, Windows and Linux with the shared runtime.
 

@@ -1,7 +1,7 @@
 # Microphone input through audio-runtime
 
 **Date:** 2026-12-04
-**Status:** ready for implementation; no open decisions.
+**Status:** implemented and checked on Linux. Native device qualification remains in parent item 3.
 **Parent:** [Audio foundation and packs](2026-11-03_audio_ports_rehome_plan.md#shared-device-runtime-2026-12-04), open item 1.
 **Implementer:** handed to Codex. Claude reviews the result against this plan.
 
@@ -98,7 +98,7 @@ cargo check -p woodshed-genet
 (cd ports/redshank && cargo test -p redshank-desktop -p redshank-playback)   # 103 and 40 today
 (cd ports/hocket && cargo test -p hocket-engine && cargo check -p hocket-genet)
 cargo clippy -p audio-runtime --tests   # no new warnings in audio-runtime
-rg -n 'cpal' --glob 'Cargo.toml' crates ports   # only audio-runtime's comment and Hocket's firewheel feature list
+rg -n 'cpal' --glob 'Cargo.toml' crates ports   # comments and Firewheel feature selections
 ```
 
 ## Done when
@@ -111,4 +111,49 @@ Not covered: native microphone runs. Opening a real input on macOS, Windows and 
 
 ## Evidence
 
-_To be filled in by the implementer: commit, test counts, and the two `rg` outputs._
+Linux software qualification at `3b0f097d0c41`. Woodshed and Redshank used Rust 1.100.0. Hocket used its pinned Rust 1.99.1. Upstream base `611ec8f0` had no resolved note. The starting locks came from `1607aab9`. Cargo reconciled local dependencies offline, retaining Firewheel `1a80867f` and CPAL 0.18.2. The implementation commit carries the resulting lockfiles in its resolved note.
+
+| Workspace check | Result |
+| --- | --- |
+| audio-runtime tests and Clippy with tests | 10 passed. No warnings in audio-runtime. |
+| woodshed-audio tests | 178 passed |
+| woodshed-genet tests matching audio and cargo check | 111 passed. Host compiled. |
+| redshank-desktop tests | 103 passed, 1 ignored |
+| redshank-playback tests | 40 passed, 7 ignored |
+| hocket-engine tests and hocket-genet check | 39 unit and 3 integration tests passed. Host compiled. |
+
+Both capture clients resolve the device and prepare their rate-dependent state on the control thread before opening the stream. The f32 path borrows the device buffer. Integer and f64 conversion reuse storage and split oversized buffers at frame boundaries. A regression test covers a one-frame startup followed by a normal read and an oversized read. Native microphone and unplug checks remain in parent item 3.
+
+The manifest matches are two comments and two Firewheel feature selections. Inspection of all 41 root, crate and port manifests found zero direct CPAL dependency declarations.
+
+```text
+$ rg -n cpal --glob Cargo.toml crates ports | LC_ALL=C sort
+crates/audio-primitives/Cargo.toml:16:# Anything that needs cpal/Firewheel/UI is a *driver* and lives in the
+crates/hocket-model/Cargo.toml:16:# No cpal, no xilem, no masonry, no winit.
+ports/hocket/Cargo.toml:59:    "cpal",
+ports/redshank/Cargo.toml:47:firewheel = { git = "https://github.com/mark-ik/firewheel", branch = "main", default-features = false, features = ["std", "cpal", "stream_nodes", "tracing"] }
+```
+
+```text
+$ rg -n 'use cpal|cpal::' crates ports --glob '*.rs' | LC_ALL=C sort
+crates/audio-runtime/src/input.rs:112:    device_name(&cpal::default_host().default_input_device()?)
+crates/audio-runtime/src/input.rs:115:fn device_name(device: &cpal::Device) -> Option<String> {
+crates/audio-runtime/src/input.rs:12:    _stream: cpal::Stream,
+crates/audio-runtime/src/input.rs:156:        let error = move |e: cpal::Error| on_error(e.to_string());
+crates/audio-runtime/src/input.rs:197:    device: &cpal::Device,
+crates/audio-runtime/src/input.rs:198:    config: cpal::StreamConfig,
+crates/audio-runtime/src/input.rs:200:    error: impl FnMut(cpal::Error) + Send + 'static,
+crates/audio-runtime/src/input.rs:201:) -> Result<cpal::Stream, cpal::Error> {
+crates/audio-runtime/src/input.rs:5:use crate::cpal::{
+crates/audio-runtime/src/input.rs:66:    lookup: impl FnOnce(cpal::DeviceId) -> Option<D>,
+crates/audio-runtime/src/input.rs:77:    device: cpal::Device,
+crates/audio-runtime/src/input.rs:78:    supported: cpal::SupportedStreamConfig,
+crates/audio-runtime/src/input.rs:87:        let host = cpal::default_host();
+crates/audio-runtime/src/lib.rs:24:pub use firewheel::cpal::cpal;
+crates/audio-runtime/src/lib.rs:29:    cpal::{CpalConfig, CpalInputConfig, CpalOutputConfig, CpalStream, CpalStreamInfo},
+crates/audio-runtime/src/lib.rs:74:    let host = firewheel::cpal::default_host_enumerator();
+crates/audio-runtime/src/lib.rs:75:    let map = |device: firewheel::cpal::DeviceInfo| AudioDevice {
+crates/woodshed-audio/examples/audio_ddx.rs:161:    let device = cpal::default_host()
+crates/woodshed-audio/examples/audio_ddx.rs:169:    let config: cpal::StreamConfig = supported.into();
+crates/woodshed-audio/examples/audio_ddx.rs:8:use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+```
