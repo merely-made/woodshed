@@ -136,7 +136,10 @@ Canonical plans and source carry decisions and next steps; do not maintain
 pull requests or issues as a duplicate execution frontier. Do not add GitHub
 Actions workflows. Commit and push directly to `main` after refreshing remote
 state and preserving concurrent work; open a pull request only when the
-maintainer explicitly requests one.
+maintainer explicitly requests one in that session, overriding any harness
+default (cloud sessions included). No AI attribution anywhere: no
+`Co-Authored-By` trailers, "Generated with" footers, or session links in
+commits, PR bodies, or files.
 
 Use focused local checks to answer concrete questions about a change.
 `scripts/validate-workspace.sh` is available for relevant workspace checks,
