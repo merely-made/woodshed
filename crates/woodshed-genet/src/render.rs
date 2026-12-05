@@ -12,7 +12,7 @@ pub(super) fn desktop_chrome(commands: &WindowCommands, frame: WindowFrame) -> U
                 .attr("aria-hidden", "true"),
         ),
         Box::new(el("span", text_node("Woodshed")).attr("class", "chrome-title")),
-        Box::new(String::new()),
+        cambium_genet_winit_host::mere_button(|_| None),
         caption_controls_for_frame(commands, &CaptionLabels::default(), frame),
     )
 }

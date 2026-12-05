@@ -489,6 +489,10 @@ fn scrolling_settings_preserves_the_desktop_title_bar() {
         taproot::matching_classes(dom, &taproot::Selector::class("cambium-title-bar"))[0]
     });
     let before = host.painted_rect(bar).unwrap();
+    let mere = host.with_dom(|dom| {
+        taproot::matching_classes(dom, &taproot::Selector::class("mere-title-button"))[0]
+    });
+    let button = host.visible_rect(mere).expect("Mere is visible on local settings");
     host.move_to(360.0, 230.0);
     host.wheel(0.0, 220.0);
     assert!(host.element_scroll_total() > 0.0, "settings must scroll");
@@ -496,4 +500,5 @@ fn scrolling_settings_preserves_the_desktop_title_bar() {
     assert_eq!(host.visible_rect(bar), Some(before));
     host.wheel(0.0, 10000.0);
     assert_eq!(host.visible_rect(bar), Some(before));
+    assert_eq!(host.visible_rect(mere), Some(button));
 }

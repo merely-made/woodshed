@@ -13,6 +13,7 @@ pub const EDITOR_CSS: &str = "
 .redshank-editor-controls { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: #fff; color: #253247; }
 .redshank-editor-controls button { display: block; padding: 8px 12px; border: 1px solid currentColor; }
 .redshank-editor-notice { display: block; padding: 8px 18px; margin: 0; background: #fff4d8; color: #493d25; }
+.mere-title-actions { display: flex; align-items: center; gap: 8px; }
 ";
 
 pub const APPEARANCE_CSS: &str = "
@@ -39,14 +40,15 @@ pub fn chrome(state: &DesktopState) -> Child {
                 .attr("aria-hidden", "true"),
         ),
         Box::new(el("span", text("Redshank"))),
-        Box::new(
+        Box::new(el("div", (
+            cambium_genet_winit_host::mere_button(|_| None),
             button("Appearance", |state: &mut DesktopState, _: PointerClick| {
                 state.appearance.open = !state.appearance.open;
             })
             .attr("class", "redshank-appearance-toggle")
             .attr("data-action", "toggle-appearance")
             .attr("aria-expanded", state.appearance.open.to_string()),
-        ),
+        )).attr("class", "mere-title-actions")),
         cambium_genet_winit_host::platform_caption_controls(
             &state.window_commands,
             &cambium_genet_winit_host::CaptionLabels::default(),
