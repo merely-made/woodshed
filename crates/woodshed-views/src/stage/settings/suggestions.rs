@@ -133,6 +133,14 @@ pub(super) fn page(ui: &UiState) -> UiChild {
                 }
             },
         ),
+        edit(
+            format!(
+                "Integrated GPU when there is no discrete one: {}",
+                on(s.suggestion_allow_integrated_gpu)
+            ),
+            "suggest-settings-integrated",
+            |s| s.suggestion_allow_integrated_gpu = !s.suggestion_allow_integrated_gpu,
+        ),
         amount(
             "Decision token limit",
             s.suggestion_max_tokens,

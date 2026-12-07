@@ -289,7 +289,13 @@ fn local_qwen3_practice_turn_replays() {
     let dir = std::path::PathBuf::from(
         std::env::var_os("WOODSHED_SUGGEST_MODEL_DIR").expect("WOODSHED_SUGGEST_MODEL_DIR"),
     );
-    let model = ModelSource::open(&dir, "Qwen/Qwen3-0.6B", Placement::ResidentQ8).unwrap();
+    let model = ModelSource::open(
+        &dir,
+        "Qwen/Qwen3-0.6B",
+        Placement::ResidentQ8,
+        crate::GpuClasses::DiscreteOrIntegrated,
+    )
+    .unwrap();
     let menu = menu();
     let context = PracticeContext::default();
     let sourced = model

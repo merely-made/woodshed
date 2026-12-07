@@ -15,8 +15,8 @@ under its check with the date, machine and commit (`git rev-parse --short HEAD`)
 
 ## 1. Windows: real model on O-PC (RTX 4060)
 
-The model loads only on a discrete GPU (`discrete_gpu_inference_device`).
-O-PC is the only machine here that has one.
+By default the model loads only on a confirmed discrete GPU. O-PC is the only
+machine here that has one. The Mac needs the integrated-GPU setting (section 4).
 
 **Model folder.** Download `Qwen/Qwen3-0.6B` from Hugging Face into a folder
 named `Qwen3-0.6B`, anywhere on disk, for example `C:\models\Qwen3-0.6B`. It
@@ -43,7 +43,7 @@ names the RTX 4060. Paste that line into the record.
 cargo run -p woodshed-genet --release --features model-suggestions
 ```
 
-1. Settings, Suggestions: set **Source: Model**, then **Choose model folder…** and pick `C:\models\Qwen3-0.6B`. Leave placement at `ResidentQ8`.
+1. Settings, Suggestions: set **Source: Model**, then **Choose model folder…** and pick `C:\models\Qwen3-0.6B`. Leave placement at `ResidentQ8` and **Integrated GPU when there is no discrete one** off.
 2. Stage: press **Suggest**.
 
 Model output and the Rules fallback look different:
@@ -123,8 +123,13 @@ restores the click on the new default device.
 
 ## 4. Mac, later
 
-The Mac has no discrete GPU, so the model check doesn't apply there. The
-Rules fallback on the M4 is already recorded in the suggestions plan.
+- **Model on the M4:** run check 1b with the model folder copied over and
+  **Integrated GPU when there is no discrete one: on**. With the setting off,
+  the expected result is the recorded fallback ("Using Rules"). With it on,
+  the badge should read `Qwen3-0.6B`. If the M4 can't use `ResidentQ8`, the
+  notice names the weight format. Try `ResidentF32` next.
+  **Done when:** the setting off falls back to Rules and the setting on gives
+  a `Qwen3-0.6B` suggestion that accepts and verifies.
 
 - **Shared stream:** check 2 on the Mac. Same expectations and done-condition.
 - **Unplug:** check 3 and 3b on the Mac, with AirPods or a USB interface as

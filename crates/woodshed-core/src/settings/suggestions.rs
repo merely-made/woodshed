@@ -27,6 +27,9 @@ pub struct SuggestionSettings {
     pub suggestion_stale_after_days: usize,
     pub suggestion_model_dir: Option<std::path::PathBuf>,
     pub suggestion_model_placement: SuggestionPlacement,
+    /// Let the model run on a confirmed integrated GPU when there is no
+    /// discrete one. Off by default; an unconfirmed adapter is always refused.
+    pub suggestion_allow_integrated_gpu: bool,
     pub suggestion_max_tokens: usize,
     pub suggestion_keep_replay: bool,
 }
@@ -47,6 +50,7 @@ impl Default for SuggestionSettings {
             suggestion_stale_after_days: default_stale_after_days(),
             suggestion_model_dir: None,
             suggestion_model_placement: SuggestionPlacement::ResidentQ8,
+            suggestion_allow_integrated_gpu: false,
             suggestion_max_tokens: 256,
             suggestion_keep_replay: true,
         }
@@ -64,6 +68,7 @@ mod tests {
         settings.suggestions.suggestion_source = SuggestionSourceChoice::Model;
         settings.suggestions.suggestion_model_dir = Some("/models/practice".into());
         settings.suggestions.suggestion_model_placement = SuggestionPlacement::StreamedF32;
+        settings.suggestions.suggestion_allow_integrated_gpu = true;
         let mut wire: Value =
             serde_json::from_str(&settings.clone().into_local_checkpoint().unwrap()).unwrap();
         assert_eq!(
@@ -79,7 +84,23 @@ mod tests {
             wire["device"]["suggestions"]["suggestion_model_placement"],
             "StreamedF32"
         );
+        assert_eq!(
+            wire["device"]["suggestions"]["suggestion_allow_integrated_gpu"],
+            true
+        );
         assert_eq!(decode_settings(&wire.to_string()).unwrap(), settings);
+        // A device checkpoint written before the integrated-GPU setting reads as off.
+        let mut older = wire.clone();
+        older["device"]["suggestions"]
+            .as_object_mut()
+            .unwrap()
+            .remove("suggestion_allow_integrated_gpu");
+        assert!(
+            !decode_settings(&older.to_string())
+                .unwrap()
+                .suggestions
+                .suggestion_allow_integrated_gpu
+        );
         for owner in ["authored", "device"] {
             wire[owner].as_object_mut().unwrap().remove("suggestions");
         }

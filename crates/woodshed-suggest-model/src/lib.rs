@@ -9,6 +9,8 @@ use woodshedding::suggestion::{MAX_MENU, Suggestion, schema};
 
 #[cfg(feature = "gpu")]
 pub use distillery::decision_checkpoint::Placement;
+#[cfg(feature = "gpu")]
+pub use distillery::inference::GpuClasses;
 
 #[cfg(any(test, feature = "gpu"))]
 const SYSTEM: &str =
@@ -53,12 +55,14 @@ impl ModelSource {
         decode(decision.value)
     }
 
-    /// Load the user-selected checkpoint on Distillery's discrete device.
+    /// Load the user-selected checkpoint on the first confirmed GPU that
+    /// `classes` allows, discrete first.
     #[cfg(feature = "gpu")]
     pub fn open(
         dir: &std::path::Path,
         model_id: &str,
         placement: Placement,
+        classes: GpuClasses,
     ) -> Result<Self, String> {
         let tokenizer = std::fs::read(dir.join("tokenizer_config.json"))
             .map_err(|e| format!("tokenizer_config.json: {e}"))?;
@@ -69,9 +73,10 @@ impl ModelSource {
             serde_json::json!({"enable_thinking": false}),
         )
         .map_err(detail)?;
-        let (decider, _) =
-            distillery::decision_checkpoint::load_checkpoint(dir, model_id, placement, prompt)
-                .map_err(detail)?;
+        let (decider, _) = distillery::decision_checkpoint::load_checkpoint_on(
+            dir, model_id, placement, prompt, classes,
+        )
+        .map_err(detail)?;
         Ok(Self::new(decider, model_id))
     }
 }

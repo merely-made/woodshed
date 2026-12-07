@@ -102,7 +102,11 @@ partition!(SuggestionSettings => AuthoredSuggestions, DeviceSuggestions {
         #[serde(default = "crate::settings::default_stale_after_days")]
         suggestion_stale_after_days: usize, suggestion_max_tokens: usize, suggestion_keep_replay: bool
     }
-    device { suggestion_model_dir: Option<std::path::PathBuf>, suggestion_model_placement: SuggestionPlacement }
+    device {
+        suggestion_model_dir: Option<std::path::PathBuf>, suggestion_model_placement: SuggestionPlacement,
+        #[serde(default)]
+        suggestion_allow_integrated_gpu: bool
+    }
     split {}
 });
 impl Default for AuthoredSuggestions {

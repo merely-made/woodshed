@@ -10,15 +10,17 @@ pub(super) struct Sources {
     model: Option<(
         std::path::PathBuf,
         woodshed_core::settings::SuggestionPlacement,
+        bool,
         woodshed_suggest_model::ModelSource,
     )>,
-    /// The last folder and placement that failed to open, with the reason.
+    /// The last folder, placement and GPU allowance that failed to open, with the reason.
     /// Asking again reports it without probing the GPU; a settings change
     /// resets the worker's sources and allows a fresh attempt.
     #[cfg(feature = "model-suggestions")]
     failed: Option<(
         std::path::PathBuf,
         woodshed_core::settings::SuggestionPlacement,
+        bool,
         String,
     )>,
 }
@@ -48,22 +50,25 @@ impl Sources {
         settings: &SuggestionSettings,
     ) -> Result<&mut woodshed_suggest_model::ModelSource, String> {
         use woodshed_core::settings::SuggestionPlacement;
-        use woodshed_suggest_model::{ModelSource, Placement};
+        use woodshed_suggest_model::{GpuClasses, ModelSource, Placement};
         let dir = settings
             .suggestion_model_dir
             .as_ref()
             .ok_or("Choose a model folder in Suggestions settings.")?;
         let placement = settings.suggestion_model_placement;
+        let integrated = settings.suggestion_allow_integrated_gpu;
         if self
             .model
             .as_ref()
-            .is_none_or(|(opened, kind, _)| opened != dir || *kind != placement)
+            .is_none_or(|(opened, kind, allowed, _)| {
+                opened != dir || *kind != placement || *allowed != integrated
+            })
         {
             self.model = None;
-            if let Some((_, _, reason)) = self
-                .failed
-                .as_ref()
-                .filter(|(failed, kind, _)| failed == dir && *kind == placement)
+            if let Some((_, _, _, reason)) =
+                self.failed.as_ref().filter(|(failed, kind, allowed, _)| {
+                    failed == dir && *kind == placement && *allowed == integrated
+                })
             {
                 return Err(reason.clone());
             }
@@ -76,14 +81,20 @@ impl Sources {
                 SuggestionPlacement::ResidentF32 => Placement::ResidentF32,
                 SuggestionPlacement::StreamedF32 => Placement::StreamedF32,
             };
-            let opened =
-                ModelSource::open(dir, model_id, loader_placement).inspect_err(|reason| {
-                    self.failed = Some((dir.clone(), placement, reason.clone()));
-                })?;
+            let classes = if integrated {
+                GpuClasses::DiscreteOrIntegrated
+            } else {
+                GpuClasses::DiscreteOnly
+            };
+            let opened = ModelSource::open(dir, model_id, loader_placement, classes).inspect_err(
+                |reason| {
+                    self.failed = Some((dir.clone(), placement, integrated, reason.clone()));
+                },
+            )?;
             self.failed = None;
-            self.model = Some((dir.clone(), placement, opened));
+            self.model = Some((dir.clone(), placement, integrated, opened));
         }
-        let model = &mut self.model.as_mut().expect("opened above").2;
+        let model = &mut self.model.as_mut().expect("opened above").3;
         model.configure(
             settings.suggestion_max_tokens,
             settings.suggestion_keep_replay,
