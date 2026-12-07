@@ -97,7 +97,9 @@ fn menu() -> Vec<Candidate> {
     let card = StageState::new().card_from_lens().unwrap();
     vec![Candidate {
         card,
-        why: RuleReason::NotYetPracticed,
+        why: RuleReason::CatalogProgression {
+            name: "Major".into(),
+        },
         catalog_id: "scales:major".into(),
     }]
 }
@@ -234,7 +236,7 @@ fn accepted_model_record_reopens_and_verifies_without_exporting_its_private_prom
     let open = || SessionStore::new(SealedBackend::new(backend.clone(), [3; 32]));
     let stage = StageState::new();
     let mut session = PersistedSession::default();
-    let menu = menu(&session, &stage, 1, Some(0));
+    let menu = menu(&session, &stage, 1, Some(0), 7);
     let facts = context(
         &session.practice_history,
         &session.set,

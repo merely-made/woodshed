@@ -391,7 +391,9 @@ pub struct WindowSettings {
 }
 
 mod suggestions;
-pub use suggestions::{SuggestionPlacement, SuggestionSettings, SuggestionSourceChoice};
+pub use suggestions::{
+    SuggestionPlacement, SuggestionSettings, SuggestionSourceChoice, default_stale_after_days,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

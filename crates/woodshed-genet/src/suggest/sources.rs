@@ -12,6 +12,15 @@ pub(super) struct Sources {
         woodshed_core::settings::SuggestionPlacement,
         woodshed_suggest_model::ModelSource,
     )>,
+    /// The last folder and placement that failed to open, with the reason.
+    /// Asking again reports it without probing the GPU; a settings change
+    /// resets the worker's sources and allows a fresh attempt.
+    #[cfg(feature = "model-suggestions")]
+    failed: Option<(
+        std::path::PathBuf,
+        woodshed_core::settings::SuggestionPlacement,
+        String,
+    )>,
 }
 
 impl Sources {
@@ -51,6 +60,13 @@ impl Sources {
             .is_none_or(|(opened, kind, _)| opened != dir || *kind != placement)
         {
             self.model = None;
+            if let Some((_, _, reason)) = self
+                .failed
+                .as_ref()
+                .filter(|(failed, kind, _)| failed == dir && *kind == placement)
+            {
+                return Err(reason.clone());
+            }
             let model_id = dir
                 .file_name()
                 .and_then(|name| name.to_str())
@@ -60,11 +76,12 @@ impl Sources {
                 SuggestionPlacement::ResidentF32 => Placement::ResidentF32,
                 SuggestionPlacement::StreamedF32 => Placement::StreamedF32,
             };
-            self.model = Some((
-                dir.clone(),
-                placement,
-                ModelSource::open(dir, model_id, loader_placement)?,
-            ));
+            let opened =
+                ModelSource::open(dir, model_id, loader_placement).inspect_err(|reason| {
+                    self.failed = Some((dir.clone(), placement, reason.clone()));
+                })?;
+            self.failed = None;
+            self.model = Some((dir.clone(), placement, opened));
         }
         let model = &mut self.model.as_mut().expect("opened above").2;
         model.configure(

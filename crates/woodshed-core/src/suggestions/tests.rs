@@ -48,16 +48,25 @@ fn deterministic_dated_menu_skips_occupied_and_declined_cards() {
         practice_history: history.clone(),
         ..Default::default()
     };
-    let build = || menu(&session, &stage, 4, Some(3 * DAY));
+    let build = || menu(&session, &stage, 4, Some(3 * DAY), 1);
     let first = build();
     assert_eq!(first.len(), 4);
     assert_eq!(
         first.iter().map(|c| &c.catalog_id).collect::<Vec<_>>(),
         build().iter().map(|c| &c.catalog_id).collect::<Vec<_>>()
     );
+    // Groups take turns, so the second stale subject may arrive first as a
+    // graph neighbor. Either way it is offered once.
     assert_eq!(first[0].catalog_id, "chord:Minor 7");
-    assert_eq!(first[1].catalog_id, "chord:Major");
+    assert_eq!(
+        first
+            .iter()
+            .filter(|c| c.catalog_id == "chord:Major")
+            .count(),
+        1
+    );
     assert_eq!(first[0].why, RuleReason::Stale { days: 2 });
+    assert!(!matches!(first[1].why, RuleReason::Stale { .. }));
     assert!(
         !first
             .iter()
@@ -98,6 +107,39 @@ fn deterministic_dated_menu_skips_occupied_and_declined_cards() {
 }
 
 #[test]
+fn recent_history_is_not_stale_and_does_not_crowd_out_other_groups() {
+    let stage = StageState::new();
+    let mut history = PracticeHistory::default();
+    for id in ["chord:Minor 7", "chord:Major", "chord:Dominant 7"] {
+        history.record(
+            Some(9 * DAY),
+            id,
+            EngagementKind::Completed,
+            None,
+            Some(60_000),
+        );
+    }
+    let session = PersistedSession {
+        practice_history: history,
+        ..Default::default()
+    };
+    let recent = menu(&session, &stage, 24, Some(10 * DAY), 7);
+    assert!(!recent.is_empty());
+    assert!(
+        !recent
+            .iter()
+            .any(|c| matches!(c.why, RuleReason::Stale { .. }))
+    );
+    let old = menu(&session, &stage, 3, Some(30 * DAY), 7);
+    assert!(matches!(old[0].why, RuleReason::Stale { days: 21 }));
+    assert!(
+        old.iter()
+            .any(|c| !matches!(c.why, RuleReason::Stale { .. })),
+        "three stale subjects must not fill a three-entry menu"
+    );
+}
+
+#[test]
 fn undated_history_never_makes_a_stale_claim() {
     let stage = StageState::new();
     let set = Set::default();
@@ -114,7 +156,7 @@ fn undated_history_never_makes_a_stale_claim() {
         practice_history: h.clone(),
         ..Default::default()
     };
-    let menu = menu(&session, &stage, 24, Some(365 * DAY));
+    let menu = menu(&session, &stage, 24, Some(365 * DAY), 0);
     assert!(!menu.is_empty());
     assert!(
         !menu
@@ -323,7 +365,7 @@ fn catalog_progression_pick_retains_its_original_key_after_accept_and_reopen() {
         .position(|spec| spec.strings.len() == 4)
         .unwrap();
     stage.set_tuning(index);
-    let offered = menu(&session, &stage, 1, Some(2 * DAY));
+    let offered = menu(&session, &stage, 1, Some(2 * DAY), 1);
     assert_eq!(offered[0].catalog_id, source);
     let tuning = stage.tuning();
     assert_eq!(
@@ -360,13 +402,13 @@ fn catalog_progression_pick_retains_its_original_key_after_accept_and_reopen() {
     assert_eq!(pick.key.unwrap().value(), stage.root().pitch_class());
     assert!(restored.suggestions.accepted[0].replay.is_none());
     assert!(
-        !menu(&restored, &stage, 24, Some(2 * DAY))
+        !menu(&restored, &stage, 24, Some(2 * DAY), 1)
             .iter()
             .any(|entry| entry.catalog_id == source)
     );
     stage.set_root(3);
     assert_eq!(
-        menu(&restored, &stage, 1, Some(2 * DAY))[0].catalog_id,
+        menu(&restored, &stage, 1, Some(2 * DAY), 1)[0].catalog_id,
         source
     );
 }
@@ -387,4 +429,32 @@ fn composed_cards_retain_the_supplied_custom_tuning() {
         assert_eq!(card.setting.tuning.as_deref(), Some("My three strings"));
         assert_eq!(card.setting.instrument, tuning.instrument.to_string());
     }
+}
+
+#[test]
+fn composed_progressions_spell_flat_keys_with_flats() {
+    let mut suggestion = composed();
+    let Proposal::Progression { key, .. } = &mut suggestion.proposal else {
+        unreachable!()
+    };
+    *key = PitchClass::new(8);
+    let tuning = StageState::new().tuning();
+    let admitted = admit(&suggestion, &[], &PersistedSession::default(), &tuning).unwrap();
+    let labels: Vec<_> = admitted.cards().iter().map(|c| c.label.as_str()).collect();
+    assert!(labels[0].starts_with("Bbm7"), "{labels:?}");
+    assert!(labels[1].starts_with("Eb7"), "{labels:?}");
+    assert!(labels[2].starts_with("Ab"), "{labels:?}");
+    assert!(
+        admitted.label().ends_with("in Ab Major"),
+        "{}",
+        admitted.label()
+    );
+
+    // Sharp keys keep sharps.
+    let Proposal::Progression { key, .. } = &mut suggestion.proposal else {
+        unreachable!()
+    };
+    *key = PitchClass::new(4);
+    let admitted = admit(&suggestion, &[], &PersistedSession::default(), &tuning).unwrap();
+    assert!(admitted.cards()[0].label.starts_with("F#m7"));
 }

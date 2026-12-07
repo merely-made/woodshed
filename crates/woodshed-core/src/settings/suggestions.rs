@@ -23,10 +23,17 @@ pub struct SuggestionSettings {
     pub suggestion_menu_size: usize,
     pub suggestion_compose: bool,
     pub suggestion_context_subjects: usize,
+    /// Days since material was last seen before the rules offer it as stale.
+    pub suggestion_stale_after_days: usize,
     pub suggestion_model_dir: Option<std::path::PathBuf>,
     pub suggestion_model_placement: SuggestionPlacement,
     pub suggestion_max_tokens: usize,
     pub suggestion_keep_replay: bool,
+}
+
+/// Material seen within this many days is recent, not stale.
+pub fn default_stale_after_days() -> usize {
+    7
 }
 
 impl Default for SuggestionSettings {
@@ -37,6 +44,7 @@ impl Default for SuggestionSettings {
             suggestion_menu_size: 12,
             suggestion_compose: true,
             suggestion_context_subjects: 16,
+            suggestion_stale_after_days: default_stale_after_days(),
             suggestion_model_dir: None,
             suggestion_model_placement: SuggestionPlacement::ResidentQ8,
             suggestion_max_tokens: 256,

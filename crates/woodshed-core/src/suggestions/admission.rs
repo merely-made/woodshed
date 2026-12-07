@@ -76,6 +76,27 @@ pub(super) fn validate_trial(session: &PersistedSession, trial: &Set) -> Result<
     music_domain::validate_checkpoint(&candidate).map_err(Refusal::Snapshot)
 }
 
+/// Spell the key the way its scale reads with the fewest accidentals, so a
+/// progression in A♭ major names B♭m7 rather than A#m7. Ties keep sharps.
+fn key_root(key: PitchClass, formula: &scale::ScaleFormula) -> Pitch {
+    let accidentals = |root: Pitch| {
+        formula.apply_to(root).map_or(i32::MAX, |pitches| {
+            pitches
+                .iter()
+                .map(|p| p.accidental.semitone_offset().abs())
+                .sum()
+        })
+    };
+    let midi = 60 + i32::from(key.value());
+    let sharps = Pitch::from_midi(midi, Spelling::Sharps);
+    let flats = Pitch::from_midi(midi, Spelling::Flats);
+    if accidentals(flats) < accidentals(sharps) {
+        flats
+    } else {
+        sharps
+    }
+}
+
 pub fn admit(
     suggestion: &Suggestion,
     menu: &[Candidate],
@@ -124,7 +145,7 @@ pub fn admit(
                 .iter()
                 .find(|s| s.name == scale && s.degree_count() == 7)
                 .ok_or_else(|| Refusal::UnknownScale(scale.clone()))?;
-            let root = Pitch::from_midi(60 + i32::from(key.value()), Spelling::Sharps);
+            let root = key_root(*key, formula);
             let chords = apply_roles_in_key(roles, root, formula).map_err(Refusal::Progression)?;
             let cards: Vec<Card> = chords
                 .into_iter()

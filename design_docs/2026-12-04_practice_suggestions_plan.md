@@ -224,6 +224,7 @@ Add `SuggestionSettings`, flattened into `AppSettings`, all with serde defaults:
 | `suggestion_menu_size` | `12` | 1..=`MAX_MENU`. |
 | `suggestion_compose` | `true` | Offer the progression operation to the model. |
 | `suggestion_context_subjects` | `16` | History rows in the context. |
+| `suggestion_stale_after_days` | `7` | Days since material was last seen before the rules call it stale. Added after review, 2026-12-07. |
 | `suggestion_model_dir` | `None` | Folder holding `config.json`, `tokenizer.json`, `tokenizer_config.json` and weights. Woodshed downloads nothing. |
 | `suggestion_model_placement` | `ResidentQ8` | Maps to Distillery's `Placement`. |
 | `suggestion_max_tokens` | `256` | Cap for one decision. |
@@ -266,5 +267,7 @@ The desktop scenario drives the Suggest, preview, Decline, Accept and Next contr
 With the desktop’s `model-suggestions` feature enabled, `cargo check -p woodshed-genet --features model-suggestions` passed. On the Apple M4, the mounted scenario opened a local Qwen3 configuration and reached the Metal adapter probe. The tray displayed the driver’s “no DiscreteGpu adapter at index 0” reason and “Using Rules.” Accepting the offer advanced the Set from two Cards to three and the ledger from zero entries to one. Both desktop scenarios ran in the windowless host. The locked macOS console presented zero frames during the separate windowed runs. [Fallback scenario](../scenarios/practice_suggestions_model_fallback.scn)
 
 The existing cartography canvas includes ESP on the default desktop dependency tree. This path was present on the unmodified Woodshed baseline `39e8c5ad`, through `woodshed-views → mere-cartography → esp`. The default host excludes `woodshed-suggest-model`, Distillery’s decision driver, Burn and the mesh runtime. The original zero-ESP condition remains open.
+
+**Review follow-up (2026-12-07).** The first menu ranked every dated subject as stale ahead of graph neighbors and catalog progressions, so a long history filled the menu with recent material. Material now counts as stale only after `suggestion_stale_after_days`, and the three groups take turns, each turn yielding that group's next entry that survives the occupied and catalog filters. `RuleReason::NotYetPracticed` was never produced and is gone. Composed progressions spell the key with whichever of sharps or flats gives its scale fewer accidentals, so a ii–V–I in A♭ reads B♭m7, E♭7, A♭maj7. The stage lens still spells every root with sharps. A model folder that fails to open is reported again without a new GPU probe until the suggestion settings change. ESP already reads `maxLength` as UTF-8 bytes and requires nonempty strings, so the schema matched `check_bounds`; the reason now also states `minLength: 1`.
 
 Real Qwen3 generation on the RTX host is pending. Run the model crate’s ignored `local_qwen3_practice_turn_replays` test with the `gpu` feature and `WOODSHED_SUGGEST_MODEL_DIR` set on that host.

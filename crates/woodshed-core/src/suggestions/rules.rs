@@ -18,7 +18,6 @@ pub struct Candidate {
 pub enum RuleReason {
     Stale { days: u32 },
     RelatedTo { id: String, kind: RelationKind },
-    NotYetPracticed,
     CatalogProgression { name: String },
 }
 
@@ -29,9 +28,6 @@ impl RuleReason {
             Self::RelatedTo { id, kind } => {
                 format!("Its catalog relation to {id} is {}.", kind.label())
             },
-            Self::NotYetPracticed => {
-                "Your history has no practice recorded for this material.".into()
-            },
             Self::CatalogProgression { name } => {
                 format!("Try a chord from {name} in the current key.")
             },
@@ -39,13 +35,16 @@ impl RuleReason {
     }
 }
 
-/// Rank known history first (oldest actual timestamp first), then graph neighbors,
-/// then catalog progressions. Catalog identity resolves every tie.
+/// Three groups take turns: history seen at least `stale_after_days` ago
+/// (oldest first), graph neighbors of the focus, then catalog progressions.
+/// Taking turns keeps a long history from crowding out the other groups.
+/// Catalog identity resolves every tie inside a group.
 pub fn menu(
     session: &PersistedSession,
     stage: &StageState,
     limit: usize,
     now_ms: Option<u64>,
+    stale_after_days: u32,
 ) -> Vec<Candidate> {
     let set = &session.set;
     let history = &session.practice_history;
@@ -75,18 +74,15 @@ pub fn menu(
                 .map(|pick| pick.id.clone()),
         );
     }
-    let mut ranked = Vec::new();
+    let mut ranked: Vec<(u8, u64, String, RuleReason)> = Vec::new();
     if let Some(now) = now_ms {
         for subject in history.subject_summaries() {
-            if let Some(then) = subject.last_seen_ms {
-                ranked.push((
-                    0,
-                    then,
-                    subject.id,
-                    RuleReason::Stale {
-                        days: days_since(now, then),
-                    },
-                ));
+            let Some(then) = subject.last_seen_ms else {
+                continue;
+            };
+            let days = days_since(now, then);
+            if days >= stale_after_days {
+                ranked.push((0, then, subject.id, RuleReason::Stale { days }));
             }
         }
     }
@@ -120,6 +116,10 @@ pub fn menu(
         ));
     }
     ranked.sort_by(|a, b| (a.0, a.1, &a.2).cmp(&(b.0, b.1, &b.2)));
+    let mut groups: [std::collections::VecDeque<_>; 3] = Default::default();
+    for (group, _, id, why) in ranked {
+        groups[usize::from(group)].push_back((id, why));
+    }
 
     // Materialize only the offered entries, with the same staging path as the lens.
     let mut builder = StageState::new();
@@ -127,24 +127,37 @@ pub fn menu(
     builder.set_tuning(stage.tuning_idx);
     builder.arpeggio_direction = stage.arpeggio_direction;
     builder.arpeggio_inversion = stage.arpeggio_inversion;
-    ranked
-        .into_iter()
-        .filter_map(|(_, _, id, why)| {
-            if !occupied.insert(id.clone()) || !builder.select_catalog_id(&id) {
-                return None;
-            }
-            let mut card = builder.card_from_lens()?;
-            if let Some(Recipe::Progression { name, .. }) = &card.from {
-                card.label = format!("{name} · {}", card.label);
-            }
-            Some(Candidate {
-                card,
-                why,
-                catalog_id: id,
-            })
+    let mut offer = |id: String, why: RuleReason| {
+        if !occupied.insert(id.clone()) || !builder.select_catalog_id(&id) {
+            return None;
+        }
+        let mut card = builder.card_from_lens()?;
+        if let Some(Recipe::Progression { name, .. }) = &card.from {
+            card.label = format!("{name} · {}", card.label);
+        }
+        Some(Candidate {
+            card,
+            why,
+            catalog_id: id,
         })
-        .take(limit.min(MAX_MENU))
-        .collect()
+    };
+    // Each group's turn yields its next entry that survives the filters.
+    let limit = limit.min(MAX_MENU);
+    let mut menu = Vec::new();
+    while menu.len() < limit && groups.iter().any(|group| !group.is_empty()) {
+        for group in &mut groups {
+            if menu.len() == limit {
+                break;
+            }
+            while let Some((id, why)) = group.pop_front() {
+                if let Some(candidate) = offer(id, why) {
+                    menu.push(candidate);
+                    break;
+                }
+            }
+        }
+    }
+    menu
 }
 
 #[derive(Clone, Copy, Debug, Default)]

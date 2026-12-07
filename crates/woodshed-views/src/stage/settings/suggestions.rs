@@ -98,6 +98,14 @@ pub(super) fn page(ui: &UiState) -> UiChild {
             0,
             woodshed_core::suggestions::MAX_CONTEXT_SUBJECTS,
         ),
+        amount(
+            "Days before material counts as stale",
+            s.suggestion_stale_after_days,
+            |s| &mut s.suggestion_stale_after_days,
+            1,
+            0,
+            365,
+        ),
         Box::new(
             el(
                 "div",

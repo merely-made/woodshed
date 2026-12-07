@@ -102,6 +102,7 @@ impl SuggestHost {
                 .suggestion_menu_size
                 .clamp(1, woodshedding::suggestion::MAX_MENU),
             ui.now_ms,
+            u32::try_from(settings.suggestion_stale_after_days).unwrap_or(u32::MAX),
         );
         let context = context.for_menu(&menu, &ui.suggestions.declined);
         let tuning = ui.stage.tuning();

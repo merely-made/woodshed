@@ -28,7 +28,9 @@ pub fn schema(menu_len: usize, compose: bool) -> Value {
         "invalid suggestion menu"
     );
     let mut kinds = Vec::new();
-    let reason = json!({"type":"string","maxLength":REASON_MAX_BYTES});
+    // ESP reads maxLength as UTF-8 bytes and requires a nonempty string, which
+    // matches `check_bounds`. minLength states the second rule for other readers.
+    let reason = json!({"type":"string","minLength":1,"maxLength":REASON_MAX_BYTES});
     if menu_len > 0 {
         kinds.push(closed(
             json!({"choice":integer(0,menu_len-1),"kind":{"const":"pick"},"reason":reason}),
