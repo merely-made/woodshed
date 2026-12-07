@@ -1,7 +1,7 @@
 # Typed practice suggestions
 
 **Date:** 2026-12-04
-**Status:** implemented in Woodshed. The rules and integrated-GPU fallback scenarios passed. The default tree still includes ESP through cartography, and the RTX run is pending. See [qualification](#qualification).
+**Status:** implemented in Woodshed. The rules and integrated-GPU fallback scenarios passed. The default tree is free of ESP since graphshell `4ec2b4a` (2026-12-07). The RTX run is pending. See [qualification](#qualification).
 **Parent:** Woodshed audit, December 2026 (Distillery and ESP integration, second slice after stems).
 **Implementer:** handed to Codex. Claude reviews the result against this plan.
 
@@ -272,4 +272,4 @@ The existing cartography canvas includes ESP on the default desktop dependency t
 
 Real Qwen3 generation on the RTX host is pending. Run the model crate’s ignored `local_qwen3_practice_turn_replays` test with the `gpu` feature and `WOODSHED_SUGGEST_MODEL_DIR` set on that host.
 
-**Integrated GPU (2026-12-07).** Settings, Suggestions now has **Integrated GPU when there is no discrete one** (`suggestion_allow_integrated_gpu`, device-local, off by default). When it is on, the loader tries a confirmed discrete adapter first, then a confirmed integrated one, through Distillery's `GpuClasses` and `load_checkpoint_on` (distillery `8f72d35`). An unclassified stand-in is still refused. The zero-ESP condition is planned in Graphshell's `2026-12-07_meaning_feature_plan.md`. Hardware steps for both machines are in [hands-on checks](2026-12-07_hands_on_checks.md).
+**Integrated GPU (2026-12-07).** Settings, Suggestions now has **Integrated GPU when there is no discrete one** (`suggestion_allow_integrated_gpu`, device-local, off by default). When it is on, the loader tries a confirmed discrete adapter first, then a confirmed integrated one, through Distillery's `GpuClasses` and `load_checkpoint_on` (distillery `8f72d35`). An unclassified stand-in is still refused. The zero-ESP condition is met: Graphshell `4ec2b4a` moved cartography's Meaning channel behind a `meaning` feature (`2026-12-07_meaning_feature_plan.md`), and Woodshed keeps `canvas` without it. On Linux, with the lock at that commit, `cargo tree -p woodshed-genet -e normal -i esp` reports that esp is not in the graph, no `burn` or `distillery` crate appears, `cargo check -p woodshed-genet` passes and `cargo test -p woodshed-views` passes 312. Hardware steps for both machines are in [hands-on checks](2026-12-07_hands_on_checks.md).
