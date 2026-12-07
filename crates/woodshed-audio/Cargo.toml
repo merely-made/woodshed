@@ -35,6 +35,8 @@ serde = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
+# The second audible surface in examples/shared_host_native.rs.
+firewheel = { workspace = true, features = ["beep_test_node"] }
 
 [lints]
 workspace = true

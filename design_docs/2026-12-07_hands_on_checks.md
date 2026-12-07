@@ -1,0 +1,132 @@
+# Hands-on checks: model suggestions and native audio
+
+**Date:** 2026-12-07
+**Status:** waiting on hardware runs.
+**For:** open items in [Typed practice suggestions](2026-12-04_practice_suggestions_plan.md#qualification) (RTX receipt) and [Hosted audio](2026-12-04_audio_host_mounts_plan.md#evidence) (native shared stream and unplug, parent item 3).
+
+Windows and Linux come first. The Mac section can wait. Record each result
+under its check with the date, machine and commit (`git rev-parse --short HEAD`).
+
+## Before any check
+
+- `git pull` on `main`. The pinned toolchain is 1.97.1 or newer.
+- Linux needs the ALSA, D-Bus and udev headers to build audio
+  (`libasound2-dev libdbus-1-dev libudev-dev` on Debian and Ubuntu).
+
+## 1. Windows: real model on O-PC (RTX 4060)
+
+The model loads only on a discrete GPU (`discrete_gpu_inference_device`).
+O-PC is the only machine here that has one.
+
+**Model folder.** Download `Qwen/Qwen3-0.6B` from Hugging Face into a folder
+named `Qwen3-0.6B`, anywhere on disk, for example `C:\models\Qwen3-0.6B`. It
+needs `config.json`, `tokenizer.json`, `tokenizer_config.json` and
+`model.safetensors`. The folder name becomes the model's label in the app.
+
+```powershell
+hf download Qwen/Qwen3-0.6B --local-dir C:\models\Qwen3-0.6B
+```
+
+### 1a. Model crate test
+
+```powershell
+$env:WOODSHED_SUGGEST_MODEL_DIR = "C:\models\Qwen3-0.6B"
+cargo test -p woodshed-suggest-model --features gpu --release -- --ignored local_qwen3_practice_turn_replays --nocapture
+```
+
+**Done when:** the test passes and prints a line starting `provider=` that
+names the RTX 4060. Paste that line into the record.
+
+### 1b. In the app
+
+```powershell
+cargo run -p woodshed-genet --release --features model-suggestions
+```
+
+1. Settings, Suggestions: set **Source: Model**, then **Choose model folder…** and pick `C:\models\Qwen3-0.6B`. Leave placement at `ResidentQ8`.
+2. Stage: press **Suggest**.
+
+Model output and the Rules fallback look different:
+
+| | Badge on the suggestion | Notice |
+|---|---|---|
+| Model | `Qwen3-0.6B` (the folder name) | none |
+| Rules fallback | `Rules` | `Model unavailable: … Using Rules.` |
+
+3. Accept the suggestion, then in Settings, Suggestions press **Verify latest replay**.
+
+**Done when:** the badge reads `Qwen3-0.6B`, no "Using Rules" notice shows,
+Accept adds one Card, and Verify succeeds. A "Using Rules" notice is a fail.
+Copy its full text into the record.
+
+## 2. Windows and Linux: two audible surfaces on one stream
+
+No app path puts two products on one native stream yet, so this check uses a
+small harness. Woodshed's practice graph plays a 100 BPM click and a second
+mount plays a quiet 220 Hz tone. Both run on one `AudioHost`.
+
+```sh
+cargo run -p woodshed-audio --example shared_host_native -- --no-unplug
+```
+
+Expected, phase by phase:
+
+1. Click and tone together for 6 s.
+2. Click stops and the tone keeps going without a gap, for 4 s.
+3. Click comes back over the tone, for 4 s.
+
+It prints `Mounts on the one stream: ["tone", "Woodshed"]` and then `PASS (shared stream only).`
+
+**Done when:** you hear all three phases as described, with no dropout or
+click in the tone when Woodshed leaves or returns, and the run prints `PASS`.
+Run it on both Windows and Linux.
+
+## 3. Windows and Linux: unplug the output mid-play
+
+Use an output you can remove: USB or Bluetooth headphones or interface, or
+disable the device in the system sound settings. On a laptop, the headphone
+jack often shares the speakers' device and won't count as removing a device.
+Make that output the default before starting.
+
+```sh
+cargo run -p woodshed-audio --example shared_host_native
+```
+
+After phase 3 it says `Phase 4: unplug or disable the output device now`.
+Remove the device within 60 s.
+
+Expected:
+
+- It prints `stream stopped`, then within 30 s `Reopened … on "<new default>"`.
+- Click and tone play on the new device for 5 s, then `PASS.`
+- No crash or hang at any point.
+
+**Done when:** the run prints `PASS.` and you hear both surfaces on the new
+device.
+
+Another result, also to record: on Linux with PipeWire or PulseAudio, the
+system may move the stream to another output itself. The run then ends with
+"no device loss reported within 60 s". If the sound moved and kept playing,
+the system did the recovery, and that counts as a pass. If the sound went
+silent, the host missed a dead stream. That is a fail.
+
+### 3b. Same, in the Woodshed app
+
+```sh
+cargo run -p woodshed-genet --release
+```
+
+Start the metronome, then remove the output device.
+
+**Done when:** the app doesn't freeze or crash, and pressing Play again
+restores the click on the new default device.
+
+## 4. Mac, later
+
+The Mac has no discrete GPU, so the model check doesn't apply there. The
+Rules fallback on the M4 is already recorded in the suggestions plan.
+
+- **Shared stream:** check 2 on the Mac. Same expectations and done-condition.
+- **Unplug:** check 3 and 3b on the Mac, with AirPods or a USB interface as
+  the default output. Same expectations, including the "sound moved or went
+  silent" reading if no loss is reported.
