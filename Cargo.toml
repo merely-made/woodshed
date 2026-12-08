@@ -29,10 +29,12 @@ members = [
     # See
     # design_docs/2026-08-27_smart_instrument_plan.md
     "crates/woodshed-instrument",
-    # Ringdown's portable model and the process's one MIDI owner; see
-    # ports/ringdown/design_docs/2026-12-08_gui_plan.md (R1, R2).
+    # Ringdown's portable model, the process's one MIDI owner, the session and
+    # the shared screens; see ports/ringdown/design_docs/2026-12-08_gui_plan.md.
     "crates/ringdown-model",
     "crates/midi-runtime",
+    "crates/ringdown-session",
+    "crates/ringdown-views",
 ]
 # Keep ordinary workspace builds on the pre-existing products and libraries.
 # Exercise the model adapter explicitly or through the desktop feature.
@@ -41,7 +43,8 @@ default-members = [
     "crates/wavicle", "crates/woodshedding", "crates/woodshed-audio", "crates/woodshed-core",
     "crates/woodshed-genet", "crates/woodshed-graph", "crates/woodshed-instrument",
     "crates/woodshed-notation", "crates/woodshed-views", "crates/woodshed-web",
-    "crates/ringdown-model", "crates/midi-runtime",
+    "crates/ringdown-model", "crates/midi-runtime", "crates/ringdown-session",
+    "crates/ringdown-views",
 ]
 exclude = [
     "vendor/ble-peripheral-rust",
@@ -99,6 +102,8 @@ audio-packs = { path = "crates/audio-packs", version = "0.1.0" }
 audio-pack-views = { path = "crates/audio-pack-views", version = "0.1.0" }
 ringdown-model = { path = "crates/ringdown-model", version = "0.1.0" }
 midi-runtime = { path = "crates/midi-runtime", version = "0.1.0" }
+ringdown-session = { path = "crates/ringdown-session", version = "0.1.0" }
+ringdown-views = { path = "crates/ringdown-views", version = "0.1.0" }
 midly = { version = "=0.5.3", default-features = false, features = ["std", "strict"] }
 toml = "1"
 # (pitch-detection is declared further down under "Audio".)

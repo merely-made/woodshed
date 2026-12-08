@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 //! Plain projections the screens read. The session fills them; views never
 //! reach past them to a device. Neutral mirrors only: no private protocol type.
-use crate::{ActionId, Outcome, Report, Risk, Route, SetupId};
+use crate::{
+    ActionDef, ActionId, DiagnosticsView, Evidence, FirmwareKey, Learning, LinkPolicy, Outcome,
+    Pairing, Report, Risk, Route, SetupId,
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,7 +130,7 @@ pub struct DrumFile {
 }
 
 /// Everything the surface reads, in one struct. Later phases add to it.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Snapshot {
     pub routes: Vec<RouteState>,
     pub armed: bool,
@@ -144,4 +147,70 @@ pub struct Snapshot {
     pub drum_files: Vec<DrumFile>,
     /// Presses of [`crate::MappingTarget::Host`] mappings, for the host to route.
     pub host_events: Vec<ActionId>,
+    /// The active profile's whole action list, hidden ones included, for the
+    /// Inputs screen.
+    pub actions: Vec<ActionDef>,
+    pub learning: Option<Learning>,
+    /// Arming, learning and input status, in the words the old panel used.
+    pub input_notice: Option<String>,
+    /// True when a MIDI input is open, so controller learning can start.
+    pub input_connected: bool,
+    pub diagnostics: DiagnosticsView,
+    pub link_policy: LinkPolicy,
+    pub pairing: Pairing,
+    /// The guitar the evidence below belongs to.
+    pub firmware: FirmwareKey,
+    /// Evidence for the active profile's actions on `firmware`, in list order.
+    pub evidence: Vec<(ActionId, Evidence)>,
+    /// The setup last loaded, if any.
+    pub current_setup: Option<SetupId>,
+    /// Whether the opt-in stdio script channel is running.
+    pub script_channel: bool,
+    /// A settings file that could not be read or written. While a read
+    /// problem stands, nothing is written over the file.
+    pub settings_problem: Option<String>,
+}
+impl Default for Snapshot {
+    fn default() -> Self {
+        Self {
+            routes: [Route::Pedal, Route::App, Route::Usb]
+                .into_iter()
+                .map(RouteState::off)
+                .collect(),
+            armed: false,
+            battery: None,
+            profile_names: Vec::new(),
+            active_profile: 0,
+            pads: Vec::new(),
+            last_report: None,
+            notice: None,
+            setups: Vec::new(),
+            app_link_present: false,
+            tone_slots: Vec::new(),
+            effect_catalog: EffectCatalog::default(),
+            drum_files: Vec::new(),
+            host_events: Vec::new(),
+            actions: Vec::new(),
+            learning: None,
+            input_notice: None,
+            input_connected: false,
+            diagnostics: DiagnosticsView::default(),
+            link_policy: LinkPolicy::default(),
+            pairing: Pairing::default(),
+            firmware: FirmwareKey::unknown(),
+            evidence: Vec::new(),
+            current_setup: None,
+            script_channel: false,
+            settings_problem: None,
+        }
+    }
+}
+impl Snapshot {
+    pub fn route(&self, route: Route) -> RouteState {
+        self.routes
+            .iter()
+            .find(|state| state.route == route)
+            .cloned()
+            .unwrap_or_else(|| RouteState::off(route))
+    }
 }

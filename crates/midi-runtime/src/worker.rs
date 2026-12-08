@@ -8,7 +8,7 @@ use std::sync::{
 use std::time::{Duration, Instant};
 use woodshed_instrument::midi::MidiOut;
 
-trait Connection {
+pub(crate) trait Connection {
     fn ready(&self) -> bool;
     fn generation(&self) -> Option<u64>;
     fn status(&self) -> Option<String>;
@@ -299,7 +299,7 @@ fn run_with<P: Connection>(
 // Each message uses the same selected connection and subscriber generation.
 // Release is scheduled in this worker at the binding's `release_ms`, so the
 // gap does not block clock.
-fn pedal_step<P: Connection>(
+pub(crate) fn pedal_step<P: Connection>(
     request: &mut Request,
     out: &mut P,
     output: &Mutex<OutputState>,

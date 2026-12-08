@@ -3,13 +3,7 @@ use crate::ClockCmd;
 use std::sync::mpsc::Receiver;
 fn handle() -> (PedalHandle, Receiver<ClockCmd>) {
     let (dispatcher, rx) = crate::pedal::fixture();
-    (
-        PedalHandle {
-            dispatcher,
-            controller: Default::default(),
-        },
-        rx,
-    )
+    (PedalHandle::new(dispatcher, Default::default()), rx)
 }
 fn stream_with(handle: &PedalHandle, input: &str) -> Vec<serde_json::Value> {
     let mut output = Vec::new();

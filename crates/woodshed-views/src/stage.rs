@@ -59,6 +59,7 @@ mod context_card;
 #[cfg(test)]
 mod context_tests;
 mod contextual_navigation;
+mod guitar;
 mod instances;
 mod looper;
 pub mod music_editor;
@@ -944,13 +945,6 @@ impl ViewportClass {
 /// the host realizes them through the `MidiBackend` seam. Transient (not
 /// persisted — port availability is session-dependent).
 pub struct MidiUiState {
-    pub diagnostics: woodshed_core::midi::MidiDiagnosticsStatus,
-    pub diagnostics_record_request: Option<bool>,
-    pub diagnostics_export_requested: bool,
-    pub diagnostics_export_busy: bool,
-    pub diagnostics_notice: Option<String>,
-    pub diagnostics_show_history: bool,
-
     /// Available ports, host-populated on startup + refresh.
     pub input_ports: Vec<String>,
     pub output_ports: Vec<String>,
@@ -967,17 +961,6 @@ pub struct MidiUiState {
     pub connected_in: Option<String>,
     pub connected_out: Option<String>,
     pub output_notice: Option<String>,
-    /// Live command admission; never persisted or restored on reconnect.
-    pub output_ready: bool,
-    pub pedal_request: Option<woodshed_core::midi::PedalAction>,
-    pub pedal_request_target: Option<woodshed_core::midi::PedalTarget>,
-    pub pedal_target: Option<woodshed_core::midi::PedalTarget>,
-    pub inputs_armed: bool,
-    pub learn_key: Option<woodshed_core::midi::PedalAction>,
-    pub learn_controller: Option<woodshed_core::midi::PedalAction>,
-    pub learn_controller_flush: bool,
-    pub input_notice: Option<String>,
-    pub pedal_report: Option<woodshed_core::midi::PedalReport>,
     /// Host-reported backend diagnostic, when MIDI setup or refresh fails.
     pub error: Option<String>,
     /// Host-polled recent-events readout (newest last).
@@ -987,37 +970,8 @@ pub struct MidiUiState {
 }
 
 impl MidiUiState {
-    pub fn disarm_inputs(&mut self) {
-        self.inputs_armed = false;
-        self.learn_key = None;
-        self.learn_controller = None;
-        if self.pedal_request_target.is_some() {
-            self.pedal_request = None;
-        }
-        self.pedal_request_target = None;
-        self.learn_controller_flush = false;
-    }
-    pub fn request_from_input(&mut self, action: woodshed_core::midi::PedalAction) {
-        if !self.inputs_armed {
-            return;
-        }
-        if self.pedal_request.is_some() {
-            self.input_notice = Some("Input action refused: another request is pending".into());
-            return;
-        }
-        if let Some(target) = self.pedal_target {
-            self.pedal_request = Some(action);
-            self.pedal_request_target = Some(target);
-        }
-    }
     pub fn new() -> Self {
         Self {
-            diagnostics: Default::default(),
-            diagnostics_record_request: None,
-            diagnostics_export_requested: false,
-            diagnostics_export_busy: false,
-            diagnostics_notice: None,
-            diagnostics_show_history: false,
             input_ports: Vec::new(),
             output_ports: Vec::new(),
             input_dd: SelectState::new(0).with_label("MIDI input"),
@@ -1028,16 +982,6 @@ impl MidiUiState {
             connected_in: None,
             connected_out: None,
             output_notice: None,
-            output_ready: false,
-            pedal_request: None,
-            pedal_request_target: None,
-            pedal_target: None,
-            inputs_armed: false,
-            learn_key: None,
-            learn_controller: None,
-            learn_controller_flush: false,
-            input_notice: None,
-            pedal_report: None,
             error: None,
             events: Vec::new(),
             refresh_requested: false,
@@ -1304,6 +1248,9 @@ pub struct UiState {
     pub card_rename_owner: Option<(woodshed_core::working_sets::WorkingSetId, CardId)>,
     /// MIDI panel state (Settings tab).
     pub midi: MidiUiState,
+    /// The Guitar section: Ringdown's projection, its view state and the
+    /// commands its screens emit, which the host hands to the session.
+    pub guitar: guitar::GuitarUi,
     /// Latency-calibration state (Settings tab). `calib_active` drives host
     /// polling; the calibration commands ride `audio_requests`.
     pub calib_status: CalibrationStatus,
@@ -1569,6 +1516,7 @@ impl UiState {
             card_rename_for: None,
             card_rename_owner: None,
             midi: MidiUiState::new(),
+            guitar: Default::default(),
             calib_status: CalibrationStatus::Idle,
             calib_active: false,
             latency_ms: None,
@@ -1657,7 +1605,7 @@ impl UiState {
             AppSection::Stage => Some(WorkspacePanel::Practice),
             AppSection::Rehearsal => Some(WorkspacePanel::Set),
             AppSection::Settings => Some(WorkspacePanel::Settings),
-            AppSection::Looper | AppSection::Tools => None,
+            AppSection::Looper | AppSection::Guitar | AppSection::Tools => None,
         };
         if let Some(panel) = panel {
             self.activate_workspace_panel(panel);
@@ -2789,7 +2737,10 @@ impl UiState {
                 Err(error) => Some(error),
             }
         });
-        if matches!(self.section, AppSection::Looper | AppSection::Tools) {
+        if matches!(
+            self.section,
+            AppSection::Looper | AppSection::Guitar | AppSection::Tools
+        ) {
             self.restore_scope_navigation(session.scope_navigation_json.as_deref());
             return workspace_error;
         }
@@ -3774,6 +3725,7 @@ fn tab_content(ui: &UiState) -> UiChild {
         },
         AppSection::Rehearsal => rehearsal::screen(ui),
         AppSection::Looper => looper::screen(ui),
+        AppSection::Guitar => guitar::screen(ui),
         AppSection::Tools => tools::screen(ui),
         AppSection::Settings => settings::screen(ui),
     };

@@ -27,7 +27,8 @@ pub fn wall_time_ms() -> Option<u64> {
 /// audio, transport, calibration, and MIDI surfaces still need their ordinary
 /// frame updates while the pointer is held.
 pub fn requires_live_frame(shared: &Shared, ui: &UiState) -> bool {
-    (ui.midi.diagnostics.recording && ui.section == woodshed_core::storage::AppSection::Settings)
+    (ui.guitar.snapshot.diagnostics.recording
+        && ui.section == woodshed_core::storage::AppSection::Guitar)
         || ui.tuner.enabled
         || ui.song_playing
         || ui.rehearsal_running
@@ -127,8 +128,7 @@ pub fn frame(shared: &mut Shared, ui: &mut UiState) -> bool {
         }
         return false;
     }
-    let pedal = shared.midi.pedal();
-    let mut animating = crate::sync::poll_midi_state(ui, &mut shared.midi, Some(&pedal));
+    let mut animating = crate::sync::poll_midi_state(ui, &mut shared.midi);
     let previous_history = ui.practice_history.len();
     let previous_cursor = ui.rehearsal_set().cursor;
     if let Some(observation) = poll_audio(shared) {
@@ -139,9 +139,6 @@ pub fn frame(shared: &mut Shared, ui: &mut UiState) -> bool {
     let midi_in_connected = shared.midi.connected_input().is_some();
     let midi_clock_bpm = shared.midi.clock_bpm();
     let midi_events = shared.midi.recent_events();
-    ui.midi.diagnostics = shared.midi.diagnostics_status();
-    animating |=
-        ui.midi.diagnostics.recording && ui.section == woodshed_core::storage::AppSection::Settings;
     // Refresh frame observations from the host clock. Interaction handlers
     // independently sample the injected event clock, since an idle view may
     // have no intervening frames for a long pause.

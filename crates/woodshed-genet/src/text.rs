@@ -48,6 +48,35 @@ pub fn focused_text(runner: &Runner<UiState, Logic, UiChild>) -> Option<FocusedT
             });
         }
     }
+    // The Guitar section's drafts, keyed by their wrapper's attribute.
+    let guitar_key = {
+        let dom = runner.dom();
+        let dom = dom.borrow();
+        let ns = Namespace::from("");
+        let attr = LocalName::from("data-ringdown-field");
+        dom.attribute(node, &ns, &attr)
+            .or_else(|| dom.parent(node).and_then(|p| dom.attribute(p, &ns, &attr)))
+            .map(str::to_owned)
+    };
+    if let Some(key) = guitar_key {
+        runner.state().guitar.view.text_field(&key)?;
+        let key_mut = key.clone();
+        return Some(FocusedTextSlot {
+            node,
+            get: Box::new(move |ui| {
+                ui.guitar
+                    .view
+                    .text_field(&key)
+                    .expect("mounted guitar field")
+            }),
+            get_mut: Box::new(move |ui| {
+                ui.guitar
+                    .view
+                    .text_field_mut(&key_mut)
+                    .expect("mounted guitar field")
+            }),
+        });
+    }
     if runner.state().appearance.workshop_open {
         let dom = runner.dom();
         let dom = dom.borrow();

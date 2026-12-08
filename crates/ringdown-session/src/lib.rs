@@ -1,0 +1,336 @@
+// SPDX-License-Identifier: MPL-2.0
+//! Ringdown's one session per process (GUI plan R3).
+//!
+//! A main-thread owner behind a cloneable handle, the same shape as
+//! `AudioHost`. It borrows the MIDI owner's [`PedalHandle`] and never opens a
+//! writer of its own: pads, keys, controllers and scripts all reach the one
+//! admission gate. It owns the per-machine settings file, arming and
+//! learning, the routes' projection and the [`AppLink`] seam.
+//!
+//! Rules kept from the desktop pedal panel: any edit disarms; learning sends
+//! nothing; key autorepeat and repeated controller presses are suppressed;
+//! duplicate mappings refuse arming; a changed output target disarms, and an
+//! input-triggered action addressed to the old target is refused by the gate.
+//! Nothing is retried or replayed.
+
+mod app_link;
+mod edit;
+mod file;
+mod inputs;
+mod project;
+
+pub use app_link::{AppEvent, AppLink, AppRequest};
+pub use file::settings_path;
+pub use midi_runtime::PedalHandle;
+pub use ringdown_model::{Command, Learning, RouteRequest, Snapshot, Source};
+
+use file::SettingsFile;
+use ringdown_model::{ActionDef, ActionId, Outcome, Report, Settings, SetupId, Shortcut, Target};
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+/// One keyboard edge as the host saw it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeyEdge {
+    /// A fresh key-down from a host that reports key-up.
+    Down,
+    /// OS autorepeat while held. Consumed, never sent.
+    Repeat,
+    Up,
+    /// A fresh key-down from a host that cannot report key-up: the action is
+    /// tapped whatever its press mode, so nothing is left held.
+    Tap,
+}
+
+/// One per process; cloning shares it.
+#[derive(Clone)]
+pub struct Session(Rc<RefCell<Inner>>);
+
+struct Inner {
+    pedal: PedalHandle,
+    settings: Settings,
+    file: SettingsFile,
+    armed: bool,
+    /// The receiver inputs were armed for. Key actions address only it.
+    armed_target: Option<Target>,
+    /// The receiver last observed, to notice a change.
+    target: Option<Target>,
+    suspended: bool,
+    learning: Option<Learning>,
+    input_notice: Option<String>,
+    notice: Option<String>,
+    last_report: Option<Report>,
+    outcomes: BTreeMap<ActionId, Outcome>,
+    host_events: Vec<ActionId>,
+    /// Controllers held down on host-targeted mappings, so a held control
+    /// reports once per press.
+    host_held: Vec<ringdown_model::ControllerBinding>,
+    route_requests: Vec<RouteRequest>,
+    app_link: Option<Box<dyn AppLink>>,
+    current_setup: Option<SetupId>,
+    diagnostics_notice: Option<String>,
+    export_busy: bool,
+    pending_export: Option<Vec<u8>>,
+}
+
+impl Session {
+    /// Open the settings file at `settings_path` (missing means defaults)
+    /// and publish the active profile's actions to the pedal handle.
+    /// Configuration only: nothing is sent.
+    pub fn open(pedal: PedalHandle, settings_path: PathBuf) -> Session {
+        let (file, settings) = SettingsFile::open(settings_path);
+        let target = pedal.target();
+        let inner = Inner {
+            pedal,
+            settings,
+            file,
+            armed: false,
+            armed_target: None,
+            target,
+            suspended: false,
+            learning: None,
+            input_notice: None,
+            notice: None,
+            last_report: None,
+            outcomes: BTreeMap::new(),
+            host_events: Vec::new(),
+            host_held: Vec::new(),
+            route_requests: Vec::new(),
+            app_link: None,
+            current_setup: None,
+            diagnostics_notice: None,
+            export_busy: false,
+            pending_export: None,
+        };
+        inner.publish();
+        Session(Rc::new(RefCell::new(inner)))
+    }
+    /// Install the app link (R6). Default builds never call this.
+    pub fn set_app_link(&self, link: Box<dyn AppLink>) {
+        self.0.borrow_mut().app_link = Some(link);
+    }
+    pub fn snapshot(&self) -> Snapshot {
+        self.0.borrow().snapshot()
+    }
+    pub fn send(&self, command: Command) {
+        let mut inner = self.0.borrow_mut();
+        inner.command(command);
+        inner.publish();
+    }
+    /// A key edge. True when the session consumed it.
+    pub fn key(&self, key: &Shortcut, edge: KeyEdge) -> bool {
+        let mut inner = self.0.borrow_mut();
+        let consumed = inner.key(key, edge);
+        inner.publish();
+        consumed
+    }
+    /// Call once per host frame: observe the receiver, drain controller
+    /// history for learning, and project outcomes.
+    pub fn poll(&self) {
+        let mut inner = self.0.borrow_mut();
+        inner.poll();
+        inner.publish();
+    }
+    pub fn needs_service(&self) -> bool {
+        let inner = self.0.borrow();
+        inner.pedal.busy() || inner.learning.is_some() || inner.pending_export.is_some()
+    }
+    /// While a host gate is up (another modal question, a close in
+    /// progress) inputs are disarmed and keys pass through to the host.
+    pub fn suspend_inputs(&self, suspended: bool) {
+        let mut inner = self.0.borrow_mut();
+        if suspended && !inner.suspended && (inner.armed || inner.learning.is_some()) {
+            inner.disarm();
+            inner.input_notice = Some("Pedal inputs disarmed".into());
+        }
+        inner.suspended = suspended;
+        inner.publish();
+    }
+    /// The one-time import of bindings a host stored before Ringdown owned
+    /// them. Applies only when no settings file exists yet; then the given
+    /// profile replaces the seed and the file is written. True when imported.
+    pub fn import(&self, profile: ringdown_model::Profile) -> bool {
+        let mut inner = self.0.borrow_mut();
+        if inner.file.exists || inner.file.read_problem.is_some() {
+            return false;
+        }
+        if profile.validate().is_err() {
+            return false;
+        }
+        inner.disarm();
+        inner.settings.profiles = vec![profile];
+        inner.settings.active_profile = 0;
+        inner.save();
+        inner.publish();
+        inner.file.exists
+    }
+    /// Route requests only the host can carry out, oldest first.
+    pub fn take_route_requests(&self) -> Vec<RouteRequest> {
+        std::mem::take(&mut self.0.borrow_mut().route_requests)
+    }
+    /// Presses of host-targeted mappings, oldest first.
+    pub fn take_host_events(&self) -> Vec<ActionId> {
+        std::mem::take(&mut self.0.borrow_mut().host_events)
+    }
+    /// A frozen diagnostics export waiting for the host's save dialog.
+    pub fn take_diagnostics_export(&self) -> Option<Vec<u8>> {
+        self.0.borrow_mut().pending_export.take()
+    }
+    /// The host finished (or could not start) saving an export.
+    pub fn finish_diagnostics_export(&self, notice: String) {
+        let mut inner = self.0.borrow_mut();
+        inner.export_busy = false;
+        inner.diagnostics_notice = Some(notice);
+    }
+    /// The host's diagnostics notice, for one it raises itself (a close
+    /// waiting on an export, for example).
+    pub fn set_diagnostics_notice(&self, notice: String) {
+        self.0.borrow_mut().diagnostics_notice = Some(notice);
+    }
+    /// The learn prompt in progress, if any. Cheaper than a snapshot for a
+    /// host deciding what a key press means.
+    pub fn learning(&self) -> Option<Learning> {
+        self.0.borrow().learning.clone()
+    }
+    /// A host-side input notice (a key that cannot be learned, a learn
+    /// cancelled because a text field took the caret). Sends nothing.
+    pub fn set_input_notice(&self, notice: String) {
+        self.0.borrow_mut().input_notice = Some(notice);
+    }
+    pub fn settings_path(&self) -> PathBuf {
+        self.0.borrow().file.path.clone()
+    }
+}
+
+impl Inner {
+    fn actions(&self) -> &[ActionDef] {
+        self.settings
+            .active()
+            .map_or(&[][..], |profile| profile.actions.as_slice())
+    }
+    fn action(&self, id: &ActionId) -> Option<ActionDef> {
+        self.actions()
+            .iter()
+            .find(|action| &action.id == id)
+            .cloned()
+    }
+    /// Keep the gate's list and arming current. Configuration only.
+    fn publish(&self) {
+        self.pedal.set_actions(self.actions());
+        self.pedal.configure_inputs(
+            self.actions(),
+            self.armed && !self.suspended,
+            self.armed_target,
+        );
+    }
+    fn disarm(&mut self) {
+        self.armed = false;
+        self.armed_target = None;
+        self.learning = None;
+    }
+    fn save(&mut self) {
+        self.file.save(&self.settings);
+    }
+    fn refuse(&mut self, action: &ActionDef, detail: &str) {
+        let report = Report::refused(0, action, detail);
+        self.outcomes.insert(action.id.clone(), report.outcome);
+        self.last_report = Some(report);
+    }
+    fn observe_report(&mut self) {
+        let Some(report) = self.pedal.report() else {
+            return;
+        };
+        if self.last_report.as_ref() == Some(&report) {
+            return;
+        }
+        self.outcomes.insert(report.action.clone(), report.outcome);
+        self.last_report = Some(report);
+    }
+
+    fn command(&mut self, command: Command) {
+        match command {
+            Command::Trigger { action, source } => self.trigger(&action, source, KeyEdge::Tap),
+            Command::Release { action } => self.release(&action),
+            Command::Arm(true) => self.arm(),
+            Command::Arm(false) => {
+                self.disarm();
+                self.input_notice = Some("Pedal inputs disarmed".into());
+            },
+            Command::Learn { action, kind } => self.learn(action, kind),
+            Command::CancelLearn => {
+                self.disarm();
+                self.input_notice = Some("Learning cancelled; inputs disarmed".into());
+            },
+            Command::RecordDiagnostics(recording) => {
+                self.pedal.set_diagnostics_recording(recording);
+                self.diagnostics_notice = Some(
+                    if recording {
+                        "Recording MIDI diagnostics for this session."
+                    } else {
+                        "Recording stopped; captured history is retained for export."
+                    }
+                    .into(),
+                );
+            },
+            Command::ExportDiagnostics => {
+                if self.export_busy {
+                    return;
+                }
+                match self.pedal.diagnostics_export() {
+                    Ok(bytes) => {
+                        self.pending_export = Some(bytes);
+                        self.export_busy = true;
+                        self.diagnostics_notice =
+                            Some("Choose a new JSON file for the captured snapshot.".into());
+                    },
+                    Err(error) => self.diagnostics_notice = Some(error),
+                }
+            },
+            Command::Connect(route) => self.route(RouteRequest::Connect(route)),
+            Command::ReleaseRoute(route) => self.route(RouteRequest::Release(route)),
+            Command::Reopen(route) => self.route(RouteRequest::Reopen(route)),
+            edit => self.edit(edit),
+        }
+    }
+    fn route(&mut self, request: RouteRequest) {
+        let route = match request {
+            RouteRequest::Connect(route)
+            | RouteRequest::Release(route)
+            | RouteRequest::Reopen(route) => route,
+        };
+        match route {
+            ringdown_model::Route::Pedal => self.route_requests.push(request),
+            ringdown_model::Route::App => match (&mut self.app_link, request) {
+                (Some(link), RouteRequest::Connect(_) | RouteRequest::Reopen(_)) => {
+                    link.request(AppRequest::Connect)
+                },
+                (Some(link), RouteRequest::Release(_)) => link.request(AppRequest::Release),
+                (None, _) => self.notice = Some("No app link in this build".into()),
+            },
+            ringdown_model::Route::Usb => {
+                self.notice = Some("The guitar's USB disk is not supported yet".into())
+            },
+        }
+    }
+    fn poll(&mut self) {
+        let target = self.pedal.target();
+        if target != self.target {
+            if self.armed || self.learning.is_some() {
+                self.disarm();
+            }
+            self.input_notice = Some("Output connection changed; pedal inputs disarmed".into());
+            self.target = target;
+        }
+        self.poll_inputs();
+        self.observe_report();
+        if let Some(link) = &mut self.app_link {
+            // R6 interprets these; R3 only keeps the queue drained.
+            let _ = link.poll();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -73,7 +73,7 @@ fn gated_harness(roster: Roster) -> Harness<UiState, crate::sync::Logic, UiChild
     // The shipping Escape policy, not a copy of it. Everything else is
     // inert: this harness is about the gate, not the audio seam.
     let hooks = cambium_genet_winit_host::HostHooks {
-        key_intercept: Box::new(crate::escape_policy),
+        key_intercept: Box::new(|runner, press| crate::escape_policy(None, runner, press)),
         ..cambium_genet_winit_host::inert_hooks()
     };
     let mut harness = Harness::with_hooks(

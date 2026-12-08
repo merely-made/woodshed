@@ -53,6 +53,8 @@ macro_rules! partition {
                 $(let $s = $s.into_parts();)*
                 ($auth { $($a,)* $($s: $s.0,)* }, $local { $($d,)* $($s: $s.1,)* })
             }
+            // A section with no authored field leaves `authored` unread.
+            #[allow(unused_variables)]
             fn join(authored: $auth, device: $local) -> Self {
                 let $local { $($d,)* $($s: _,)* } = device;
                 Self {
@@ -131,8 +133,11 @@ partition!(AppSettings => AuthoredSettings, DeviceSettings {
 // A pedal mapping follows the person. MIDI ports, connections and audio devices
 // are currently runtime state; this exhaustive split prevents future port choices
 // from inheriting the mapping's ownership merely by sharing its settings section.
+// Pedal bindings moved to Ringdown's per-machine settings (GUI plan R3);
+// MIDI ports and connections are runtime state. A future durable MIDI choice
+// still has to pick its owner here.
 partition!(AudioMidiSettings => AuthoredMidi, DeviceMidi {
-    authored { midi_pedal: crate::midi::PedalBindings }
+    authored {}
     device {}
     split {}
 });
@@ -381,7 +386,8 @@ pub fn decode_settings(contents: &str) -> Result<AppSettings, serde_json::Error>
     local_settings(value)
 }
 
-fn local_settings(value: serde_json::Value) -> Result<AppSettings, serde_json::Error> {
+fn local_settings(mut value: serde_json::Value) -> Result<AppSettings, serde_json::Error> {
+    super::legacy_pedal::take(&mut value);
     let LocalCheckpoint {
         authored, device, ..
     } = serde_json::from_value::<LocalCheckpoint<SettingsFormat, AuthoredSettings, DeviceSettings>>(
@@ -405,8 +411,12 @@ pub(super) fn unfold_local(slot: &str, contents: String) -> Result<String, Strin
             serde_json::to_string(&local_session(value)?).map_err(|e| e.to_string())
         },
         super::SETTINGS_SLOT => {
+            let mut value = value;
+            let old = super::legacy_pedal::take(&mut value);
             let settings = local_settings(value).map_err(|e| e.to_string())?;
-            serde_json::to_string(&settings).map_err(|e| e.to_string())
+            let mut flat = serde_json::to_value(&settings).map_err(|e| e.to_string())?;
+            super::legacy_pedal::restore(&mut flat, old);
+            serde_json::to_string(&flat).map_err(|e| e.to_string())
         },
         _ => Err(format!("Wrong Woodshed checkpoint kind in {slot}.")),
     }
@@ -528,12 +538,11 @@ mod tests {
         settings.appearance.theme = "Ember".into();
         settings.tuning.tuning_idx = 3;
         settings.accessibility.reduce_motion = true;
-        settings.audio_midi.midi_pedal.effect_next.enabled = true;
         settings.page = SettingsPage::AudioMidi;
         settings.stage.set_graph_width = 815;
         let wire: Value =
             serde_json::from_str(&settings.clone().into_local_checkpoint().unwrap()).unwrap();
-        for key in ["theme", "tuning_idx", "reduce_motion", "midi_pedal"] {
+        for key in ["theme", "tuning_idx", "reduce_motion"] {
             assert!(find_key(&wire["authored"], key));
             assert!(!find_key(&wire["device"], key));
         }

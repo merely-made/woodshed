@@ -37,7 +37,9 @@ woodshedding = { workspace = true }
 woodshed-audio = { workspace = true }
 # The process's one MIDI owner (ports, clock, pedal gate, stdio, diagnostics).
 midi-runtime = { workspace = true }
+# The one Ringdown session per process, docked as the Guitar section.
 ringdown-model = { workspace = true }
+ringdown-session = { workspace = true }
 woodshed-views = { path = "../woodshed-views" }
 # With the shared persona picker's event type (`cambium::persona_picker`); the
 # list itself is drawn in woodshed-views.
@@ -77,6 +79,10 @@ castellan-client = { workspace = true }
 # desktop hosts. macOS keeps the in-process AppKit panel; Windows uses its
 # native common dialog. Linux selects the existing GTK backend below.
 rfd = { version = "0.17.2", default-features = false }
+
+[dev-dependencies]
+# A pedal handle over a recording writer, for the Guitar section's byte tests.
+midi-runtime = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rfd = { version = "0.17.2", default-features = false, features = ["gtk3"] }

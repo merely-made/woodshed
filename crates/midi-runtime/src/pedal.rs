@@ -393,8 +393,36 @@ impl Drop for Request {
 pub struct PedalHandle {
     pub(crate) dispatcher: Dispatcher,
     pub(crate) controller: Arc<Mutex<controller::Controller>>,
+    /// Set once the opt-in stdio script channel starts.
+    pub(crate) scripts: Arc<AtomicBool>,
+    pub(crate) diagnostics: Arc<Mutex<Option<crate::diagnostic_status::Cache>>>,
 }
 impl PedalHandle {
+    pub(crate) fn new(
+        dispatcher: Dispatcher,
+        controller: Arc<Mutex<controller::Controller>>,
+    ) -> Self {
+        Self {
+            dispatcher,
+            controller,
+            scripts: Arc::new(AtomicBool::new(false)),
+            diagnostics: Arc::new(Mutex::new(None)),
+        }
+    }
+    /// Controller history since the last call, for learning and display,
+    /// with any input or receiver lifetime change. Never dispatches: live
+    /// controller actions already went through the callback-side gate.
+    pub fn input_events(&self) -> ringdown_model::ControllerBatch {
+        self.controller.lock().unwrap().drain()
+    }
+    /// Whether a MIDI input is open for controller mappings and learning.
+    pub fn input_connected(&self) -> bool {
+        self.controller.lock().unwrap().active()
+    }
+    /// Whether the opt-in stdio script channel is running.
+    pub fn scripts_enabled(&self) -> bool {
+        self.scripts.load(Ordering::Acquire)
+    }
     /// The list scripts may name and status reports. Configuration only:
     /// nothing is sent.
     pub fn set_actions(&self, actions: &[ActionDef]) {
@@ -468,7 +496,7 @@ impl PedalHandle {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub(crate) fn fixture() -> (Dispatcher, std::sync::mpsc::Receiver<ClockCmd>) {
     let (tx, rx) = channel();
     let dispatcher = Dispatcher::new(

@@ -24,6 +24,7 @@ use ringdown_model::{ActionDef, Outcome, Report, Target};
 use woodshed_instrument::midi::{MidiEvent, MidiIn, diagnostics};
 
 mod controller;
+mod diagnostic_status;
 mod host;
 mod pedal;
 mod stdio;
@@ -31,7 +32,13 @@ mod stdio;
 /// `connect_by_name` itself), so only plain-data commands cross its channel.
 mod worker;
 
-pub use host::{DiagnosticsStatus, MidiHost, format_event};
+pub use diagnostic_status::DiagnosticsStatus;
+pub use host::{MidiHost, format_event};
+/// The process-wide diagnostic history, for decisions recorded by a host or
+/// the session (keyboard input, for one).
+pub use woodshed_instrument::midi::diagnostics as diagnostic_history;
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
 pub use pedal::PedalHandle;
 use pedal::{Dispatcher, Request};
 

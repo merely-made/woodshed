@@ -1,14 +1,17 @@
-//! Keyboard/controller admission to the existing pedal dispatcher and writer.
-use crate::{
-    shared::Shared,
-    sync::{Ctx, Logic},
-};
-use cambium_genet_winit_host::{Key, KeyPress, NamedKey, Runner, WindowFrame};
+//! Host key presses forwarded to the Ringdown session (GUI plan R3). The
+//! session decides arming, learning and dispatch; this file only turns a
+//! native key press into a shortcut, keeps text editing and app chords with
+//! the app, and runs the session's frame poll.
+use crate::{shared::Shared, sync::Ctx};
+use cambium_genet_winit_host::{Key, KeyPress, NamedKey, Runner};
 use layout_dom_api::{LayoutDom as _, LocalName, Namespace};
-use woodshed_core::midi::{MidiBackend as _, PedalAction, PedalShortcut};
+use ringdown_model::{Command, LearnKind, Shortcut};
+use ringdown_session::{KeyEdge, Session};
 use woodshed_views::stage::{UiChild, UiState};
 
-fn shortcut(press: &KeyPress) -> Option<PedalShortcut> {
+use crate::sync::Logic;
+
+fn shortcut(press: &KeyPress) -> Option<Shortcut> {
     // Preserve native editing, window and application command chords.
     if press.modifiers.ctrl || press.modifiers.meta {
         return None;
@@ -33,7 +36,7 @@ fn shortcut(press: &KeyPress) -> Option<PedalShortcut> {
         .into(),
         _ => return None,
     };
-    Some(PedalShortcut {
+    Some(Shortcut {
         key,
         shift: press.modifiers.shift,
         alt: press.modifiers.alt,
@@ -60,26 +63,30 @@ fn editing(runner: &Runner<UiState, Logic, UiChild>) -> bool {
     }
     false
 }
-pub(crate) fn keyboard(runner: &mut Runner<UiState, Logic, UiChild>, press: &KeyPress) -> bool {
+/// True when the session consumed the press.
+pub(crate) fn keyboard(
+    guitar: &Session,
+    runner: &mut Runner<UiState, Logic, UiChild>,
+    press: &KeyPress,
+) -> bool {
     if runner.state().persona.is_some() || runner.state().practice_close_pending {
+        guitar.suspend_inputs(true);
         return false;
     }
+    let learning_key = guitar
+        .learning()
+        .is_some_and(|learning| learning.kind == LearnKind::Key);
     if editing(runner) {
-        if runner.state().midi.learn_key.is_some() {
-            runner.update(|ui| {
-                ui.midi.learn_key = None;
-                ui.midi.input_notice =
-                    Some("Keyboard learning cancelled while editing text".into());
-            });
+        if learning_key {
+            guitar.send(Command::CancelLearn);
+            guitar.set_input_notice("Keyboard learning cancelled while editing text".into());
         }
         return false;
     }
-    if let Some(action) = runner.state().midi.learn_key {
+    if learning_key {
         if matches!(press.key, Key::Named(NamedKey::Escape)) {
-            runner.update(|ui| {
-                ui.midi.disarm_inputs();
-                ui.midi.input_notice = Some("Learning cancelled".into());
-            });
+            guitar.send(Command::CancelLearn);
+            guitar.set_input_notice("Learning cancelled".into());
             return true;
         }
         if press.modifiers.ctrl || press.modifiers.meta {
@@ -89,240 +96,75 @@ pub(crate) fn keyboard(runner: &mut Runner<UiState, Logic, UiChild>, press: &Key
             return true;
         }
         let Some(key) = shortcut(press) else {
-            runner.update(|ui| {
-                ui.midi.input_notice = Some(
-                    "Choose a letter/digit, arrow, Page Up/Down, Home or End; Shift/Alt optional"
-                        .into(),
-                )
-            });
+            guitar.set_input_notice(
+                "Choose a letter/digit, arrow, Page Up/Down, Home or End; Shift/Alt optional"
+                    .into(),
+            );
             return true;
         };
-        runner.update(|ui| {
-            if PedalAction::ALL.into_iter().any(|other| {
-                other != action
-                    && ui
-                        .app_settings
-                        .audio_midi
-                        .midi_pedal
-                        .inputs
-                        .get(other)
-                        .keyboard
-                        .as_ref()
-                        == Some(&key)
-            }) {
-                ui.midi.input_notice =
-                    Some("That shortcut belongs to the other pedal action; choose another".into());
-                return;
-            }
-            ui.midi.disarm_inputs();
-            ui.midi.input_notice = Some(format!(
-                "{} shortcut: {}. Inputs remain disarmed.",
-                action.label(),
-                key.label()
-            ));
-            ui.app_settings
-                .audio_midi
-                .midi_pedal
-                .inputs
-                .get_mut(action)
-                .keyboard = Some(key);
-        });
-        return true;
-    }
-    if !runner.state().midi.inputs_armed {
-        return false;
+        return guitar.key(&key, KeyEdge::Tap);
     }
     let Some(key) = shortcut(press) else {
         return false;
     };
-    match runner
-        .state()
-        .app_settings
-        .audio_midi
-        .midi_pedal
-        .inputs
-        .keyboard_action(&key)
-    {
-        Ok(Some(action)) => {
-            let target = runner.state().midi.pedal_target;
-            woodshed_audio::midi::diagnostics::record(
-                "keyboard-input",
-                None,
-                target.map(|t| t.revision),
-                target.and_then(|t| t.generation),
-                &[],
-                || {
-                    format!(
-                        "key={}; repeat={}; action={action:?}",
-                        key.label(),
-                        press.repeat
-                    )
-                },
-            );
-            // Fresh key-down only. The shared native host retains OS repeat
-            // metadata; releasing the key permits the next fresh press.
-            if !press.repeat {
-                runner.update(|ui| ui.midi.request_from_input(action));
-            }
-            true
+    // The native host reports no key-up: a fresh press taps, OS autorepeat is
+    // consumed and never sent, and releasing the key permits the next press.
+    guitar.key(
+        &key,
+        if press.repeat {
+            KeyEdge::Repeat
+        } else {
+            KeyEdge::Tap
         },
-        Err(error) => {
-            runner.update(|ui| {
-                ui.midi.disarm_inputs();
-                ui.midi.input_notice = Some(error.into());
-            });
-            true
-        },
-        Ok(None) => false,
-    }
+    )
 }
 
-/// Publish arming/configuration before persistence or rendering can block the
-/// UI. Only the existing callback-side input owner interprets live MIDI edges.
-pub(crate) fn sync(shared: &mut Shared, ui: &UiState) {
-    let selected = |ports: &[String], index: usize| {
-        index
-            .checked_sub(1)
-            .and_then(|index| ports.get(index))
-            .cloned()
-    };
-    let armed = ui.midi.inputs_armed
-        && ui.persona.is_none()
-        && !ui.practice_close_pending
-        && selected(&ui.midi.input_ports, ui.midi.input_dd.selected) == ui.midi.connected_in
-        && selected(&ui.midi.output_ports, ui.midi.output_dd.selected) == ui.midi.connected_out;
-    shared.midi.configure_pedal_inputs(
-        &ui.app_settings.audio_midi.midi_pedal,
-        armed,
-        ui.midi.pedal_target,
-    );
-}
-
-/// Establish the learning cursor at the click, before persistence/rendering.
-/// Flushing on the next frame would also discard the user's first new press.
-pub(crate) fn after_dispatch(shared: &mut Shared, ctx: &mut Ctx<'_>) {
-    sync(shared, ctx.runner.state());
-    if ctx.runner.state().midi.learn_controller_flush {
-        let batch = shared.midi.pedal_input_events();
-        ctx.runner.update(|ui| {
-            ui.midi.learn_controller_flush = false;
-            if batch.invalidated {
-                ui.midi.disarm_inputs();
-                ui.midi.input_notice = Some(batch.notice.unwrap_or_else(|| {
-                    "Controller connection changed; start learning again".into()
-                }));
-            }
-        });
-        sync(shared, ctx.runner.state());
-    }
-}
-
-/// Drain preparation/display history, including while unarmed. Only the
-/// callback owns live controller actions; this path can never replay history.
+/// Once per frame: the session observes the receiver, drains controller
+/// history for learning and projects its outcomes. Live controller actions
+/// were already admitted on the input callback; nothing is replayed here.
 pub(crate) fn poll(shared: &mut Shared, ctx: &mut Ctx<'_>) -> bool {
-    sync(shared, ctx.runner.state());
-    let batch = shared.midi.pedal_input_events();
-    // Keep consuming releases while disarmed too. Otherwise the host can go
-    // idle after Learn and leave a controller's release in old display history.
-    let active = shared.midi.connected_input().is_some();
-    if batch.events.is_empty()
-        && !batch.invalidated
-        && batch.notice.is_none()
-        && !ctx.runner.state().midi.learn_controller_flush
-    {
-        return active;
-    }
-    let mut changed = false;
-    ctx.runner.update(|ui| {
-        if batch.invalidated {
-            ui.midi.disarm_inputs();
-            ui.midi.input_notice = Some(
-                batch
-                    .notice
-                    .unwrap_or_else(|| "Controller connection changed; inputs disarmed".into()),
-            );
-            return;
-        }
-        if std::mem::take(&mut ui.midi.learn_controller_flush) {
-            return;
-        }
-        if let Some(notice) = batch.notice {
-            ui.midi.input_notice = Some(notice);
-        }
-        if ui.persona.is_some() || ui.practice_close_pending {
-            ui.midi.disarm_inputs();
-            return;
-        }
-        for event in batch.events {
-            if let Some(action) = ui.midi.learn_controller {
-                if event.pressed() {
-                    if PedalAction::ALL.into_iter().any(|other| {
-                        other != action
-                            && ui
-                                .app_settings
-                                .audio_midi
-                                .midi_pedal
-                                .inputs
-                                .get(other)
-                                .controller
-                                == Some(event.binding)
-                    }) {
-                        ui.midi.input_notice = Some(
-                            "That MIDI control belongs to the other action; choose another".into(),
-                        );
-                        continue;
-                    }
-                    ui.app_settings
-                        .audio_midi
-                        .midi_pedal
-                        .inputs
-                        .get_mut(action)
-                        .controller = Some(event.binding);
-                    ui.midi.disarm_inputs();
-                    ui.midi.input_notice = Some(format!(
-                        "{} controller: {}. Release it, then arm inputs.",
-                        action.label(),
-                        event.binding.label()
-                    ));
-                    changed = true;
-                }
-                continue;
-            }
-        }
-    });
-    // The existing dispatch tail owns settings persistence. A controller-learn
-    // completion can arrive in a frame without a keyboard/pointer dispatch.
-    if changed {
-        crate::sync::after_dispatch(shared, ctx);
-    }
-    sync(shared, ctx.runner.state());
-    active
+    crate::guitar::poll(shared, ctx)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cambium_genet_winit_host::{Harness, HostHooks, HostOptions, Init};
-    use woodshed_core::midi::PedalTarget;
-    fn host() -> Harness<UiState, Logic, UiChild> {
-        let mut ui = UiState::new();
-        ui.section = woodshed_core::storage::AppSection::Settings;
-        ui.app_settings.page = woodshed_core::settings::SettingsPage::AudioMidi;
-        ui.midi.pedal_target = Some(PedalTarget {
-            revision: 1,
-            generation: Some(7),
-        });
-        ui.midi.inputs_armed = true;
-        ui.app_settings
-            .audio_midi
-            .midi_pedal
-            .inputs
-            .effect_next
-            .keyboard = Some(PedalShortcut {
-            key: "n".into(),
-            alt: false,
+    use cambium_genet_winit_host::{Harness, HostHooks, HostOptions, Init, WindowFrame};
+    use midi_runtime::testing::Bench;
+    use ringdown_model::{ActionId, Binding};
+
+    fn id(text: &str) -> ActionId {
+        ActionId::new(text).unwrap()
+    }
+    fn key(text: &str) -> Shortcut {
+        Shortcut {
+            key: text.into(),
             shift: false,
+            alt: false,
+        }
+    }
+    /// A session on a recording bench: `effect-next` sends CC 67 on `n`.
+    fn bench_session() -> (Session, Bench) {
+        let bench = Bench::new();
+        let session = Session::open(bench.handle.clone(), crate::guitar::settings_path(None));
+        session.send(Command::SetBinding {
+            action: id("effect-next"),
+            binding: Binding {
+                enabled: true,
+                number: 67,
+                release: Some(0),
+                ..Default::default()
+            },
         });
+        session.send(Command::SetKeyboard {
+            action: id("effect-next"),
+            key: Some(key("n")),
+        });
+        (session, bench)
+    }
+    fn host(session: &Session) -> Harness<UiState, Logic, UiChild> {
+        let ui = UiState::new();
+        let session = session.clone();
         let mut host = Harness::with_command_init(
             move |commands| {
                 let commands = commands.clone();
@@ -331,14 +173,15 @@ mod tests {
                     state: ui,
                     logic: Box::new(move |ui: &UiState| {
                         crate::desktop_root(ui, &commands, WindowFrame::Host)
-                    })
-                        as Logic,
+                    }) as Logic,
                     fonts: vec![],
                     images: vec![],
                 }
             },
             HostHooks {
-                key_intercept: Box::new(crate::escape_policy),
+                key_intercept: Box::new(move |runner, press| {
+                    crate::escape_policy(Some(&session), runner, press)
+                }),
                 ..cambium_genet_winit_host::inert_hooks()
             },
             HostOptions::default(),
@@ -346,70 +189,62 @@ mod tests {
         host.layout_at(1180.0, 1400.0);
         host
     }
+    fn keyboard_of(session: &Session, action: &str) -> Option<Shortcut> {
+        let snapshot = session.snapshot();
+        let action = snapshot.actions.iter().find(|a| a.id == id(action))?;
+        action.mapping.keyboard.clone()
+    }
+
     #[test]
-    fn held_shortcut_ignores_repeat_and_fresh_press_keeps_same_target() {
-        let mut host = host();
+    fn held_shortcut_sends_once_and_ignores_repeat() {
+        let (session, mut bench) = bench_session();
+        let mut host = host(&session);
         host.key_char("n");
-        assert_eq!(
-            host.state().midi.pedal_request,
-            Some(PedalAction::EffectNext)
-        );
-        assert_eq!(
-            host.state().midi.pedal_request_target,
-            Some(PedalTarget {
-                revision: 1,
-                generation: Some(7)
-            })
-        );
-        host.update(|ui| {
-            ui.midi.pedal_request = None;
-            ui.midi.pedal_request_target = None;
-        });
+        assert!(bench.drain().is_empty(), "disarmed keys stay with the app");
+        session.send(Command::Arm(true));
+        host.key_char("n");
+        assert_eq!(bench.drain(), [vec![0xb0, 67, 127], vec![0xb0, 67, 0]]);
         let mut held = KeyPress::character("n");
         held.repeat = true;
         for _ in 0..64 {
             host.press_key(&held);
-            assert!(host.state().midi.pedal_request.is_none());
         }
+        assert!(bench.drain().is_empty());
         held.repeat = false;
         host.press_key(&held);
-        assert_eq!(
-            host.state().midi.pedal_request,
-            Some(PedalAction::EffectNext)
-        );
-        host.update(|ui| ui.midi.disarm_inputs());
-        assert!(host.state().midi.pedal_request.is_none());
+        assert_eq!(bench.drain().len(), 2);
+        session.send(Command::Arm(false));
         host.press_key(&held);
-        assert!(host.state().midi.pedal_request.is_none());
+        assert!(bench.drain().is_empty());
     }
+
     #[test]
-    fn shortcut_learning_captures_without_dispatch_and_rejects_duplicates() {
-        let mut host = host();
-        host.update(|ui| {
-            ui.midi.disarm_inputs();
-            ui.midi.learn_key = Some(PedalAction::EffectPrevious);
+    fn shortcut_learning_captures_without_sending() {
+        let (session, mut bench) = bench_session();
+        let mut host = host(&session);
+        session.send(Command::Learn {
+            action: id("effect-previous"),
+            kind: LearnKind::Key,
         });
         host.key_char("n");
-        assert!(host.state().midi.learn_key.is_some());
-        assert!(host.state().midi.pedal_request.is_none());
-        host.key_char("p");
-        assert_eq!(
-            host.state()
-                .app_settings
-                .audio_midi
-                .midi_pedal
-                .inputs
-                .effect_previous
-                .keyboard
-                .as_ref()
-                .unwrap()
-                .key,
-            "p"
+        assert!(
+            session.learning().is_some(),
+            "another action's key is refused"
         );
-        assert!(host.state().midi.learn_key.is_none());
-        assert!(!host.state().midi.inputs_armed);
-        assert!(host.state().midi.pedal_request.is_none());
+        host.key_char("p");
+        assert!(session.learning().is_none());
+        assert_eq!(keyboard_of(&session, "effect-previous"), Some(key("p")));
+        assert!(!session.snapshot().armed);
+        session.send(Command::Learn {
+            action: id("effect-previous"),
+            kind: LearnKind::Key,
+        });
+        host.press_key(&KeyPress::named(NamedKey::Escape));
+        assert!(session.learning().is_none());
+        assert_eq!(keyboard_of(&session, "effect-previous"), Some(key("p")));
+        assert!(bench.drain().is_empty());
     }
+
     #[test]
     fn command_chords_do_not_become_pedal_shortcuts() {
         let mut press = KeyPress::character("n");
@@ -423,85 +258,21 @@ mod tests {
     }
 
     #[test]
-    fn actual_search_focus_prevents_shortcuts_and_cancels_learning() {
-        let mut host = host();
+    fn text_focus_keeps_keys_and_cancels_learning() {
+        let (session, mut bench) = bench_session();
+        session.send(Command::Arm(true));
+        let mut host = host(&session);
         assert!(host.click_on(&taproot::Selector::role("textbox")));
         assert!(host.focus().is_some());
         host.key_char("n");
-        assert!(host.state().midi.pedal_request.is_none());
-        host.update(|ui| {
-            ui.midi.disarm_inputs();
-            ui.midi.learn_key = Some(PedalAction::EffectNext);
+        assert!(bench.drain().is_empty());
+        session.send(Command::Learn {
+            action: id("effect-next"),
+            kind: LearnKind::Key,
         });
         host.key_char("p");
-        assert!(host.state().midi.learn_key.is_none());
-        assert!(host.state().midi.pedal_request.is_none());
-        assert_eq!(
-            host.state()
-                .app_settings
-                .audio_midi
-                .midi_pedal
-                .inputs
-                .effect_next
-                .keyboard
-                .as_ref()
-                .unwrap()
-                .key,
-            "n"
-        );
-    }
-
-    #[test]
-    fn actual_mapping_controls_learn_arm_clear_and_binding_edits_disarm() {
-        use taproot::Selector;
-        let mut host = host();
-        assert!(host.click_on(
-            &Selector::class("t-btn").with_attr("aria-label", "Effect Previous learn keyboard")
-        ));
-        assert!(!host.state().midi.inputs_armed);
-        host.key_char("p");
-        assert!(host.state().midi.pedal_request.is_none());
-        // Preparation alone cannot arm a disabled output binding.
-        assert!(host.click_on(&Selector::class("t-btn").containing("Arm pedal inputs")));
-        assert!(!host.state().midi.inputs_armed);
-        host.update(|ui| ui.app_settings.audio_midi.midi_pedal.effect_next.enabled = true);
-        assert!(host.click_on(&Selector::class("t-btn").containing("Arm pedal inputs")));
-        assert!(host.state().midi.inputs_armed);
-        host.key_char("n");
-        assert_eq!(
-            host.state().midi.pedal_request,
-            Some(PedalAction::EffectNext)
-        );
-        // Clearing one input also cancels any pending input gesture.
-        assert!(host.click_on(
-            &Selector::class("t-btn").with_attr("aria-label", "Effect Previous clear keyboard")
-        ));
-        assert!(!host.state().midi.inputs_armed);
-        assert!(host.state().midi.pedal_request.is_none());
-        assert!(
-            host.state()
-                .app_settings
-                .audio_midi
-                .midi_pedal
-                .inputs
-                .effect_previous
-                .keyboard
-                .is_none()
-        );
-        assert!(host.click_on(&Selector::class("t-btn").containing("Arm pedal inputs")));
-        assert!(host.state().midi.inputs_armed);
-        assert!(host.click_on(
-            &Selector::class("neck-step").with_attr("aria-label", "Effect Next Number increase")
-        ));
-        assert!(!host.state().midi.inputs_armed);
-        assert_eq!(
-            host.state()
-                .app_settings
-                .audio_midi
-                .midi_pedal
-                .effect_next
-                .number,
-            1
-        );
+        assert!(session.learning().is_none());
+        assert_eq!(keyboard_of(&session, "effect-next"), Some(key("n")));
+        assert!(bench.drain().is_empty());
     }
 }

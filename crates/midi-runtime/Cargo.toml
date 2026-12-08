@@ -15,6 +15,9 @@ publish = false
 # explicit output selection (as in woodshed-audio's default).
 default = ["ble-midi"]
 ble-midi = ["woodshed-instrument/ble-midi"]
+# A pedal handle over a ready fixture receiver with a recording writer, for
+# session and host tests. Never a shipping feature.
+test-support = []
 
 [dependencies]
 woodshed-instrument = { path = "../woodshed-instrument", default-features = false, features = ["midi"] }

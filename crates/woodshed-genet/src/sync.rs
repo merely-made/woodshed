@@ -23,7 +23,7 @@ pub type Ctx<'a> = AppCtx<'a, UiState, Logic, UiChild>;
 
 /// Everything woodshed does after an input dispatch.
 pub fn after_dispatch(shared: &mut Shared, ctx: &mut Ctx<'_>) {
-    crate::pedal_inputs::after_dispatch(shared, ctx);
+    crate::guitar::after_dispatch(shared, ctx);
     // First, so that everything below sees the session the chosen persona's
     // key opened rather than the empty one that stood in for it.
     crate::persona::after_dispatch(shared, ctx);
@@ -50,7 +50,6 @@ pub fn after_dispatch(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     // host owns them now: the caption buttons call `WindowCommands` directly
     // and the title bar drags from its `--app-region` declaration.
     midi_devices(shared, ctx);
-    crate::midi_diagnostics::after_dispatch(shared, ctx);
 }
 
 /// Apply personal assertion intents to a replayed candidate, persist the
@@ -275,22 +274,13 @@ pub(crate) fn execute_recorder_request(
 /// Connect / disconnect per the dropdowns, and re-scan the port lists on
 /// request.
 fn midi_devices(shared: &mut Shared, ctx: &mut Ctx<'_>) {
-    shared
-        .midi
-        .set_pedal_bindings(&ctx.runner.state().app_settings.audio_midi.midi_pedal);
-    let pedal = shared.midi.pedal();
     ctx.runner
-        .update(|ui| sync_midi_devices(ui, &mut shared.midi, Some(&pedal)));
-    crate::pedal_inputs::sync(shared, ctx.runner.state());
+        .update(|ui| sync_midi_devices(ui, &mut shared.midi));
 }
 
 /// Reconcile requested routing through the one backend, then observe completion.
-/// Pedal requests go to the MIDI owner's handle; a host without one refuses.
-fn sync_midi_devices(
-    ui: &mut UiState,
-    midi: &mut impl woodshed_core::midi::MidiBackend,
-    pedal: Option<&midi_runtime::PedalHandle>,
-) {
+/// Pedal actions go through the Ringdown session, not this seam.
+fn sync_midi_devices(ui: &mut UiState, midi: &mut impl woodshed_core::midi::MidiBackend) {
     if std::mem::take(&mut ui.midi.refresh_requested) {
         ui.midi
             .refresh_ports(midi.input_ports(), midi.output_ports());
@@ -299,41 +289,19 @@ fn sync_midi_devices(
     midi.connect_input(input.as_deref());
     let output = ui.midi.selected_output().map(str::to_string);
     midi.connect_output(output.as_deref());
-    if let Some(action) = ui.midi.pedal_request.take() {
-        let def = ui.app_settings.audio_midi.midi_pedal.action_def(action);
-        let target = ui.midi.pedal_request_target.take();
-        ui.midi.pedal_report = Some(match (pedal, target) {
-            (Some(pedal), Some(target)) => pedal.trigger_for_target(&def, target),
-            (Some(pedal), None) => pedal.trigger(&def),
-            (None, _) => woodshed_core::midi::PedalReport::refused(
-                0,
-                &def,
-                "Software pedal output is unavailable in this host",
-            ),
-        });
-    }
-    poll_midi_state(ui, midi, pedal);
+    poll_midi_state(ui, midi);
 }
 
 /// Read-only completion projection shared by ordinary frames and dispatch.
 pub(crate) fn poll_midi_state(
     ui: &mut UiState,
     midi: &mut impl woodshed_core::midi::MidiBackend,
-    pedal: Option<&midi_runtime::PedalHandle>,
 ) -> bool {
     midi.poll();
     ui.midi.connected_in = midi.connected_input().map(str::to_string);
     ui.midi.connected_out = midi.connected_output().map(str::to_string);
     ui.midi.error = midi.error().map(str::to_string);
     ui.midi.output_notice = midi.output_status().map(str::to_string);
-    ui.midi.output_ready = midi.output_ready();
-    let target = pedal.and_then(midi_runtime::PedalHandle::target);
-    if ui.midi.pedal_target != target {
-        ui.midi.disarm_inputs();
-        ui.midi.input_notice = Some("Output connection changed; pedal inputs disarmed".into());
-    }
-    ui.midi.pedal_target = target;
-    ui.midi.pedal_report = pedal.and_then(midi_runtime::PedalHandle::report);
     midi.needs_service()
 }
 

@@ -6,17 +6,17 @@ use std::{cell::RefCell, rc::Rc};
 use taproot::ProbeSnapshot;
 use woodshed_views::stage::UiState;
 
+/// The Guitar section's projection, as the session last published it.
 pub(super) fn observation(ui: &UiState) -> serde_json::Value {
+    let guitar = &ui.guitar.snapshot;
     serde_json::json!({
         "connected":ui.midi.connected_in,
         "selected_index":ui.midi.input_dd.selected,
-        "armed":ui.midi.inputs_armed,
-        "learn_key":ui.midi.learn_key,
-        "learn_controller":ui.midi.learn_controller,
-        "notice":ui.midi.input_notice,
-        "target":ui.midi.pedal_target,
-        "pending":ui.midi.pedal_request,
-        "pending_target":ui.midi.pedal_request_target,
+        "armed":guitar.armed,
+        "learning":guitar.learning,
+        "notice":guitar.input_notice,
+        "route":guitar.route(ringdown_model::Route::Pedal),
+        "report":guitar.last_report.as_ref().map(ringdown_model::Report::summary),
     })
 }
 
@@ -53,7 +53,8 @@ pub(super) fn act(ctx: &mut Ctx<'_>, shared: &Rc<RefCell<Shared>>, label: &str) 
             _ => return Some(false),
         }
     }
-    if crate::escape_policy(ctx.runner, &press) {
+    let guitar = shared.borrow().guitar.clone();
+    if crate::escape_policy(Some(&guitar), ctx.runner, &press) {
         // This is the same consumed-key tail the native host invokes. Mesquite
         // text injection bypasses that hook and would not test shortcuts.
         crate::sync::after_dispatch(&mut shared.borrow_mut(), ctx);

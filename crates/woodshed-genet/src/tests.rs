@@ -1,16 +1,39 @@
+/// The Guitar section's pads under the real desktop root: a click queues the
+/// session command, the session sends the bytes the old settings Trigger
+/// button sent, held Enter/Space never repeats, and an unavailable pad is
+/// inert. The writer is the recording double; native capture is owner-run.
 #[test]
-fn midi_pedal_real_controls_suppress_key_repeat_and_refuse_disabled_or_disconnected() {
-    use woodshed_core::midi::PedalAction;
+fn guitar_pads_send_the_old_trigger_bytes_and_suppress_key_repeat() {
+    use midi_runtime::testing::Bench;
+    use ringdown_model::{ActionId, Binding, Command, MessageKind, Source, legacy};
+    let effect_next = ActionId::new("effect-next").unwrap();
+    let stored = legacy::Bindings {
+        effect_next: Binding {
+            enabled: true,
+            channel: 3,
+            kind: MessageKind::NoteOn,
+            number: 60,
+            value: 90,
+            release: Some(0),
+            release_ms: 50,
+        },
+        ..Default::default()
+    };
+    let profile = stored.profile();
+    // The old button admitted the stored binding through the same handle.
+    let mut old = Bench::new();
+    old.handle.trigger(profile.action(&effect_next).unwrap());
+    let old_bytes = old.drain();
+    assert_eq!(old_bytes, [vec![0x92, 60, 90], vec![0x82, 60, 0]]);
+
+    let mut bench = Bench::new();
+    let session =
+        ringdown_session::Session::open(bench.handle.clone(), crate::guitar::settings_path(None));
+    assert!(session.import(profile));
     let mut ui = UiState::new();
-    ui.section = woodshed_core::storage::AppSection::Settings;
-    ui.app_settings.page = woodshed_core::settings::SettingsPage::AudioMidi;
-    ui.midi.output_ready = true;
-    ui.app_settings.audio_midi.midi_pedal.effect_next.enabled = true;
-    ui.app_settings
-        .audio_midi
-        .midi_pedal
-        .effect_previous
-        .enabled = true;
+    ui.select_app_section(woodshed_core::storage::AppSection::Guitar);
+    ui.guitar.snapshot = session.snapshot();
+    let key_session = session.clone();
     let mut host = cambium_genet_winit_host::Harness::with_command_init(
         move |commands| {
             let commands = commands.clone();
@@ -24,51 +47,52 @@ fn midi_pedal_real_controls_suppress_key_repeat_and_refuse_disabled_or_disconnec
             }
         },
         HostHooks {
-            key_intercept: Box::new(escape_policy),
+            key_intercept: Box::new(move |runner, press| {
+                escape_policy(Some(&key_session), runner, press)
+            }),
             ..cambium_genet_winit_host::inert_hooks()
         },
         HostOptions::default(),
     );
     host.layout_at(1180.0, 1050.0);
-    for action in [PedalAction::EffectNext, PedalAction::EffectPrevious] {
-        host.update(|ui| ui.midi.pedal_request = None);
-        assert!(host.click_on(
-            &taproot::Selector::class("t-btn").containing(format!("Trigger {}", action.label()))
-        ));
-        assert_eq!(host.state().midi.pedal_request, Some(action));
-        for key in [NamedKey::Enter, NamedKey::Space] {
-            host.update(|ui| ui.midi.pedal_request = None);
-            let mut press = KeyPress::new(Key::Named(key));
-            press.repeat = true;
-            for _ in 0..8 {
-                host.press_key(&press);
-                assert_eq!(host.state().midi.pedal_request, None);
-            }
-            press.repeat = false;
+    let pad = taproot::Selector::class("rd-pad").with_attr("data-midi-pedal-trigger", "true");
+    assert_eq!(
+        host.with_dom(|dom| taproot::matching_classes(dom, &pad).len()),
+        11
+    );
+    let trigger = Command::Trigger {
+        action: effect_next,
+        source: Source::Pad,
+    };
+    assert!(host.click_on(&pad.clone().containing("Trigger Effect Next")));
+    assert_eq!(host.state().guitar.commands, [trigger.clone()]);
+    host.update(|ui| crate::guitar::forward(&session, ui));
+    assert!(host.state().guitar.commands.is_empty());
+    assert_eq!(bench.drain(), old_bytes);
+    for key in [NamedKey::Enter, NamedKey::Space] {
+        let mut press = KeyPress::new(Key::Named(key));
+        press.repeat = true;
+        for _ in 0..8 {
             host.press_key(&press);
-            assert_eq!(host.state().midi.pedal_request, Some(action));
+            assert!(host.state().guitar.commands.is_empty());
         }
+        press.repeat = false;
+        host.press_key(&press);
+        assert_eq!(host.state().guitar.commands, [trigger.clone()]);
+        host.update(|ui| ui.guitar.commands.clear());
     }
-    host.update(|ui| {
-        ui.midi.pedal_request = None;
-        ui.app_settings
-            .audio_midi
-            .midi_pedal
-            .effect_previous
-            .enabled = false;
-    });
-    host.press_key(&KeyPress::new(Key::Named(NamedKey::Enter)));
-    assert!(host.state().midi.pedal_request.is_none());
-    host.update(|ui| {
-        ui.app_settings
-            .audio_midi
-            .midi_pedal
-            .effect_previous
-            .enabled = true;
-        ui.midi.output_ready = false;
-    });
-    host.press_key(&KeyPress::new(Key::Named(NamedKey::Space)));
-    assert!(host.state().midi.pedal_request.is_none());
+    // A disabled binding is an unavailable pad: it says why and queues nothing.
+    assert!(host.click_on(&pad.containing("Trigger Effect Previous")));
+    assert!(host.state().guitar.commands.is_empty());
+    assert_eq!(
+        host.with_dom(|dom| taproot::matching_classes(
+            dom,
+            &taproot::Selector::class("rd-pad-unavailable").containing("Binding is disabled")
+        )
+        .len()),
+        10
+    );
+    assert!(bench.drain().is_empty());
 }
 
 /// These layout/persistence fixtures model an accepted host operation;

@@ -195,3 +195,34 @@ fn momentary_controller_releases_on_control_up_even_after_an_edit() {
     c.receive(epoch, cc(0), &d);
     assert!(rx.try_recv().is_err());
 }
+#[test]
+fn learn_history_drains_once_and_overflow_disarms() {
+    let (mut controller, dispatcher, _rx, actions, epoch, target) = fixture();
+    assert!(
+        controller.drain().invalidated,
+        "opening the source is a lifetime change"
+    );
+    controller.receive(epoch, cc(0), &dispatcher);
+    controller.receive(epoch, MidiEvent::Clock, &dispatcher);
+    let batch = controller.drain();
+    assert_eq!(batch.events.len(), 1, "clock is not a controller event");
+    assert!(!batch.invalidated);
+    assert!(controller.drain().events.is_empty());
+    // A stale source's events never enter history.
+    controller.receive(epoch + 1, cc(0), &dispatcher);
+    assert!(controller.drain().events.is_empty());
+    for _ in 0..=HISTORY {
+        controller.receive(epoch, cc(0), &dispatcher);
+    }
+    let batch = controller.drain();
+    assert!(batch.invalidated && batch.events.is_empty());
+    assert!(batch.notice.unwrap().contains("overflow"));
+    assert!(!controller.armed());
+    // Losing the input reports the old disconnect notice.
+    controller.configure(&actions, false, Some(target));
+    controller.lost();
+    let batch = controller.drain();
+    assert!(batch.invalidated);
+    assert!(batch.notice.unwrap().contains("disconnected"));
+    assert!(!controller.active());
+}

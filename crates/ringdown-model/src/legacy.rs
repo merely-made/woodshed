@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The two-action pedal bindings Woodshed stored before actions were data.
 //!
-//! Real user data, not a code path: Woodshed's settings still hold this shape
-//! until its Guitar section lands (GUI plan R3), and the one-time import into
-//! Ringdown settings reads it after that. [`Bindings::profile`] is that
-//! conversion. Everything else here delegates to the data-defined rules.
-use crate::{ActionDef, ActionId, Binding, Mapping, Profile};
+//! Real user data, not a code path: Woodshed stored this shape in its own
+//! settings until the Guitar section landed (GUI plan R3). It is read once,
+//! for the import into Ringdown settings; [`Bindings::profile`] is that
+//! conversion. Nothing writes this shape any more.
+use crate::{ActionId, Binding, Mapping, Profile};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,9 +33,6 @@ impl Action {
         })
         .expect("seed id")
     }
-    pub fn from_id(id: &ActionId) -> Option<Self> {
-        Self::ALL.into_iter().find(|action| action.id() == *id)
-    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,30 +47,6 @@ impl Mappings {
             Action::EffectNext => &self.effect_next,
             Action::EffectPrevious => &self.effect_previous,
         }
-    }
-    pub fn get_mut(&mut self, action: Action) -> &mut Mapping {
-        match action {
-            Action::EffectNext => &mut self.effect_next,
-            Action::EffectPrevious => &mut self.effect_previous,
-        }
-    }
-    fn actions(&self) -> Vec<ActionDef> {
-        Action::ALL
-            .into_iter()
-            .map(|action| ActionDef {
-                mapping: self.get(action).clone(),
-                ..ActionDef::pedal(action.id().as_str(), action.label())
-            })
-            .collect()
-    }
-    /// # Errors
-    /// Refuses when both actions hold the key.
-    pub fn keyboard_action(&self, key: &crate::Shortcut) -> Result<Option<Action>, &'static str> {
-        let actions = self.actions();
-        Ok(crate::keyboard_action(&actions, key)?.and_then(|def| Action::from_id(&def.id)))
-    }
-    pub fn conflict(&self) -> bool {
-        crate::duplicate_mapping(&self.actions()).is_some()
     }
 }
 
@@ -91,12 +64,6 @@ impl Bindings {
             Action::EffectPrevious => &self.effect_previous,
         }
     }
-    pub fn get_mut(&mut self, action: Action) -> &mut Binding {
-        match action {
-            Action::EffectNext => &mut self.effect_next,
-            Action::EffectPrevious => &mut self.effect_previous,
-        }
-    }
     /// The seed profile with `effect-next` and `effect-previous` carrying
     /// these bindings and mappings. The import a Ringdown settings file
     /// starts from when Woodshed held non-default pedal bindings.
@@ -112,22 +79,12 @@ impl Bindings {
         }
         profile
     }
-    /// One action as the dispatcher admits it.
-    ///
-    /// # Panics
-    /// Never: the definition is built as a pedal action here.
-    pub fn action_def(&self, action: Action) -> ActionDef {
-        let mut def = ActionDef::pedal(action.id().as_str(), action.label());
-        *def.binding_mut().expect("pedal") = self.get(action).clone();
-        def.mapping = self.inputs.get(action).clone();
-        def
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ControllerBinding, ControllerKind, MessageKind, Shortcut};
+    use crate::{ControllerBinding, ControllerKind, MessageKind};
 
     /// Woodshed's stored `midi_pedal` before release delays were a setting.
     const OLD: &str = r#"{
@@ -178,30 +135,6 @@ mod tests {
         ) {
             assert_eq!(action, &seed);
         }
-        assert_eq!(old.action_def(Action::EffectNext), *next);
         assert_eq!(Bindings::default().profile(), Profile::seed());
-    }
-
-    #[test]
-    fn legacy_keyboard_and_conflict_use_the_list_rules() {
-        let key = Shortcut {
-            key: "p".into(),
-            shift: false,
-            alt: false,
-        };
-        let mut mappings = Mappings::default();
-        mappings.effect_previous.keyboard = Some(key.clone());
-        assert_eq!(
-            mappings.keyboard_action(&key).unwrap(),
-            Some(Action::EffectPrevious)
-        );
-        assert!(!mappings.conflict());
-        mappings.effect_next.keyboard = Some(key.clone());
-        assert!(mappings.conflict());
-        assert!(mappings.keyboard_action(&key).is_err());
-        assert_eq!(
-            Action::from_id(&Action::EffectNext.id()),
-            Some(Action::EffectNext)
-        );
     }
 }

@@ -13,6 +13,7 @@ use crate::loop_capture::{
 };
 pub use crate::settings::RelatedSettings;
 
+pub mod legacy_pedal;
 pub mod partition;
 mod replay;
 pub use replay::{suggestion_replay_key, MAX_SUGGESTION_REPLAY_BYTES};

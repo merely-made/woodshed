@@ -10,7 +10,8 @@ description = "Woodshed's portable state/logic core: app state over the woodshed
 
 [dependencies]
 music-domain.workspace = true
-# Ringdown pedal bindings Woodshed still stores (portable data, no driver).
+# The two-action pedal bindings Woodshed stored before R3, read once for the
+# import into Ringdown's settings (portable data, no driver).
 ringdown-model.workspace = true
 audio-packs.workspace = true
 audio-pattern.workspace = true

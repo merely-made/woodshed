@@ -17,15 +17,18 @@ pub enum AppSection {
     Rehearsal,
     #[serde(alias = "Song")]
     Looper,
+    /// The guitar remote: Ringdown's shared screens (GUI plan R3).
+    Guitar,
     Tools,
     Settings,
 }
 
 impl AppSection {
-    pub const ALL: [AppSection; 5] = [
+    pub const ALL: [AppSection; 6] = [
         AppSection::Stage,
         AppSection::Rehearsal,
         AppSection::Looper,
+        AppSection::Guitar,
         AppSection::Tools,
         AppSection::Settings,
     ];
@@ -35,6 +38,7 @@ impl AppSection {
             AppSection::Stage => "Stage",
             AppSection::Rehearsal => "Rehearsal",
             AppSection::Looper => "Looper",
+            AppSection::Guitar => "Guitar",
             AppSection::Tools => "Tools",
             AppSection::Settings => "Settings",
         }

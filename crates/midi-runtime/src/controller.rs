@@ -1,8 +1,13 @@
 //! Live input admission on the existing midir callback; no renderer or writer.
 use super::{Dispatcher, MidiEvent, Outcome, Target, diagnostics};
 use ringdown_model::{
-    ActionDef, ControllerBinding, ControllerEdges, ControllerEvent, ControllerKind, Edge, Route,
+    ActionDef, ControllerBatch, ControllerBinding, ControllerEdges, ControllerEvent,
+    ControllerKind, Edge, Route,
 };
+use std::collections::VecDeque;
+
+/// Controller presses kept for learning between two session polls.
+pub(crate) const HISTORY: usize = 1024;
 
 /// A controller message as a mapping sees it. Clock and transport are not.
 pub fn event(event: MidiEvent) -> Option<ControllerEvent> {
@@ -51,6 +56,12 @@ pub(crate) struct Controller {
     needs_disarm: bool,
     /// A worker completion must not hide a callback refusal before the UI polls.
     notice: Option<String>,
+    /// Every live controller message of the current source, for learning and
+    /// display only. Draining it never dispatches anything.
+    history: VecDeque<ControllerEvent>,
+    overflowed: bool,
+    /// The input disappeared since the last drain.
+    lost: bool,
 }
 impl Controller {
     pub fn armed(&self) -> bool {
@@ -64,6 +75,8 @@ impl Controller {
     }
     pub fn replace_source(&mut self, active: bool) -> u64 {
         self.invalidate();
+        self.history.clear();
+        self.overflowed = false;
         self.epoch = self.epoch.saturating_add(1);
         self.active = active;
         self.epoch
@@ -73,6 +86,46 @@ impl Controller {
     }
     pub fn take_notice(&mut self) -> Option<String> {
         self.notice.take()
+    }
+    pub fn active(&self) -> bool {
+        self.active
+    }
+    /// The input went away under the host: same as a source change, with
+    /// the notice the old desktop panel showed.
+    pub fn lost(&mut self) {
+        self.replace_source(false);
+        self.lost = true;
+    }
+    /// History since the last drain, plus any lifetime change. Preparation
+    /// and display only: live dispatch already happened in [`Self::receive`].
+    pub fn drain(&mut self) -> ControllerBatch {
+        let mut batch = ControllerBatch {
+            events: self.history.drain(..).collect(),
+            ..Default::default()
+        };
+        if std::mem::take(&mut self.lost) {
+            batch.notice = Some(
+                "MIDI controller disconnected; inputs disarmed. Reopen the input explicitly."
+                    .into(),
+            );
+        }
+        if std::mem::take(&mut self.overflowed) {
+            self.invalidate();
+            batch.events.clear();
+            batch.notice.get_or_insert_with(|| {
+                "MIDI controller history overflow/reset; inputs disarmed".into()
+            });
+        }
+        if self.take_invalidation() {
+            batch.invalidated = true;
+            batch.notice.get_or_insert_with(|| {
+                "Controller/receiver lifetime changed; inputs disarmed".into()
+            });
+        }
+        if let Some(notice) = self.take_notice() {
+            batch.notice.get_or_insert(notice);
+        }
+        batch
     }
     pub fn configure(&mut self, actions: &[ActionDef], armed: bool, target: Option<Target>) {
         if self.actions != actions || self.target != target {
@@ -107,6 +160,11 @@ impl Controller {
             return;
         }
         let Some(event) = event(midi) else { return };
+        if self.history.len() == HISTORY {
+            self.history.pop_front();
+            self.overflowed = true;
+        }
+        self.history.push_back(event);
         if !event.pressed()
             && self
                 .holding

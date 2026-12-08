@@ -6,6 +6,7 @@
 
 mod action;
 mod binding;
+mod command;
 pub mod input;
 pub mod legacy;
 mod settings;
@@ -16,6 +17,7 @@ pub use action::{
     ValidationError, duplicate_mapping, keyboard_action, validate_actions,
 };
 pub use binding::{Binding, DEFAULT_RELEASE_MS, MessageKind, RELEASE_MS};
+pub use command::{Command, DiagnosticsView, LearnKind, Learning, RouteRequest, Source};
 pub use input::{
     ControllerBatch, ControllerBinding, ControllerEdges, ControllerEvent, ControllerKind, Edge,
     Mapping, MappingTarget, Shortcut, Target,

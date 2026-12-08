@@ -31,6 +31,7 @@ mod drive;
 mod handoff;
 mod fold_receipt;
 mod fonts;
+mod guitar;
 #[cfg(test)]
 mod layout_tests;
 mod leaves;
@@ -167,6 +168,8 @@ fn boot_state(
         Some(storage) => session::restore(storage, &mut ui),
         None => persona::seed(&mut shared, &mut ui),
     }
+    guitar::import_legacy(&shared);
+    ui.guitar.snapshot = shared.guitar.snapshot();
     // Outside the match, deliberately. This lived inside `seed`, which only
     // runs on the gate path, so on every ordinary launch Settings reported no
     // persona while the store was sealed to one. One assignment, both paths,
@@ -232,8 +235,12 @@ fn sync_viewport(ctx: &mut Ctx<'_>) -> bool {
 /// control's behaviour: it runs before dispatch and does not care what has the
 /// caret. Named rather than inline so a test drives the shipping decision
 /// instead of a copy of it.
-fn escape_policy(runner: &mut Runner<UiState, Logic, UiChild>, press: &KeyPress) -> bool {
-    if pedal_inputs::keyboard(runner, press) {
+fn escape_policy(
+    guitar: Option<&ringdown_session::Session>,
+    runner: &mut Runner<UiState, Logic, UiChild>,
+    press: &KeyPress,
+) -> bool {
+    if guitar.is_some_and(|guitar| pedal_inputs::keyboard(guitar, runner, press)) {
         return true;
     }
     // A held Enter/Space must not repeatedly fire a performance action.
@@ -302,6 +309,7 @@ fn hooks(
     let after_frame_shared = shared.clone();
     let wake_shared = shared.clone();
     let close_shared = shared.clone();
+    let key_guitar = shared.borrow().guitar.clone();
     let capture_close_requested = Rc::new(Cell::new(false));
     let wake_close_requested = capture_close_requested.clone();
     let mut previews = appearance::PreviewBindings::default();
@@ -353,15 +361,10 @@ fn hooks(
                 .drag_frame_metrics
                 .note_drive(phase.elapsed(), drive_rebuilt);
             let (out_enabled, out_playing, out_bpm) = drive::clock_out(ctx.runner.state());
-            shared
-                .midi
-                .set_pedal_bindings(&ctx.runner.state().app_settings.audio_midi.midi_pedal);
             shared.midi.set_clock_out(out_enabled, out_playing, out_bpm);
-            let pedal = shared.midi.pedal();
             ctx.runner.update(|ui| {
-                animating |= sync::poll_midi_state(ui, &mut shared.midi, Some(&pedal));
+                animating |= sync::poll_midi_state(ui, &mut shared.midi);
             });
-            pedal_inputs::sync(&mut shared, ctx.runner.state());
             let phase = std::time::Instant::now();
             if drag_active && !drive_rebuilt {
                 leaves::sync_set_graph(&mut shared, ctx.runner.state(), ctx.leaves);
@@ -484,7 +487,9 @@ fn hooks(
             disposition
         }),
         focused_text: Box::new(text::focused_text),
-        key_intercept: Box::new(escape_policy),
+        key_intercept: Box::new(move |runner, press| {
+            escape_policy(Some(&key_guitar), runner, press)
+        }),
     }
 }
 

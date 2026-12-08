@@ -16,6 +16,9 @@ woodshed-notation.workspace = true
 incipit.workspace = true
 hocket-views.workspace = true
 hocket-recorder.workspace = true
+# The Guitar section: Ringdown's shared screens over its plain projection.
+ringdown-model.workspace = true
+ringdown-views.workspace = true
 cartography.workspace = true
 sceno.workspace = true
 scenograph.workspace = true

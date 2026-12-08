@@ -1,19 +1,10 @@
 use cambium::{clickable, el, map_state, select, text};
 use woodshed_core::audio::{AudioRequest, CalibrationStatus};
-use woodshed_core::midi::{PedalAction, PedalMessageKind};
 use woodshedding::rehearsal::SetGraphEdgeKind;
 
 use super::{BoardLayout, SettingsPage, UiChild, UiState};
 
 mod suggestions;
-
-#[derive(Clone, Copy)]
-enum PedalField {
-    Channel,
-    Number,
-    Value,
-    Release,
-}
 
 fn page_nav(ui: &UiState) -> UiChild {
     let items: Vec<UiChild> = SettingsPage::ALL

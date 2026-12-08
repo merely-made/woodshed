@@ -1,0 +1,22 @@
+[package]
+name = "ringdown-views"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+rust-version = "1.97.1"
+description = "Ringdown's shared screens: route strip, Play, Inputs and Connection over a plain Snapshot, emitting session Commands. No I/O, no device state."
+publish = false
+
+[dependencies]
+ringdown-model.workspace = true
+cambium.workspace = true
+
+[dev-dependencies]
+cambium-desktop.workspace = true
+taproot.workspace = true
+
+[lints]
+workspace = true

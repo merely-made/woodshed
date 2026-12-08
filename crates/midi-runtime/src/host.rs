@@ -1,31 +1,14 @@
 //! The MIDI owner: ports, the output worker, controller input and diagnostics.
 use super::*;
-use ringdown_model::ControllerBatch;
 use std::thread::JoinHandle;
 use woodshed_instrument::midi::{list_input_ports, list_output_ports};
-
-/// Transient diagnostics readout; capture preference/history never enter settings.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct DiagnosticsStatus {
-    pub available: bool,
-    pub recording: bool,
-    pub history_available: bool,
-    pub retained_events: usize,
-    pub capacity: usize,
-    pub overwritten: u64,
-    pub truncated_events: usize,
-    pub recent_events: Vec<String>,
-}
 
 /// One per process. Construct in a degraded state rather than failing: a
 /// missing subsystem is reported through [`MidiHost::error`].
 pub struct MidiHost {
-    diagnostics_cache: Option<((bool, Option<u64>), DiagnosticsStatus)>,
     pedal: PedalHandle,
     input: Option<MidiIn>,
     requested_in: Option<String>,
-    input_cursor: u64,
-    input_invalidated: bool,
     controller: Arc<Mutex<controller::Controller>>,
     connected_in: Option<String>,
     connected_out: Option<String>,
@@ -52,21 +35,14 @@ impl MidiHost {
         let worker_selection = selection_revision.clone();
         let thread = std::thread::spawn(move || worker::run(rx, worker_state, worker_selection));
         let controller = Arc::new(Mutex::new(controller::Controller::default()));
-        let pedal = PedalHandle {
-            dispatcher: Dispatcher::new(
-                tx.clone(),
-                output_state.clone(),
-                selection_revision.clone(),
-            ),
-            controller: controller.clone(),
-        };
+        let pedal = PedalHandle::new(
+            Dispatcher::new(tx.clone(), output_state.clone(), selection_revision.clone()),
+            controller.clone(),
+        );
         Self {
-            diagnostics_cache: None,
             pedal,
             input: None,
             requested_in: None,
-            input_cursor: 0,
-            input_invalidated: false,
             controller,
             connected_in: None,
             connected_out: None,
@@ -84,6 +60,7 @@ impl MidiHost {
     }
     /// Opt-in shell control shares this host's connection and admission gate.
     pub fn enable_pedal_stdio(&self) {
+        self.pedal.scripts.store(true, Ordering::Release);
         stdio::start(self.pedal.clone());
     }
     /// The one admission gate and live controller gate, for a host screen or
@@ -137,77 +114,13 @@ impl MidiHost {
         if invalidate {
             self.controller.lock().unwrap().invalidate();
         }
+        if self.input.as_ref().is_some_and(|input| !input.is_ready()) {
+            self.controller.lock().unwrap().lost();
+            self.input = None;
+            self.connected_in = None;
+        }
         // A held momentary action ends when its receiver does.
         self.pedal.dispatcher.drop_stale_hold();
-    }
-
-    pub fn set_diagnostics_recording(&mut self, recording: bool) {
-        diagnostics::set_recording(recording);
-    }
-    pub fn diagnostics_status(&mut self) -> DiagnosticsStatus {
-        let revision = diagnostics::revision();
-        if let Some((old, status)) = &self.diagnostics_cache {
-            if *old == revision {
-                return status.clone();
-            }
-        }
-        let snapshot = diagnostics::snapshot();
-        let mut status = DiagnosticsStatus {
-            available: true,
-            capacity: diagnostics::CAPACITY,
-            ..Default::default()
-        };
-        if let Some(snapshot) = snapshot {
-            status.recording = snapshot.recording;
-            status.history_available = true;
-            status.retained_events = snapshot.events.len();
-            status.capacity = snapshot.capacity;
-            status.overwritten = snapshot.overwritten;
-            status.truncated_events = snapshot
-                .events
-                .iter()
-                .filter(|event| event.truncated)
-                .count();
-            status.recent_events = snapshot
-                .events
-                .iter()
-                .rev()
-                .take(12)
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .map(|event| {
-                    format!(
-                        "#{} · {:.3} ms · {} · request {} · rev {:?} / gen {:?} · {:?} · {}{}",
-                        event.sequence,
-                        event.elapsed_micros as f64 / 1000.0,
-                        event.stage,
-                        event.request_id.map_or("—".into(), |id| id.to_string()),
-                        event.revision,
-                        event.generation,
-                        event.bytes,
-                        event.detail,
-                        if event.truncated { " [truncated]" } else { "" }
-                    )
-                })
-                .collect();
-        }
-        self.diagnostics_cache = Some((revision, status.clone()));
-        status
-    }
-    /// Freeze the same observation the scripting `status` command returns.
-    ///
-    /// # Errors
-    /// Refuses before any history was recorded, or if encoding fails.
-    pub fn diagnostics_export(&self) -> Result<Vec<u8>, String> {
-        let status = self.pedal.status();
-        if status["diagnostics"].is_null() {
-            return Err("Record MIDI diagnostics before exporting a history".into());
-        }
-        serde_json::to_vec_pretty(
-            &serde_json::json!({"format":"woodshed-midi-diagnostics","version":1,"status":status}),
-        )
-        .map_err(|error| error.to_string())
     }
 
     pub fn input_ports(&self) -> Vec<String> {
@@ -223,8 +136,6 @@ impl MidiHost {
             return;
         }
         self.requested_in = port.map(str::to_owned);
-        self.input_cursor = 0;
-        self.input_invalidated = true;
         let epoch = self
             .controller
             .lock()
@@ -348,53 +259,6 @@ impl MidiHost {
         }
     }
 
-    /// Drain controller history for learning and display. Consume each fresh
-    /// event once; live dispatch already happened on the input callback.
-    pub fn pedal_input_events(&mut self) -> ControllerBatch {
-        let mut batch = ControllerBatch {
-            invalidated: std::mem::take(&mut self.input_invalidated),
-            ..Default::default()
-        };
-        if self.input.as_ref().is_some_and(|input| !input.is_ready()) {
-            self.controller.lock().unwrap().replace_source(false);
-            self.input = None;
-            self.connected_in = None;
-            batch.invalidated = true;
-            batch.notice = Some(
-                "MIDI controller disconnected; inputs disarmed. Reopen the input explicitly."
-                    .into(),
-            );
-        }
-        if let Some(input) = &self.input {
-            let snapshot = input.snapshot();
-            let events = snapshot.events_since(self.input_cursor);
-            self.input_cursor = snapshot.received_events;
-            if let Some(events) = events {
-                for (_, event) in events {
-                    // This history is preparation/display only. Live events
-                    // already visited the single callback-side edge gate.
-                    if let Some(event) = controller::event(event) {
-                        batch.events.push(event);
-                    }
-                }
-            } else {
-                self.controller.lock().unwrap().invalidate();
-                batch.invalidated = true;
-                batch.notice =
-                    Some("MIDI controller history overflow/reset; inputs disarmed".into());
-            }
-        }
-        if self.controller.lock().unwrap().take_invalidation() {
-            batch.invalidated = true;
-            batch.notice.get_or_insert_with(|| {
-                "Controller/receiver lifetime changed; inputs disarmed".into()
-            });
-        }
-        if let Some(notice) = self.controller.lock().unwrap().take_notice() {
-            batch.notice.get_or_insert(notice);
-        }
-        batch
-    }
     pub fn output_ready(&self) -> bool {
         let state = self.output_state.lock().unwrap();
         state.ready

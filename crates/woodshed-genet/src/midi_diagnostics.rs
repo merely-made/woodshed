@@ -1,11 +1,12 @@
-//! Desktop diagnostic controls and file-dialog coordination. No MIDI writer.
+//! Desktop file-dialog coordination for the MIDI diagnostics export. The
+//! Ringdown session owns the controls and freezes the bytes; this only saves
+//! them to a new file the player chooses. No MIDI writer.
 use crate::{shared::Shared, sync::Ctx};
+use ringdown_session::Session;
 use std::{
     io::Write,
     sync::{Arc, mpsc},
 };
-use woodshed_core::midi::MidiBackend as _;
-use woodshed_views::stage::UiState;
 
 #[derive(Default)]
 pub struct DiagnosticExport {
@@ -17,7 +18,7 @@ impl DiagnosticExport {
     pub fn set_wake(&mut self, wake: Arc<dyn Fn() + Send + Sync>) {
         self.wake = Some(wake);
     }
-    fn start(&mut self, ui: &mut UiState, bytes: Vec<u8>) {
+    fn start(&mut self, session: &Session, bytes: Vec<u8>) {
         if self.job.is_some() {
             return;
         }
@@ -50,18 +51,13 @@ impl DiagnosticExport {
                     wake();
                 }
             }) {
-            Ok(_) => {
-                self.job = Some(rx);
-                ui.midi.diagnostics_export_busy = true;
-                ui.midi.diagnostics_notice =
-                    Some("Choose a new JSON file for the captured snapshot.".into());
-            },
+            Ok(_) => self.job = Some(rx),
             Err(error) => {
-                ui.midi.diagnostics_notice = Some(format!("Could not start export: {error}"))
+                session.finish_diagnostics_export(format!("Could not start export: {error}"))
             },
         }
     }
-    fn poll(&mut self, ui: &mut UiState) {
+    fn poll(&mut self, session: &Session) {
         let Some(rx) = &self.job else { return };
         let result = match rx.try_recv() {
             Ok(result) => result,
@@ -69,8 +65,7 @@ impl DiagnosticExport {
             Err(_) => Err("Diagnostic export stopped before completing.".into()),
         };
         self.job = None;
-        ui.midi.diagnostics_export_busy = false;
-        ui.midi.diagnostics_notice = Some(match result {
+        session.finish_diagnostics_export(match result {
             Ok(Some(path)) => format!("Diagnostic snapshot exported to {}.", path.display()),
             Ok(None) => "Diagnostic export cancelled; history retained.".into(),
             Err(error) => error,
@@ -78,37 +73,17 @@ impl DiagnosticExport {
     }
 }
 
-pub fn after_dispatch(shared: &mut Shared, ctx: &mut Ctx<'_>) {
-    ctx.runner.update(|ui| {
-        shared.midi_diagnostics.poll(ui);
-        if let Some(recording) = ui.midi.diagnostics_record_request.take() {
-            shared.midi.set_diagnostics_recording(recording);
-            ui.midi.diagnostics_notice = Some(
-                if recording {
-                    "Recording MIDI diagnostics for this session."
-                } else {
-                    "Recording stopped; captured history is retained for export."
-                }
-                .into(),
-            );
-        }
-        if std::mem::take(&mut ui.midi.diagnostics_export_requested)
-            && shared.midi_diagnostics.job.is_none()
-        {
-            match shared.midi.diagnostics_export() {
-                Ok(bytes) => shared.midi_diagnostics.start(ui, bytes),
-                Err(error) => ui.midi.diagnostics_notice = Some(error),
-            }
-        }
-        ui.midi.diagnostics = shared.midi.diagnostics_status();
-    });
+/// Finish a completed dialog, then start one for an export the session froze.
+pub fn after_dispatch(shared: &mut Shared) {
+    shared.midi_diagnostics.poll(&shared.guitar);
+    if let Some(bytes) = shared.guitar.take_diagnostics_export() {
+        shared.midi_diagnostics.start(&shared.guitar, bytes);
+    }
 }
 
 pub fn poll(shared: &mut Shared, ctx: &mut Ctx<'_>) {
-    ctx.runner.update(|ui| {
-        shared.midi_diagnostics.poll(ui);
-        ui.midi.diagnostics = shared.midi.diagnostics_status();
-    });
+    shared.midi_diagnostics.poll(&shared.guitar);
+    crate::guitar::project(shared, ctx);
     if shared.midi_diagnostics.job.is_none()
         && std::mem::take(&mut shared.midi_diagnostics.close_after)
     {
@@ -125,10 +100,10 @@ pub fn close_request(
         return None;
     }
     shared.midi_diagnostics.close_after = true;
-    ctx.runner.update(|ui| {
-        ui.midi.diagnostics_notice =
-            Some("Finish or cancel diagnostic export before closing.".into())
-    });
+    shared
+        .guitar
+        .set_diagnostics_notice("Finish or cancel diagnostic export before closing.".into());
+    crate::guitar::project(shared, ctx);
     Some(cambium_genet_winit_host::CloseDisposition::KeepVisible)
 }
 
@@ -155,7 +130,7 @@ mod tests {
             assert!(!host.close_requested());
             assert!(shared.borrow().midi_diagnostics.close_after);
             assert_eq!(
-                host.state().midi.diagnostics_notice.as_deref(),
+                host.state().guitar.snapshot.diagnostics.notice.as_deref(),
                 Some("Finish or cancel diagnostic export before closing.")
             );
             tx.send(result).unwrap();
@@ -163,27 +138,28 @@ mod tests {
             assert!(host.process_wake());
             assert!(host.close_requested());
             assert!(shared.borrow().midi_diagnostics.job.is_none());
-            assert!(!host.state().midi.diagnostics_export_busy);
+            assert!(!shared.borrow().guitar.snapshot().diagnostics.export_busy);
         }
     }
 
     #[test]
-    fn cancelled_or_failed_job_releases_busy_state_and_keeps_ui_history() {
-        for result in [Ok(None), Err("write refused".to_string())] {
-            let mut ui = UiState::new();
-            ui.midi.diagnostics.retained_events = 7;
-            ui.midi.diagnostics.history_available = true;
-            ui.midi.diagnostics_export_busy = true;
+    fn cancelled_or_failed_job_reports_to_the_session() {
+        for (result, notice) in [
+            (Ok(None), "Diagnostic export cancelled; history retained."),
+            (Err("write refused".to_string()), "write refused"),
+        ] {
+            let midi = midi_runtime::MidiHost::new();
+            let session = Session::open(midi.pedal(), crate::guitar::settings_path(None));
             let (tx, rx) = mpsc::channel();
             let mut export = DiagnosticExport {
                 job: Some(rx),
                 ..Default::default()
             };
             tx.send(result).unwrap();
-            export.poll(&mut ui);
-            assert!(!ui.midi.diagnostics_export_busy);
-            assert_eq!(ui.midi.diagnostics.retained_events, 7);
-            assert!(ui.midi.diagnostics.history_available);
+            export.poll(&session);
+            let diagnostics = session.snapshot().diagnostics;
+            assert!(!diagnostics.export_busy);
+            assert_eq!(diagnostics.notice.as_deref(), Some(notice));
             assert!(export.job.is_none());
         }
     }

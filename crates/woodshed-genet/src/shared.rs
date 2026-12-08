@@ -234,6 +234,9 @@ pub struct Shared {
     pub backend: Option<CpalBackend>,
     /// The MIDI seam: midir on desktop, Web MIDI on the web host.
     pub midi: MidiHost,
+    /// The one Ringdown session (GUI plan R3), borrowing `midi`'s pedal
+    /// handle. The Guitar section, key forwarding and stdio share it.
+    pub guitar: ringdown_session::Session,
     /// Named slots over a host backend: files on desktop, OPFS on the web host.
     /// Which backend is decided at startup by [`open_store_as`] — sealed to the
     /// chosen persona when the family vault opens, plain files otherwise.
@@ -327,11 +330,17 @@ impl Shared {
     ) -> Rc<RefCell<Self>> {
         let data_root = crate::storage::configured_root().ok();
         let theme_library = crate::appearance::configured_library_path(data_root.as_deref());
+        let midi = MidiHost::new();
+        let guitar = ringdown_session::Session::open(
+            midi.pedal(),
+            crate::guitar::settings_path(data_root.as_deref()),
+        );
         Rc::new(RefCell::new(Self {
             wav_practice: Default::default(),
             music_leaf_sig: None,
             backend: None,
-            midi: MidiHost::new(),
+            midi,
+            guitar,
             storage,
             data_root,
             theme_library,

@@ -389,6 +389,7 @@ fn install_store(
     shared.seal = Some(seal);
     shared.storage = Some(storage);
     shared.store_binding = binding;
+    crate::guitar::import_legacy(shared);
 }
 
 /// Replace persona-owned practice and application settings while retaining the

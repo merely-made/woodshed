@@ -6,43 +6,14 @@
 //! so the same intent (which ports, slave-to-clock, send-clock) drives
 //! both. The BPM-from-clock math and byte parsing live in
 //! `woodshed-audio`'s `midi` module (tested there); this is only the
-//! boundary the host implements. Pedal preparation and encoding are portable
-//! `ringdown-model` data, re-exported here without native drivers. Woodshed
-//! still stores the two-action `legacy` shape until its Guitar section lands.
-//! Pedal dispatch is not part of this seam: the desktop host reaches the one
-//! MIDI owner's pedal handle directly (`midi-runtime`).
-
-pub use ringdown_model::legacy::{Action as PedalAction, Bindings as PedalBindings};
-pub use ringdown_model::{
-    Binding as PedalBinding, ControllerBinding, ControllerKind, MessageKind as PedalMessageKind,
-    Report as PedalReport, Shortcut as PedalShortcut, Target as PedalTarget,
-};
-
-/// Transient diagnostics readout; capture preference/history never enter settings.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct MidiDiagnosticsStatus {
-    pub available: bool,
-    pub recording: bool,
-    pub history_available: bool,
-    pub retained_events: usize,
-    pub capacity: usize,
-    pub overwritten: u64,
-    pub truncated_events: usize,
-    pub recent_events: Vec<String>,
-}
+//! boundary the host implements. Pedal actions, their inputs and the MIDI
+//! diagnostics are not part of this seam: they belong to Ringdown's session
+//! (`ringdown-session`), which borrows the one MIDI owner's pedal handle.
 
 /// The host-supplied MIDI realization. Implementations should be
 /// tolerant of a missing subsystem: construct in a degraded state and
 /// report through [`error`](Self::error) rather than failing the app.
 pub trait MidiBackend {
-    fn set_diagnostics_recording(&mut self, _recording: bool) {}
-    fn diagnostics_status(&mut self) -> MidiDiagnosticsStatus {
-        MidiDiagnosticsStatus::default()
-    }
-    /// Freeze the same observation returned by the desktop scripting Status path.
-    fn diagnostics_export(&self) -> Result<Vec<u8>, String> {
-        Err("MIDI diagnostics are unavailable in this host".into())
-    }
     /// Drain host completion facts before projecting accepted connection state.
     fn poll(&mut self) {}
     /// Keep host frames running while asynchronous MIDI work needs observation.
@@ -65,8 +36,8 @@ pub trait MidiBackend {
     /// master (see [`set_clock_out`](Self::set_clock_out)) drives it. Repeated
     /// requests are idempotent, including pending/refused targets. A new target
     /// supersedes an outstanding request even if it equals the accepted port.
-    /// Pedal gestures share this same output owner; hosts reach them through
-    /// the owner's own pedal handle, not this seam.
+    /// Pedal gestures share this same output owner; the Ringdown session
+    /// reaches them through the owner's own pedal handle, not this seam.
     fn connect_output(&mut self, port: Option<&str>);
     /// The connected input port name, if any.
     fn connected_input(&self) -> Option<&str>;

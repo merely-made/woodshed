@@ -1,0 +1,340 @@
+use crate::*;
+use cambium_genet_winit_host::Harness;
+use ringdown_model::{
+    Binding, Command, Phase, Profile, Report, Route, RouteState, Snapshot, Source,
+};
+use taproot::Selector;
+
+#[derive(Default)]
+struct Host {
+    snapshot: Snapshot,
+    view: ViewState,
+    commands: Vec<Command>,
+}
+
+/// What a session projects for a pedal-only build: a ready pedal route, the
+/// seed list with `effect-next` enabled, nothing else bound.
+fn pedal_only() -> Snapshot {
+    let mut profile = Profile::seed();
+    let next = profile
+        .action_mut(&ActionId::new("effect-next").unwrap())
+        .unwrap();
+    *next.binding_mut().unwrap() = Binding {
+        enabled: true,
+        number: 67,
+        ..Default::default()
+    };
+    let pads = profile
+        .actions
+        .iter()
+        .map(|action| ringdown_model::PadView {
+            action: action.id.clone(),
+            label: action.label.clone(),
+            route: action.route(),
+            risk: action.risk,
+            mappings: Vec::new(),
+            last_outcome: None,
+            unavailable: action.binding().unwrap().messages().err(),
+        })
+        .collect();
+    Snapshot {
+        routes: vec![
+            RouteState {
+                route: Route::Pedal,
+                phase: Phase::Ready,
+                detail: "IAC Bus 1".into(),
+            },
+            RouteState {
+                detail: "No app link in this build".into(),
+                ..RouteState::off(Route::App)
+            },
+            RouteState::off(Route::Usb),
+        ],
+        profile_names: vec!["Default".into()],
+        evidence: profile
+            .actions
+            .iter()
+            .map(|a| (a.id.clone(), Default::default()))
+            .collect(),
+        actions: profile.actions,
+        pads,
+        input_connected: true,
+        ..Snapshot::default()
+    }
+}
+
+fn root(host: &Host) -> Child<Host> {
+    surface(
+        &host.snapshot,
+        &host.view,
+        |host: &mut Host| &mut host.view,
+        |host: &mut Host, command| host.commands.push(command),
+    )
+}
+
+type H = Harness<Host, fn(&Host) -> Child<Host>, Child<Host>>;
+fn mount(tab: Tab) -> H {
+    let host = Host {
+        snapshot: pedal_only(),
+        view: ViewState {
+            tab,
+            ..Default::default()
+        },
+        commands: Vec::new(),
+    };
+    let mut harness = Harness::new(theme::sheet(), host, root as fn(&Host) -> Child<Host>);
+    harness.layout_at(1200.0, 1600.0);
+    harness
+}
+fn count(host: &H, selector: &Selector) -> usize {
+    host.with_dom(|dom| taproot::matching_classes(dom, selector).len())
+}
+fn id(text: &str) -> ActionId {
+    ActionId::new(text).unwrap()
+}
+
+#[test]
+fn play_pads_carry_risk_reasons_and_send_pad_triggers() {
+    let mut host = mount(Tab::Play);
+    assert_eq!(count(&host, &Selector::class("rd-pad")), 11);
+    assert_eq!(count(&host, &Selector::class("rd-pad-risk")), 2);
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-pad").with_attr("data-midi-pedal-trigger", "true")
+        ),
+        11
+    );
+    // Ten pads are disabled bindings and say why.
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-pad-unavailable").containing("Binding is disabled")
+        ),
+        10
+    );
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-line").containing("No pedal action sent")
+        ),
+        1
+    );
+    assert!(
+        host.click_on(
+            &Selector::class("rd-pad").with_attr("aria-label", "Trigger Effect Previous")
+        )
+    );
+    assert!(
+        host.state().commands.is_empty(),
+        "an unavailable pad sends nothing"
+    );
+    assert!(
+        host.click_on(&Selector::class("rd-pad").with_attr("aria-label", "Trigger Effect Next"))
+    );
+    assert_eq!(
+        host.state().commands,
+        [Command::Trigger {
+            action: id("effect-next"),
+            source: Source::Pad,
+        }]
+    );
+    // The outcome line shows the report summary text.
+    host.update(|h| {
+        h.snapshot.last_report = Some(Report::refused(3, &h.snapshot.actions[4], "fixture"));
+    });
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-line").containing("Effect Next #3: Refused")
+        ),
+        1
+    );
+}
+
+#[test]
+fn strip_lamps_arm_and_open_connection() {
+    let mut host = mount(Tab::Play);
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-lamp-ready").containing("Pedal Ready")
+        ),
+        1
+    );
+    assert_eq!(count(&host, &Selector::class("rd-lamp-off")), 2);
+    assert!(host.click_on(&Selector::class("rd-arm").with_attr("role", "switch")));
+    assert_eq!(host.state().commands, [Command::Arm(true)]);
+    assert!(host.click_on(&Selector::class("rd-lamp").containing("App Off")));
+    assert_eq!(host.state().view.tab, Tab::Connection);
+}
+
+#[test]
+fn inputs_show_the_control_set_and_validate_drafts_on_commit() {
+    let mut host = mount(Tab::Inputs);
+    for label in [
+        "Effect Next learn keyboard",
+        "Effect Next clear keyboard",
+        "Effect Next learn MIDI",
+        "Effect Next clear MIDI",
+        "Effect Next mapping target",
+        "Effect Next edit",
+        "Effect Next hide",
+        "Effect Next remove",
+        "Arm pedal inputs",
+        "Add action",
+        "Add profile",
+    ] {
+        assert_eq!(
+            count(
+                &host,
+                &Selector::class("rd-btn").with_attr("aria-label", label)
+            ),
+            1,
+            "{label}"
+        );
+    }
+    assert!(host.click_on(
+        &Selector::class("rd-btn").with_attr("aria-label", "Effect Next learn keyboard")
+    ));
+    assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Effect Next edit")));
+    assert_eq!(host.state().view.editing, Some(id("effect-next")));
+    assert_eq!(host.state().view.fields.number.text(), "67");
+    for key in [
+        "label",
+        "channel",
+        "number",
+        "press-value",
+        "release-value",
+        "release-ms",
+    ] {
+        assert_eq!(
+            count(
+                &host,
+                &Selector::class("rd-field").with_attr("data-ringdown-field", key)
+            ),
+            1,
+            "{key}"
+        );
+    }
+    host.update(|h| h.view.fields.channel = cambium::TextInput::new("17"));
+    assert!(
+        host.click_on(
+            &Selector::class("rd-btn").with_attr("aria-label", "Effect Next apply binding")
+        )
+    );
+    assert_eq!(
+        host.state().view.error.as_deref(),
+        Some("Channel must be 1–16")
+    );
+    assert_eq!(
+        host.state().commands.len(),
+        1,
+        "a refused draft sends no command"
+    );
+    host.update(|h| {
+        h.view.fields.channel = cambium::TextInput::new("3");
+        h.view.fields.release_ms = cambium::TextInput::new("120");
+        h.view.fields.release = cambium::TextInput::new("0");
+    });
+    assert!(
+        host.click_on(
+            &Selector::class("rd-btn").with_attr("aria-label", "Effect Next apply binding")
+        )
+    );
+    let Some(Command::SetBinding { action, binding }) = host.state().commands.last() else {
+        panic!("expected a binding commit");
+    };
+    assert_eq!(action, &id("effect-next"));
+    assert_eq!(
+        (binding.channel, binding.release, binding.release_ms),
+        (3, Some(0), 120)
+    );
+    assert!(host.state().view.error.is_none());
+    // A learned binding lands under open drafts: the saved values reload.
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-row-label").containing("Saved: Control Change · ch 1 · 67")
+        ),
+        1
+    );
+    assert!(host.click_on(
+        &Selector::class("rd-btn").with_attr("aria-label", "Effect Next reload saved binding")
+    ));
+    assert_eq!(host.state().view.fields.channel.text(), "1");
+    assert_eq!(
+        host.state().commands[0],
+        Command::Learn {
+            action: id("effect-next"),
+            kind: ringdown_model::LearnKind::Key,
+        }
+    );
+}
+
+#[test]
+fn connection_lists_routes_evidence_and_diagnostics() {
+    let mut host = mount(Tab::Connection);
+    for route in ["Pedal", "App", "USB"] {
+        for verb in ["connect", "release", "reopen"] {
+            let label = format!("{route} {verb}");
+            assert_eq!(
+                count(
+                    &host,
+                    &Selector::class("rd-btn").with_attr("aria-label", &label)
+                ),
+                1,
+                "{label}"
+            );
+        }
+    }
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-row-label").containing("App: Off · No app link in this build")
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-btn").containing("Mark confirmed")
+        ),
+        11
+    );
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-heading").containing("MIDI diagnostic history")
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-line").containing("Script channel: off")
+        ),
+        1
+    );
+    assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Pedal reopen")));
+    // Diagnostics are unavailable in this snapshot: the control is disabled.
+    host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Record MIDI diagnostics"));
+    assert_eq!(host.state().commands.len(), 1);
+    host.update(|h| h.snapshot.diagnostics.available = true);
+    assert!(
+        host.click_on(
+            &Selector::class("rd-btn").with_attr("aria-label", "Record MIDI diagnostics")
+        )
+    );
+    assert_eq!(
+        host.state().commands,
+        [
+            Command::Reopen(Route::Pedal),
+            Command::RecordDiagnostics(true)
+        ]
+    );
+    assert!(
+        host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Show latest events"))
+    );
+    assert!(host.state().view.show_history);
+}
