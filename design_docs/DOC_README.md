@@ -24,6 +24,9 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
 
 ## Active Plans
 
+- [Hocket owns Woodshed's Looper takes](2026-12-08_hosted_hocket_plan.md)
+  — Set takes become layers in a hosted Hocket session; Woodshed keeps links
+  from Cards plus timing. Migration, one-way `.hock` export. Ready for Codex.
 - [Typed practice suggestions](2026-12-04_practice_suggestions_plan.md)
   — A suggestion is a pick from a rules-ranked menu or a 2 to 8 role
   progression, admitted like hand-staged material and accepted by the player.
