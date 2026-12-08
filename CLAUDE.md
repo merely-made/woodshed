@@ -97,7 +97,9 @@ crates/
 ports/
   hocket/            Independently released loop recorder workspace.
   redshank/          Independently released listening and annotation workspace.
-  ringdown/          Independently released instrument-control workspace.
+  ringdown/          Independently released instrument-control workspace:
+                     the standards-based CLI and the `ringdown` desktop app
+                     over the shared Ringdown crates; private RPC opt-in.
 ```
 
 Keep `woodshedding` and `audio-primitives` pure: no `cpal`, no UI, no file
@@ -128,7 +130,7 @@ that one MIDI implementation; `midi-runtime` owns its one writer per process,
 and Woodshed reaches it through a thin `MidiBackend` in `woodshed-genet`. Keep private protocol dependencies out of the
 shared crate, including optional dependencies. The private connection/session
 implementation and its metronome example live in `ringdown-ble::instrument`.
-Ringdown's default member is its standards-based CLI; `hyvibe-rpc` and
+Ringdown's default members are its standards-based CLI and desktop app; `hyvibe-rpc` and
 `packetlogger` are separate, explicit research opt-ins. `--workspace` or
 `--all-features` is not a standards-only shipping configuration.
 

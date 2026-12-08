@@ -2,7 +2,7 @@
 //! evidence table, MIDI diagnostics and the script channel.
 use crate::{Child, Ctx, ViewState, line, live};
 use cambium::el;
-use ringdown_model::{Command, Evidence, LinkPolicy, Pairing, Snapshot};
+use ringdown_model::{Command, Evidence, LinkPolicy, MidiPorts, Pairing, PortRequest, Snapshot};
 
 fn routes<S: 'static, F>(snapshot: &Snapshot, ctx: &Ctx<S, F>) -> Vec<Child<S>>
 where
@@ -68,6 +68,66 @@ where
         .attr("aria-pressed", on.to_string()),
         move |s: &mut S, _| dispatch(s, command.clone()),
     ))
+}
+
+/// Port pickers, for a host with no other place for them. Choosing an output
+/// opens it, which sends nothing; a BLE output opens the radio only here.
+fn ports<S: 'static, F>(ports: &MidiPorts, ctx: &Ctx<S, F>) -> Vec<Child<S>>
+where
+    F: Fn(&mut S, Command) + Clone + 'static,
+{
+    let row = |heading: &str, names: &[String], current: &Option<String>, output: bool| {
+        let pick = |port: Option<String>| {
+            Command::MidiPort(if output {
+                PortRequest::Output(port)
+            } else {
+                PortRequest::Input(port)
+            })
+        };
+        let mut buttons: Vec<Child<S>> = vec![
+            line(heading.to_string(), "rd-row-label"),
+            choice(
+                ctx,
+                &format!("No {}", heading.to_lowercase()),
+                current.is_none(),
+                pick(None),
+            ),
+        ];
+        if names.is_empty() {
+            buttons.push(line("None found".into(), "rd-line rd-dim"));
+        }
+        for name in names {
+            buttons.push(choice(
+                ctx,
+                name,
+                current.as_deref() == Some(name.as_str()),
+                pick(Some(name.clone())),
+            ));
+        }
+        Box::new(
+            el("div", buttons)
+                .attr("class", "rd-row")
+                .attr("role", "group")
+                .attr("aria-label", heading.to_string()),
+        ) as Child<S>
+    };
+    vec![
+        line("MIDI ports".into(), "rd-heading"),
+        row("MIDI output", &ports.outputs, &ports.output, true),
+        row("MIDI input", &ports.inputs, &ports.input, false),
+        Box::new(
+            el(
+                "div",
+                ctx.send(
+                    "Refresh ports",
+                    "Refresh MIDI ports",
+                    true,
+                    Command::MidiPort(PortRequest::Refresh),
+                ),
+            )
+            .attr("class", "rd-row"),
+        ),
+    ]
 }
 
 fn evidence<S: 'static, F>(snapshot: &Snapshot, ctx: &Ctx<S, F>) -> Child<S>
@@ -220,6 +280,9 @@ where
     };
     let mut children: Vec<Child<S>> = vec![line("Routes".into(), "rd-heading")];
     children.extend(routes(snapshot, ctx));
+    if let Some(choices) = &snapshot.ports {
+        children.extend(ports(choices, ctx));
+    }
     children.push(line("Pairing".into(), "rd-heading"));
     children.push(Box::new(
         el(

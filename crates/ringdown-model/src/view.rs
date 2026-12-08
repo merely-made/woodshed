@@ -2,8 +2,8 @@
 //! Plain projections the screens read. The session fills them; views never
 //! reach past them to a device. Neutral mirrors only: no private protocol type.
 use crate::{
-    ActionDef, ActionId, DiagnosticsView, Evidence, FirmwareKey, Learning, LinkPolicy, Outcome,
-    Pairing, Report, Risk, Route, SetupId,
+    ActionDef, ActionId, DiagnosticsView, Evidence, FirmwareKey, Learning, LinkPolicy, MidiPorts,
+    Outcome, Pairing, Report, Risk, Route, SetupId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -169,6 +169,9 @@ pub struct Snapshot {
     /// A settings file that could not be read or written. While a read
     /// problem stands, nothing is written over the file.
     pub settings_problem: Option<String>,
+    /// MIDI port pickers for Connection. The host fills this when it has no
+    /// other place for them (the Ringdown app); the session leaves it `None`.
+    pub ports: Option<MidiPorts>,
 }
 impl Default for Snapshot {
     fn default() -> Self {
@@ -202,6 +205,7 @@ impl Default for Snapshot {
             current_setup: None,
             script_channel: false,
             settings_problem: None,
+            ports: None,
         }
     }
 }

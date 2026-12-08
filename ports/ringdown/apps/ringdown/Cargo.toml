@@ -1,0 +1,39 @@
+[package]
+name = "ringdown-desktop"
+version = "0.1.0"
+edition.workspace = true
+
+rust-version = "1.97.1"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Ringdown's desktop app: the shared guitar-remote screens in their own window over the one MIDI owner and session."
+publish = false
+
+[[bin]]
+name = "ringdown"
+path = "src/main.rs"
+
+[features]
+# The BLE-MIDI peripheral is another output on the one writer, opened only by
+# explicit output selection. The private app link (`hyvibe-rpc`) arrives with
+# its crate in GUI plan R6.
+default = ["ble-midi"]
+ble-midi = ["midi-runtime/ble-midi"]
+
+[dependencies]
+ringdown-model = { workspace = true }
+midi-runtime = { workspace = true, default-features = false }
+ringdown-session = { workspace = true }
+ringdown-views = { workspace = true }
+cambium = { workspace = true }
+cambium-desktop = { workspace = true }
+layout-dom-api = { workspace = true }
+
+[dev-dependencies]
+midi-runtime = { workspace = true, default-features = false, features = ["test-support"] }
+taproot = { workspace = true }
+tempfile = "3"
+
+[lints]
+workspace = true

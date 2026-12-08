@@ -27,6 +27,31 @@ is for.
 > The [founding plan](design_docs/archive_docs/2026-11-03/2026-08-27_ringdown_founding.md)
 > preserves the protocol map and historical hardware findings.
 
+## Desktop app
+
+The `ringdown` app hosts the shared guitar-remote screens (the
+[GUI plan](design_docs/2026-12-08_gui_plan.md)) in its own window: Play,
+Inputs and Connection over one Ringdown session and the process's one MIDI
+owner, the same screens Woodshed docks as its Guitar section. Run from
+`ports/ringdown`:
+
+```sh
+cargo build --release -p ringdown-desktop
+target/release/ringdown
+target/release/ringdown --settings ./ringdown-settings.json
+target/release/ringdown --midi-pedal-stdio
+```
+
+Choose a MIDI output (an OS port or the BLE peripheral) and an input under
+Connection, MIDI ports; nothing opens a port at startup and choosing one sends
+nothing. Bindings, mappings and evidence live in the per-machine settings file
+Woodshed also reads (`<config dir>/merely/ringdown/settings.json`), unless
+`--settings` names another. `--midi-pedal-stdio` accepts the same JSON-line
+`status` and `trigger` commands as `woodshed-genet --midi-pedal-stdio`. The
+default build carries no private crate; check it with
+`python3 scripts/check-instrument-boundary.py --suite` from the repository root.
+`Cargo.lock` is untracked, so `--locked` needs a lockfile resolved first.
+
 ## Independent MIDI and Beats build
 
 Run from `ports/ringdown`:

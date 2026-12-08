@@ -132,18 +132,43 @@ pub enum Command {
     Connect(Route),
     ReleaseRoute(Route),
     Reopen(Route),
+    /// Pick or list MIDI ports, where the host shows its pickers on
+    /// Connection ([`crate::Snapshot::ports`]). The host carries it out.
+    MidiPort(PortRequest),
 
     RecordDiagnostics(bool),
     ExportDiagnostics,
 }
 
 /// A route request only the host can carry out (it owns the port pickers).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum RouteRequest {
     Connect(Route),
     Release(Route),
     Reopen(Route),
+    Port(PortRequest),
+}
+
+/// A MIDI port choice. Selecting an output opens it, which sends nothing;
+/// `None` closes it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PortRequest {
+    Output(Option<String>),
+    Input(Option<String>),
+    /// List the ports again.
+    Refresh,
+}
+
+/// The MIDI ports a host offers on the Connection screen. Woodshed keeps its
+/// pickers in its own settings and leaves [`crate::Snapshot::ports`] empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MidiPorts {
+    pub outputs: Vec<String>,
+    pub inputs: Vec<String>,
+    pub output: Option<String>,
+    pub input: Option<String>,
 }
 
 /// Transient MIDI diagnostics readout; history never enters settings.

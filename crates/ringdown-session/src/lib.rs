@@ -291,6 +291,8 @@ impl Inner {
             Command::Connect(route) => self.route(RouteRequest::Connect(route)),
             Command::ReleaseRoute(route) => self.route(RouteRequest::Release(route)),
             Command::Reopen(route) => self.route(RouteRequest::Reopen(route)),
+            // Configuration only; the host owns the ports.
+            Command::MidiPort(request) => self.route_requests.push(RouteRequest::Port(request)),
             edit => self.edit(edit),
         }
     }
@@ -299,6 +301,7 @@ impl Inner {
             RouteRequest::Connect(route)
             | RouteRequest::Release(route)
             | RouteRequest::Reopen(route) => route,
+            RouteRequest::Port(_) => return self.route_requests.push(request),
         };
         match route {
             ringdown_model::Route::Pedal => self.route_requests.push(request),
@@ -307,6 +310,7 @@ impl Inner {
                     link.request(AppRequest::Connect)
                 },
                 (Some(link), RouteRequest::Release(_)) => link.request(AppRequest::Release),
+                (Some(_), RouteRequest::Port(_)) => {},
                 (None, _) => self.notice = Some("No app link in this build".into()),
             },
             ringdown_model::Route::Usb => {

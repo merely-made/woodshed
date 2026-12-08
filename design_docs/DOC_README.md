@@ -126,7 +126,10 @@ source keeps the original body, rulings and receipts.
 - [Smart instrument integration](2026-11-03_smart_instrument_plan.md) — **In
   progress.** W1/W2 hardware evidence is historical. W3 exposes proven
   Ringdown actions through a Woodshed surface with explicit device/session
-  authority; which actions come first is an open review question. Historical
+  authority; which actions come first is an open review question. The
+  [Ringdown GUI plan](../ports/ringdown/design_docs/2026-12-08_gui_plan.md)
+  builds it: Woodshed's Guitar section and the `ringdown` app share one
+  session and screens (R1 to R4 landed). Historical
   source: [2026-08-27 plan](archive_docs/2026-11-03/2026-08-27_smart_instrument_plan.md).
 - [Redshank listening and annotation](2026-11-03_listening_annotation_port_plan.md)
   — **In progress.** Redshank owns listening/annotation semantics and storage.

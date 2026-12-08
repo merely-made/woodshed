@@ -338,3 +338,43 @@ fn connection_lists_routes_evidence_and_diagnostics() {
     );
     assert!(host.state().view.show_history);
 }
+
+#[test]
+fn connection_shows_port_pickers_only_when_the_host_offers_them() {
+    let mut host = mount(Tab::Connection);
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-heading").containing("MIDI ports")
+        ),
+        0,
+        "Woodshed keeps its pickers in settings"
+    );
+    host.update(|h| {
+        h.snapshot.ports = Some(ringdown_model::MidiPorts {
+            outputs: vec!["IAC Bus 1".into(), "Ringdown BLE".into()],
+            inputs: Vec::new(),
+            output: None,
+            input: None,
+        })
+    });
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-on").with_attr("aria-label", "No midi output")
+        ),
+        1
+    );
+    assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "IAC Bus 1")));
+    assert!(
+        host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Refresh MIDI ports"))
+    );
+    use ringdown_model::PortRequest;
+    assert_eq!(
+        host.state().commands,
+        [
+            Command::MidiPort(PortRequest::Output(Some("IAC Bus 1".into()))),
+            Command::MidiPort(PortRequest::Refresh),
+        ]
+    );
+}
