@@ -67,6 +67,9 @@ crates/
   ringdown-model/    Ringdown's portable data: actions with string ids,
                      bindings, mappings, profiles, setups, per-machine
                      settings and screen projections. Serde only, no I/O.
+  midi-runtime/      The process's one MIDI owner: ports, the clock and pedal
+                     output worker, controller edges, stdio scripting and
+                     diagnostics. Hosts and Ringdown borrow its PedalHandle.
   hocket-model/     Shared recorder Session/History/Phrase/Layer authority.
   hocket-project/   Portable recorder media, projects, export and handoff.
   hocket-recorder/  Device-free recorder transitions and host audio seams.
@@ -116,7 +119,8 @@ add a platform driver, clock worker or private protocol dependency beside it.
 Only explicit output selection opens the radio. Never silently downgrade a
 notification-encryption requirement or replay commands after reconnect.
 `woodshed-audio` re-exports
-that one MIDI implementation. Keep private protocol dependencies out of the
+that one MIDI implementation; `midi-runtime` owns its one writer per process,
+and Woodshed reaches it through a thin `MidiBackend` in `woodshed-genet`. Keep private protocol dependencies out of the
 shared crate, including optional dependencies. The private connection/session
 implementation and its metronome example live in `ringdown-ble::instrument`.
 Ringdown's default member is its standards-based CLI; `hyvibe-rpc` and

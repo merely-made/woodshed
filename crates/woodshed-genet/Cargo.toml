@@ -35,6 +35,9 @@ pollster = "1"
 woodshed-core = { workspace = true }
 woodshedding = { workspace = true }
 woodshed-audio = { workspace = true }
+# The process's one MIDI owner (ports, clock, pedal gate, stdio, diagnostics).
+midi-runtime = { workspace = true }
+ringdown-model = { workspace = true }
 woodshed-views = { path = "../woodshed-views" }
 # With the shared persona picker's event type (`cambium::persona_picker`); the
 # list itself is drawn in woodshed-views.

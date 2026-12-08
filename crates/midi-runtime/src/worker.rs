@@ -1,12 +1,12 @@
 //! The existing output worker, with its transition step exposed to fault tests.
-use super::{ClockCmd, OutputState, PedalOutcome, pedal::Request};
+use super::{ClockCmd, Outcome, OutputState, pedal::Request};
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicU64, Ordering},
     mpsc::{Receiver, TryRecvError},
 };
 use std::time::{Duration, Instant};
-use woodshed_audio::MidiOut;
+use woodshed_instrument::midi::MidiOut;
 
 trait Connection {
     fn ready(&self) -> bool;
@@ -156,7 +156,7 @@ impl Clock {
     }
 }
 
-pub(super) fn run(
+pub(crate) fn run(
     rx: Receiver<ClockCmd>,
     output: Arc<Mutex<OutputState>>,
     selection: Arc<AtomicU64>,
@@ -297,7 +297,8 @@ fn run_with<P: Connection>(
 }
 
 // Each message uses the same selected connection and subscriber generation.
-// Release is scheduled in this worker, so the 50 ms gap does not block clock.
+// Release is scheduled in this worker at the binding's `release_ms`, so the
+// gap does not block clock.
 fn pedal_step<P: Connection>(
     request: &mut Request,
     out: &mut P,
@@ -330,7 +331,7 @@ fn pedal_step<P: Connection>(
         &request.messages[index],
         || {
             format!(
-                "index={index}; action={:?}; due_late_us={}",
+                "index={index}; action={}; due_late_us={}",
                 request.report.action,
                 now.saturating_duration_since(request.due).as_micros()
             )
@@ -352,7 +353,7 @@ fn pedal_step<P: Connection>(
     );
     if !success {
         request.finish(
-            PedalOutcome::Uncertain,
+            Outcome::Uncertain,
             error.unwrap_or_else(|| "Writer outcome uncertain; no retry".into()),
         );
         return true;
@@ -360,12 +361,12 @@ fn pedal_step<P: Connection>(
     request.report.accepted_messages += 1;
     if request.report.accepted_messages == request.messages.len() {
         request.finish(
-            PedalOutcome::Accepted,
+            Outcome::Accepted,
             "All messages accepted by OS; musical result unobserved",
         );
         true
     } else {
-        request.due = Instant::now() + Duration::from_millis(50);
+        request.due = Instant::now() + request.release_delay;
         request.expires = request.due + Duration::from_millis(100);
         false
     }

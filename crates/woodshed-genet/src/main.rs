@@ -357,8 +357,9 @@ fn hooks(
                 .midi
                 .set_pedal_bindings(&ctx.runner.state().app_settings.audio_midi.midi_pedal);
             shared.midi.set_clock_out(out_enabled, out_playing, out_bpm);
+            let pedal = shared.midi.pedal();
             ctx.runner.update(|ui| {
-                animating |= sync::poll_midi_state(ui, &mut shared.midi);
+                animating |= sync::poll_midi_state(ui, &mut shared.midi, Some(&pedal));
             });
             pedal_inputs::sync(&mut shared, ctx.runner.state());
             let phase = std::time::Instant::now();

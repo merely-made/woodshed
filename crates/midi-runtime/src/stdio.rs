@@ -1,5 +1,5 @@
 //! Opt-in JSONL control of the running desktop owner. No second MIDI session.
-use super::{PedalAction, PedalOutcome, PedalReport, pedal::Dispatcher};
+use super::{Outcome, Report, pedal::PedalHandle};
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::HashSet;
@@ -14,16 +14,18 @@ enum Command {
     },
     Trigger {
         id: String,
-        action: PedalAction,
+        /// An action id. `effect-next` and `effect-previous` keep the
+        /// spelling they had before actions were data.
+        action: String,
         output_revision: u64,
         /// Required JSON key; null for an OS port, integer for BLE.
         generation: serde_json::Value,
     },
 }
-pub(super) fn start(dispatcher: Dispatcher) {
+pub(crate) fn start(handle: PedalHandle) {
     std::thread::spawn(move || {
         run(
-            &dispatcher,
+            &handle,
             &mut std::io::stdin().lock(),
             &mut std::io::stdout(),
         )
@@ -31,7 +33,7 @@ pub(super) fn start(dispatcher: Dispatcher) {
 }
 
 /// The production stream loop is also exercised with bounded in-memory streams.
-fn run(dispatcher: &Dispatcher, input: &mut impl BufRead, output: &mut impl Write) {
+fn run(handle: &PedalHandle, input: &mut impl BufRead, output: &mut impl Write) {
     let mut used = HashSet::new();
     loop {
         let line = match read_line(input) {
@@ -63,11 +65,13 @@ fn run(dispatcher: &Dispatcher, input: &mut impl BufRead, output: &mut impl Writ
                     json!({"id":id,"error":"Duplicate id refused; no action replayed"})
                 } else if used.len() >= 4096 {
                     json!({"id":id,"error":"4096-command session limit reached; no action sent"})
+                } else if let Some(unknown) = unknown_action(handle, &command) {
+                    json!({"id":id,"error":format!("Unknown action `{unknown}`; nothing sent")})
                 } else {
                     used.insert(id.clone());
                     match command {
                         Command::Status { .. } => {
-                            let mut status = dispatcher.status();
+                            let mut status = handle.status();
                             status["id"] = json!(id);
                             status
                         },
@@ -91,18 +95,16 @@ fn run(dispatcher: &Dispatcher, input: &mut impl BufRead, output: &mut impl Writ
                                 }
                                 continue;
                             };
-                            let binding = dispatcher.bindings.lock().unwrap().get(action).clone();
-                            let (queued, reply) = dispatcher.submit_expected(
-                                action,
-                                binding,
-                                Some((output_revision, generation)),
-                            );
+                            let action = find(handle, &action).expect("checked above");
+                            let (queued, reply) = handle
+                                .dispatcher
+                                .submit_expected(&action, Some((output_revision, generation)));
                             let report = match reply {
                                 None => queued,
                                 Some(reply) => reply
                                     .recv_timeout(Duration::from_secs(3))
-                                    .unwrap_or_else(|_| PedalReport {
-                                        outcome: PedalOutcome::Uncertain,
+                                    .unwrap_or_else(|_| Report {
+                                        outcome: Outcome::Uncertain,
                                         detail:
                                             "Completion not received; do not retry automatically"
                                                 .into(),
@@ -121,6 +123,24 @@ fn run(dispatcher: &Dispatcher, input: &mut impl BufRead, output: &mut impl Writ
         {
             return;
         }
+    }
+}
+
+fn find(handle: &PedalHandle, id: &str) -> Option<ringdown_model::ActionDef> {
+    handle
+        .dispatcher
+        .actions
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|action| action.id.as_str() == id)
+        .cloned()
+}
+/// A trigger naming no current action is refused by name and consumes no id.
+fn unknown_action(handle: &PedalHandle, command: &Command) -> Option<String> {
+    match command {
+        Command::Trigger { action, .. } if find(handle, action).is_none() => Some(action.clone()),
+        _ => None,
     }
 }
 
@@ -166,87 +186,4 @@ fn read_line(input: &mut impl BufRead) -> std::io::Result<Option<Vec<u8>>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    fn stream(
-        input: &str,
-    ) -> (
-        Vec<serde_json::Value>,
-        std::sync::mpsc::Receiver<super::super::ClockCmd>,
-    ) {
-        let (d, rx) = super::super::pedal::fixture();
-        let mut output = Vec::new();
-        run(&d, &mut std::io::Cursor::new(input), &mut output);
-        (
-            String::from_utf8(output)
-                .unwrap()
-                .lines()
-                .map(|s| serde_json::from_str(s).unwrap())
-                .collect(),
-            rx,
-        )
-    }
-    #[test]
-    fn pedal_stdio_terminal_input_error_stops_after_one_report() {
-        struct Broken;
-        impl std::io::Read for Broken {
-            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
-                Err(std::io::Error::other("broken input"))
-            }
-        }
-        impl std::io::BufRead for Broken {
-            fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
-                Err(std::io::Error::other("broken input"))
-            }
-            fn consume(&mut self, _: usize) {}
-        }
-        let (d, _) = super::super::pedal::fixture();
-        let mut output = Vec::new();
-        run(&d, &mut Broken, &mut output);
-        let lines = String::from_utf8(output).unwrap();
-        assert_eq!(lines.lines().count(), 1);
-        assert!(lines.contains("broken input"));
-    }
-    #[test]
-    fn pedal_stdio_status_duplicate_id_and_disabled_trigger_never_send() {
-        let (result, rx) = stream(concat!(
-            "{\"id\":\"s\",\"command\":\"status\"}\n",
-            "{\"id\":\"s\",\"command\":\"status\"}\n",
-            "{\"id\":\"t\",\"command\":\"trigger\",\"action\":\"effect-next\",\"output_revision\":1,\"generation\":7}\n"
-        ));
-        assert_eq!(result.len(), 3);
-        assert_eq!(result[0]["output"]["generation"], 7);
-        assert!(result[1]["error"].as_str().unwrap().contains("Duplicate"));
-        assert_eq!(result[2]["pedal"]["outcome"], "refused");
-        assert!(rx.try_recv().is_err());
-    }
-    #[test]
-    fn pedal_stdio_rejects_missing_target_unknown_action_and_extra_fields() {
-        for input in [
-            r#"{"id":"x","command":"trigger","action":"effect-next","output_revision":1}"#,
-            r#"{"id":"x","command":"trigger","action":"loop-erase","output_revision":1,"generation":7}"#,
-            r#"{"id":"x","command":"status","extra":true}"#,
-        ] {
-            let (result, rx) = stream(input);
-            assert!(!result[0]["error"].is_null(), "{input}: {result:?}");
-            assert!(rx.try_recv().is_err());
-        }
-    }
-    #[test]
-    fn pedal_stdio_oversized_line_is_drained_and_next_command_survives() {
-        let input = "x".repeat(4097) + "\n" + r#"{"id":"s","command":"status"}"#;
-        let (result, rx) = stream(&input);
-        assert_eq!(result.len(), 2);
-        assert!(result[0]["error"].as_str().unwrap().contains("4096"));
-        assert_eq!(result[1]["id"], "s");
-        assert!(rx.try_recv().is_err());
-    }
-    #[test]
-    fn pedal_stdio_invalid_json_and_generation_and_id_lengths_refuse() {
-        for input in ["oops".to_owned(), r#"{"id":"","command":"status"}"#.to_owned(),
-            serde_json::json!({"id":"x".repeat(129),"command":"status"}).to_string(),
-            r#"{"id":"x","command":"trigger","action":"effect-next","output_revision":1,"generation":-1}"#.to_owned()] {
-            let (result,rx)=stream(&input);assert!(!result[0]["error"].is_null());assert!(rx.try_recv().is_err());
-        }
-    }
-}
+mod tests;

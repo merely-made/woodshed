@@ -127,7 +127,8 @@ pub fn frame(shared: &mut Shared, ui: &mut UiState) -> bool {
         }
         return false;
     }
-    let mut animating = crate::sync::poll_midi_state(ui, &mut shared.midi);
+    let pedal = shared.midi.pedal();
+    let mut animating = crate::sync::poll_midi_state(ui, &mut shared.midi, Some(&pedal));
     let previous_history = ui.practice_history.len();
     let previous_cursor = ui.rehearsal_set().cursor;
     if let Some(observation) = poll_audio(shared) {

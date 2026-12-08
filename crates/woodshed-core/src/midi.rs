@@ -9,13 +9,12 @@
 //! boundary the host implements. Pedal preparation and encoding are portable
 //! `ringdown-model` data, re-exported here without native drivers. Woodshed
 //! still stores the two-action `legacy` shape until its Guitar section lands.
+//! Pedal dispatch is not part of this seam: the desktop host reaches the one
+//! MIDI owner's pedal handle directly (`midi-runtime`).
 
-pub use ringdown_model::legacy::{
-    Action as PedalAction, Bindings as PedalBindings, Mappings as PedalInputMappings,
-};
+pub use ringdown_model::legacy::{Action as PedalAction, Bindings as PedalBindings};
 pub use ringdown_model::{
-    Binding as PedalBinding, ControllerBatch, ControllerBinding, ControllerEdges, ControllerEvent,
-    ControllerKind, Edge as PedalEdge, MessageKind as PedalMessageKind, Outcome as PedalOutcome,
+    Binding as PedalBinding, ControllerBinding, ControllerKind, MessageKind as PedalMessageKind,
     Report as PedalReport, Shortcut as PedalShortcut, Target as PedalTarget,
 };
 
@@ -66,7 +65,8 @@ pub trait MidiBackend {
     /// master (see [`set_clock_out`](Self::set_clock_out)) drives it. Repeated
     /// requests are idempotent, including pending/refused targets. A new target
     /// supersedes an outstanding request even if it equals the accepted port.
-    /// Explicit pedal gestures share this same output owner.
+    /// Pedal gestures share this same output owner; hosts reach them through
+    /// the owner's own pedal handle, not this seam.
     fn connect_output(&mut self, port: Option<&str>);
     /// The connected input port name, if any.
     fn connected_input(&self) -> Option<&str>;
@@ -84,51 +84,6 @@ pub trait MidiBackend {
     /// Start / Stop on the play-state transitions so external gear
     /// slaves to Woodshed's tempo. Idempotent; call every dispatch/tick.
     fn set_clock_out(&mut self, enabled: bool, playing: bool, bpm: f32);
-    /// One explicit action, never retained for a future connection. Hosts which
-    /// do not implement pedal output must refuse rather than silently accept.
-    fn trigger_pedal(&mut self, action: PedalAction, _binding: PedalBinding) -> PedalReport {
-        PedalReport::refused(
-            0,
-            &ringdown_model::ActionDef::pedal(action.id().as_str(), action.label()),
-            "Software pedal output is unavailable in this host",
-        )
-    }
-    /// Consume each fresh input event once; display history remains independent.
-    fn pedal_input_events(&mut self) -> ControllerBatch {
-        ControllerBatch::default()
-    }
-    /// Prepare the existing input owner's live mapping gate. Learning/history
-    /// polling does not authorize actions. Arming and target identity are live.
-    fn configure_pedal_inputs(
-        &mut self,
-        _bindings: &PedalBindings,
-        _armed: bool,
-        _target: Option<PedalTarget>,
-    ) {
-    }
-    /// Actual receiver identity, independent of the pending-action slot.
-    fn pedal_target(&self) -> Option<PedalTarget> {
-        None
-    }
-    fn trigger_pedal_for_target(
-        &mut self,
-        action: PedalAction,
-        binding: PedalBinding,
-        target: PedalTarget,
-    ) -> PedalReport {
-        if self.pedal_target() == Some(target) {
-            self.trigger_pedal(action, binding)
-        } else {
-            PedalReport::refused(
-                0,
-                &ringdown_model::ActionDef::pedal(action.id().as_str(), action.label()),
-                "Input target changed; action cancelled",
-            )
-        }
-    }
-    fn pedal_report(&self) -> Option<PedalReport> {
-        None
-    }
     fn output_ready(&self) -> bool {
         false
     }

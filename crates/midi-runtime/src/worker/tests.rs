@@ -211,20 +211,20 @@ fn superseded_open_is_not_started() {
 }
 
 fn pedal_request() -> (
-    super::super::pedal::Dispatcher,
+    crate::pedal::Dispatcher,
     Request,
-    std::sync::mpsc::Receiver<super::super::PedalReport>,
+    std::sync::mpsc::Receiver<ringdown_model::Report>,
 ) {
-    let (d, rx) = super::super::pedal::fixture();
-    let (_, reply) = d.submit(
-        super::super::PedalAction::EffectNext,
-        super::super::PedalBinding {
+    let (d, rx) = crate::pedal::fixture();
+    let (_, reply) = d.submit(&crate::pedal::action(
+        "effect-next",
+        ringdown_model::Binding {
             enabled: true,
             number: 67,
             release: Some(0),
             ..Default::default()
         },
-    );
+    ));
     let ClockCmd::Pedal(request) = rx.recv().unwrap() else {
         panic!("expected pedal")
     };
@@ -243,34 +243,36 @@ fn due(request: &mut Request) {
 }
 #[test]
 fn note_previous_and_keyboard_binding_reach_identical_writer_messages() {
-    use super::super::{
-        MidiEvent, PedalAction, PedalBindings, PedalTarget, controller::Controller,
-    };
-    use woodshed_core::midi::{ControllerBinding, ControllerKind, PedalShortcut};
-    let (dispatcher, rx) = super::super::pedal::fixture();
-    let mut bindings = PedalBindings::default();
-    bindings.effect_previous.enabled = true;
-    bindings.effect_previous.number = 66;
-    bindings.effect_previous.release = Some(0);
-    let shortcut = PedalShortcut {
+    use crate::{MidiEvent, Target, controller::Controller};
+    use ringdown_model::{ControllerBinding, ControllerKind, Profile, Shortcut};
+    let (dispatcher, rx) = crate::pedal::fixture();
+    let mut profile = Profile::seed();
+    let previous_id = ringdown_model::ActionId::new("effect-previous").unwrap();
+    let previous = profile.action_mut(&previous_id).unwrap();
+    let binding = previous.binding_mut().unwrap();
+    binding.enabled = true;
+    binding.number = 66;
+    binding.release = Some(0);
+    let shortcut = Shortcut {
         key: "p".into(),
         shift: false,
         alt: false,
     };
-    bindings.inputs.effect_previous.keyboard = Some(shortcut.clone());
-    bindings.inputs.effect_previous.controller = Some(ControllerBinding {
+    previous.mapping.keyboard = Some(shortcut.clone());
+    previous.mapping.controller = Some(ControllerBinding {
         channel: 3,
         kind: ControllerKind::Note,
         number: 36,
     });
-    let target = PedalTarget {
+    let actions = profile.actions;
+    let target = Target {
         revision: 1,
         generation: Some(7),
     };
     let mut controller = Controller::default();
     let epoch = controller.replace_source(true);
-    controller.configure(&bindings, false, Some(target));
-    controller.configure(&bindings, true, Some(target));
+    controller.configure(&actions, false, Some(target));
+    controller.configure(&actions, true, Some(target));
     controller.receive(
         epoch,
         MidiEvent::NoteOff {
@@ -292,7 +294,7 @@ fn note_previous_and_keyboard_binding_reach_identical_writer_messages() {
     let ClockCmd::Pedal(mut request) = rx.try_recv().unwrap() else {
         panic!("expected controller request")
     };
-    assert_eq!(request.report.action, PedalAction::EffectPrevious.id());
+    assert_eq!(request.report.action, previous_id);
     for _ in 0..32 {
         controller.receive(
             epoch,
@@ -321,9 +323,10 @@ fn note_previous_and_keyboard_binding_reach_identical_writer_messages() {
         &dispatcher.selection,
         1
     ));
-    let action = bindings.inputs.keyboard_action(&shortcut).unwrap().unwrap();
-    let (_, reply) =
-        dispatcher.submit_expected(action, bindings.get(action).clone(), Some((1, Some(7))));
+    let action = ringdown_model::keyboard_action(&actions, &shortcut)
+        .unwrap()
+        .unwrap();
+    let (_, reply) = dispatcher.submit_expected(action, Some((1, Some(7))));
     let ClockCmd::Pedal(mut request) = rx.try_recv().unwrap() else {
         panic!("expected keyboard binding request")
     };
@@ -366,7 +369,7 @@ fn pedal_press_release_exact_once_and_clock_progresses_in_gap() {
     due(&mut r);
     assert!(pedal_step(&mut r, &mut out, &d.state, &d.selection, 1));
     let report = reply.recv().unwrap();
-    assert_eq!(report.outcome, PedalOutcome::Accepted);
+    assert_eq!(report.outcome, Outcome::Accepted);
     assert_eq!(report.accepted_messages, 2);
     assert_eq!(out.sent.last().unwrap(), &[0xb0, 67, 0]);
     assert!(!d.busy.load(Ordering::Acquire));
@@ -378,7 +381,7 @@ fn pedal_first_writer_error_is_uncertain_and_never_sends_release() {
     out.failures.push_back(true);
     assert!(pedal_step(&mut r, &mut out, &d.state, &d.selection, 1));
     let report = reply.recv().unwrap();
-    assert_eq!(report.outcome, PedalOutcome::Uncertain);
+    assert_eq!(report.outcome, Outcome::Uncertain);
     assert_eq!(report.accepted_messages, 0);
     assert_eq!(out.sent.len(), 1);
     assert_eq!(d.state.lock().unwrap().failed, 1);
@@ -392,7 +395,7 @@ fn pedal_release_writer_error_reports_one_accepted_and_no_retry() {
     out.failures.push_back(true);
     assert!(pedal_step(&mut r, &mut out, &d.state, &d.selection, 1));
     let report = reply.recv().unwrap();
-    assert_eq!(report.outcome, PedalOutcome::Uncertain);
+    assert_eq!(report.outcome, Outcome::Uncertain);
     assert_eq!(report.accepted_messages, 1);
     assert!(
         d.state
@@ -429,7 +432,7 @@ fn pedal_disconnect_replacement_selection_and_expiry_before_press_refuse_without
             connection_revision
         ));
         let report = reply.recv().unwrap();
-        assert_eq!(report.outcome, PedalOutcome::Refused);
+        assert_eq!(report.outcome, Outcome::Refused);
         assert_eq!(report.accepted_messages, 0);
         assert!(out.sent.is_empty());
     }
@@ -457,7 +460,7 @@ fn pedal_disconnect_replacement_selection_and_expiry_after_press_cancel_release(
             connection_revision
         ));
         let report = reply.recv().unwrap();
-        assert_eq!(report.outcome, PedalOutcome::Uncertain);
+        assert_eq!(report.outcome, Outcome::Uncertain);
         assert_eq!(report.accepted_messages, 1);
         assert_eq!(out.sent, [vec![0xb0, 67, 127]]);
         assert!(
@@ -506,7 +509,7 @@ fn pedal_close_between_press_and_release_reports_incomplete_without_compensation
     assert!(!pedal_step(&mut r, &mut out, &d.state, &d.selection, 1));
     drop(r);
     let report = reply.recv().unwrap();
-    assert_eq!(report.outcome, PedalOutcome::Uncertain);
+    assert_eq!(report.outcome, Outcome::Uncertain);
     assert_eq!(report.accepted_messages, 1);
     assert_eq!(out.sent, [vec![0xb0, 67, 127]]);
 }
@@ -545,4 +548,38 @@ fn pedal_explicit_none_retains_incomplete_in_closed_readout() {
             .contains("1 message(s) accepted")
     );
     assert_eq!(state.pedal_failure.as_ref().unwrap().accepted_messages, 1);
+}
+#[test]
+fn release_fires_at_a_non_default_release_ms() {
+    let (d, rx) = crate::pedal::fixture();
+    let (_, reply) = d.submit(&crate::pedal::action(
+        "effect-next",
+        ringdown_model::Binding {
+            enabled: true,
+            number: 67,
+            release: Some(0),
+            release_ms: 300,
+            ..Default::default()
+        },
+    ));
+    let ClockCmd::Pedal(mut r) = rx.recv().unwrap() else {
+        panic!("expected pedal")
+    };
+    let mut out = pedal_receiver();
+    let pressed = Instant::now();
+    assert!(!pedal_step(&mut r, &mut out, &d.state, &d.selection, 1));
+    assert_eq!(out.sent, [vec![0xb0, 67, 127]]);
+    let gap = r.due.saturating_duration_since(pressed);
+    assert!(gap >= Duration::from_millis(300), "{gap:?}");
+    assert!(gap < Duration::from_millis(400), "{gap:?}");
+    assert_eq!(r.expires, r.due + Duration::from_millis(100));
+    // Not before the configured delay, then exactly once.
+    std::thread::sleep(Duration::from_millis(150));
+    assert!(!pedal_step(&mut r, &mut out, &d.state, &d.selection, 1));
+    assert_eq!(out.sent.len(), 1);
+    std::thread::sleep(r.due.saturating_duration_since(Instant::now()));
+    assert!(pedal_step(&mut r, &mut out, &d.state, &d.selection, 1));
+    assert!(pressed.elapsed() >= Duration::from_millis(300));
+    assert_eq!(out.sent[1], [0xb0, 67, 0]);
+    assert_eq!(reply.unwrap().recv().unwrap().outcome, Outcome::Accepted);
 }

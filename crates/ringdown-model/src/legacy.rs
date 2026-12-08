@@ -23,6 +23,9 @@ impl Action {
         }
     }
     /// The seed action this one became; also its stdio wire spelling.
+    ///
+    /// # Panics
+    /// Never: both ids are literal slugs.
     pub fn id(self) -> ActionId {
         ActionId::new(match self {
             Self::EffectNext => "effect-next",
@@ -97,6 +100,9 @@ impl Bindings {
     /// The seed profile with `effect-next` and `effect-previous` carrying
     /// these bindings and mappings. The import a Ringdown settings file
     /// starts from when Woodshed held non-default pedal bindings.
+    ///
+    /// # Panics
+    /// Never: both actions are pedal actions in the seed.
     pub fn profile(&self) -> Profile {
         let mut profile = Profile::seed();
         for action in Action::ALL {
@@ -107,6 +113,9 @@ impl Bindings {
         profile
     }
     /// One action as the dispatcher admits it.
+    ///
+    /// # Panics
+    /// Never: the definition is built as a pedal action here.
     pub fn action_def(&self, action: Action) -> ActionDef {
         let mut def = ActionDef::pedal(action.id().as_str(), action.label());
         *def.binding_mut().expect("pedal") = self.get(action).clone();

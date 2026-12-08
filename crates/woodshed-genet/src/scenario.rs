@@ -36,7 +36,6 @@ use std::rc::Rc;
 use cambium_genet_winit_host::HostPointer;
 use taproot::{Automatable, AutomatableExt, ProbeSnapshot, ProbeSurface, Selector};
 use woodshed_core::Lens;
-use woodshed_core::midi::MidiBackend as _;
 use woodshed_views::stage::canvas_camera::{self, CanvasSurface};
 use woodshed_views::stage::{
     UiState, set_graph_relation_choices, set_graph_snapshot, set_graph_swatch_from_snapshot,
@@ -352,7 +351,7 @@ impl mandrake::Product for Product {
                     .unwrap_or_else(|| value.to_string()),
             );
         }
-        if let Some(report) = self.shared.borrow().midi.pedal_report() {
+        if let Some(report) = self.shared.borrow().midi.pedal().report() {
             let fields = serde_json::to_value(report).expect("pedal observation");
             for (key, value) in fields.as_object().unwrap() {
                 snapshot = snapshot.with_field(
@@ -588,7 +587,7 @@ impl mandrake::Product for Product {
                 "selected_index":ctx.runner.state().midi.output_dd.selected,
                 "ui_notice":ctx.runner.state().midi.output_notice,"clock_enabled":ctx.runner.state().midi.clock_out,"playing":ctx.runner.state().transport.playing,
                 "bindings":ctx.runner.state().app_settings.audio_midi.midi_pedal,
-                "pedal":self.shared.borrow().midi.pedal_report(),
+                "pedal":self.shared.borrow().midi.pedal().report(),
                 "ui_pedal":ctx.runner.state().midi.pedal_report,
                 "diagnostics": {"recording":ctx.runner.state().midi.diagnostics.recording,
                     "available":ctx.runner.state().midi.diagnostics.available,
