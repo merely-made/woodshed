@@ -47,7 +47,14 @@ impl Dispatcher {
             || format!("action={action:?}; binding={binding:?}"),
         );
         let refuse = |detail: String| {
-            let report = PedalReport::refused(id, action, detail);
+            let report = PedalReport {
+                id,
+                action: action.id(),
+                label: action.label().into(),
+                outcome: PedalOutcome::Refused,
+                accepted_messages: 0,
+                detail,
+            };
             diagnostics::record("refused", Some(id), None, None, &[], || report.summary());
             *self.last.lock().unwrap() = Some(report.clone());
             (report, None)
@@ -89,7 +96,8 @@ impl Dispatcher {
         }
         let report = PedalReport {
             id,
-            action,
+            action: action.id(),
+            label: action.label().into(),
             outcome: PedalOutcome::Queued,
             accepted_messages: 0,
             detail: "Admitted for the current receiver only".into(),

@@ -64,6 +64,9 @@ crates/
   woodshed-instrument/ Standard MIDI ports/messages/clock and optional BLE
                      peripheral output on the same writer; no private protocol
                      dependencies. Consumed by woodshed-audio and Ringdown.
+  ringdown-model/    Ringdown's portable data: actions with string ids,
+                     bindings, mappings, profiles, setups, per-machine
+                     settings and screen projections. Serde only, no I/O.
   hocket-model/     Shared recorder Session/History/Phrase/Layer authority.
   hocket-project/   Portable recorder media, projects, export and handoff.
   hocket-recorder/  Device-free recorder transitions and host audio seams.

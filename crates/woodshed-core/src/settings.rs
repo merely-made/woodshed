@@ -464,6 +464,7 @@ mod tests {
             number: 127,
             value: 64,
             release: Some(0),
+            ..Default::default()
         };
         *settings
             .audio_midi
@@ -475,6 +476,7 @@ mod tests {
             number: 0,
             value: 0,
             release: None,
+            ..Default::default()
         };
         let encoded = serde_json::to_value(&settings).unwrap();
         assert!(encoded.get("midi_pedal").is_some());

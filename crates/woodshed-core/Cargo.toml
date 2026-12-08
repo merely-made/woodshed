@@ -10,7 +10,8 @@ description = "Woodshed's portable state/logic core: app state over the woodshed
 
 [dependencies]
 music-domain.workspace = true
-woodshed-instrument = { path = "../woodshed-instrument", default-features = false }
+# Ringdown pedal bindings Woodshed still stores (portable data, no driver).
+ringdown-model.workspace = true
 audio-packs.workspace = true
 audio-pattern.workspace = true
 audio-primitives = { workspace = true }

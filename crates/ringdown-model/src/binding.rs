@@ -1,23 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-//! Portable pedal preparation. No device, runtime, private protocol or retries.
+//! The MIDI message a pedal action sends. Encoding only: no device or writer.
 use serde::{Deserialize, Serialize};
-pub mod input;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Action {
-    EffectNext,
-    EffectPrevious,
-}
-impl Action {
-    pub const ALL: [Self; 2] = [Self::EffectPrevious, Self::EffectNext];
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::EffectNext => "Effect Next",
-            Self::EffectPrevious => "Effect Previous",
-        }
-    }
-}
+/// Shortest and longest delay between a press and its scheduled release.
+pub const RELEASE_MS: std::ops::RangeInclusive<u16> = 10..=2000;
+/// The delay that was a fixed constant before it became a setting.
+pub const DEFAULT_RELEASE_MS: u16 = 50;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -29,6 +17,12 @@ pub enum MessageKind {
     ProgramChange,
 }
 impl MessageKind {
+    pub const ALL: [Self; 4] = [
+        Self::ControlChange,
+        Self::NoteOn,
+        Self::NoteOff,
+        Self::ProgramChange,
+    ];
     pub fn label(self) -> &'static str {
         match self {
             Self::ControlChange => "Control Change",
@@ -59,9 +53,11 @@ pub struct Binding {
     pub kind: MessageKind,
     pub number: u8,
     pub value: u8,
-    /// Optional release after 50 ms: same CC, or Note Off for Note On.
+    /// Optional release after `release_ms`: same CC, or Note Off for Note On.
     /// Standalone Note Off and Program Change have no release.
     pub release: Option<u8>,
+    /// Delay before the release of a tap, [`RELEASE_MS`].
+    pub release_ms: u16,
 }
 impl Default for Binding {
     fn default() -> Self {
@@ -72,16 +68,16 @@ impl Default for Binding {
             number: 0,
             value: 127,
             release: None,
+            release_ms: DEFAULT_RELEASE_MS,
         }
     }
 }
 impl Binding {
-    /// Validate even deserialized data immediately before admission. No guessed
-    /// manufacturer mapping; an enabled binding is an explicit user choice.
-    pub fn messages(&self) -> Result<Vec<Vec<u8>>, String> {
-        if !self.enabled {
-            return Err("Binding is disabled".into());
-        }
+    /// Range rules for stored data, enabled or not.
+    ///
+    /// # Errors
+    /// Names the first field outside its range.
+    pub fn validate(&self) -> Result<(), String> {
         if !(1..=16).contains(&self.channel) {
             return Err("Channel must be 1–16".into());
         }
@@ -91,6 +87,26 @@ impl Binding {
         if self.release.is_some() && !self.kind.supports_release() {
             return Err("Release is supported only for Control Change and Note On".into());
         }
+        if !RELEASE_MS.contains(&self.release_ms) {
+            return Err(format!(
+                "Release delay must be {}–{} ms",
+                RELEASE_MS.start(),
+                RELEASE_MS.end()
+            ));
+        }
+        Ok(())
+    }
+
+    /// Validate even deserialized data immediately before admission. No guessed
+    /// manufacturer mapping; an enabled binding is an explicit user choice.
+    ///
+    /// # Errors
+    /// Refuses a disabled binding or any value outside its range.
+    pub fn messages(&self) -> Result<Vec<Vec<u8>>, String> {
+        if !self.enabled {
+            return Err("Binding is disabled".into());
+        }
+        self.validate()?;
         let channel = self.channel - 1;
         let status = match self.kind {
             MessageKind::ControlChange => 0xb0,
@@ -115,76 +131,18 @@ impl Binding {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Bindings {
-    pub inputs: input::Mappings,
-    pub effect_next: Binding,
-    pub effect_previous: Binding,
-}
-impl Bindings {
-    pub fn get(&self, action: Action) -> &Binding {
-        match action {
-            Action::EffectNext => &self.effect_next,
-            Action::EffectPrevious => &self.effect_previous,
-        }
-    }
-    pub fn get_mut(&mut self, action: Action) -> &mut Binding {
-        match action {
-            Action::EffectNext => &mut self.effect_next,
-            Action::EffectPrevious => &mut self.effect_previous,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Outcome {
-    Queued,
-    Refused,
-    Accepted,
-    /// A writer error may follow OS acceptance. Never infer non-delivery or retry.
-    Uncertain,
-}
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Report {
-    pub id: u64,
-    pub action: Action,
-    pub outcome: Outcome,
-    pub accepted_messages: usize,
-    pub detail: String,
-}
-impl Report {
-    pub fn refused(id: u64, action: Action, detail: impl Into<String>) -> Self {
-        Self {
-            id,
-            action,
-            outcome: Outcome::Refused,
-            accepted_messages: 0,
-            detail: detail.into(),
-        }
-    }
-    pub fn summary(&self) -> String {
-        format!(
-            "{} #{}: {:?} · {} message(s) accepted by OS · {}",
-            self.action.label(),
-            self.id,
-            self.outcome,
-            self.accepted_messages,
-            self.detail
-        )
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn pedal_default_is_disabled_and_cannot_encode() {
-        let bindings = Bindings::default();
-        for action in Action::ALL {
-            assert!(bindings.get(action).messages().is_err());
+        for action in crate::Profile::seed().actions {
+            let crate::ActionKind::Pedal { binding } = action.kind else {
+                panic!("seed is pedal-only")
+            };
+            assert!(binding.messages().is_err());
         }
+        assert!(Binding::default().messages().is_err());
     }
     #[test]
     fn pedal_all_channels_numbers_and_message_kinds_encode_exactly() {
@@ -203,6 +161,7 @@ mod tests {
                         number,
                         value: 127,
                         release: None,
+                        ..Default::default()
                     };
                     let mut expected = vec![status | (channel - 1), number];
                     if kind != MessageKind::ProgramChange {
@@ -226,6 +185,7 @@ mod tests {
                 number: 127,
                 value: 64,
                 release: Some(0),
+                ..Default::default()
             };
             assert_eq!(
                 binding.messages().unwrap(),
@@ -273,5 +233,32 @@ mod tests {
         ] {
             assert!(binding.messages().is_err(), "{binding:?}");
         }
+    }
+    #[test]
+    fn release_ms_bounds_are_inclusive_and_default_is_fifty() {
+        let valid = Binding {
+            enabled: true,
+            release: Some(0),
+            ..Default::default()
+        };
+        assert_eq!(valid.release_ms, 50);
+        for ms in [10, 50, 2000] {
+            let binding = Binding {
+                release_ms: ms,
+                ..valid.clone()
+            };
+            assert!(binding.messages().is_ok(), "{ms}");
+        }
+        for ms in [0, 9, 2001, u16::MAX] {
+            let binding = Binding {
+                release_ms: ms,
+                ..valid.clone()
+            };
+            assert!(binding.validate().unwrap_err().contains("Release delay"));
+            assert!(binding.messages().is_err());
+        }
+        // A binding stored before the delay was a setting reads the old constant.
+        let old: Binding = serde_json::from_str(r#"{"enabled":true,"release":0}"#).unwrap();
+        assert_eq!(old.release_ms, DEFAULT_RELEASE_MS);
     }
 }

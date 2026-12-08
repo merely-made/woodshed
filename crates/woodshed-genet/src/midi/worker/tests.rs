@@ -292,7 +292,7 @@ fn note_previous_and_keyboard_binding_reach_identical_writer_messages() {
     let ClockCmd::Pedal(mut request) = rx.try_recv().unwrap() else {
         panic!("expected controller request")
     };
-    assert_eq!(request.report.action, PedalAction::EffectPrevious);
+    assert_eq!(request.report.action, PedalAction::EffectPrevious.id());
     for _ in 0..32 {
         controller.receive(
             epoch,

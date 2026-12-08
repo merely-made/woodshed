@@ -121,7 +121,14 @@ impl Controller {
                 return;
             }
         }
-        match self.edges.observe(&self.bindings.inputs, event) {
+        let actions = self.bindings.profile().actions;
+        let edge = self.edges.observe(&actions, event).map(|edge| match edge {
+            Some(woodshed_core::midi::PedalEdge::Press(id)) => {
+                woodshed_core::midi::PedalAction::from_id(&id)
+            },
+            _ => None,
+        });
+        match edge {
             Ok(Some(action)) if self.armed => {
                 let target = self.target.unwrap();
                 // Same slot, deadlines, expected receiver and partial-outcome

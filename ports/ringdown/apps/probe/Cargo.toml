@@ -16,7 +16,7 @@ path = "src/main.rs"
 
 [features]
 default = ["midi", "ble-midi"]
-midi = ["dep:woodshed-instrument"]
+midi = ["dep:woodshed-instrument", "dep:ringdown-model"]
 ble-midi = ["midi", "woodshed-instrument/ble-midi"]
 hyvibe-rpc = ["dep:ringdown", "dep:ringdown-ble", "dep:serde_json", "dep:tokio"]
 packetlogger = ["dep:ringdown", "dep:serde_json"]
@@ -24,6 +24,7 @@ packetlogger = ["dep:ringdown", "dep:serde_json"]
 [dependencies]
 audio-packs = { path = "../../../../crates/audio-packs" }
 woodshed-instrument = { path = "../../../../crates/woodshed-instrument", default-features = false, features = ["midi"], optional = true }
+ringdown-model = { path = "../../../../crates/ringdown-model", optional = true }
 ringdown = { workspace = true, optional = true }
 ringdown-ble = { path = "../../crates/ringdown-ble", optional = true }
 serde_json = { version = "1", features = ["preserve_order"], optional = true }

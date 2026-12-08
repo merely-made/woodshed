@@ -137,7 +137,7 @@ fn parse_midi_send(args: &[OsString]) -> Result<(String, Vec<u8>), String> {
             .ok_or_else(|| format!("Argument {} must be between {min} and {max}", i + 1))
     };
     let port = text(0)?;
-    use woodshed_instrument::pedal::{Binding, MessageKind};
+    use ringdown_model::{Binding, MessageKind};
     let channel = bounded(1, 1, 16)?;
     let kind = text(2)?;
     let number = bounded(3, 0, 127)?;
@@ -166,6 +166,7 @@ fn parse_midi_send(args: &[OsString]) -> Result<(String, Vec<u8>), String> {
         number,
         value,
         release: None,
+        ..Binding::default()
     }
     .messages()?;
     Ok((port.to_string(), messages.remove(0)))

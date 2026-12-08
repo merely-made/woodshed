@@ -7,16 +7,16 @@
 //! both. The BPM-from-clock math and byte parsing live in
 //! `woodshed-audio`'s `midi` module (tested there); this is only the
 //! boundary the host implements. Pedal preparation and encoding are portable
-//! `woodshed-instrument::pedal` data, re-exported here without native drivers.
+//! `ringdown-model` data, re-exported here without native drivers. Woodshed
+//! still stores the two-action `legacy` shape until its Guitar section lands.
 
-pub use woodshed_instrument::pedal::{
-    Action as PedalAction, Binding as PedalBinding, Bindings as PedalBindings,
-    MessageKind as PedalMessageKind, Outcome as PedalOutcome, Report as PedalReport,
+pub use ringdown_model::legacy::{
+    Action as PedalAction, Bindings as PedalBindings, Mappings as PedalInputMappings,
 };
-
-pub use woodshed_instrument::pedal::input::{
-    ControllerBatch, ControllerBinding, ControllerEdges, ControllerEvent, ControllerKind,
-    Mappings as PedalInputMappings, Shortcut as PedalShortcut, Target as PedalTarget,
+pub use ringdown_model::{
+    Binding as PedalBinding, ControllerBatch, ControllerBinding, ControllerEdges, ControllerEvent,
+    ControllerKind, Edge as PedalEdge, MessageKind as PedalMessageKind, Outcome as PedalOutcome,
+    Report as PedalReport, Shortcut as PedalShortcut, Target as PedalTarget,
 };
 
 /// Transient diagnostics readout; capture preference/history never enter settings.
@@ -89,7 +89,7 @@ pub trait MidiBackend {
     fn trigger_pedal(&mut self, action: PedalAction, _binding: PedalBinding) -> PedalReport {
         PedalReport::refused(
             0,
-            action,
+            &ringdown_model::ActionDef::pedal(action.id().as_str(), action.label()),
             "Software pedal output is unavailable in this host",
         )
     }
@@ -119,7 +119,11 @@ pub trait MidiBackend {
         if self.pedal_target() == Some(target) {
             self.trigger_pedal(action, binding)
         } else {
-            PedalReport::refused(0, action, "Input target changed; action cancelled")
+            PedalReport::refused(
+                0,
+                &ringdown_model::ActionDef::pedal(action.id().as_str(), action.label()),
+                "Input target changed; action cancelled",
+            )
         }
     }
     fn pedal_report(&self) -> Option<PedalReport> {
