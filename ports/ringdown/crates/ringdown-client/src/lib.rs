@@ -1048,7 +1048,7 @@ fn render(bytes: &[u8]) -> String {
                 hex.join(" "),
                 if bytes.len() > 32 { " ..." } else { "" }
             )
-        }
+        },
     }
 }
 
@@ -1087,6 +1087,11 @@ fn timeout_message(waited: &Duration, heard: &[String]) -> String {
 /// worked.
 pub const ASSUMED_WRITE_LEN: usize = 497;
 
+/// A link that answers from a script instead of a radio, for this crate's
+/// tests and for adapters built on it. Never a shipping feature.
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1117,64 +1122,8 @@ mod tests {
         assert!(decode_hex("52ZZ4646").is_none(), "non-hex digits");
     }
 
-    use core::cell::RefCell;
+    use crate::testing::ScriptedLink;
     use ringdown::effects::EffectKind;
-    use std::collections::VecDeque;
-
-    /// A link that answers from a script instead of a radio.
-    ///
-    /// Every write is recorded as the text it was, and the next scripted
-    /// result is queued as a reply under the id that request carried. Unsplit
-    /// LLT is the bare JSON message, so the id is there to read.
-    struct ScriptedLink {
-        written: RefCell<Vec<String>>,
-        results: RefCell<VecDeque<Value>>,
-        inbox: RefCell<VecDeque<Vec<u8>>>,
-    }
-
-    impl ScriptedLink {
-        fn answering(results: impl IntoIterator<Item = Value>) -> Self {
-            ScriptedLink {
-                written: RefCell::new(Vec::new()),
-                results: RefCell::new(results.into_iter().collect()),
-                inbox: RefCell::new(VecDeque::new()),
-            }
-        }
-
-        fn written(&self) -> Vec<String> {
-            self.written.borrow().clone()
-        }
-    }
-
-    impl Link for ScriptedLink {
-        type Error = core::convert::Infallible;
-
-        async fn write(&self, bytes: &[u8], _with_response: bool) -> Result<(), Self::Error> {
-            let text = String::from_utf8(bytes.to_vec()).expect("unsplit LLT is JSON text");
-            let request: Value = serde_json::from_str(&text).expect("a well-formed request");
-            let id = request["id"].as_i64().expect("an integer id");
-            self.written.borrow_mut().push(text);
-            if let Some(result) = self.results.borrow_mut().pop_front() {
-                let reply = serde_json::json!({ "jsonrpc": "2.0", "id": id, "result": result });
-                self.inbox
-                    .borrow_mut()
-                    .push_back(reply.to_string().into_bytes());
-            }
-            Ok(())
-        }
-
-        async fn read_response(&self) -> Result<Vec<u8>, Self::Error> {
-            Ok(b"S1.2.2_E1.3.0\n".to_vec())
-        }
-
-        async fn next_notification(&mut self, _within: Duration) -> Option<Vec<u8>> {
-            self.inbox.borrow_mut().pop_front()
-        }
-
-        async fn disconnect(self) -> Result<(), Self::Error> {
-            Ok(())
-        }
-    }
 
     fn guitar(results: impl IntoIterator<Item = Value>) -> Guitar<ScriptedLink> {
         Guitar::over(ScriptedLink::answering(results), Transport::Llt)

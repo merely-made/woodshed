@@ -1,0 +1,30 @@
+[package]
+name = "ringdown-app-link"
+version = "0.0.1"
+edition.workspace = true
+
+rust-version = "1.97.1"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Private: Ringdown's app link, the session's AppLink seam over the HyVibe app protocol. Reached only through ringdown-desktop's explicit `hyvibe-rpc` feature."
+publish = false
+
+[dependencies]
+ringdown = { workspace = true }
+ringdown-client = { workspace = true }
+ringdown-ble = { path = "../ringdown-ble" }
+ringdown-model = { workspace = true }
+ringdown-session = { workspace = true }
+# One worker thread owns the runtime and the held connection; btleplug's own
+# tasks run on its single worker.
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "time", "sync"] }
+
+[dev-dependencies]
+ringdown-client = { workspace = true, features = ["test-support"] }
+midi-runtime = { workspace = true, features = ["test-support"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tempfile = "3"
+
+[lints]
+workspace = true

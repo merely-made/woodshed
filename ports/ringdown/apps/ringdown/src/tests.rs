@@ -53,6 +53,14 @@ fn root_renders_the_strip_and_the_four_screens() {
     }
     assert_eq!(count(&host, &Selector::class("rd-lamp")), 3);
     assert_eq!(count(&host, &Selector::class("rd-pad")), 11);
+    // No app link in this host: no Tones tab and no app-link pads (R6).
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-tab").with_attr("aria-label", "Tones")
+        ),
+        0
+    );
     assert!(host.click_on(&Selector::class("rd-tab").with_attr("aria-label", "Inputs")));
     assert!(
         count(

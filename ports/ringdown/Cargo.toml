@@ -8,6 +8,8 @@ members = [
     "crates/ringdown",
     "crates/ringdown-client",
     "crates/ringdown-ble",
+    # Private: the app link behind ringdown-desktop's `hyvibe-rpc` (GUI plan R6).
+    "crates/ringdown-app-link",
     "apps/probe",
     # The thin desktop app over the shared root crates (GUI plan R4).
     "apps/ringdown",

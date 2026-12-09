@@ -13,6 +13,10 @@ publish = false
 [lib]
 path = "src/lib.rs"
 
+[features]
+# The scripted link, for adapter tests (GUI plan R6). Never a shipping feature.
+test-support = []
+
 [dependencies]
 ringdown = { workspace = true }
 serde_json = { version = "1", features = ["preserve_order"] }

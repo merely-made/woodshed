@@ -16,10 +16,12 @@ path = "src/main.rs"
 
 [features]
 # The BLE-MIDI peripheral is another output on the one writer, opened only by
-# explicit output selection. The private app link (`hyvibe-rpc`) arrives with
-# its crate in GUI plan R6.
+# explicit output selection.
 default = ["ble-midi"]
 ble-midi = ["midi-runtime/ble-midi"]
+# Research opt-in: the private app link (Tones, app-link pads, setups applied
+# over Bluetooth). Never in a default or standards-only build (G1).
+hyvibe-rpc = ["dep:ringdown-app-link"]
 
 [dependencies]
 ringdown-model = { workspace = true }
@@ -36,6 +38,7 @@ audio-pack-views = { workspace = true }
 audio-runtime = { workspace = true }
 firewheel = { workspace = true, features = ["sampler_node"] }
 light-file-dialog = { workspace = true }
+ringdown-app-link = { path = "../../crates/ringdown-app-link", optional = true }
 
 [dev-dependencies]
 midi-runtime = { workspace = true, default-features = false, features = ["test-support"] }

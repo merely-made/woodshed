@@ -7,7 +7,9 @@
 //! does. The app adds only what has no other home here: the MIDI port pickers
 //! on the Connection screen, key forwarding, the text seam, the diagnostics
 //! save dialog, and the Patterns screen's host work (kit actions, audition,
-//! file and folder choosers). Default builds carry no private protocol crate.
+//! file and folder choosers). Default builds carry no private protocol crate;
+//! the research feature `hyvibe-rpc` installs the private app link, which
+//! adds the Tones screen and the tone-slot and metronome pads.
 
 mod app;
 mod audition;
@@ -133,6 +135,10 @@ fn main() {
         // No platform directory: the session reports the unwritable path.
         .unwrap_or_default();
     let session = Session::open(midi.pedal(), settings);
+    // Nothing connects until the player asks on Connection (or a screen asks
+    // under One link at a time with switching by screen).
+    #[cfg(feature = "hyvibe-rpc")]
+    session.set_app_link(Box::new(ringdown_app_link::AppLinkWorker::spawn()));
     let mut state = Some(AppState::new(session, Some(midi)));
     let options = HostOptions {
         title: "Ringdown".into(),
