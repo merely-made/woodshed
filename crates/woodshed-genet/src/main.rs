@@ -32,6 +32,7 @@ mod handoff;
 mod fold_receipt;
 mod fonts;
 mod guitar;
+mod guitar_loop;
 #[cfg(test)]
 mod layout_tests;
 mod leaves;
@@ -563,6 +564,10 @@ fn launch_error(message: &str) -> ! {
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "guitar_tests.rs"]
+mod guitar_tests;
 
 #[path = "render.rs"]
 mod render;

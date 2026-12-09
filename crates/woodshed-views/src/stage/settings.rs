@@ -4,6 +4,7 @@ use woodshedding::rehearsal::SetGraphEdgeKind;
 
 use super::{BoardLayout, SettingsPage, UiChild, UiState};
 
+mod guitar_events;
 mod suggestions;
 
 fn page_nav(ui: &UiState) -> UiChild {
@@ -348,6 +349,7 @@ fn looper_page(ui: &UiState) -> UiChild {
                     ),
                 )
                 .attr("class", "settings-line"),
+                guitar_events::panel(ui),
             ),
         )
         .attr("class", "board settings-page"),

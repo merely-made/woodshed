@@ -413,6 +413,7 @@ impl StageState {
             touch: Touch::Block,
             timing: Timing::default(),
             from: None,
+            guitar_setup: None,
         });
         match kind {
             LiveSequenceKind::Arpeggio => {

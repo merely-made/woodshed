@@ -211,6 +211,11 @@ impl Session {
     pub fn take_route_requests(&self) -> Vec<RouteRequest> {
         std::mem::take(&mut self.0.borrow_mut().route_requests)
     }
+    /// Host-targeted presses or fetched loops are waiting for the host.
+    pub fn has_host_work(&self) -> bool {
+        let inner = self.0.borrow();
+        !inner.host_events.is_empty() || !inner.fetched_loops.is_empty()
+    }
     /// Presses of host-targeted mappings, oldest first.
     pub fn take_host_events(&self) -> Vec<ActionId> {
         std::mem::take(&mut self.0.borrow_mut().host_events)

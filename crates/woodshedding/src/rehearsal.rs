@@ -365,6 +365,12 @@ pub struct Card {
     /// Which recipe stamped this card (a one-time stamp, not a live
     /// binding). `None` = hand-added.
     pub from: Option<Recipe>,
+    /// The Ringdown setup this card loads on the guitar, by id
+    /// (`ringdown_model::SetupId`'s wire form). Text, so this crate names no
+    /// Ringdown type; a host resolves it, and an id no setup carries shows as
+    /// missing. Absent on cards stored before the link existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guitar_setup: Option<String>,
 }
 
 /// Whether stepping past the end of the set wraps around.

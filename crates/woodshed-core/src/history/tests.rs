@@ -131,6 +131,7 @@ fn occurrence_lifecycle_is_not_a_move_but_repeated_material_occurrences_are() {
         touch: Touch::Block,
         timing: Timing::default(),
         from: None,
+        guitar_setup: None,
     };
     let mut history = PracticeHistory::default();
     let first = ObservationProvenance::capture(&card).unwrap();
@@ -237,6 +238,7 @@ fn event_time_occurrences_and_instruction_snapshots_survive_edits_and_reopen() {
         touch: Touch::Block,
         timing: Timing::default(),
         from: None,
+        guitar_setup: None,
     };
     let mut history = PracticeHistory::default();
     let mut first = ObservationProvenance::capture(&card).unwrap();

@@ -2,6 +2,11 @@
 //! [`Shared`], fed the commands the docked screens queue, the host gates it
 //! owns, and the projection the screens read. No MIDI is written here; the
 //! session reaches the one writer through the MIDI owner's pedal handle.
+//!
+//! The seams with the catalog and the Looper (R7) meet here: a Card's
+//! `Load on guitar` arrives as a queued session command; a fetched guitar
+//! loop goes to Hocket ([`crate::guitar_loop`]); host-targeted presses go to
+//! the Looper's transport through the table in the Looper settings.
 
 use std::path::{Path, PathBuf};
 
@@ -11,6 +16,7 @@ use woodshed_core::settings::SettingsPage;
 use woodshed_core::storage::AppSection;
 use woodshed_views::stage::UiState;
 
+use crate::guitar_loop::GuitarLoops;
 use crate::{shared::Shared, sync::Ctx};
 
 /// Ringdown's per-machine settings file, which the Ringdown app reads too.
@@ -91,11 +97,63 @@ fn routes(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     }
 }
 
-/// Publish the session's projection when it changed. Host-targeted mapping
-/// presses are drained here until Woodshed routes them (GUI plan R7).
-pub(crate) fn project(shared: &Shared, ctx: &mut Ctx<'_>) {
-    let _ = shared.guitar.take_host_events();
-    let snapshot = shared.guitar.snapshot();
+/// Where fetched guitar loops are copied: beside Ringdown's settings file.
+pub(crate) fn loops_dir(session: &Session) -> PathBuf {
+    let settings = session.settings_path();
+    settings
+        .parent()
+        .map_or_else(|| PathBuf::from("loops"), |dir| dir.join("loops"))
+}
+
+/// The player asked for the guitar's newest loop: the session copies it over
+/// the app link or from the USB volume.
+pub(crate) fn fetch_loop(session: &Session, ui: &mut UiState) {
+    if !std::mem::take(&mut ui.guitar.fetch_loop) {
+        return;
+    }
+    session.fetch_guitar_loop(&loops_dir(session));
+    ui.guitar.loop_notice = session.snapshot().notice;
+}
+
+/// Hand every loop the session copied out to Hocket.
+pub(crate) fn land_loops(session: &Session, loops: &mut GuitarLoops, ui: &mut UiState) {
+    for fetched in session.take_fetched_loops() {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| {
+                u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+            });
+        ui.guitar.loop_notice = Some(match loops.import(&fetched, now) {
+            Ok(imported) => imported.notice(),
+            Err(error) => format!("Guitar loop not added to Hocket: {error}"),
+        });
+    }
+}
+
+/// Presses of host-targeted mappings, to the Looper transport actions the
+/// Looper settings name.
+pub(crate) fn route_presses(session: &Session, ui: &mut UiState) {
+    let events = session.take_host_events();
+    if !events.is_empty() {
+        woodshed_views::stage::route_guitar_events(ui, &events);
+    }
+}
+
+/// Publish the session's projection when it changed, after routing
+/// host-targeted presses and landing fetched loops.
+pub(crate) fn project(shared: &mut Shared, ctx: &mut Ctx<'_>) {
+    let session = shared.guitar.clone();
+    let pending = session.has_host_work();
+    if pending || ctx.runner.state().guitar.fetch_loop || !ctx.runner.state().guitar.session {
+        let loops = &mut shared.guitar_loops;
+        ctx.runner.update(|ui| {
+            ui.guitar.session = true;
+            fetch_loop(&session, ui);
+            route_presses(&session, ui);
+            land_loops(&session, loops, ui);
+        });
+    }
+    let snapshot = session.snapshot();
     if ctx.runner.state().guitar.snapshot != snapshot {
         ctx.runner.update(|ui| ui.guitar.snapshot = snapshot);
     }

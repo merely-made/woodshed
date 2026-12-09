@@ -570,12 +570,17 @@ pub fn stage_scene(set: &Set, options: &StageSceneOptions) -> StageGraphSnapshot
     let mut cards = Vec::with_capacity(graph.nodes.len());
     let mut nodes = Vec::with_capacity(graph.nodes.len());
     let mut occurrence_offsets = BTreeMap::<KeyedCatalogRef, usize>::new();
-    let pitch_motion = options.context.as_ref().is_some_and(|c| c.reading == StageGraphReading::PitchMotion);
+    let pitch_motion = options
+        .context
+        .as_ref()
+        .is_some_and(|c| c.reading == StageGraphReading::PitchMotion);
     // Equal materials share a cost ring. Rank their stable IDs within that
     // material, so reordering the Set preserves separate pointer targets.
     let mut motion_ordinals = BTreeMap::new();
     if pitch_motion {
-        let mut ordered: Vec<_> = set.cards.iter()
+        let mut ordered: Vec<_> = set
+            .cards
+            .iter()
             .map(|card| (KeyedCatalogRef::from_card(card), card.id))
             .collect();
         ordered.sort_unstable();
@@ -1674,6 +1679,7 @@ mod tests {
             touch: Touch::default(),
             timing: Timing::default(),
             from: None,
+            guitar_setup: None,
         }
     }
 

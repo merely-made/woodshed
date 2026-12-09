@@ -425,6 +425,41 @@ pub fn dispatch(ui: &mut super::UiState, action: HostAction<RecorderKey>) {
     }
 }
 
+/// A Looper transport action from outside the surface (a host-targeted
+/// guitar press, GUI plan R7). It takes the target the matching transport
+/// button would carry and goes through the same [`dispatch`] and shared
+/// policy; a control the surface shows disabled is refused with a notice.
+pub fn transport(ui: &mut super::UiState, transport: woodshed_core::settings::LooperTransport) {
+    use woodshed_core::settings::LooperTransport as T;
+    let display = projection(ui);
+    let t = &display.transport;
+    let control = match transport {
+        T::PlayPause => t.play.as_ref().map(|c| (c.target.clone(), c.enabled)),
+        T::Stop => t.stop.as_ref().map(|c| (c.target.clone(), c.enabled)),
+        T::Rewind => t.rewind.as_ref().map(|c| (c.target.clone(), c.enabled)),
+        T::Record => t.record.as_ref().map(|c| (c.target.clone(), c.enabled)),
+        T::Click => t.click.as_ref().map(|c| (c.target.clone(), c.enabled)),
+    };
+    drop(display);
+    let Some((key, true)) = control else {
+        ui.loop_notice = Some(format!(
+            "Guitar press: {} is not available in the Looper now",
+            transport.label()
+        ));
+        return;
+    };
+    dispatch(
+        ui,
+        match transport {
+            T::PlayPause => HostAction::Play(key),
+            T::Stop => HostAction::Stop(key),
+            T::Rewind => HostAction::Rewind(key),
+            T::Record => HostAction::Record(key),
+            T::Click => HostAction::ToggleClick(key),
+        },
+    );
+}
+
 fn queue(
     ui: &mut super::UiState,
     key: &RecorderKey,

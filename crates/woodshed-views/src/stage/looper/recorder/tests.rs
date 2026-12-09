@@ -321,3 +321,44 @@ fn mounted_component_routes_real_select_record_and_clear_controls() {
         matches!(h.state().audio_requests.last(),Some(AudioRequest::Recorder(request)) if request.command==woodshed_core::audio::RecorderCommand::ClearCard(target))
     );
 }
+
+/// GUI plan R7: a host-targeted guitar press drives the transport action the
+/// Looper settings name, through the button's own target and policy.
+#[test]
+fn guitar_presses_reach_the_looper_transport_the_settings_name() {
+    use ringdown_model::ActionId;
+    use woodshed_core::settings::LooperTransport;
+    let mut ui = ready();
+    let play = ActionId::new("loop-play-stop").unwrap();
+    let playing = ui.song_playing;
+    crate::stage::route_guitar_events(&mut ui, &[play.clone()]);
+    assert_eq!(ui.song_playing, !playing);
+    assert_eq!(ui.loop_notice, None);
+
+    ui.audio_requests.clear();
+    crate::stage::route_guitar_events(&mut ui, &[ActionId::new("loop-record").unwrap()]);
+    let selected = ui.loop_selected.unwrap();
+    assert!(matches!(
+        ui.audio_requests.as_slice(),
+        [AudioRequest::Recorder(request)]
+            if request.command == woodshed_core::audio::RecorderCommand::RecordCard(selected)
+    ));
+
+    // The player repoints the press; the next one follows the table.
+    ui.app_settings
+        .looper
+        .guitar_events
+        .set(&play, Some(LooperTransport::Click));
+    let click = ui.looper.click;
+    crate::stage::route_guitar_events(&mut ui, &[play.clone()]);
+    assert_eq!(ui.looper.click, !click);
+
+    let other = ActionId::new("effect-next").unwrap();
+    crate::stage::route_guitar_events(&mut ui, &[other]);
+    assert!(
+        ui.loop_notice
+            .as_deref()
+            .unwrap()
+            .contains("Settings, Looper")
+    );
+}

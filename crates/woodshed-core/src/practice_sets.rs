@@ -32,6 +32,7 @@ pub fn card_from_practice_item(item: &PracticeItem, set_name: &str) -> Card {
             touch: Touch::Block,
             timing: Timing::default(),
             from: recipe,
+            guitar_setup: None,
         },
         PracticeItem::Chord {
             formula,
@@ -51,6 +52,7 @@ pub fn card_from_practice_item(item: &PracticeItem, set_name: &str) -> Card {
             touch: Touch::Block,
             timing: Timing::default(),
             from: recipe,
+            guitar_setup: None,
         },
         PracticeItem::Exercise {
             exercise,
@@ -68,6 +70,7 @@ pub fn card_from_practice_item(item: &PracticeItem, set_name: &str) -> Card {
             touch: Touch::Block,
             timing: Timing::default(),
             from: recipe,
+            guitar_setup: None,
         },
     }
 }

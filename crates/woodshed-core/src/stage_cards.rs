@@ -24,6 +24,7 @@ impl StageState {
                 touch: Touch::Block,
                 timing: Timing::default(),
                 from: None,
+                guitar_setup: None,
             },
             Lens::Chords => Card {
                 id: CardId::UNASSIGNED,
@@ -36,6 +37,7 @@ impl StageState {
                 touch: Touch::Block,
                 timing: Timing::default(),
                 from: None,
+                guitar_setup: None,
             },
             Lens::Arpeggios => Card {
                 id: CardId::UNASSIGNED,
@@ -51,6 +53,7 @@ impl StageState {
                 },
                 timing: Timing::default(),
                 from: None,
+                guitar_setup: None,
             },
             Lens::Progressions => {
                 let board = self.progression_board()?;
@@ -73,6 +76,7 @@ impl StageState {
                         name: prog.name.to_string(),
                         key: root_pc,
                     }),
+                    guitar_setup: None,
                 }
             },
             Lens::Exercises => Card {
@@ -87,6 +91,7 @@ impl StageState {
                 from: Some(Recipe::Exercise {
                     name: self.exercise().name.to_string(),
                 }),
+                guitar_setup: None,
             },
         };
         Some(card)
@@ -122,6 +127,7 @@ impl StageState {
             touch: Touch::Walk,
             timing: Timing::default(),
             from: None,
+            guitar_setup: None,
         })
     }
 

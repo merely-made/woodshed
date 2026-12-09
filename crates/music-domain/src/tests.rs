@@ -17,6 +17,7 @@ fn riff() -> Set {
             touch: Default::default(),
             timing: Default::default(),
             from: None,
+            guitar_setup: None,
         }],
         LoopMode::Off,
     )

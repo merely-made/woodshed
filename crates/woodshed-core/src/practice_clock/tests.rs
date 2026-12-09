@@ -27,6 +27,7 @@ fn path_card(stage: &StageState, positions: Vec<(usize, u8)>) -> Card {
         touch: Touch::Walk,
         timing: Timing::default(),
         from: None,
+        guitar_setup: None,
     }
 }
 
@@ -303,6 +304,7 @@ fn chord_block_and_chord_approach_keep_realized_physical_contacts() {
         touch: Touch::Walk,
         timing: Timing::default(),
         from: None,
+        guitar_setup: None,
     };
     let lowered = stage
         .practice_program(&set(vec![approach]), 120.0)
@@ -390,6 +392,7 @@ fn invalid_setup_is_retained_as_unavailable_and_riff_silence_is_intentional() {
         from: Some(Recipe::Exercise {
             name: "Chromatic 1-2-3-4".into(),
         }),
+        guitar_setup: None,
     };
     let program = stage.practice_program(&set(vec![scale, riff]), 120.0);
     assert_eq!(program.cards.len(), 2);

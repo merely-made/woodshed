@@ -342,7 +342,11 @@ pub struct TunerSettings {}
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RehearsalSettings {}
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LooperSettings {}
+pub struct LooperSettings {
+    /// Which Looper transport action each host-targeted guitar press drives.
+    #[serde(default)]
+    pub guitar_events: GuitarEvents,
+}
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioMidiSettings {}
@@ -389,6 +393,8 @@ pub struct WindowSettings {
     pub maximized: bool,
 }
 
+mod guitar_events;
+pub use guitar_events::{GuitarEventRoute, GuitarEvents, LooperTransport};
 mod suggestions;
 pub use suggestions::{
     SuggestionPlacement, SuggestionSettings, SuggestionSourceChoice, default_stale_after_days,

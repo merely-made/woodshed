@@ -37,6 +37,7 @@ fn card(label: &str) -> Card {
         touch: Touch::default(),
         timing: Timing::default(),
         from: None,
+        guitar_setup: None,
     }
 }
 
@@ -234,4 +235,21 @@ fn a_legacy_set_gains_ids_at_load_without_colliding() {
         before,
         "migration is idempotent"
     );
+}
+
+#[test]
+fn a_guitar_setup_link_round_trips_and_older_cards_load_without_one() {
+    let stored = serde_json::to_value(card("Riff")).unwrap();
+    assert!(
+        stored.get("guitar_setup").is_none(),
+        "unlinked cards keep their wire"
+    );
+    let loaded: Card = serde_json::from_value(stored).unwrap();
+    assert_eq!(loaded.guitar_setup, None);
+    let mut linked = card("Riff");
+    linked.guitar_setup = Some("practice-amp".into());
+    let wire = serde_json::to_value(&linked).unwrap();
+    assert_eq!(wire["guitar_setup"], "practice-amp");
+    let back: Card = serde_json::from_value(wire).unwrap();
+    assert_eq!(back.guitar_setup.as_deref(), Some("practice-amp"));
 }

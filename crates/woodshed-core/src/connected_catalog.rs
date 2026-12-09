@@ -186,6 +186,7 @@ mod tests {
                 name: "Source recipe".into(),
                 key: PitchClass::new(2),
             }),
+            guitar_setup: None,
         }
     }
 
@@ -377,8 +378,12 @@ mod tests {
         };
         card.timing.bpm = None;
         card.timing.hold = woodshedding::rehearsal::Hold::Bars(1);
-        let (pitches, duration, offset) = state.card_sounding_pitches_at_tempo(&card, 180.0).unwrap();
-        let dwell = crate::card_dwell(&card, 180.0).unwrap().unwrap().as_secs_f32();
+        let (pitches, duration, offset) =
+            state.card_sounding_pitches_at_tempo(&card, 180.0).unwrap();
+        let dwell = crate::card_dwell(&card, 180.0)
+            .unwrap()
+            .unwrap()
+            .as_secs_f32();
         assert!(!pitches.is_empty());
         assert!((duration - dwell).abs() < 0.00001);
         assert!(offset * ((pitches.len() - 1) as f32) < dwell * 1000.0);

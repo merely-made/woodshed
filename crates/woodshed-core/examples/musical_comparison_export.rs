@@ -134,6 +134,7 @@ fn card(label: &str, name: &str, root: PitchClass) -> Card {
             hold: Hold::Bars(2),
         },
         from: None,
+        guitar_setup: None,
     }
 }
 
@@ -447,6 +448,7 @@ mod tests {
                 touch: Touch::Block,
                 timing: Timing::default(),
                 from: None,
+                guitar_setup: None,
             }],
             LoopMode::Off,
         );

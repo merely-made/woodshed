@@ -203,6 +203,7 @@ mod tests {
                 name: "Recipe".into(),
                 key: PitchClass::new(root),
             }),
+            guitar_setup: None,
         }
     }
 

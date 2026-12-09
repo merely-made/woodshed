@@ -264,6 +264,7 @@ mod tests {
             touch: Touch::Walk,
             timing: Timing::default(),
             from: None,
+            guitar_setup: None,
         }
     }
 
@@ -445,12 +446,17 @@ mod tests {
     fn walk_uses_tempo_and_fits_hold_with_inherited_clock() {
         let state = StageState::new();
         let mut card = scale();
-        let (pitches, duration, offset) = state.card_sounding_pitches_at_tempo(&card, 90.0).unwrap();
+        let (pitches, duration, offset) =
+            state.card_sounding_pitches_at_tempo(&card, 90.0).unwrap();
         assert!((offset - 666.6667).abs() < 0.01);
         assert!(duration > (pitches.len() - 1) as f32 * offset / 1000.0);
         card.timing.hold = Hold::Bars(1);
-        let (pitches, duration, offset) = state.card_sounding_pitches_at_tempo(&card, 180.0).unwrap();
-        let dwell = crate::card_dwell(&card, 180.0).unwrap().unwrap().as_secs_f32();
+        let (pitches, duration, offset) =
+            state.card_sounding_pitches_at_tempo(&card, 180.0).unwrap();
+        let dwell = crate::card_dwell(&card, 180.0)
+            .unwrap()
+            .unwrap()
+            .as_secs_f32();
         assert!((duration - dwell).abs() < 0.00001);
         assert!((pitches.len() - 1) as f32 * offset < dwell * 1000.0);
         assert_eq!(card.timing.bpm, None);

@@ -17,6 +17,7 @@ use cambium::{
 pub use looper::recorder::{
     RECORDER_MOUNT, RecorderKey, dispatch as dispatch_recorder, projection as recorder_projection,
 };
+pub use guitar::route_host_events as route_guitar_events;
 pub use looper::{RecorderBuffer, RecorderObservation};
 use woodshed_core::arrangement::{GraphArrangement, arrange_graph};
 use woodshed_core::audio::{

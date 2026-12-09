@@ -173,6 +173,7 @@ pub fn admit(
                         ..Default::default()
                     },
                     from: None,
+                    guitar_setup: None,
                 })
                 .collect();
             let roles = roles.iter().map(format_role).collect::<Vec<_>>().join("–");

@@ -136,6 +136,7 @@ pub(super) fn card_editor(ui: &UiState) -> UiChild {
                     ),
                 )
                 .attr("class", "card-control-row"),
+                super::guitar::card_setup(ui, cursor),
                 super::shapes::controls(ui),
                 el(
                     "div",

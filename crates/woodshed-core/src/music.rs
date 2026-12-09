@@ -57,6 +57,7 @@ mod tests {
             touch: Touch::Block,
             timing: Timing::default(),
             from: None,
+            guitar_setup: None,
         };
         stage.select_card_shape_index(&mut card, 0).unwrap();
         card

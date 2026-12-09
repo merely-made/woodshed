@@ -61,6 +61,7 @@ impl KeyedCatalogRef {
             },
             timing: Default::default(),
             from: None,
+            guitar_setup: None,
         })
     }
 

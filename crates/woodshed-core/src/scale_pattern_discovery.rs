@@ -126,6 +126,7 @@ mod tests {
             touch: Touch::Walk,
             timing: Timing::default(),
             from: None,
+            guitar_setup: None,
         }
     }
 
@@ -295,14 +296,17 @@ mod tests {
             .stage_scale_pattern(&mut set, id, ScalePattern::Thirds)
             .unwrap();
         assert_ne!(first, second);
-        let (pitches, duration, offset) = state.card_sounding_pitches_at_tempo(&set.cards[1], 80.0).unwrap();
+        let (pitches, duration, offset) = state
+            .card_sounding_pitches_at_tempo(&set.cards[1], 80.0)
+            .unwrap();
         assert!((duration - 3.0).abs() < 0.00001);
         assert!((pitches.len() - 1) as f32 * offset < duration * 1000.0);
         let reopened: Set = serde_json::from_str(&serde_json::to_string(&set).unwrap()).unwrap();
         assert_eq!(reopened.cards[1].id, first);
         assert_eq!(
             state
-                .card_sounding_pitches_at_tempo(&reopened.cards[1], 80.0).unwrap()
+                .card_sounding_pitches_at_tempo(&reopened.cards[1], 80.0)
+                .unwrap()
                 .0,
             pitches
         );
