@@ -50,10 +50,14 @@ impl Inner {
                 Ok(())
             }),
             Command::AddProfile { name: text } => self.profiles(|s| {
-                let profile = Profile {
+                let mut profile = Profile {
                     name: name(&text, "Profile name")?,
                     ..Profile::seed()
                 };
+                // A new profile matches the others once app actions joined.
+                if s.app_actions_seeded {
+                    crate::link::add_app_actions(&mut profile);
+                }
                 s.profiles.push(profile);
                 s.active_profile = s.profiles.len() - 1;
                 Ok(())

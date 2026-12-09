@@ -9,6 +9,7 @@ mod binding;
 mod command;
 pub mod input;
 pub mod legacy;
+mod merge;
 mod settings;
 mod tone;
 mod view;

@@ -201,9 +201,29 @@ pub struct Settings {
     pub usb_volume_override: Option<PathBuf>,
     pub guitar_export: GuitarExport,
     pub written_files: Vec<WrittenFile>,
+    /// The app-link actions were added to the profiles once. Later installs
+    /// add nothing, so an app action the player removed stays removed.
+    pub app_actions_seeded: bool,
 }
 impl Settings {
-    pub const VERSION: u32 = 1;
+    /// 2 adds `app_actions_seeded`; a version 1 file is read and upgraded.
+    pub const VERSION: u32 = 2;
+    /// Bring an older file's data to [`Self::VERSION`]. A version 1 file
+    /// whose profiles already hold app-link actions was seeded by an
+    /// earlier build. Any other version is left for [`Self::validate`].
+    pub fn upgrade(&mut self) {
+        if self.version == 1 {
+            let app: Vec<ActionId> = Profile::app_link_actions()
+                .into_iter()
+                .map(|action| action.id)
+                .collect();
+            self.app_actions_seeded = self
+                .profiles
+                .iter()
+                .any(|profile| profile.actions.iter().any(|a| app.contains(&a.id)));
+            self.version = Self::VERSION;
+        }
+    }
     pub fn active(&self) -> Option<&Profile> {
         self.profiles.get(self.active_profile)
     }
@@ -261,6 +281,7 @@ impl Default for Settings {
             usb_volume_override: None,
             guitar_export: GuitarExport::default(),
             written_files: Vec::new(),
+            app_actions_seeded: false,
         }
     }
 }

@@ -149,6 +149,15 @@ impl Session {
     }
 }
 
+/// The app-link actions a profile lacks, appended in their seed order.
+pub(crate) fn add_app_actions(profile: &mut ringdown_model::Profile) {
+    for action in ringdown_model::Profile::app_link_actions() {
+        if profile.action(&action.id).is_none() {
+            profile.actions.push(action);
+        }
+    }
+}
+
 fn active(phase: Phase) -> bool {
     matches!(phase, Phase::Ready | Phase::Connecting)
 }
@@ -176,17 +185,16 @@ impl Inner {
         self.app.link = Some(link);
         self.app.route = RouteState::off(Route::App);
         // The nine tone slots and the metronome join every profile once, as
-        // data the player can map, hide or relabel.
-        let mut added = false;
-        for profile in &mut self.settings.profiles {
-            for action in ringdown_model::Profile::app_link_actions() {
-                if profile.action(&action.id).is_none() {
-                    profile.actions.push(action);
-                    added = true;
-                }
-            }
+        // data the player can map, hide, relabel or remove. Later installs
+        // add nothing, so a removed app action stays removed.
+        if self.settings.app_actions_seeded {
+            return;
         }
-        if added && self.file.exists {
+        for profile in &mut self.settings.profiles {
+            add_app_actions(profile);
+        }
+        self.settings.app_actions_seeded = true;
+        if self.file.exists {
             self.save();
         }
     }

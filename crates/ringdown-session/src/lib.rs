@@ -29,6 +29,7 @@ mod inputs;
 mod link;
 pub mod loopfile;
 mod loops;
+mod newer;
 mod patterns;
 mod project;
 #[cfg(any(test, feature = "test-support"))]
@@ -280,8 +281,12 @@ impl Inner {
         self.armed_target = None;
         self.learning = None;
     }
+    /// Save, merged with whatever another host saved meanwhile; adopt the
+    /// result so this host shows that host's edits too.
     fn save(&mut self) {
-        self.file.save(&self.settings);
+        if let Some(merged) = self.file.save(&self.settings) {
+            self.settings = merged;
+        }
     }
     fn refuse(&mut self, action: &ActionDef, detail: &str) {
         let report = Report::refused(0, action, detail);
@@ -397,6 +402,8 @@ impl Inner {
     }
 }
 
+#[cfg(test)]
+mod file_tests;
 #[cfg(test)]
 mod link_tests;
 #[cfg(test)]

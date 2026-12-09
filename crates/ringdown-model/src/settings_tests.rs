@@ -130,7 +130,7 @@ fn validation_refuses_bad_index_version_setups_and_profiles() {
             .contains("Active profile")
     );
     let mut settings = full();
-    settings.version = 2;
+    settings.version = Settings::VERSION + 1;
     assert!(settings.validate().is_err());
     let mut settings = full();
     settings.setups.push(settings.setups[0].clone());
