@@ -47,6 +47,8 @@ cambium-desktop = { git = "https://github.com/merely-made/graphshell.git", branc
 layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.1" }
 taproot = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 firewheel = { git = "https://github.com/mark-ik/firewheel.git", branch = "main", default-features = false, features = ["std", "cpal"] }
+# The platform folder chooser the host's save dialog already uses.
+light-file-dialog = { package = "cambium-dialog", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 
 # Mirror of the root workspace's [patch.crates-io], which the app's Cambium,
 # Genet and Netrender graph needs: patches are per workspace root and are not

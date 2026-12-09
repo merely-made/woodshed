@@ -5,11 +5,14 @@
 //! The process has one MIDI owner (`midi_runtime::MidiHost`) and one Ringdown
 //! session borrowing its pedal handle, exactly as Woodshed's Guitar section
 //! does. The app adds only what has no other home here: the MIDI port pickers
-//! on the Connection screen, key forwarding, the text seam and the
-//! diagnostics save dialog. Default builds carry no private protocol crate.
+//! on the Connection screen, key forwarding, the text seam, the diagnostics
+//! save dialog, and the Patterns screen's host work (kit actions, audition,
+//! file and folder choosers). Default builds carry no private protocol crate.
 
 mod app;
+mod audition;
 mod keys;
+mod patterns;
 mod view;
 
 use std::path::PathBuf;
@@ -104,6 +107,13 @@ fn hooks() -> HostHooks<AppState, Logic, Child> {
                 state.after_commands();
             });
         }),
+        // The volume tick below: poll, which rescans only while Patterns or
+        // Connection is shown.
+        after_wake: Box::new(|ctx| {
+            ctx.runner.update(|state| {
+                state.poll();
+            });
+        }),
         close_request: Box::new(|_ctx, _request| CloseDisposition::Exit),
         focused_text: Box::new(view::focused_text),
         key_intercept: Box::new(keys::keyboard),
@@ -133,12 +143,24 @@ fn main() {
     };
     run(
         options,
-        move |_window, _commands, _wake| Init {
-            state: state.take().expect("the host boots once"),
-            logic: view::root as Logic,
-            sheet: view::sheet(),
-            fonts: Vec::new(),
-            images: Vec::new(),
+        move |_window, _commands, wake| {
+            // An idle window still notices the guitar's volume come and go.
+            let tick = wake.callback();
+            let _ = std::thread::Builder::new()
+                .name("ringdown-usb-tick".into())
+                .spawn(move || {
+                    loop {
+                        std::thread::sleep(ringdown_session::USB_POLL);
+                        tick();
+                    }
+                });
+            Init {
+                state: state.take().expect("the host boots once"),
+                logic: view::root as Logic,
+                sheet: view::sheet(),
+                fonts: Vec::new(),
+                images: Vec::new(),
+            }
         },
         hooks(),
     )

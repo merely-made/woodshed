@@ -38,10 +38,10 @@ fn count(host: &H, selector: &Selector) -> usize {
 }
 
 #[test]
-fn root_renders_the_pedal_scope_screens() {
+fn root_renders_the_strip_and_the_four_screens() {
     let dir = tempfile::tempdir().unwrap();
     let (mut host, _bench) = app(&dir);
-    for tab in ["Play", "Inputs", "Connection"] {
+    for tab in ["Play", "Patterns", "Inputs", "Connection"] {
         assert_eq!(
             count(
                 &host,
@@ -102,4 +102,69 @@ fn pad_click_reaches_the_session_and_the_one_writer() {
     // A pad on a disabled binding is unavailable and sends nothing.
     host.click_on(&Selector::class("rd-pad").with_attr("aria-label", "Trigger Effect Previous"));
     assert!(bench.drain().is_empty());
+}
+
+#[test]
+fn patterns_send_writes_a_five_bar_file_into_the_guitar_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let volume = dir.path().join("HYVIBE");
+    let drums = volume.join("Drums");
+    std::fs::create_dir_all(&drums).unwrap();
+    std::fs::write(drums.join("01-Factory.mid"), b"factory").unwrap();
+    let settings = dir.path().join("settings.json");
+    let stored = ringdown_model::Settings {
+        usb_volume_override: Some(volume),
+        ..Default::default()
+    };
+    std::fs::write(&settings, serde_json::to_vec(&stored).unwrap()).unwrap();
+    let mut bench = Bench::new();
+    let state = AppState::new(Session::open(bench.handle.clone(), settings), None);
+    let mut host: H = Harness::new(view::sheet(), state, view::root as Logic);
+    host.layout_at(1400.0, 2000.0);
+    assert!(host.click_on(&Selector::class("rd-tab").with_attr("aria-label", "Patterns")));
+    // The inert test hooks run no after-dispatch tail; do what the host does.
+    host.update(AppState::after_commands);
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-file").containing("01-Factory.mid")
+        ),
+        1,
+        "the screen lists the folder once shown"
+    );
+    assert!(host.click_on(&Selector::class("t-btn").with_attr("data-action", "pack-bundled")));
+    host.update(AppState::after_commands);
+    assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Send to guitar")));
+    host.update(AppState::after_commands);
+    let bytes = std::fs::read(drums.join("02-backbeat.mid")).expect("Send wrote the file");
+    assert_eq!(
+        std::fs::read(drums.join("01-Factory.mid")).unwrap(),
+        b"factory"
+    );
+    // Read back independently: one track, 4/4, five bars long.
+    let smf = midly::Smf::parse(&bytes).unwrap();
+    assert_eq!(smf.header.format, midly::Format::SingleTrack);
+    let midly::Timing::Metrical(ppq) = smf.header.timing else {
+        panic!("metrical timing");
+    };
+    let mut tick = 0u32;
+    let mut meter = None;
+    for event in &smf.tracks[0] {
+        tick += u32::from(event.delta);
+        if let midly::TrackEventKind::Meta(midly::MetaMessage::TimeSignature(n, d, ..)) = event.kind
+        {
+            meter = Some((n, 1u8 << d));
+        }
+    }
+    assert_eq!(meter, Some((4, 4)));
+    let bar = 4 * u32::from(ppq.as_int());
+    assert_eq!(tick, 5 * bar, "five bars");
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-file").containing("02-backbeat.mid")
+        ),
+        1
+    );
+    assert!(bench.drain().is_empty(), "patterns send no MIDI");
 }

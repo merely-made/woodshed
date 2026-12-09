@@ -116,7 +116,7 @@ source keeps the original body, rulings and receipts.
 - [Microphone input through audio-runtime](2026-12-04_audio_runtime_input_plan.md#evidence) passed Linux software qualification for Woodshed, Redshank and Hocket.
 - [Hosted audio](2026-12-04_audio_host_mounts_plan.md#evidence) passed Linux offline qualification for mixing product graphs and removing a mount during playback.
 - [Stems from a Hocket layer](2026-12-04_hocket_stems_plan.md#evidence) is implemented and qualified with the tiny CPU checkpoint and offline playback.
-- [Hands-on checks](2026-12-07_hands_on_checks.md) — the RTX model run, the native shared audio stream and output unplug, Windows and Linux first.
+- [Hands-on checks](2026-12-07_hands_on_checks.md) — the RTX model run, the native shared audio stream and output unplug, Windows and Linux first; the Ringdown app window, pad bytes, audition and a pattern on the guitar.
 - [Genet host and platform acceptance](2026-11-03_genet_host_cross_platform_plan.md)
   — **In progress.** Desktop migration and S5 parity cut are complete. Open:
   desktop clipping and scroll reachability with cross-platform runs; the
@@ -129,7 +129,7 @@ source keeps the original body, rulings and receipts.
   authority; which actions come first is an open review question. The
   [Ringdown GUI plan](../ports/ringdown/design_docs/2026-12-08_gui_plan.md)
   builds it: Woodshed's Guitar section and the `ringdown` app share one
-  session and screens (R1 to R4 landed). Historical
+  session and screens (R1 to R5 landed). Historical
   source: [2026-08-27 plan](archive_docs/2026-11-03/2026-08-27_smart_instrument_plan.md).
 - [Redshank listening and annotation](2026-11-03_listening_annotation_port_plan.md)
   — **In progress.** Redshank owns listening/annotation semantics and storage.

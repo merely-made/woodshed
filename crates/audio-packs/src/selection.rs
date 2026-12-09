@@ -2,7 +2,10 @@
 //! Retained selection inside an application's existing document. The pattern
 //! is the existing sequencer data; the snapshot supplies immutable assets.
 use crate::{LoadedPack, PackError, PackSnapshot};
-use audio_pattern::{SequencerPattern, Sound, Step, midi::MidiExport};
+use audio_pattern::{
+    SequencerPattern, Sound, Step,
+    midi::{MidiExport, MidiVoice},
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -217,6 +220,13 @@ impl PackSelection {
             &self.pattern,
             &self.loaded()?.definition.mappings(&self.pattern),
         )?)
+    }
+    /// The kit's MIDI voice for each track of the selected pattern, for a
+    /// caller that exports variants of it (same tracks and sounds) through
+    /// [`audio_pattern::midi::export_midi`].
+    pub fn midi_mappings(&self) -> Result<Vec<Option<MidiVoice>>, PackError> {
+        self.validate()?;
+        Ok(self.loaded()?.definition.mappings(&self.pattern))
     }
     pub fn render_bar(&self, rate: u32) -> Result<Vec<f32>, PackError> {
         self.render_bars(rate, 1)

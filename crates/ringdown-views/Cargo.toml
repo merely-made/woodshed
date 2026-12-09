@@ -7,12 +7,15 @@ authors.workspace = true
 repository.workspace = true
 
 rust-version = "1.97.1"
-description = "Ringdown's shared screens: route strip, Play, Inputs and Connection over a plain Snapshot, emitting session Commands. No I/O, no device state."
+description = "Ringdown's shared screens: route strip, Play, Patterns, Inputs and Connection over a plain Snapshot, emitting session Commands. No I/O, no device state."
 publish = false
 
 [dependencies]
 ringdown-model.workspace = true
 cambium.workspace = true
+# The Patterns screen's kit panel over the session-owned selection (R5).
+audio-pack-views.workspace = true
+audio-packs.workspace = true
 
 [dev-dependencies]
 cambium-desktop.workspace = true

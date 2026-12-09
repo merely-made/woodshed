@@ -29,11 +29,20 @@ ringdown-views = { workspace = true }
 cambium = { workspace = true }
 cambium-desktop = { workspace = true }
 layout-dom-api = { workspace = true }
+# Patterns (GUI plan R5): kit-panel actions on the session's selection, and
+# audition through the one audio host, opened only when the screen auditions.
+audio-packs = { workspace = true }
+audio-pack-views = { workspace = true }
+audio-runtime = { workspace = true }
+firewheel = { workspace = true, features = ["sampler_node"] }
+light-file-dialog = { workspace = true }
 
 [dev-dependencies]
 midi-runtime = { workspace = true, default-features = false, features = ["test-support"] }
 taproot = { workspace = true }
 tempfile = "3"
+midly = { version = "=0.5.3", default-features = false, features = ["std", "strict"] }
+serde_json = "1"
 
 [lints]
 workspace = true

@@ -12,29 +12,51 @@ use ringdown_model::{ActionDef, ActionId, Command, MessageKind, Snapshot};
 mod connection;
 mod editor;
 mod inputs;
+mod patterns;
 mod play;
 mod strip;
 pub mod theme;
 
+pub use patterns::PatternRequest;
+
 pub type Child<S> = Box<dyn AnyView<S, (), GenetCtx, GenetElement>>;
 
-/// The screens in this build. Tones and Patterns join them later.
+/// The screens in this build. Tones joins them with the app link (R6).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tab {
     #[default]
     Play,
+    /// Shown only where the host carries out [`PatternRequest`]s
+    /// ([`PatternsHost::enabled`]).
+    Patterns,
     Inputs,
     Connection,
 }
 impl Tab {
-    pub const ALL: [Self; 3] = [Self::Play, Self::Inputs, Self::Connection];
+    pub const ALL: [Self; 4] = [Self::Play, Self::Patterns, Self::Inputs, Self::Connection];
     pub fn label(self) -> &'static str {
         match self {
             Self::Play => "Play",
+            Self::Patterns => "Patterns",
             Self::Inputs => "Inputs",
             Self::Connection => "Connection",
         }
     }
+    /// Patterns and Connection read the guitar's volume while shown.
+    pub fn watches_usb(self) -> bool {
+        matches!(self, Self::Patterns | Self::Connection)
+    }
+}
+
+/// The Patterns screen's host-side projection: the session-owned kit
+/// selection (which the shared kit panel draws) and the audition state.
+#[derive(Clone, Debug, Default)]
+pub struct PatternsHost {
+    /// The host carries out pattern requests; otherwise the tab is hidden.
+    pub enabled: bool,
+    pub kit: Option<audio_packs::PackSelection>,
+    pub auditioning: bool,
+    pub audition_notice: Option<String>,
 }
 
 /// Text drafts. A field's key is its `data-ringdown-field` attribute, which a
@@ -49,9 +71,10 @@ pub struct Fields {
     pub value: TextInput,
     pub release: TextInput,
     pub release_ms: TextInput,
+    pub pattern_name: TextInput,
 }
 impl Fields {
-    pub const KEYS: [&'static str; 8] = [
+    pub const KEYS: [&'static str; 9] = [
         "label",
         "new-action",
         "profile-name",
@@ -60,6 +83,7 @@ impl Fields {
         "press-value",
         "release-value",
         "release-ms",
+        "pattern-name",
     ];
 }
 
@@ -74,6 +98,9 @@ pub struct ViewState {
     /// A draft refused on commit, shown beside the editor.
     pub error: Option<String>,
     pub show_history: bool,
+    pub patterns: PatternsHost,
+    /// Patterns-screen work for the host, oldest first.
+    pub pattern_requests: Vec<PatternRequest>,
 }
 impl Default for ViewState {
     fn default() -> Self {
@@ -84,6 +111,8 @@ impl Default for ViewState {
             kind: SelectState::new(0).with_label("Message type"),
             error: None,
             show_history: false,
+            patterns: PatternsHost::default(),
+            pattern_requests: Vec::new(),
         }
     }
 }
@@ -99,6 +128,7 @@ impl ViewState {
             "press-value" => &f.value,
             "release-value" => &f.release,
             "release-ms" => &f.release_ms,
+            "pattern-name" => &f.pattern_name,
             _ => return None,
         })
     }
@@ -113,6 +143,7 @@ impl ViewState {
             "press-value" => &mut f.value,
             "release-value" => &mut f.release,
             "release-ms" => &mut f.release_ms,
+            "pattern-name" => &mut f.pattern_name,
             _ => return None,
         })
     }
@@ -242,6 +273,7 @@ where
     let ctx = Ctx { lens, dispatch };
     let tabs: Vec<Child<S>> = Tab::ALL
         .into_iter()
+        .filter(|tab| *tab != Tab::Patterns || view.patterns.enabled)
         .map(|tab| {
             let lens = ctx.lens;
             let selected = view.tab == tab;
@@ -264,6 +296,8 @@ where
         .collect();
     let screen = match view.tab {
         Tab::Play => play::screen(snapshot, &ctx),
+        Tab::Patterns if view.patterns.enabled => patterns::screen(snapshot, view, &ctx),
+        Tab::Patterns => play::screen(snapshot, &ctx),
         Tab::Inputs => inputs::screen(snapshot, view, &ctx),
         Tab::Connection => connection::screen(snapshot, view, &ctx),
     };

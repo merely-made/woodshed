@@ -378,3 +378,140 @@ fn connection_shows_port_pickers_only_when_the_host_offers_them() {
         ]
     );
 }
+
+fn patterns_host() -> H {
+    let kit = audio_packs::bundled_drum_kit().unwrap();
+    let selection = audio_packs::PackSelection::new(kit, "backbeat").unwrap();
+    let mut snapshot = pedal_only();
+    snapshot.routes[2] = RouteState {
+        route: Route::Usb,
+        phase: Phase::Ready,
+        detail: "/media/player/HYVIBE".into(),
+    };
+    snapshot.drum_files = vec![
+        ringdown_model::DrumFile {
+            name: "01-Factory.mid".into(),
+            bytes: 120,
+            locked: true,
+        },
+        ringdown_model::DrumFile {
+            name: "02-Mine.mid".into(),
+            bytes: 300,
+            locked: false,
+        },
+    ];
+    snapshot.patterns = ringdown_model::PatternsView {
+        kit: Some("Basic drums · backbeat".into()),
+        pattern_id: Some("backbeat".into()),
+        meter: Some((4, 4)),
+        bpm: Some(100.0),
+        bars: Some(5),
+        volume: Some("/media/player/HYVIBE".into()),
+        ..Default::default()
+    };
+    let mut view = ViewState {
+        tab: Tab::Patterns,
+        ..Default::default()
+    };
+    view.patterns.enabled = true;
+    view.patterns.kit = Some(selection);
+    let host = Host {
+        snapshot,
+        view,
+        commands: Vec::new(),
+    };
+    let mut harness = Harness::new(theme::sheet(), host, root as fn(&Host) -> Child<Host>);
+    harness.layout_at(1400.0, 2000.0);
+    harness
+}
+
+#[test]
+fn patterns_show_the_kit_the_guitar_files_and_send() {
+    let mut host = patterns_host();
+    assert_eq!(count(&host, &Selector::class("rd-tab")), 4);
+    assert_eq!(count(&host, &Selector::class("audio-pack-panel")), 1);
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-file").containing("locked (not written by Ringdown)")
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-file").containing("02-Mine.mid · 300 bytes · written by Ringdown")
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-line").containing("Starting a pattern happens on the guitar")
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-line").containing("(5 bars in the file)")
+        ),
+        1
+    );
+    assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Send to guitar")));
+    assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Lead-in Count-in")));
+    assert_eq!(
+        host.state().commands,
+        [
+            Command::SendPattern {
+                name: String::new()
+            },
+            Command::SetGuitarExport(ringdown_model::GuitarExport {
+                intro: ringdown_model::Intro::CountIn,
+                body_bars: 4,
+            }),
+        ]
+    );
+    // Kit edits, audition and the choosers are host work.
+    assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Audition")));
+    assert!(host.click_on(&Selector::class("t-btn").with_attr("data-action", "pack-step-0-1")));
+    assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Export to file…")));
+    let requests = &host.state().view.pattern_requests;
+    assert!(matches!(requests[0], PatternRequest::Audition));
+    assert!(matches!(
+        &requests[1],
+        PatternRequest::Pack(audio_pack_views::PackAction::Edit { .. })
+    ));
+    assert!(matches!(requests[2], PatternRequest::ChooseExportPath));
+    // The replace question holds Send until it is answered.
+    host.update(|h| h.snapshot.patterns.replace = Some("02-Mine.mid".into()));
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-row-label").containing("Replace 02-Mine.mid?")
+        ),
+        1
+    );
+    let sent = host.state().commands.len();
+    host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Send to guitar"));
+    assert_eq!(
+        host.state().commands.len(),
+        sent,
+        "Send waits for the answer"
+    );
+    assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Replace the file")));
+    assert_eq!(host.state().commands.last(), Some(&Command::ConfirmReplace));
+}
+
+#[test]
+fn patterns_stay_hidden_where_the_host_does_not_carry_them() {
+    let host = mount(Tab::Play);
+    assert_eq!(count(&host, &Selector::class("rd-tab")), 3);
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-tab").with_attr("aria-label", "Patterns")
+        ),
+        0
+    );
+}

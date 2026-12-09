@@ -2,10 +2,11 @@
 //! What a screen, key, controller or script asks the session to do. Plain
 //! data, so the shared views can emit it without depending on the session.
 use crate::{
-    ActionId, Binding, ControllerBinding, Evidence, LinkPolicy, MappingTarget, Pairing, Press,
-    Risk, Route, Setup, SetupId, Shortcut,
+    ActionId, Binding, ControllerBinding, Evidence, GuitarExport, LinkPolicy, MappingTarget,
+    Pairing, Press, Risk, Route, Setup, SetupId, Shortcut,
 };
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 
 /// Where a trigger came from. Arming gates keys, controllers and scripts;
 /// on-screen pads always work (G8).
@@ -138,6 +139,25 @@ pub enum Command {
 
     RecordDiagnostics(bool),
     ExportDiagnostics,
+
+    /// Write the selected pattern into the guitar's `/Drums` as
+    /// `NN-name.mid` (an empty name means the pattern's id). A locked target
+    /// is refused; an unlocked one asks first.
+    SendPattern {
+        name: String,
+    },
+    /// Answer the replace question.
+    ConfirmReplace,
+    CancelReplace,
+    /// Write the same bytes to a chosen path, with or without a guitar.
+    ExportPattern {
+        path: PathBuf,
+    },
+    SetGuitarExport(GuitarExport),
+    /// The selected pattern's tempo, 20 to 400 BPM.
+    SetPatternTempo(f32),
+    /// Where the guitar's volume is mounted; `None` finds it by label.
+    SetUsbVolume(Option<PathBuf>),
 }
 
 /// A route request only the host can carry out (it owns the port pickers).

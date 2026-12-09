@@ -72,9 +72,11 @@ crates/
                      diagnostics. Hosts and Ringdown borrow its PedalHandle.
   ringdown-session/  Ringdown's one session per process: ordered dispatch over
                      the borrowed PedalHandle, arming and learning, routes,
-                     the per-machine settings file, the AppLink seam.
-  ringdown-views/    Ringdown's shared screens (route strip, Play, Inputs,
-                     Connection) over a plain Snapshot; no I/O, no device.
+                     the per-machine settings file, the AppLink seam, the
+                     guitar pattern file and its USB delivery.
+  ringdown-views/    Ringdown's shared screens (route strip, Play, Patterns,
+                     Inputs, Connection) over a plain Snapshot; no I/O, no
+                     device.
   hocket-model/     Shared recorder Session/History/Phrase/Layer authority.
   hocket-project/   Portable recorder media, projects, export and handoff.
   hocket-recorder/  Device-free recorder transitions and host audio seams.

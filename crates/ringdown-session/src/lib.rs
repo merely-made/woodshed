@@ -12,16 +12,25 @@
 //! duplicate mappings refuse arming; a changed output target disarms, and an
 //! input-triggered action addressed to the old target is refused by the gate.
 //! Nothing is retried or replayed.
+//!
+//! Patterns over USB (R5): the session owns the kit selection the Patterns
+//! screen edits, builds the guitar's file and writes it to the mounted
+//! volume only on an explicit Send, under the written-file manifest (G7).
 
 mod app_link;
 mod edit;
 mod file;
+pub mod guitar_export;
 mod inputs;
+mod patterns;
 mod project;
+mod usb;
 
 pub use app_link::{AppEvent, AppLink, AppRequest};
 pub use file::settings_path;
+pub use guitar_export::GuitarFile;
 pub use midi_runtime::PedalHandle;
+pub use patterns::USB_POLL;
 pub use ringdown_model::{Command, Learning, RouteRequest, Snapshot, Source};
 
 use file::SettingsFile;
@@ -73,6 +82,7 @@ struct Inner {
     diagnostics_notice: Option<String>,
     export_busy: bool,
     pending_export: Option<Vec<u8>>,
+    patterns: patterns::Patterns,
 }
 
 impl Session {
@@ -103,6 +113,7 @@ impl Session {
             diagnostics_notice: None,
             export_busy: false,
             pending_export: None,
+            patterns: patterns::Patterns::default(),
         };
         inner.publish();
         Session(Rc::new(RefCell::new(inner)))
@@ -293,6 +304,13 @@ impl Inner {
             Command::Reopen(route) => self.route(RouteRequest::Reopen(route)),
             // Configuration only; the host owns the ports.
             Command::MidiPort(request) => self.route_requests.push(RouteRequest::Port(request)),
+            command @ (Command::SendPattern { .. }
+            | Command::ConfirmReplace
+            | Command::CancelReplace
+            | Command::ExportPattern { .. }
+            | Command::SetGuitarExport(_)
+            | Command::SetPatternTempo(_)
+            | Command::SetUsbVolume(_)) => self.pattern_command(command),
             edit => self.edit(edit),
         }
     }
@@ -313,9 +331,7 @@ impl Inner {
                 (Some(_), RouteRequest::Port(_)) => {},
                 (None, _) => self.notice = Some("No app link in this build".into()),
             },
-            ringdown_model::Route::Usb => {
-                self.notice = Some("The guitar's USB disk is not supported yet".into())
-            },
+            ringdown_model::Route::Usb => self.usb_route(&request),
         }
     }
     fn poll(&mut self) {
@@ -329,6 +345,7 @@ impl Inner {
         }
         self.poll_inputs();
         self.observe_report();
+        self.poll_usb();
         if let Some(link) = &mut self.app_link {
             // R6 interprets these; R3 only keeps the queue drained.
             let _ = link.poll();

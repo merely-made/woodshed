@@ -2,8 +2,8 @@
 //! Plain projections the screens read. The session fills them; views never
 //! reach past them to a device. Neutral mirrors only: no private protocol type.
 use crate::{
-    ActionDef, ActionId, DiagnosticsView, Evidence, FirmwareKey, Learning, LinkPolicy, MidiPorts,
-    Outcome, Pairing, Report, Risk, Route, SetupId,
+    ActionDef, ActionId, DiagnosticsView, Evidence, FirmwareKey, GuitarExport, Learning,
+    LinkPolicy, MidiPorts, Outcome, Pairing, Report, Risk, Route, SetupId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -129,6 +129,31 @@ pub struct DrumFile {
     pub locked: bool,
 }
 
+/// The Patterns screen's projection: the selected pattern, the export shape
+/// and the USB write state. The kit selection itself is the session's.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct PatternsView {
+    /// "Kit · pattern" when a kit is loaded.
+    pub kit: Option<String>,
+    pub pattern_id: Option<String>,
+    pub meter: Option<(u8, u8)>,
+    pub bpm: Option<f32>,
+    pub export: GuitarExport,
+    /// Bars in the file Send would write, when it can be built.
+    pub bars: Option<u32>,
+    /// Any shape but the observed five-bar 4/4 one.
+    pub untested_on_guitar: bool,
+    /// Why the file cannot be built.
+    pub problem: Option<String>,
+    /// The mounted volume, when found.
+    pub volume: Option<String>,
+    /// The volume is a chosen folder rather than found by label.
+    pub volume_override: bool,
+    /// A file waiting on the replace question.
+    pub replace: Option<String>,
+    pub notice: Option<String>,
+}
+
 /// Everything the surface reads, in one struct. Later phases add to it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Snapshot {
@@ -172,6 +197,7 @@ pub struct Snapshot {
     /// MIDI port pickers for Connection. The host fills this when it has no
     /// other place for them (the Ringdown app); the session leaves it `None`.
     pub ports: Option<MidiPorts>,
+    pub patterns: PatternsView,
 }
 impl Default for Snapshot {
     fn default() -> Self {
@@ -206,6 +232,7 @@ impl Default for Snapshot {
             script_channel: false,
             settings_problem: None,
             ports: None,
+            patterns: PatternsView::default(),
         }
     }
 }

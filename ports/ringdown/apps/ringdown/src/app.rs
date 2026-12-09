@@ -9,6 +9,8 @@ use ringdown_model::{Command, MidiPorts, PortRequest, Route, RouteRequest, Snaps
 use ringdown_session::Session;
 use ringdown_views::ViewState;
 
+use crate::audition::Audition;
+
 pub struct AppState {
     pub session: Session,
     /// `None` under test, where a recording bench stands in for the owner.
@@ -20,6 +22,8 @@ pub struct AppState {
     /// The output last chosen this run, for Connect and Reopen. Never opened
     /// at startup: only an explicit choice opens a port (or the BLE radio).
     chosen_output: Option<String>,
+    /// The audio device, opened on the first audition only.
+    pub audition: Audition,
 }
 
 impl AppState {
@@ -31,7 +35,10 @@ impl AppState {
             snapshot: Snapshot::default(),
             ports: MidiPorts::default(),
             chosen_output: None,
+            audition: Audition::default(),
         };
+        // This host carries out the Patterns screen's requests.
+        state.view.patterns.enabled = true;
         state.list_ports();
         state.project();
         state
@@ -44,8 +51,11 @@ impl AppState {
         self.after_commands();
     }
 
-    /// Route requests the session queued, then the projection.
+    /// Patterns work the screens queued, route requests the session queued,
+    /// then the projection.
     pub fn after_commands(&mut self) {
+        crate::patterns::drain(self);
+        self.session.watch_usb(self.view.tab.watches_usb());
         for request in self.session.take_route_requests() {
             self.route(request);
         }
@@ -60,6 +70,10 @@ impl AppState {
         if let Some(midi) = &mut self.midi {
             midi.poll();
             busy |= midi.needs_service() || midi.connected_input().is_some();
+        }
+        match self.audition.service() {
+            Ok(playing) => busy |= playing,
+            Err(error) => self.view.patterns.audition_notice = Some(error),
         }
         self.session.poll();
         self.after_commands();
@@ -76,6 +90,11 @@ impl AppState {
         if snapshot != self.snapshot {
             self.snapshot = snapshot;
         }
+        let kit = self.session.kit();
+        if kit != self.view.patterns.kit {
+            self.view.patterns.kit = kit;
+        }
+        self.view.patterns.auditioning = self.audition.playing();
     }
 
     fn list_ports(&mut self) {

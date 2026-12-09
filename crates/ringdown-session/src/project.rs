@@ -13,10 +13,7 @@ impl Inner {
                 ..RouteState::off(Route::App)
             }
         };
-        let usb_route = RouteState {
-            detail: "Not supported yet".into(),
-            ..RouteState::off(Route::Usb)
-        };
+        let usb_route = self.usb_state();
         let pads = self
             .actions()
             .iter()
@@ -77,6 +74,8 @@ impl Inner {
             current_setup: self.current_setup.clone(),
             script_channel: self.pedal.scripts_enabled(),
             settings_problem: self.file.problem(),
+            drum_files: self.drum_files(),
+            patterns: self.patterns_view(),
             ..Snapshot::default()
         }
     }

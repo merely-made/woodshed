@@ -50,6 +50,12 @@ pub fn sheet() -> &'static str {
   margin-bottom: 10px; background-color: var(--rd-surface); }
 .ringdown .rd-field-row { display: flex; flex-direction: column; margin: 0 10px 6px 0; }
 .ringdown .rd-field-label { color: var(--rd-dim); font-size: 12px; }
+.ringdown .rd-patterns { display: flex; flex-wrap: wrap; align-items: flex-start; }
+.ringdown .rd-col { display: flex; flex-direction: column; min-width: 320px; flex: 1; margin-right: 16px; }
+.ringdown .rd-kit .t-btn { border: 1px solid var(--rd-line); border-radius: 6px; padding: 2px 6px;
+  margin: 0 4px 4px 0; background-color: var(--rd-raised); color: var(--rd-text); }
+.ringdown .rd-file { font-family: monospace; font-size: 12px; }
+.ringdown .rd-warn { color: var(--rd-connecting); }
 .ringdown .rd-field { min-width: 80px; padding: 3px 6px; border: 1px solid var(--rd-line);
   border-radius: 6px; background-color: var(--rd-ground); }
 "#

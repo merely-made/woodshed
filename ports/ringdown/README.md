@@ -31,8 +31,8 @@ is for.
 
 The `ringdown` app hosts the shared guitar-remote screens (the
 [GUI plan](design_docs/2026-12-08_gui_plan.md)) in its own window: Play,
-Inputs and Connection over one Ringdown session and the process's one MIDI
-owner, the same screens Woodshed docks as its Guitar section. Run from
+Patterns, Inputs and Connection over one Ringdown session and the process's
+one MIDI owner, the screens Woodshed docks as its Guitar section. Run from
 `ports/ringdown`:
 
 ```sh
@@ -51,6 +51,17 @@ Woodshed also reads (`<config dir>/merely/ringdown/settings.json`), unless
 default build carries no private crate; check it with
 `python3 scripts/check-instrument-boundary.py --suite` from the repository root.
 `Cargo.lock` is untracked, so `--locked` needs a lockfile resolved first.
+
+Patterns edits a kit pattern (Basic drums or a kit folder), auditions it on
+the computer (the audio device opens on the first Audition) and writes the
+guitar's file: one lead-in bar (the first bar, a count-in or silence) and four
+repeating bars, as `NN-Name.mid` in the mounted `HYVIBE` volume's `Drums`
+folder, only when you click Send to guitar. Files Ringdown did not write are
+locked; replacing one it did write asks first. Each write is read back and
+checked before it is recorded. Without the volume, Export to file writes the
+same bytes anywhere. The volume is found by label on macOS and Linux; on
+Windows choose its folder under Patterns. Starting the pattern happens on the
+guitar.
 
 ## Independent MIDI and Beats build
 

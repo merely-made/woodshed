@@ -1,8 +1,8 @@
-# Hands-on checks: model suggestions and native audio
+# Hands-on checks: model suggestions, native audio and Ringdown
 
 **Date:** 2026-12-07
 **Status:** waiting on hardware runs.
-**For:** open items in [Typed practice suggestions](2026-12-04_practice_suggestions_plan.md#qualification) (RTX receipt) and [Hosted audio](2026-12-04_audio_host_mounts_plan.md#evidence) (native shared stream and unplug, parent item 3).
+**For:** open items in [Typed practice suggestions](2026-12-04_practice_suggestions_plan.md#qualification) (RTX receipt) and [Hosted audio](2026-12-04_audio_host_mounts_plan.md#evidence) (native shared stream and unplug, parent item 3), and the [Ringdown GUI plan](../ports/ringdown/design_docs/2026-12-08_gui_plan.md#qualification) (section 5).
 
 Windows and Linux come first. The Mac section can wait. Record each result
 under its check with the date, machine and commit (`git rev-parse --short HEAD`).
@@ -135,3 +135,24 @@ restores the click on the new default device.
 - **Unplug:** check 3 and 3b on the Mac, with AirPods or a USB interface as
   the default output. Same expectations, including the "sound moved or went
   silent" reading if no loss is reported.
+
+## 5. Ringdown app and Patterns (any OS)
+
+For [the Ringdown GUI plan](../ports/ringdown/design_docs/2026-12-08_gui_plan.md#qualification)
+R4 and R5. Build from `ports/ringdown`: `cargo build --release -p ringdown-desktop`.
+
+- **Window:** `target/release/ringdown --settings /tmp/rd.json`. **Done when:**
+  the window shows the route strip and the Play, Patterns, Inputs and
+  Connection tabs, and Connection lists the machine's MIDI ports.
+- **Pad bytes:** pick a virtual MIDI output (IAC on the Mac, a `snd-virmidi`
+  or loopback port on Linux) under Connection, MIDI ports; bind Effect Next to
+  CC 67 with release 0 on Inputs; click its pad. **Done when:** an
+  independent receiver records `B0 43 7F` then `B0 43 00`, and nothing at
+  startup or on choosing the port.
+- **Audition:** Patterns, Basic drums, Audition. **Done when:** the pattern
+  plays once on the default output, five bars long.
+- **Pattern on the guitar:** mount the guitar's USB disk, Patterns, Send to
+  guitar. **Done when:** the new `NN-backbeat.mid` is listed as written by
+  Ringdown, the factory files are unchanged and locked, and the pattern plays
+  from the guitar's Beats menu (first bar once, then four repeating). Eject
+  the volume from the system afterwards.

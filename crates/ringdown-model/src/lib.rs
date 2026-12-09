@@ -29,6 +29,6 @@ pub use settings::{
     SetupId, WrittenFile,
 };
 pub use view::{
-    DrumFile, EffectCatalog, EffectKindInfo, EffectParamInfo, PadView, Phase, RouteState, Snapshot,
-    ToneEffect, ToneParam, ToneSlotView, ToneSpec, ToneState,
+    DrumFile, EffectCatalog, EffectKindInfo, EffectParamInfo, PadView, PatternsView, Phase,
+    RouteState, Snapshot, ToneEffect, ToneParam, ToneSlotView, ToneSpec, ToneState,
 };
