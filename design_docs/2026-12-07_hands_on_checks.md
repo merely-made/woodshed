@@ -199,6 +199,10 @@ anything else, and keep the file.
   check; it decides the default policy.
 - **Release:** Connection, App, Release. **Done when:** the lamp reads Off and
   the vendor app can connect at once.
+- **Quit with the link Ready:** connect the app link, wait for Ready, then
+  close the Ringdown window. **Done when:** Ringdown exits within about two
+  seconds and the vendor app connects at once afterwards. If it cannot,
+  note it: the release on quit did not reach the guitar.
 
 Woodshed's seams with the Guitar section (R7), in the default Woodshed build
 (`cargo run --release -p woodshed-genet`). Woodshed carries no app link, so

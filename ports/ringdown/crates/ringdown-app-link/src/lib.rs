@@ -12,6 +12,10 @@
 //! A request whose outcome is unknown (no answer in time, a broken link) is
 //! answered [`AppEvent::Timeout`] and is never retried. `ReadConfig` is not
 //! reachable from any request.
+//!
+//! Dropping the handle (quitting) tells the worker to skip what is queued
+//! and hand the guitar back, then waits for it at most [`RELEASE_WAIT`]: a
+//! release that hangs never holds the quit.
 
 mod convert;
 mod worker;
@@ -23,8 +27,14 @@ use ringdown_ble::instrument::{self, InstrumentError};
 use ringdown_model::EffectCatalog;
 use ringdown_session::{AppEvent, AppLink, AppRequest};
 use std::collections::BTreeSet;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
-use std::time::Duration;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+/// How long dropping the link (quitting) waits for the guitar's release.
+pub const RELEASE_WAIT: Duration = Duration::from_secs(2);
 
 /// Finds a guitar over Bluetooth and holds it as an instrument session.
 pub struct Ble {
@@ -66,6 +76,9 @@ pub struct AppLinkWorker {
     /// Requests handed to the worker and not yet answered.
     open: BTreeSet<u64>,
     catalog: EffectCatalog,
+    /// Set when the handle drops: queued requests are skipped.
+    quit: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
 }
 
 impl AppLinkWorker {
@@ -84,7 +97,9 @@ impl AppLinkWorker {
     pub fn spawn_with<O: Opener + Send + 'static>(opener: O) -> Self {
         let (requests, inbox) = channel::<(u64, AppRequest)>();
         let (outbox, events) = channel();
-        std::thread::Builder::new()
+        let quit = Arc::new(AtomicBool::new(false));
+        let quitting = Arc::clone(&quit);
+        let thread = std::thread::Builder::new()
             .name("ringdown-app-link".into())
             .spawn(move || {
                 let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -97,6 +112,9 @@ impl AppLinkWorker {
                     let _ = outbox.send(event);
                 };
                 while let Ok((id, request)) = inbox.recv() {
+                    if quitting.load(Ordering::Acquire) {
+                        break;
+                    }
                     runtime.block_on(worker.handle(id, request, &mut emit));
                 }
                 // The session is gone: hand the guitar back.
@@ -109,6 +127,8 @@ impl AppLinkWorker {
             local: Vec::new(),
             open: BTreeSet::new(),
             catalog: convert::catalog(),
+            quit,
+            thread: Some(thread),
         }
     }
 }
@@ -137,6 +157,27 @@ impl AppLinkWorker {
             phase: ringdown_model::Phase::Lost,
             detail: "The app-link worker stopped".into(),
         });
+    }
+}
+
+impl Drop for AppLinkWorker {
+    /// Quitting: skip what is queued, close the channel so the worker wakes
+    /// and releases the guitar, and wait for it at most [`RELEASE_WAIT`]. A
+    /// request still running or a release that hangs is left to finish on
+    /// its own; the quit goes on.
+    fn drop(&mut self) {
+        self.quit.store(true, Ordering::Release);
+        self.requests = None;
+        let Some(thread) = self.thread.take() else {
+            return;
+        };
+        let deadline = Instant::now() + RELEASE_WAIT;
+        while !thread.is_finished() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        if thread.is_finished() {
+            let _ = thread.join();
+        }
     }
 }
 
@@ -179,6 +220,8 @@ impl AppLink for AppLinkWorker {
     }
 }
 
+#[cfg(test)]
+mod quit_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
