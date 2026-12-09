@@ -23,10 +23,17 @@ where
         class.push_str(" rd-pad-risk");
     }
     let enabled = pad.unavailable.is_none();
-    let mut lines: Vec<Child<S>> = vec![
-        line(pad.label.clone(), "rd-pad-label"),
-        line(crate::strip::route_name(pad.route).into(), "rd-pad-route"),
-    ];
+    let guitar_loop = pad.action.is_guitar_loop();
+    let mut lines: Vec<Child<S>> = Vec::new();
+    if guitar_loop {
+        // The guitar's own looper. Nothing here says it follows any other.
+        lines.push(line("Guitar loop".into(), "rd-pad-group"));
+    }
+    lines.push(line(pad.label.clone(), "rd-pad-label"));
+    lines.push(line(
+        crate::strip::route_name(pad.route).into(),
+        "rd-pad-route",
+    ));
     if !pad.mappings.is_empty() {
         lines.push(line(pad.mappings.join(" · "), "rd-pad-mapping"));
     }
@@ -42,7 +49,14 @@ where
     let mut element = el("button", lines)
         .attr("class", class)
         .attr("type", "button")
-        .attr("aria-label", format!("Trigger {}", pad.label))
+        .attr(
+            "aria-label",
+            if guitar_loop {
+                format!("Trigger {} (Guitar loop)", pad.label)
+            } else {
+                format!("Trigger {}", pad.label)
+            },
+        )
         // Existing scenario scripts find pads by this attribute.
         .attr("data-midi-pedal-trigger", "true")
         .attr("data-ringdown-action", pad.action.to_string());

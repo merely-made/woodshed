@@ -15,8 +15,8 @@ mod tone;
 mod view;
 
 pub use action::{
-    ActionDef, ActionId, ActionKind, MappingConflict, Outcome, Press, Profile, Report, Risk, Route,
-    ValidationError, duplicate_mapping, keyboard_action, validate_actions,
+    ActionDef, ActionId, ActionKind, GUITAR_LOOP_ACTIONS, MappingConflict, Outcome, Press, Profile,
+    Report, Risk, Route, ValidationError, duplicate_mapping, keyboard_action, validate_actions,
 };
 pub use binding::{Binding, DEFAULT_RELEASE_MS, MessageKind, RELEASE_MS};
 pub use command::{

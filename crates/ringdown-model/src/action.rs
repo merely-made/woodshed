@@ -171,6 +171,22 @@ impl ActionDef {
     }
 }
 
+/// The guitar's own looper actions in the seed. Their pads are labelled
+/// `Guitar loop` (GUI plan R7): the guitar's looper, not a host's.
+pub const GUITAR_LOOP_ACTIONS: [&str; 5] = [
+    "loop-record",
+    "loop-record-met",
+    "loop-play-stop",
+    "looper-set-volume",
+    "loop-record-met-bars",
+];
+impl ActionId {
+    /// One of [`GUITAR_LOOP_ACTIONS`].
+    pub fn is_guitar_loop(&self) -> bool {
+        GUITAR_LOOP_ACTIONS.contains(&self.as_str())
+    }
+}
+
 /// The guitar's MIDI menu, in its order: (id, label, risk).
 const SEED: [(&str, &str, Risk); 11] = [
     ("loop-record", "Loop Record", Risk::CanEraseOrRecord),

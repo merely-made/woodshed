@@ -105,6 +105,26 @@ fn play_pads_carry_risk_reasons_and_send_pad_triggers() {
         ),
         11
     );
+    // The guitar's own looper pads say so; nothing speaks of syncing.
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-pad-group").containing("Guitar loop")
+        ),
+        5
+    );
+    assert_eq!(
+        count(
+            &host,
+            &Selector::class("rd-pad").with_attr("aria-label", "Trigger Loop Record (Guitar loop)")
+        ),
+        1
+    );
+    for class in ["rd-line", "rd-pad-group", "rd-pad-label"] {
+        for word in ["sync", "Sync"] {
+            assert_eq!(count(&host, &Selector::class(class).containing(word)), 0);
+        }
+    }
     // Ten pads are disabled bindings and say why.
     assert_eq!(
         count(

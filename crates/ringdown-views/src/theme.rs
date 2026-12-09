@@ -30,7 +30,7 @@ pub fn sheet() -> &'static str {
   border: 1px solid var(--rd-line); background-color: var(--rd-surface); color: var(--rd-text); }
 .ringdown .rd-pad-risk { border: 2px solid var(--rd-risk); }
 .ringdown .rd-pad-label { font-size: 15px; }
-.ringdown .rd-pad-route, .ringdown .rd-pad-mapping, .ringdown .rd-pad-outcome { color: var(--rd-dim); font-size: 12px; }
+.ringdown .rd-pad-group, .ringdown .rd-pad-route, .ringdown .rd-pad-mapping, .ringdown .rd-pad-outcome { color: var(--rd-dim); font-size: 12px; }
 .ringdown .rd-pad-unavailable { color: var(--rd-connecting); font-size: 12px; }
 .ringdown .rd-setups { display: flex; align-items: center; padding-bottom: 8px; }
 .ringdown .rd-setup-name { padding: 0 10px; }
