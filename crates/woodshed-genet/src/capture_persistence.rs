@@ -5,13 +5,14 @@
 //! the previous session and the live take. Unavailable references are retained
 //! until an explicit Clear, rather than silently saving an empty capture bank.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use woodshed_audio::SampleBuffer;
 use woodshed_core::audio::AudioBackend;
 use woodshed_core::loop_capture::{
-    CAPTURE_VERSION, LoopCaptureCodec, LoopCaptureManifest, LoopCaptureRef,
+    LoopCaptureManifest, LoopCaptureRef, MAX_CAPTURE_FRAMES, TakeLinks, TakeTiming,
 };
 use woodshed_core::loop_plan::LoopSegmentId;
 use woodshed_core::storage::SessionStore;
@@ -19,21 +20,38 @@ use woodshed_views::persona::PracticeSeal;
 use woodshed_views::stage::UiState;
 
 use crate::audio::{CaptureSnapshot, CpalBackend};
+use crate::hosted_recorder::HostedRecorder;
 use crate::shared::Shared;
 use crate::storage::HostBackend;
 
 mod codec_worker;
 use codec_worker::{CodecWorker, PreparedTake};
 
+/// Durable custody of completed Set takes. The hosted Hocket session owns
+/// their audio; the Woodshed session holds the links. Legacy companion refs
+/// migrate into the hosted session on the first sealed save after open.
 #[derive(Default)]
 pub struct CapturePersistence {
+    /// Legacy refs not yet migrated; after a save only unavailable ones stay.
     manifest: LoopCaptureManifest,
-    namespace: Option<String>,
+    /// Committed hosted state, plus an accepted guitar loop while
+    /// `guitar_dirty` is set.
+    hosted: HostedRecorder,
+    /// The links as last stored with the session.
+    committed: TakeLinks,
+    /// Live snapshots that match the committed hosted active takes.
     buffers: Vec<CaptureSnapshot>,
+    /// Hydrated legacy takes awaiting migration.
+    legacy_buffers: Vec<CaptureSnapshot>,
+    /// Legacy refs whose companions could not be read.
     unavailable: Vec<LoopCaptureRef>,
+    /// Cards whose active hosted take has no audio, until explicitly cleared.
+    hosted_unavailable: Vec<LoopSegmentId>,
     blocked: Option<String>,
     last_attempt: Option<Instant>,
     cleared: bool,
+    purge_requested: bool,
+    guitar_dirty: bool,
     audio_absent: bool,
     worker: CodecWorker,
     awaiting_commit: bool,
@@ -50,6 +68,57 @@ fn same_take(a: &CaptureSnapshot, b: &CaptureSnapshot) -> bool {
         && Arc::ptr_eq(&a.buffer.data, &b.buffer.data)
 }
 
+fn timing_of(take: &CaptureSnapshot) -> TakeTiming {
+    TakeTiming {
+        bpm: take.bpm,
+        beats: take.beats,
+        bars: take.bars,
+        seconds: take.seconds,
+        clock: take.clock_field(),
+    }
+}
+
+/// The frame count the clock implies at `rate`, as the output runtime would
+/// schedule it.
+fn clock_frames(
+    legacy_clock: bool,
+    bpm: f32,
+    beats: u8,
+    bars: u8,
+    seconds: Option<f64>,
+    rate: u32,
+) -> Result<u64, String> {
+    woodshed_audio::Bar {
+        legacy_clock,
+        bpm,
+        time_signature: woodshed_audio::TimeSignature::new(beats, 4),
+        length: if seconds.is_some() { 1 } else { bars },
+        duration_seconds: seconds,
+        ..Default::default()
+    }
+    .checked_duration_frames(rate)
+    .map_err(|error| error.to_string())
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| {
+            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+        })
+}
+
+/// The Card's label for its Hocket track name.
+fn card_label(ui: &UiState, id: LoopSegmentId) -> String {
+    ui.working_sets
+        .get(id.set, &ui.set)
+        .and_then(|set| set.card(id.card))
+        .map_or_else(
+            || format!("Set {} Card {}", id.set.0, id.card.0),
+            |card| card.label.clone(),
+        )
+}
+
 impl CapturePersistence {
     pub fn set_wake(&mut self, wake: Arc<dyn Fn() + Send + Sync>) {
         self.worker.set_wake(wake);
@@ -64,6 +133,13 @@ impl CapturePersistence {
         self.worker.is_busy()
     }
 
+    fn unavailable_ids(&self) -> impl Iterator<Item = LoopSegmentId> + '_ {
+        self.unavailable
+            .iter()
+            .map(|reference| reference.id)
+            .chain(self.hosted_unavailable.iter().copied())
+    }
+
     pub(crate) fn permit_export(
         &self,
         plan: Option<&woodshed_core::loop_plan::LoopPlan>,
@@ -75,11 +151,7 @@ impl CapturePersistence {
                 ));
             }
         }
-        if plan.is_some_and(|plan| {
-            self.unavailable
-                .iter()
-                .any(|take| plan.index_of(take.id).is_some())
-        }) {
+        if plan.is_some_and(|plan| self.unavailable_ids().any(|id| plan.index_of(id).is_some())) {
             return Err("A captured loop in this backing is unavailable or damaged. Restore it or explicitly Clear stored loop before exporting WAV.".into());
         }
         Ok(())
@@ -88,19 +160,68 @@ impl CapturePersistence {
     fn restore(
         storage: Option<&SessionStore<HostBackend>>,
         manifest: &LoopCaptureManifest,
+        links: &TakeLinks,
         backend: &mut CpalBackend,
     ) -> Result<Self, String> {
         let mut state = Self {
             manifest: manifest.clone(),
-            namespace: manifest.namespace.clone(),
+            committed: links.clone(),
             ..Default::default()
         };
-        if let Err(error) = manifest.validate() {
-            state.blocked = Some(error);
-            backend.restore_loop_captures(Vec::new())?;
-            return Ok(state);
+        let hosted = match storage {
+            Some(store) => HostedRecorder::open(store.backend(), links.clone()),
+            None if links.is_empty() => {
+                HostedRecorder::open(muniment::MemoryBackend::new(), links.clone())
+            },
+            None => Err("Choose a persona to restore captured loops.".into()),
+        };
+        let hosted = hosted.and_then(|hosted| manifest.validate().map(|()| hosted));
+        match hosted {
+            Ok(hosted) => state.hosted = hosted,
+            Err(error) => {
+                state.blocked = Some(error);
+                backend.restore_loop_captures(Vec::new())?;
+                return Ok(state);
+            },
+        }
+        let active: Vec<LoopSegmentId> = state.hosted.active_ids().collect();
+        for id in active {
+            let snapshot = state.hosted.active(id).and_then(|(samples, rate, timing)| {
+                let legacy_clock = timing.clock.is_none() && timing.seconds.is_none();
+                clock_frames(
+                    legacy_clock,
+                    timing.bpm,
+                    timing.beats,
+                    timing.bars,
+                    timing.seconds,
+                    rate,
+                )
+                .is_ok_and(|frames| frames == samples.len() as u64)
+                .then(|| CaptureSnapshot {
+                    legacy_clock,
+                    id,
+                    bpm: timing.bpm,
+                    beats: timing.beats,
+                    bars: timing.bars,
+                    seconds: timing.seconds,
+                    buffer: SampleBuffer::new(samples.to_vec(), rate),
+                })
+            });
+            match snapshot {
+                Some(snapshot) => state.buffers.push(snapshot),
+                None => {
+                    eprintln!(
+                        "[woodshed] unavailable Card loop {id:?}: Hocket take is missing, damaged or off its clock"
+                    );
+                    state.hosted_unavailable.push(id);
+                },
+            }
         }
         for reference in &manifest.takes {
+            if state.hosted.links().active_phrase(reference.id).is_some() {
+                // Already linked in Hocket; the ref drops on the next save.
+                continue;
+            }
             let samples = storage
                 .ok_or_else(|| "Choose a persona to restore captured loops.".to_string())
                 .and_then(|store| {
@@ -114,18 +235,17 @@ impl CapturePersistence {
                 });
             match samples {
                 Ok(samples)
-                    if woodshed_audio::Bar {
-                        legacy_clock: reference.legacy_clock(),
-                        bpm: reference.bpm,
-                        time_signature: woodshed_audio::TimeSignature::new(reference.beats, 4),
-                        length: if reference.seconds.is_some() { 1 } else { reference.bars },
-                        duration_seconds: reference.seconds,
-                        ..Default::default()
-                    }
-                    .checked_duration_frames(reference.sample_rate)
-                        .is_ok_and(|frames| frames == reference.frames as u64) =>
+                    if clock_frames(
+                        reference.legacy_clock(),
+                        reference.bpm,
+                        reference.beats,
+                        reference.bars,
+                        reference.seconds,
+                        reference.sample_rate,
+                    )
+                    .is_ok_and(|frames| frames == reference.frames as u64) =>
                 {
-                    state.buffers.push(CaptureSnapshot {
+                    state.legacy_buffers.push(CaptureSnapshot {
                         legacy_clock: reference.legacy_clock(),
                         id: reference.id,
                         bpm: reference.bpm,
@@ -133,7 +253,7 @@ impl CapturePersistence {
                         bars: reference.bars,
                         seconds: reference.seconds,
                         buffer: SampleBuffer::new(samples, reference.sample_rate),
-                    })
+                    });
                 },
                 Err(error) => {
                     eprintln!(
@@ -151,14 +271,80 @@ impl CapturePersistence {
                 },
             }
         }
-        backend.restore_loop_captures(state.buffers.clone())?;
+        let live = state
+            .buffers
+            .iter()
+            .chain(&state.legacy_buffers)
+            .cloned()
+            .collect();
+        backend.restore_loop_captures(live)?;
         Ok(state)
     }
 
+    /// Without output, every take is retained as unavailable so a save
+    /// cannot read the missing live buffers as Clears.
+    fn restore_without_audio(
+        storage: Option<&SessionStore<HostBackend>>,
+        manifest: &LoopCaptureManifest,
+        links: &TakeLinks,
+    ) -> Self {
+        let hosted = match storage {
+            Some(store) => HostedRecorder::open(store.backend(), links.clone()),
+            None if links.is_empty() => {
+                HostedRecorder::open(muniment::MemoryBackend::new(), links.clone())
+            },
+            None => Err("Choose a persona to restore captured loops.".into()),
+        };
+        let mut state = Self {
+            manifest: manifest.clone(),
+            committed: links.clone(),
+            unavailable: manifest.takes.clone(),
+            blocked: manifest.validate().err(),
+            audio_absent: true,
+            ..Default::default()
+        };
+        match hosted {
+            Ok(hosted) => {
+                state.hosted_unavailable = hosted.active_ids().collect();
+                state.hosted = hosted;
+            },
+            Err(error) => state.blocked = Some(error),
+        }
+        state
+    }
+
+    /// The person explicitly cleared the Card: drop an unavailable reference
+    /// and let the next save deselect its hosted take.
     pub fn forget(&mut self, id: LoopSegmentId) {
         self.unavailable.retain(|reference| reference.id != id);
-        self.buffers.retain(|take| take.id != id);
+        self.hosted_unavailable.retain(|card| *card != id);
+        self.legacy_buffers.retain(|take| take.id != id);
         self.cleared = true;
+    }
+
+    /// Drop cleared and replaced takes (and undo) on the next save.
+    pub fn request_purge(&mut self) {
+        self.purge_requested = true;
+    }
+
+    /// Takes the next Purge would drop.
+    pub fn purgeable(&self) -> usize {
+        self.hosted.purgeable()
+    }
+
+    /// Frames retained outside the hosted bundle, or live and not yet in it.
+    fn pending_frames(&self, takes: &[CaptureSnapshot]) -> usize {
+        let unavailable: usize = self
+            .unavailable
+            .iter()
+            .map(|reference| reference.frames)
+            .sum();
+        let live: usize = takes
+            .iter()
+            .filter(|take| !self.buffers.iter().any(|old| same_take(old, take)))
+            .map(|take| take.buffer.len())
+            .sum();
+        unavailable + live
     }
 
     pub fn permit_record(
@@ -170,76 +356,43 @@ impl CapturePersistence {
         if self.blocked.is_some() {
             return Err("Resolve the unavailable captured-loop catalog before recording.".into());
         }
-        if self
-            .unavailable
-            .iter()
-            .any(|reference| plan.index_of(reference.id).is_some())
-        {
+        if self.unavailable_ids().any(|id| plan.index_of(id).is_some()) {
             return Err("Clear the unavailable captured Card loop before recording this Set. Its saved reference is retained.".into());
-        }
-        let mut retained: std::collections::BTreeMap<_, _> = self
-            .unavailable
-            .iter()
-            .map(|reference| (reference.id, reference.clone()))
-            .collect();
-        for take in takes {
-            retained.insert(
-                take.id,
-                LoopCaptureRef {
-                    clock: take.clock_field(),
-                    id: take.id,
-                    bpm: take.bpm,
-                    beats: take.beats,
-                    bars: take.bars,
-                    seconds: take.seconds,
-                    sample_rate: take.buffer.sample_rate_hz,
-                    frames: take.buffer.len(),
-                    codec: LoopCaptureCodec::RawF32V1,
-                    digest: "0".repeat(64),
-                },
-            );
         }
         // A take can continue through every loaded segment, so reserve the
         // entire plan rather than just the Card where recording starts.
+        let mut reserved = 0usize;
         for segment in &plan.segments {
-            let frames = woodshed_audio::Bar {
-                bpm: segment.bpm,
-                time_signature: woodshed_audio::TimeSignature::new(segment.beats, 4),
-                length: if segment.seconds.is_some() { 1 } else { segment.bars },
-                duration_seconds: segment.seconds,
-                ..Default::default()
-            }
-            .checked_duration_frames(rate)
-            .map_err(|error| error.to_string())?;
+            let frames = clock_frames(
+                false,
+                segment.bpm,
+                segment.beats,
+                segment.bars,
+                segment.seconds,
+                rate,
+            )?;
             let frames = usize::try_from(frames)
-                .map_err(|_| "Capture duration is not representable on this platform.".to_string())?;
-            retained.insert(
-                segment.id,
-                LoopCaptureRef {
-                    clock: Some(if segment.seconds.is_some() {
-                        woodshed_core::loop_capture::SECONDS_CLOCK
-                    } else {
-                        woodshed_core::loop_capture::PER_BEAT_CLOCK
-                    }.into()),
-                    id: segment.id,
-                    bpm: segment.bpm,
-                    beats: segment.beats,
-                    bars: segment.bars,
-                    seconds: segment.seconds,
-                    sample_rate: rate,
-                    frames,
-                    codec: LoopCaptureCodec::RawF32V1,
-                    digest: "0".repeat(64),
-                },
+                .ok()
+                .filter(|frames| *frames > 0 && *frames <= MAX_CAPTURE_FRAMES)
+                .ok_or_else(|| "Clear retained Card loops before recording this Set: Loop PCM frame count is empty or exceeds its bounded budget.".to_string())?;
+            reserved = reserved.saturating_add(frames);
+        }
+        let held = self
+            .hosted
+            .held_frames()
+            .saturating_add(self.pending_frames(&takes))
+            // Unavailable legacy references are retained until cleared, so
+            // they keep their share of the budget.
+            .saturating_add(
+                self.unavailable
+                    .iter()
+                    .map(|take| take.frames)
+                    .sum::<usize>(),
             );
+        if held.saturating_add(reserved) > MAX_CAPTURE_FRAMES {
+            return Err("Stored takes have reached their size limit. Use Purge unused takes to drop cleared and replaced takes, then record again.".into());
         }
-        LoopCaptureManifest {
-            namespace: Some("0".repeat(32)),
-            takes: retained.into_values().collect(),
-            ..Default::default()
-        }
-        .validate()
-        .map_err(|error| format!("Clear retained Card loops before recording this Set: {error}"))
+        Ok(())
     }
 
     fn notice(&self) -> Option<String> {
@@ -248,48 +401,44 @@ impl CapturePersistence {
                 "Captured-loop references cannot be opened: {error} The saved session is retained."
             ));
         }
-        if self.audio_absent && !self.manifest.takes.is_empty() {
+        let stored = self.hosted.links().active.len() + self.manifest.takes.len();
+        if self.audio_absent && stored > 0 {
             return Some("Captured Card loops are retained; audio output is unavailable.".into());
         }
-        if !self.unavailable.is_empty() {
+        let unavailable = self.unavailable.len() + self.hosted_unavailable.len();
+        if unavailable > 0 {
             return Some(format!(
-                "{} captured Card loop(s) are unavailable or damaged. Their saved references are retained. Use Clear stored loop to remove a reference.",
-                self.unavailable.len()
+                "{unavailable} captured Card loop(s) are unavailable or damaged. Their saved references are retained. Use Clear stored loop to remove a reference.",
             ));
         }
-        (!self.manifest.takes.is_empty())
-            .then(|| format!("Card loops saved: {}", self.manifest.takes.len()))
+        (stored > 0).then(|| format!("Card loops saved: {stored}"))
     }
 
-    fn needs_migration(&self) -> bool {
-        // Only successfully hydrated legacy takes may be encoded. Unavailable
-        // references retain their codec/address and can migrate if recovered
-        // later, even when other valid takes already published a V2 catalog.
-        self.buffers.iter().any(|take| {
-            self.reference_for(take)
-                .is_some_and(|reference| reference.codec == LoopCaptureCodec::LegacyRawF32V1)
-        })
-    }
-
-    fn reference_for(&self, take: &CaptureSnapshot) -> Option<&LoopCaptureRef> {
-        self.buffers
+    fn new_takes(&self, takes: &[CaptureSnapshot]) -> Vec<CaptureSnapshot> {
+        takes
             .iter()
-            .find(|old| same_take(old, take))
-            .and_then(|_| {
-                self.manifest
-                    .takes
-                    .iter()
-                    .find(|reference| reference.id == take.id && reference.seconds == take.seconds)
+            .filter(|take| !self.buffers.iter().any(|old| same_take(old, take)))
+            .cloned()
+            .collect()
+    }
+
+    /// Active hosted Cards whose live take is gone: cleared since the last save.
+    fn clears(&self, takes: &[CaptureSnapshot]) -> Vec<LoopSegmentId> {
+        self.hosted
+            .active_ids()
+            .filter(|id| {
+                !takes.iter().any(|take| take.id == *id) && !self.hosted_unavailable.contains(id)
             })
+            .collect()
     }
 
     fn changed(&self, takes: &[CaptureSnapshot]) -> bool {
-        self.needs_migration()
-            || self.cleared
-            || self.buffers.len() != takes.len()
-            || takes
-                .iter()
-                .any(|take| !self.buffers.iter().any(|old| same_take(old, take)))
+        self.cleared
+            || self.purge_requested
+            || self.guitar_dirty
+            || !self.legacy_buffers.is_empty()
+            || !self.new_takes(takes).is_empty()
+            || !self.clears(takes).is_empty()
     }
 
     fn retry_ready(&self) -> bool {
@@ -297,54 +446,43 @@ impl CapturePersistence {
             .is_none_or(|last| last.elapsed() >= Duration::from_secs(1))
     }
 
+    fn durable(&self, takes: &[CaptureSnapshot]) -> bool {
+        !takes.is_empty()
+            || !self.manifest.is_empty()
+            || !self.hosted.links().is_empty()
+            || self.guitar_dirty
+    }
+
     fn admit(&self, sealed: bool, takes: &[CaptureSnapshot]) -> Result<(), String> {
         if let Some(error) = &self.blocked {
             return Err(format!("{error} The saved session is retained."));
         }
-        if (!takes.is_empty() || !self.manifest.is_empty()) && !sealed {
+        if self.durable(takes) && !sealed {
             return Err("Choose an unlocked persona to save captured loops. Live takes remain available in this session.".into());
         }
         if self
-            .unavailable
-            .iter()
-            .any(|reference| takes.iter().any(|take| take.id == reference.id))
+            .unavailable_ids()
+            .any(|id| takes.iter().any(|take| take.id == id))
         {
             return Err(
                 "Clear the unavailable Card loop before replacing its saved reference.".into(),
             );
         }
-        // Decoded-frame admission must finish before any worker request.
-        let mut manifest = LoopCaptureManifest {
-            namespace: Some(self.namespace.clone().unwrap_or_else(|| "0".repeat(32))),
-            takes: self.unavailable.clone(),
-            ..Default::default()
-        };
-        for take in takes {
-            manifest.takes.push(LoopCaptureRef {
-                clock: take.clock_field(),
-                id: take.id,
-                bpm: take.bpm,
-                beats: take.beats,
-                bars: take.bars,
-                seconds: take.seconds,
-                sample_rate: take.buffer.sample_rate_hz,
-                frames: take.buffer.len(),
-                codec: LoopCaptureCodec::RawF32V1,
-                digest: "0".repeat(64),
-            });
+        let mut cards = std::collections::BTreeSet::new();
+        if !takes.iter().all(|take| cards.insert(take.id)) {
+            return Err("Loop capture repeats a Set/Card identity.".into());
         }
-        manifest.validate()
-    }
-
-    fn required(&self, takes: &[CaptureSnapshot]) -> Vec<CaptureSnapshot> {
-        takes
-            .iter()
-            .filter(|take| {
-                self.reference_for(take)
-                    .is_none_or(|reference| reference.codec == LoopCaptureCodec::LegacyRawF32V1)
-            })
-            .cloned()
-            .collect()
+        // Frame admission must finish before any worker request.
+        if !self.purge_requested
+            && self
+                .hosted
+                .held_frames()
+                .saturating_add(self.pending_frames(takes))
+                > MAX_CAPTURE_FRAMES
+        {
+            return Err("Stored takes have reached their size limit. Use Purge unused takes to drop cleared and replaced takes. Live takes remain available in this session.".into());
+        }
+        Ok(())
     }
 
     fn persist_async(
@@ -354,10 +492,18 @@ impl CapturePersistence {
         takes: Vec<CaptureSnapshot>,
         ui: &mut UiState,
     ) -> Result<(), String> {
-        // A failed policy-only rewrite may close with its verified legacy
-        // references. New/replaced live PCM must remain available until its
-        // companion and current session references are confirmed.
-        self.awaiting_commit = takes.iter().any(|take| self.reference_for(take).is_none());
+        // New or replaced live PCM must remain available until its hosted take
+        // and the current session links are confirmed together.
+        let required = self.new_takes(&takes);
+        // A legacy take still has its verified companion, so a failed
+        // migration need not hold close; only new live audio does.
+        self.awaiting_commit = self.guitar_dirty
+            || required.iter().any(|take| {
+                !self
+                    .legacy_buffers
+                    .iter()
+                    .any(|legacy| same_take(legacy, take))
+            });
         if let Err(error) = self.admit(sealed, &takes) {
             // Drain a finished preparation even if the custody seal changed;
             // keep its cached bytes, but never publish under the rejected seal.
@@ -365,7 +511,6 @@ impl CapturePersistence {
             self.last_attempt = Some(Instant::now());
             return Err(error);
         }
-        let required = self.required(&takes);
         // Temporarily separate the lane/cache from the transaction borrow. A
         // default lane starts no thread, and the original is always restored.
         let mut worker = std::mem::take(&mut self.worker);
@@ -374,17 +519,16 @@ impl CapturePersistence {
             Ok(true) => {
                 let result = self.persist_prepared(storage, sealed, takes, ui, worker.prepared());
                 if result.is_ok() {
-                    // Accepted explicit-codec references are now authoritative;
-                    // only unconfirmed publication needs encoded retry storage.
                     worker.clear_prepared();
                 }
                 result
             },
             Ok(false) => {
-                // Ordinary edits remain durable while the previous capture
-                // manifest is the only fully verified set of references.
+                // Ordinary edits remain durable while the committed links are
+                // the only fully verified set of references.
                 let mut session = ui.to_persisted();
                 session.loop_captures = self.manifest.clone();
+                session.recorder_links = self.committed_links();
                 session.into_local_checkpoint().and_then(|json| {
                     storage.try_save(&json).map_err(|error| error.to_string())
                 }).map(|()| {
@@ -400,6 +544,12 @@ impl CapturePersistence {
         result
     }
 
+    /// The links as last committed: an uncommitted guitar loop is not yet
+    /// in storage, so the session must not name it.
+    fn committed_links(&self) -> TakeLinks {
+        self.committed.clone()
+    }
+
     // Exact CPU/fixture helper: production always uses the bounded worker.
     #[cfg(test)]
     fn persist(
@@ -411,16 +561,18 @@ impl CapturePersistence {
     ) -> Result<(), String> {
         self.admit(sealed, &takes)?;
         let prepared = self
-            .required(&takes)
+            .new_takes(&takes)
             .into_iter()
             .map(|take| {
-                let encoded = woodshed_core::loop_capture::encode_capture(
-                    take.buffer.sample_rate_hz,
+                let (media, bytes) = hocket_project::project_store::encode_media_buffer(
                     &take.buffer.data,
-                )?;
+                    take.buffer.sample_rate_hz,
+                )
+                .map_err(|error| error.to_string())?;
                 Ok(PreparedTake {
                     take,
-                    encoded: Arc::new(encoded),
+                    media,
+                    encoded: Arc::new(bytes),
                 })
             })
             .collect::<Result<Vec<_>, String>>()?;
@@ -436,122 +588,128 @@ impl CapturePersistence {
         prepared: &[PreparedTake],
     ) -> Result<(), String> {
         self.last_attempt = Some(Instant::now());
-        if let Some(error) = &self.blocked {
-            return Err(format!("{error} The saved session is retained."));
-        }
-        let durable = !takes.is_empty() || !self.manifest.is_empty();
-        if durable && !sealed {
-            return Err("Choose an unlocked persona to save captured loops. Live takes remain available in this session.".into());
-        }
-        if self
-            .unavailable
-            .iter()
-            .any(|reference| takes.iter().any(|take| take.id == reference.id))
-        {
-            return Err(
-                "Clear the unavailable Card loop before replacing its saved reference.".into(),
-            );
-        }
-        let mut manifest = LoopCaptureManifest {
-            // Keep an entirely unavailable V1 catalog eligible for migration if
-            // its companions can be restored later. An explicit raw codec records
-            // that compression policy has already selected raw fallback.
-            version: if self.manifest.version == 1
-                && takes.is_empty()
-                && !self.unavailable.is_empty()
-            {
-                1
-            } else if self.manifest.version <= 2
-                && takes.iter().all(|take| take.legacy_clock)
-                && self.unavailable.iter().all(|reference| reference.legacy_clock())
-            {
-                2
-            } else {
-                CAPTURE_VERSION
-            },
-            namespace: self.namespace.clone(),
-            takes: self
-                .unavailable
+        self.admit(sealed, &takes)?;
+        let new_takes = self.new_takes(&takes);
+        let clears = self.clears(&takes);
+        let mut pre_encoded = BTreeMap::new();
+        for take in &new_takes {
+            let encoded = prepared
                 .iter()
-                .filter(|reference| !takes.iter().any(|take| take.id == reference.id))
-                .cloned()
-                .collect(),
-            ..Default::default()
-        };
-        if !takes.is_empty() && manifest.namespace.is_none() {
-            let mut nonce = [0u8; 16];
-            getrandom::fill(&mut nonce)
-                .map_err(|error| format!("Cannot create captured-loop storage scope: {error}"))?;
-            manifest.namespace = Some(nonce.iter().map(|byte| format!("{byte:02x}")).collect());
-            self.namespace = manifest.namespace.clone();
-        }
-        for take in &takes {
-            let old = self.reference_for(take);
-            let digest = old.map_or_else(|| "0".repeat(64), |reference| reference.digest.clone());
-            manifest.takes.push(LoopCaptureRef {
-                clock: take.clock_field(),
-                id: take.id,
-                bpm: take.bpm,
-                beats: take.beats,
-                bars: take.bars,
-                seconds: take.seconds,
-                sample_rate: take.buffer.sample_rate_hz,
-                frames: take.buffer.len(),
-                codec: old.map_or(LoopCaptureCodec::RawF32V1, |reference| {
-                    reference.codec.clone()
-                }),
-                digest,
-            });
-        }
-        manifest.takes.sort_by_key(|reference| reference.id);
-        if manifest.takes.is_empty() {
-            manifest.namespace = None;
-        }
-        manifest.validate()?;
-        // Catalog admission precedes any sample encoding or companion write.
-        for take in &takes {
-            if self
-                .reference_for(take)
-                .is_none_or(|reference| reference.codec == LoopCaptureCodec::LegacyRawF32V1)
+                .find(|prepared| same_take(&prepared.take, take))
+                .ok_or("Captured-loop codec preparation is not current.")?;
+            if encoded.media
+                != hocket_project::media::hash_buffer(&take.buffer.data, take.buffer.sample_rate_hz)
             {
-                let encoded = prepared
-                    .iter()
-                    .find(|prepared| same_take(&prepared.take, take))
-                    .ok_or("Captured-loop codec preparation is not current.")?;
-                let (codec, digest, frames) = storage.try_write_encoded_capture(
-                    manifest
-                        .namespace
-                        .as_deref()
-                        .expect("capture namespace prepared"),
-                    take.buffer.sample_rate_hz,
-                    take.buffer.len(),
-                    &encoded.encoded,
-                )?;
-                let reference = manifest
-                    .takes
-                    .iter_mut()
-                    .find(|reference| reference.id == take.id)
-                    .expect("validated take reference");
-                reference.codec = codec;
-                reference.digest = digest;
-                reference.frames = frames;
+                return Err("Captured-loop codec preparation does not match its take.".into());
             }
+            pre_encoded.insert(encoded.media, encoded.encoded.as_ref().clone());
         }
-        let mut session = ui.to_persisted();
-        session.loop_captures = manifest.clone();
-        let json = session.into_local_checkpoint()?;
-        storage.try_save(&json).map_err(|error| error.to_string())?;
-        self.unavailable
-            .retain(|reference| !takes.iter().any(|take| take.id == reference.id));
+        let hosted_changed = !new_takes.is_empty()
+            || !clears.is_empty()
+            || self.purge_requested
+            || self.guitar_dirty;
+        let checkpoint = self.hosted.checkpoint();
+        let result = (|| {
+            let now = now_ms();
+            for id in &clears {
+                self.hosted.clear(*id, now);
+            }
+            if self.purge_requested {
+                self.hosted.purge(now);
+            }
+            for take in &new_takes {
+                self.hosted.accept_take(
+                    take.id,
+                    &card_label(ui, take.id),
+                    &take.buffer.data,
+                    take.buffer.sample_rate_hz,
+                    timing_of(take),
+                    now,
+                )?;
+            }
+            // Only refs that could not be read stay legacy; the rest migrated
+            // above or were cleared.
+            let mut manifest = LoopCaptureManifest {
+                takes: self.unavailable.clone(),
+                ..self.manifest.clone()
+            };
+            if manifest.takes.is_empty() {
+                manifest = LoopCaptureManifest::default();
+            }
+            manifest.validate_retained()?;
+            let mut session = ui.to_persisted();
+            session.loop_captures = manifest.clone();
+            session.recorder_links = self.hosted.links().clone();
+            let json = session.into_local_checkpoint()?;
+            if hosted_changed {
+                let ops = self.hosted.plan_commit(storage.backend(), &pre_encoded)?;
+                storage.try_save_batch(&json, ops)
+            } else {
+                // Hocket's bundle is unchanged; only the session moves.
+                storage.try_save(&json)
+            }
+            .map_err(|error| error.to_string())?;
+            Ok::<_, String>(manifest)
+        })();
+        let manifest = match result {
+            Ok(manifest) => manifest,
+            Err(error) => {
+                self.hosted.rollback(checkpoint);
+                return Err(error);
+            },
+        };
         self.manifest = manifest.clone();
-        self.namespace = manifest.namespace.clone();
         self.buffers = takes;
+        self.legacy_buffers.clear();
         self.cleared = false;
+        self.purge_requested = false;
+        self.guitar_dirty = false;
         self.awaiting_commit = false;
         self.worker.clear_prepared();
         ui.loop_captures = manifest;
+        self.committed = self.hosted.links().clone();
+        ui.recorder_links = self.committed.clone();
         ui.loop_capture_notice = self.notice();
         Ok(())
+    }
+
+    /// Export the hosted takes, including an unsaved guitar loop, as a
+    /// standalone `.hock` file.
+    pub(crate) fn export_hock(&self, path: &std::path::Path) -> Result<(), String> {
+        if let Some(error) = &self.blocked {
+            return Err(format!("{error} The saved session is retained."));
+        }
+        self.hosted.export_hock(path)
+    }
+
+    /// Hydrated legacy takes still wait to move into Hocket.
+    #[cfg(test)]
+    fn needs_migration(&self) -> bool {
+        !self.legacy_buffers.is_empty()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn hosted(&self) -> &HostedRecorder {
+        &self.hosted
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_unsaved_guitar_loop(&self) -> bool {
+        self.guitar_dirty
+    }
+
+    /// Land a loop copied off the guitar on the hosted Guitar loop track. It
+    /// is stored with the next save, under the same seal as Card takes.
+    pub fn accept_guitar_loop(
+        &mut self,
+        fetched: &ringdown_session::FetchedLoop,
+    ) -> Result<crate::guitar_loop::Imported, String> {
+        if let Some(error) = &self.blocked {
+            return Err(format!("{error} The saved session is retained."));
+        }
+        let imported = crate::guitar_loop::import(&mut self.hosted, fetched, now_ms())?;
+        self.guitar_dirty = true;
+        Ok(imported)
     }
 }
 
@@ -568,16 +726,18 @@ pub fn begin_session(shared: &mut Shared, ui: &UiState) -> Result<Option<Option<
     }
     let mut state = if let Some(backend) = shared.backend.as_mut() {
         backend.clear_loop_session();
-        CapturePersistence::restore(shared.storage.as_ref(), &ui.loop_captures, backend)?
+        CapturePersistence::restore(
+            shared.storage.as_ref(),
+            &ui.loop_captures,
+            &ui.recorder_links,
+            backend,
+        )?
     } else {
-        CapturePersistence {
-            manifest: ui.loop_captures.clone(),
-            namespace: ui.loop_captures.namespace.clone(),
-            unavailable: ui.loop_captures.takes.clone(),
-            blocked: ui.loop_captures.validate().err(),
-            audio_absent: true,
-            ..Default::default()
-        }
+        CapturePersistence::restore_without_audio(
+            shared.storage.as_ref(),
+            &ui.loop_captures,
+            &ui.recorder_links,
+        )
     };
     let notice = state.notice();
     state.worker = std::mem::take(&mut shared.capture_persistence.worker);
@@ -642,6 +802,7 @@ pub fn persist(shared: &mut Shared, ui: &mut UiState) {
             "Practice save is unconfirmed: {error} Live changes remain available."
         ));
     }
+    ui.loop_purgeable = shared.capture_persistence.purgeable();
     crate::session::refresh_save_status(storage, ui);
 }
 
@@ -660,19 +821,30 @@ pub(crate) fn preserve_request(shared: &mut Shared, ui: &mut UiState) -> Preserv
         return Preservation::Blocked("This practice has no writable store. Cancel to keep working, or explicitly discard the outgoing changes.".into());
     }
     if !session_current(shared, ui) {
-        return Preservation::Blocked("Wait for this practice session to finish restoring, then retry saving.".into());
+        return Preservation::Blocked(
+            "Wait for this practice session to finish restoring, then retry saving.".into(),
+        );
     }
     if ui.arrangement_drafts_dirty() {
-        return Preservation::Blocked("Save arrangement drafts before switching, or explicitly discard the outgoing changes.".into());
+        return Preservation::Blocked(
+            "Save arrangement drafts before switching, or explicitly discard the outgoing changes."
+                .into(),
+        );
     }
-    if shared.backend.as_ref().is_some_and(AudioBackend::loop_capture_busy) {
+    if shared
+        .backend
+        .as_ref()
+        .is_some_and(AudioBackend::loop_capture_busy)
+    {
         return Preservation::Blocked("Stop recording or armed capture before leaving this practice, or explicitly discard the outgoing changes.".into());
     }
     persist(shared, ui);
     if let Some(storage) = shared.storage.as_ref() {
         match ui.app_settings.clone().into_local_checkpoint() {
             Ok(json) => storage.save_settings(&json),
-            Err(error) => storage.session_unconfirmed(format!("Settings could not be encoded: {error}")),
+            Err(error) => {
+                storage.session_unconfirmed(format!("Settings could not be encoded: {error}"))
+            },
         }
         crate::session::refresh_save_status(storage, ui);
     }
@@ -693,7 +865,10 @@ pub fn close_request(shared: &mut Shared, ui: &mut UiState) -> bool {
         return false;
     }
     match preserve_request(shared, ui) {
-        Preservation::Ready => { ui.practice_close_pending = false; false },
+        Preservation::Ready => {
+            ui.practice_close_pending = false;
+            false
+        },
         Preservation::Preparing => true,
         Preservation::Blocked(reason) => {
             ui.practice_close_pending = true;
@@ -715,6 +890,7 @@ mod tests {
     use async_trait::async_trait;
     use muniment::backend::WriteOp;
     use muniment::{Backend, MemoryBackend, StoreError};
+    use woodshed_core::loop_capture::{CAPTURE_VERSION, LoopCaptureCodec};
     use woodshed_core::sealed_backend::SealedBackend;
     use woodshedding::rehearsal::Hold;
 
@@ -794,15 +970,26 @@ mod tests {
             time_signature: woodshed_audio::TimeSignature::new(bars.beats, 4),
             length: bars.bars,
             ..Default::default()
-        }.checked_duration_frames(rate).unwrap() as usize;
-        let bar_samples: Vec<_> = (0..frames).map(|i| [0.125, -0.0, -0.25, 0.5][i % 4]).collect();
+        }
+        .checked_duration_frames(rate)
+        .unwrap() as usize;
+        let bar_samples: Vec<_> = (0..frames)
+            .map(|i| [0.125, -0.0, -0.25, 0.5][i % 4])
+            .collect();
         bars.buffer = SampleBuffer::new(bar_samples.clone(), rate);
-        let (codec, digest, frames) = storage.try_write_capture_compressed(
-            LEGACY_NAMESPACE, rate, &bar_samples,
-        ).unwrap();
+        let (codec, digest, frames) = storage
+            .try_write_capture_compressed(LEGACY_NAMESPACE, rate, &bar_samples)
+            .unwrap();
         let bars_reference = LoopCaptureRef {
-            id: bars.id, bpm: bars.bpm, beats: bars.beats, bars: bars.bars,
-            seconds: None, sample_rate: rate, frames, codec, digest,
+            id: bars.id,
+            bpm: bars.bpm,
+            beats: bars.beats,
+            bars: bars.bars,
+            seconds: None,
+            sample_rate: rate,
+            frames,
+            codec,
+            digest,
             clock: Some(woodshed_core::loop_capture::PER_BEAT_CLOCK.into()),
         };
         let missing = LoopCaptureRef {
@@ -810,76 +997,138 @@ mod tests {
                 set: woodshed_core::working_sets::WorkingSetId(9),
                 card: woodshedding::rehearsal::CardId(91),
             },
-            bpm: 137.0, beats: 7, bars: 3, seconds: None, sample_rate: 1_000,
+            bpm: 137.0,
+            beats: 7,
+            bars: 3,
+            seconds: None,
+            sample_rate: 1_000,
             frames: woodshed_audio::Bar {
-                legacy_clock: true, bpm: 137.0,
-                time_signature: woodshed_audio::TimeSignature::new(7, 4), length: 3,
+                legacy_clock: true,
+                bpm: 137.0,
+                time_signature: woodshed_audio::TimeSignature::new(7, 4),
+                length: 3,
                 ..Default::default()
-            }.checked_duration_frames(1_000).unwrap() as usize,
-            codec: LoopCaptureCodec::LegacyRawF32V1, digest: "f".repeat(64), clock: None,
+            }
+            .checked_duration_frames(1_000)
+            .unwrap() as usize,
+            codec: LoopCaptureCodec::LegacyRawF32V1,
+            digest: "f".repeat(64),
+            clock: None,
         };
         let v3 = LoopCaptureManifest {
-            version: 3, namespace: Some(LEGACY_NAMESPACE.into()),
+            version: 3,
+            namespace: Some(LEGACY_NAMESPACE.into()),
             takes: vec![bars_reference.clone(), missing.clone()],
         };
         v3.validate().unwrap();
         ui.loop_captures = v3.clone();
-        storage.try_save(&serde_json::to_string(&ui.to_persisted()).unwrap()).unwrap();
-        let bars_key = woodshed_core::loop_capture::pcm_key(LEGACY_NAMESPACE, &bars_reference.digest).unwrap();
+        storage
+            .try_save(&serde_json::to_string(&ui.to_persisted()).unwrap())
+            .unwrap();
+        let bars_key =
+            woodshed_core::loop_capture::pcm_key(LEGACY_NAMESPACE, &bars_reference.digest).unwrap();
         let bars_blob = ready(inner.get(&bars_key)).unwrap().unwrap();
-        let missing_key = woodshed_core::loop_capture::pcm_key(LEGACY_NAMESPACE, &missing.digest).unwrap();
+        let missing_key =
+            woodshed_core::loop_capture::pcm_key(LEGACY_NAMESPACE, &missing.digest).unwrap();
         assert!(ready(inner.get(&missing_key)).unwrap().is_none());
-        let mut state = CapturePersistence::restore(Some(&storage), &v3, &mut backend).unwrap();
+        let mut state =
+            CapturePersistence::restore(Some(&storage), &v3, &TakeLinks::default(), &mut backend)
+                .unwrap();
         assert_eq!(state.unavailable, vec![missing.clone()]);
+        assert!(state.needs_migration());
         let mut takes = backend.capture_snapshot();
         assert_eq!(takes.len(), 1);
         assert_eq!(bits(&takes[0].buffer.data), bits(&bar_samples));
-        assert!(state.required(&takes).is_empty());
         let seconds = plan.segments[1].seconds.unwrap();
         let seconds_frames = woodshed_audio::Bar {
-            duration_seconds: Some(seconds), length: 1, ..Default::default()
-        }.checked_duration_frames(rate).unwrap() as usize;
-        let seconds_samples: Vec<_> = (0..seconds_frames).map(|i| [-0.0, 0.0625, -0.125][i % 3]).collect();
+            duration_seconds: Some(seconds),
+            length: 1,
+            ..Default::default()
+        }
+        .checked_duration_frames(rate)
+        .unwrap() as usize;
+        let seconds_samples: Vec<_> = (0..seconds_frames)
+            .map(|i| [-0.0, 0.0625, -0.125][i % 3])
+            .collect();
         takes.push(CaptureSnapshot {
-            id: plan.segments[1].id, bpm: plan.segments[1].bpm,
-            beats: plan.segments[1].beats, bars: 0, seconds: Some(seconds), legacy_clock: false,
+            id: plan.segments[1].id,
+            bpm: plan.segments[1].bpm,
+            beats: plan.segments[1].beats,
+            bars: 0,
+            seconds: Some(seconds),
+            legacy_clock: false,
             buffer: SampleBuffer::new(seconds_samples.clone(), rate),
         });
         state.persist(&storage, true, takes, &mut ui).unwrap();
-        assert_eq!(ui.loop_captures.version, 4);
-        assert_eq!(ui.loop_captures.namespace.as_deref(), Some(LEGACY_NAMESPACE));
-        for reference in [&bars_reference, &missing] {
-            assert_eq!(ui.loop_captures.takes.iter().find(|r| r.id == reference.id), Some(reference));
-        }
+        // The readable legacy take moved into Hocket with its clock; only the
+        // unreadable reference stays legacy, and its companion is untouched.
+        assert!(!state.needs_migration());
+        assert_eq!(ui.loop_captures.takes, vec![missing.clone()]);
+        assert_eq!(
+            ui.loop_captures.namespace.as_deref(),
+            Some(LEGACY_NAMESPACE)
+        );
+        let links = ui.recorder_links.clone();
+        assert_eq!((links.links.len(), links.active.len()), (2, 2));
+        let bars_link = links.link(links.active_phrase(bars.id).unwrap()).unwrap();
+        assert_eq!(bars_link.timing, TakeTiming::of_ref(&bars_reference));
+        let seconds_link = links
+            .link(links.active_phrase(plan.segments[1].id).unwrap())
+            .unwrap();
+        assert_eq!(seconds_link.timing.seconds, Some(seconds));
+        assert_eq!(
+            seconds_link.timing.clock.as_deref(),
+            Some(woodshed_core::loop_capture::SECONDS_CLOCK)
+        );
+        // Migrated companions are left in place for one release.
         assert_eq!(ready(inner.get(&bars_key)).unwrap().unwrap(), bars_blob);
         assert!(ready(inner.get(&missing_key)).unwrap().is_none());
-        let mixed = ui.loop_captures.clone();
-        let seconds_reference = mixed.takes.iter().find(|r| r.seconds.is_some()).unwrap().clone();
-        assert_eq!(bits(&storage.try_read_capture(LEGACY_NAMESPACE, &seconds_reference).unwrap()), bits(&seconds_samples));
-        let seconds_key = woodshed_core::loop_capture::pcm_key(LEGACY_NAMESPACE, &seconds_reference.digest).unwrap();
-        let seconds_blob = ready(inner.get(&seconds_key)).unwrap().unwrap();
-        let reopened = woodshed_core::storage::decode_session(&storage.load().unwrap()).unwrap().session;
-        assert_eq!(reopened.loop_captures, mixed);
+        let reopened = woodshed_core::storage::decode_session(&storage.load().unwrap())
+            .unwrap()
+            .session;
+        assert_eq!(reopened.recorder_links, links);
+        assert_eq!(reopened.loop_captures.takes, vec![missing.clone()]);
         let mut fresh = CpalBackend::offline_for_test();
-        let mut restored = CapturePersistence::restore(Some(&storage), &reopened.loop_captures, &mut fresh).unwrap();
+        let mut restored = CapturePersistence::restore(
+            Some(&storage),
+            &reopened.loop_captures,
+            &reopened.recorder_links,
+            &mut fresh,
+        )
+        .unwrap();
         assert_eq!(restored.unavailable, vec![missing.clone()]);
+        assert!(
+            !restored.needs_migration(),
+            "a second open does no further work"
+        );
         let hydrated = fresh.capture_snapshot();
         assert_eq!(hydrated.len(), 2);
-        assert!(restored.required(&hydrated).is_empty());
-        for (id, expected) in [(bars.id, &bar_samples), (seconds_reference.id, &seconds_samples)] {
-            assert_eq!(bits(&hydrated.iter().find(|take| take.id == id).unwrap().buffer.data), bits(expected));
+        assert!(!restored.changed(&hydrated));
+        for (id, expected) in [
+            (bars.id, &bar_samples),
+            (plan.segments[1].id, &seconds_samples),
+        ] {
+            assert_eq!(
+                bits(
+                    &hydrated
+                        .iter()
+                        .find(|take| take.id == id)
+                        .unwrap()
+                        .buffer
+                        .data
+                ),
+                bits(expected)
+            );
         }
         fresh.set_loop_plan(&plan).unwrap();
         let mut reordered = plan.clone();
         reordered.segments.swap(0, 1);
         fresh.set_loop_plan(&reordered).unwrap();
-        restored.persist(&storage, true, fresh.capture_snapshot(), &mut ui).unwrap();
-        for reference in [&bars_reference, &seconds_reference, &missing] {
-            assert_eq!(ui.loop_captures.takes.iter().find(|r| r.id == reference.id), Some(reference));
-        }
-        assert_eq!(ready(inner.get(&bars_key)).unwrap().unwrap(), bars_blob);
-        assert_eq!(ready(inner.get(&seconds_key)).unwrap().unwrap(), seconds_blob);
-        assert!(ready(inner.get(&missing_key)).unwrap().is_none());
+        restored
+            .persist(&storage, true, fresh.capture_snapshot(), &mut ui)
+            .unwrap();
+        assert_eq!(ui.recorder_links, links, "reordering adds no takes");
+        assert_eq!(ui.loop_captures.takes, vec![missing]);
     }
 
     #[test]
@@ -896,48 +1145,81 @@ mod tests {
         take.bars = 0;
         take.seconds = Some(seconds);
         let frames = (seconds * f64::from(rate)).round() as usize;
-        let samples: Vec<_> = (0..frames).map(|i| [0.125, -0.0, -0.25, 0.5][i % 4]).collect();
+        let samples: Vec<_> = (0..frames)
+            .map(|i| [0.125, -0.0, -0.25, 0.5][i % 4])
+            .collect();
         take.buffer = SampleBuffer::new(samples.clone(), rate);
         let mut state = CapturePersistence::default();
-        state.persist(&storage, true, vec![take.clone()], &mut ui).unwrap();
-        let reference = ui.loop_captures.takes[0].clone();
-        assert_eq!(reference.seconds, Some(seconds));
-        assert_eq!(reference.bars, 0);
-        assert_eq!(reference.clock.as_deref(), Some(woodshed_core::loop_capture::SECONDS_CLOCK));
-        assert_eq!(reference.frames, frames);
-        assert_eq!(ui.loop_captures.version, CAPTURE_VERSION);
-        let namespace = ui.loop_captures.namespace.clone().unwrap();
-        let key = woodshed_core::loop_capture::pcm_key(&namespace, &reference.digest).unwrap();
-        let original_blob = ready(inner.get(&key)).unwrap().unwrap();
-        assert_eq!(bits(&storage.try_read_capture(&namespace, &reference).unwrap()), bits(&samples));
-        let reopened = woodshed_core::storage::decode_session(&storage.load().unwrap()).unwrap().session;
-        assert_eq!(reopened.loop_captures, ui.loop_captures);
+        state
+            .persist(&storage, true, vec![take.clone()], &mut ui)
+            .unwrap();
+        assert!(ui.loop_captures.is_empty());
+        let links = ui.recorder_links.clone();
+        let phrase = links.active_phrase(take.id).unwrap();
+        let link = links.link(phrase).unwrap().clone();
+        assert_eq!(link.timing.seconds, Some(seconds));
+        assert_eq!(link.timing.bars, 0);
+        assert_eq!(
+            link.timing.clock.as_deref(),
+            Some(woodshed_core::loop_capture::SECONDS_CLOCK)
+        );
+        let prefix = crate::hosted_recorder::session_prefix(links.session);
+        let media_keys = || {
+            let mut keys = ready(inner.list(&format!("{prefix}media/"))).unwrap();
+            keys.sort();
+            keys
+        };
+        let stored = media_keys();
+        assert_eq!(stored.len(), 1);
+        let original_blob = ready(inner.get(&stored[0])).unwrap().unwrap();
+        let reopened = woodshed_core::storage::decode_session(&storage.load().unwrap())
+            .unwrap()
+            .session;
+        assert_eq!(reopened.recorder_links, links);
         let mut backend = CpalBackend::offline_for_test();
-        let mut restored = CapturePersistence::restore(Some(&storage), &reopened.loop_captures, &mut backend).unwrap();
-        assert!(restored.unavailable.is_empty());
+        let mut restored = CapturePersistence::restore(
+            Some(&storage),
+            &reopened.loop_captures,
+            &reopened.recorder_links,
+            &mut backend,
+        )
+        .unwrap();
+        assert!(restored.unavailable.is_empty() && restored.hosted_unavailable.is_empty());
         let takes = backend.capture_snapshot();
         assert_eq!(takes[0].seconds, Some(seconds));
         assert_eq!(bits(&takes[0].buffer.data), bits(&samples));
         assert!(!restored.changed(&takes));
-        assert!(restored.reference_for(&takes[0]).is_some());
-        assert!(restored.required(&takes).is_empty(), "restoration must not re-encode existing PCM");
+        assert!(
+            restored.new_takes(&takes).is_empty(),
+            "restoration must not re-encode existing PCM"
+        );
         let mut relabeled = takes[0].clone();
         relabeled.seconds = Some(seconds + 0.25);
         assert!(!same_take(&takes[0], &relabeled));
-        assert!(restored.reference_for(&relabeled).is_none());
-        // Reordering authorship never rewrites the capture clock or companion.
+        // Reordering authorship never rewrites the capture clock or media.
         ui.set.cards.swap(0, 1);
         restored.persist(&storage, true, takes, &mut ui).unwrap();
-        assert_eq!(ui.loop_captures.takes[0], reference);
-        assert_eq!(ready(inner.get(&key)).unwrap().unwrap(), original_blob);
+        assert_eq!(ui.recorder_links, links);
+        assert_eq!(
+            ready(inner.get(&stored[0])).unwrap().unwrap(),
+            original_blob
+        );
         restored.forget(take.id);
         backend.clear_stored_capture(take.id).unwrap();
-        restored.persist(&storage, true, backend.capture_snapshot(), &mut ui).unwrap();
-        assert!(ui.loop_captures.takes.is_empty());
-        let after_clear = woodshed_core::storage::decode_session(&storage.load().unwrap()).unwrap().session;
-        assert!(after_clear.loop_captures.takes.is_empty());
-        assert_eq!(ready(inner.get(&key)).unwrap().unwrap(), original_blob,
-            "Clear removes the reference, not immutable stored evidence");
+        restored
+            .persist(&storage, true, backend.capture_snapshot(), &mut ui)
+            .unwrap();
+        // Clear silences the Card; Hocket keeps the phrase and its audio.
+        assert!(ui.recorder_links.active.is_empty());
+        assert_eq!(ui.recorder_links.links, vec![link]);
+        let after_clear = woodshed_core::storage::decode_session(&storage.load().unwrap())
+            .unwrap()
+            .session;
+        assert!(after_clear.recorder_links.active.is_empty());
+        assert_eq!(media_keys(), stored, "Clear keeps the audio until Purge");
+        let track = restored.hosted().bundle().session.tracks[0].clone();
+        assert_eq!(track.playback_mode.active_layer(), None);
+        assert_eq!(track.layers.len(), 1);
     }
 
     #[test]
@@ -951,25 +1233,51 @@ mod tests {
         take.bars = 0;
         take.buffer = SampleBuffer::new(vec![0.25; (seconds * 1_000.0).round() as usize], 1_000);
         let state = CapturePersistence::default();
-        state.permit_record(&plan, 1_000, vec![take.clone()]).unwrap();
+        state
+            .permit_record(&plan, 1_000, vec![take.clone()])
+            .unwrap();
         let mut oversized = plan.clone();
-        oversized.segments[0].seconds = Some(woodshed_core::loop_capture::MAX_CAPTURE_FRAMES as f64 / 1_000.0 + 1.0);
-        assert!(state.permit_record(&oversized, 1_000, vec![take.clone()]).is_err());
+        oversized.segments[0].seconds =
+            Some(woodshed_core::loop_capture::MAX_CAPTURE_FRAMES as f64 / 1_000.0 + 1.0);
+        assert!(
+            state
+                .permit_record(&oversized, 1_000, vec![take.clone()])
+                .is_err()
+        );
         let reference = LoopCaptureRef {
-            id: take.id, bpm: take.bpm, beats: take.beats, bars: 0,
-            seconds: Some(seconds), sample_rate: 1_000, frames: take.buffer.len(),
-            clock: take.clock_field(), codec: LoopCaptureCodec::RawF32V1, digest: "0".repeat(64),
+            id: take.id,
+            bpm: take.bpm,
+            beats: take.beats,
+            bars: 0,
+            seconds: Some(seconds),
+            sample_rate: 1_000,
+            frames: take.buffer.len(),
+            clock: take.clock_field(),
+            codec: LoopCaptureCodec::RawF32V1,
+            digest: "0".repeat(64),
         };
         let manifest = LoopCaptureManifest {
-            namespace: Some(LEGACY_NAMESPACE.into()), takes: vec![reference.clone()], ..Default::default()
+            namespace: Some(LEGACY_NAMESPACE.into()),
+            takes: vec![reference.clone()],
+            ..Default::default()
         };
-        let storage: SessionStore<HostBackend> = SessionStore::new(Box::new(MemoryBackend::default()));
+        let storage: SessionStore<HostBackend> =
+            SessionStore::new(Box::new(MemoryBackend::default()));
         let mut backend = CpalBackend::offline_for_test();
-        let mut restored = CapturePersistence::restore(Some(&storage), &manifest, &mut backend).unwrap();
+        let mut restored = CapturePersistence::restore(
+            Some(&storage),
+            &manifest,
+            &TakeLinks::default(),
+            &mut backend,
+        )
+        .unwrap();
         assert_eq!(restored.unavailable, vec![reference.clone()]);
         assert!(restored.permit_record(&plan, 1_000, Vec::new()).is_err());
-        restored.persist(&storage, true, Vec::new(), &mut ui).unwrap();
+        restored
+            .persist(&storage, true, Vec::new(), &mut ui)
+            .unwrap();
         assert_eq!(ui.loop_captures.takes, vec![reference]);
+        assert!(ui.recorder_links.is_empty());
     }
 
     fn seed_legacy(
@@ -1011,6 +1319,21 @@ mod tests {
         manifest
     }
 
+    /// The audio of the session's only active take, read back from Hocket's
+    /// stored bundle the way a fresh open would.
+    fn stored_take(
+        store: &SessionStore<HostBackend>,
+        session: &woodshed_core::storage::PersistedSession,
+    ) -> Vec<f32> {
+        assert_eq!(session.recorder_links.active.len(), 1);
+        let hosted = HostedRecorder::open(store.backend(), session.recorder_links.clone()).unwrap();
+        hosted
+            .active(session.recorder_links.active[0].id)
+            .unwrap()
+            .0
+            .to_vec()
+    }
+
     fn bits(samples: &[f32]) -> Vec<u32> {
         samples.iter().map(|sample| sample.to_bits()).collect()
     }
@@ -1035,135 +1358,51 @@ mod tests {
             woodshed_core::loop_capture::pcm_key(LEGACY_NAMESPACE, &old.takes[0].digest).unwrap();
         let old_blob = ready(inner.get(&old_key)).unwrap().unwrap();
         let mut backend = CpalBackend::offline_for_test();
-        let mut state = CapturePersistence::restore(Some(&storage), &old, &mut backend).unwrap();
+        let mut state =
+            CapturePersistence::restore(Some(&storage), &old, &TakeLinks::default(), &mut backend)
+                .unwrap();
         assert!(state.needs_migration());
         assert!(state.changed(&backend.capture_snapshot()));
         state
             .persist(&storage, true, backend.capture_snapshot(), &mut ui)
             .unwrap();
-        assert_eq!(ui.loop_captures.version, 2);
-        assert_eq!(ui.loop_captures.namespace, old.namespace);
-        let reference = &ui.loop_captures.takes[0];
-        assert_eq!(reference.codec, LoopCaptureCodec::WavpackF32V1);
-        assert_eq!(reference.id, old.takes[0].id);
-        assert_eq!(reference.bpm, old.takes[0].bpm);
-        assert_eq!(reference.beats, old.takes[0].beats);
-        assert_eq!(reference.bars, old.takes[0].bars);
-        assert_eq!(reference.sample_rate, old.takes[0].sample_rate);
-        assert_eq!(reference.frames, old.takes[0].frames);
-        assert_ne!(reference.digest, old.takes[0].digest);
-        assert_eq!(
-            bits(
-                &storage
-                    .try_read_capture(LEGACY_NAMESPACE, reference)
-                    .unwrap()
-            ),
-            bits(&take.buffer.data)
-        );
+        // The legacy take now lives in Hocket with the ref's own clock.
+        assert!(ui.loop_captures.is_empty());
+        let links = ui.recorder_links.clone();
+        assert_eq!((links.links.len(), links.active.len()), (1, 1));
+        assert_eq!(links.links[0].id, old.takes[0].id);
+        assert_eq!(links.links[0].timing, TakeTiming::of_ref(&old.takes[0]));
+        let (samples, rate, _) = state.hosted().active(old.takes[0].id).unwrap();
+        assert_eq!(rate, old.takes[0].sample_rate);
+        assert_eq!(bits(samples), bits(&take.buffer.data));
+        // Hocket's bundle is sealed like the session.
+        let prefix = crate::hosted_recorder::session_prefix(links.session);
+        let manifest = ready(inner.get(&format!("{prefix}manifest.cbor")))
+            .unwrap()
+            .unwrap();
+        assert!(hocket_model::ProjectBundle::from_bytes(&manifest).is_err());
         assert_eq!(ready(inner.get(&old_key)).unwrap().unwrap(), old_blob);
         let reopened = woodshed_core::storage::decode_session(&storage.load().unwrap())
             .unwrap()
             .session;
-        assert_eq!(reopened.loop_captures, ui.loop_captures);
+        assert_eq!(reopened.recorder_links, links);
+        assert!(reopened.loop_captures.is_empty());
         assert!(!state.needs_migration());
         assert!(!state.changed(&backend.capture_snapshot()));
-    }
-
-    struct CountCompanions {
-        inner: MemoryBackend,
-        operations: Arc<std::sync::atomic::AtomicUsize>,
-    }
-
-    #[async_trait]
-    impl Backend for CountCompanions {
-        async fn get(&self, key: &str) -> Result<Option<Vec<u8>>, StoreError> {
-            if key.starts_with("loop-pcm/") {
-                self.operations
-                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            }
-            self.inner.get(key).await
-        }
-        async fn put(&self, key: &str, bytes: &[u8]) -> Result<(), StoreError> {
-            if key.starts_with("loop-pcm/") {
-                self.operations
-                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            }
-            self.inner.put(key, bytes).await
-        }
-        async fn delete(&self, key: &str) -> Result<(), StoreError> {
-            self.inner.delete(key).await
-        }
-        async fn list(&self, prefix: &str) -> Result<Vec<String>, StoreError> {
-            self.inner.list(prefix).await
-        }
-        async fn scan(&self, start: &str, end: &str) -> Result<Vec<String>, StoreError> {
-            self.inner.scan(start, end).await
-        }
-        async fn apply(&self, _: &[WriteOp]) -> Result<(), StoreError> {
-            panic!("capture persistence must not assume multi-file apply is atomic")
-        }
-    }
-
-    #[test]
-    fn raw_fallback_records_policy_once_and_does_not_touch_companions_again() {
-        let operations = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let storage: SessionStore<HostBackend> = SessionStore::new(Box::new(CountCompanions {
-            inner: MemoryBackend::default(),
-            operations: operations.clone(),
-        }));
-        let (mut ui, mut take) = fixture();
-        // Full finite f32 bit entropy keeps this deterministic noise at raw
-        // size. Explicit fallback must not be re-evaluated after reopening.
-        let mut random = 0x1234_5678u32;
-        let samples = (0..8192)
-            .map(|_| {
-                random ^= random << 13;
-                random ^= random >> 17;
-                random ^= random << 5;
-                let bits = if random & 0x7f80_0000 == 0x7f80_0000 {
-                    random ^ 0x0080_0000
-                } else {
-                    random
-                };
-                f32::from_bits(bits)
-            })
-            .collect();
-        take.bpm = 60.0 * 1000.0 / 8192.0;
-        take.beats = 1;
-        take.bars = 1;
-        take.buffer = SampleBuffer::new(samples, 1000);
-        let mut state = CapturePersistence::default();
-        state
-            .persist(&storage, true, vec![take.clone()], &mut ui)
-            .unwrap();
-        assert_eq!(ui.loop_captures.version, CAPTURE_VERSION);
-        assert_eq!(ui.loop_captures.takes[0].codec, LoopCaptureCodec::RawF32V1);
-        let accepted = ui.loop_captures.clone();
-        let before = operations.load(std::sync::atomic::Ordering::Relaxed);
-        assert!(before > 0);
-        ui.set.cards[1].label = "Current ordinary edit".into();
-        state
-            .persist(&storage, true, vec![take.clone()], &mut ui)
-            .unwrap();
-        assert_eq!(
-            operations.load(std::sync::atomic::Ordering::Relaxed),
-            before
-        );
-        assert_eq!(ui.loop_captures, accepted);
-        let mut backend = CpalBackend::offline_for_test();
-        let mut reopened =
-            CapturePersistence::restore(Some(&storage), &accepted, &mut backend).unwrap();
-        assert!(!reopened.needs_migration());
-        let after_restore = operations.load(std::sync::atomic::Ordering::Relaxed);
-        reopened
-            .persist(&storage, true, backend.capture_snapshot(), &mut ui)
-            .unwrap();
-        assert_eq!(
-            operations.load(std::sync::atomic::Ordering::Relaxed),
-            after_restore
+        let mut fresh = CpalBackend::offline_for_test();
+        let again = CapturePersistence::restore(
+            Some(&storage),
+            &reopened.loop_captures,
+            &reopened.recorder_links,
+            &mut fresh,
+        )
+        .unwrap();
+        assert!(
+            !again.needs_migration(),
+            "a second open does no further work"
         );
         assert_eq!(
-            bits(&backend.capture_snapshot()[0].buffer.data),
+            bits(&fresh.capture_snapshot()[0].buffer.data),
             bits(&take.buffer.data)
         );
     }
@@ -1194,13 +1433,20 @@ mod tests {
         assert_ne!(recovery_key, missing_key);
         ui.loop_captures = mixed.clone();
         let mut backend = CpalBackend::offline_for_test();
-        let mut state = CapturePersistence::restore(Some(&storage), &mixed, &mut backend).unwrap();
-        assert_eq!(state.buffers.len(), 1);
+        let mut state = CapturePersistence::restore(
+            Some(&storage),
+            &mixed,
+            &TakeLinks::default(),
+            &mut backend,
+        )
+        .unwrap();
+        assert_eq!(state.legacy_buffers.len(), 1);
         assert_eq!(state.unavailable, vec![mixed.takes[1].clone()]);
         state
             .persist(&storage, true, backend.capture_snapshot(), &mut ui)
             .unwrap();
-        assert_eq!(ui.loop_captures.version, 2);
+        assert_eq!(ui.loop_captures.takes.len(), 1);
+        assert!(ui.recorder_links.active_phrase(first.id).is_some());
         let retained = ui
             .loop_captures
             .takes
@@ -1210,9 +1456,13 @@ mod tests {
         assert_eq!(retained, &mixed.takes[1]);
         ready(inner.put(&recovery_key, &raw)).unwrap();
         let mut recovered_backend = CpalBackend::offline_for_test();
-        let mut recovered =
-            CapturePersistence::restore(Some(&storage), &ui.loop_captures, &mut recovered_backend)
-                .unwrap();
+        let mut recovered = CapturePersistence::restore(
+            Some(&storage),
+            &ui.loop_captures,
+            &ui.recorder_links,
+            &mut recovered_backend,
+        )
+        .unwrap();
         assert!(recovered.needs_migration());
         assert!(recovered.unavailable.is_empty());
         recovered
@@ -1223,25 +1473,9 @@ mod tests {
                 &mut ui,
             )
             .unwrap();
-        assert!(
-            ui.loop_captures
-                .takes
-                .iter()
-                .all(|r| r.codec == LoopCaptureCodec::WavpackF32V1)
-        );
+        assert!(ui.loop_captures.is_empty());
         assert_eq!(
-            bits(
-                &storage
-                    .try_read_capture(
-                        LEGACY_NAMESPACE,
-                        ui.loop_captures
-                            .takes
-                            .iter()
-                            .find(|r| r.id == second.id)
-                            .unwrap(),
-                    )
-                    .unwrap()
-            ),
+            bits(recovered.hosted().active(second.id).unwrap().0),
             bits(&second.buffer.data)
         );
         recovered_backend.clear_stored_capture(second.id).unwrap();
@@ -1254,8 +1488,9 @@ mod tests {
                 &mut ui,
             )
             .unwrap();
-        assert_eq!(ui.loop_captures.takes.len(), 1);
-        assert_eq!(ui.loop_captures.takes[0].id, first.id);
+        let active: Vec<_> = ui.recorder_links.active.iter().map(|a| a.id).collect();
+        assert_eq!(active, vec![first.id]);
+        assert_eq!(ui.recorder_links.links.len(), 2, "Clear keeps the take");
     }
 
     fn completion_wake(state: &mut CapturePersistence) -> std::sync::mpsc::Receiver<()> {
@@ -1286,7 +1521,7 @@ mod tests {
             assert_ne!(std::thread::current().id(), control_thread);
             started.send(()).unwrap();
             release_rx.lock().unwrap().recv().unwrap();
-            woodshed_core::loop_capture::encode_capture(rate, samples)
+            super::codec_worker::encode_for_test(rate, samples)
         }));
         let wakes = completion_wake(&mut state);
         state
@@ -1323,16 +1558,9 @@ mod tests {
             published.set.cards[1].label,
             "Latest edit while compression waits"
         );
-        assert_eq!(published.loop_captures.takes.len(), 1);
+        assert!(published.loop_captures.is_empty());
         assert_eq!(
-            bits(
-                &storage
-                    .try_read_capture(
-                        published.loop_captures.namespace.as_deref().unwrap(),
-                        &published.loop_captures.takes[0],
-                    )
-                    .unwrap()
-            ),
+            bits(&stored_take(&storage, &published)),
             bits(&take.buffer.data)
         );
     }
@@ -1352,7 +1580,7 @@ mod tests {
         let mut state = CapturePersistence::default();
         state.worker = CodecWorker::with_encoder(Arc::new(move |rate, samples| {
             count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            woodshed_core::loop_capture::encode_capture(rate, samples)
+            super::codec_worker::encode_for_test(rate, samples)
         }));
         let wakes = completion_wake(&mut state);
         state
@@ -1389,7 +1617,8 @@ mod tests {
         let legacy = seed_legacy(&good, &mut legacy_ui, &[legacy_take.clone()]);
         let mut backend = CpalBackend::offline_for_test();
         let mut migration =
-            CapturePersistence::restore(Some(&good), &legacy, &mut backend).unwrap();
+            CapturePersistence::restore(Some(&good), &legacy, &TakeLinks::default(), &mut backend)
+                .unwrap();
         let wakes = completion_wake(&mut migration);
         migration
             .persist_async(&good, true, backend.capture_snapshot(), &mut legacy_ui)
@@ -1449,7 +1678,7 @@ mod tests {
                     started.send(()).unwrap();
                     release_rx.lock().unwrap().recv().unwrap();
                 }
-                woodshed_core::loop_capture::encode_capture(rate, samples)
+                super::codec_worker::encode_for_test(rate, samples)
             }));
         let wakes = completion_wake(&mut shared.capture_persistence);
         begin_session(&mut shared, &old_ui).unwrap();
@@ -1484,19 +1713,9 @@ mod tests {
         persist_if_changed(&mut shared, &mut incoming);
         assert!(!shared.capture_persistence.is_busy());
         assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 2);
-        let reference = &incoming.loop_captures.takes[0];
+        let published = incoming.to_persisted();
         assert_eq!(
-            bits(
-                &shared
-                    .storage
-                    .as_ref()
-                    .unwrap()
-                    .try_read_capture(
-                        incoming.loop_captures.namespace.as_deref().unwrap(),
-                        reference,
-                    )
-                    .unwrap()
-            ),
+            bits(&stored_take(shared.storage.as_ref().unwrap(), &published)),
             bits(&replacement.buffer.data)
         );
         assert_ne!(bits(&replacement.buffer.data), bits(&old_take.buffer.data));
@@ -1524,7 +1743,7 @@ mod tests {
             CodecWorker::with_encoder(Arc::new(move |rate, samples| {
                 started.send(()).unwrap();
                 release_rx.lock().unwrap().recv().unwrap();
-                woodshed_core::loop_capture::encode_capture(rate, samples)
+                super::codec_worker::encode_for_test(rate, samples)
             }));
         let wakes = completion_wake(&mut shared.capture_persistence);
         begin_session(&mut shared, &ui).unwrap();
@@ -1564,18 +1783,15 @@ mod tests {
     #[test]
     fn prepared_wrong_rate_or_frames_cannot_publish_or_touch_companion_storage() {
         for wrong_rate in [true, false] {
-            let operations = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-            let storage: SessionStore<HostBackend> = SessionStore::new(Box::new(CountCompanions {
-                inner: MemoryBackend::default(),
-                operations: operations.clone(),
-            }));
+            let inner = MemoryBackend::default();
+            let storage: SessionStore<HostBackend> = SessionStore::new(Box::new(inner.clone()));
             let (mut ui, take) = fixture();
             let mut state = CapturePersistence::default();
             state.worker = CodecWorker::with_encoder(Arc::new(move |rate, samples| {
                 if wrong_rate {
-                    woodshed_core::loop_capture::encode_capture(rate + 1, samples)
+                    super::codec_worker::encode_for_test(rate + 1, samples)
                 } else {
-                    woodshed_core::loop_capture::encode_capture(rate, &samples[..samples.len() - 1])
+                    super::codec_worker::encode_for_test(rate, &samples[..samples.len() - 1])
                 }
             }));
             let wakes = completion_wake(&mut state);
@@ -1589,7 +1805,7 @@ mod tests {
                     .persist_async(&storage, true, vec![take.clone()], &mut ui)
                     .is_err()
             );
-            assert_eq!(operations.load(std::sync::atomic::Ordering::Relaxed), 0);
+            assert!(ready(inner.list("hocket/")).unwrap().is_empty());
             assert_eq!(storage.load().unwrap(), previous);
             assert!(ui.loop_captures.is_empty());
             assert!(state.is_busy());
@@ -1602,27 +1818,47 @@ mod tests {
 
     #[test]
     fn shared_transition_barrier_waits_for_exact_live_capture_publication() {
-        let storage: SessionStore<HostBackend> = SessionStore::new(Box::new(MemoryBackend::default()));
-        let shared = Shared::with_store(Some(storage), Some(PracticeSeal::Sealed {
-            persona: "outgoing".into(), protection: "fixture".into(),
-        }), None);
+        let storage: SessionStore<HostBackend> =
+            SessionStore::new(Box::new(MemoryBackend::default()));
+        let shared = Shared::with_store(
+            Some(storage),
+            Some(PracticeSeal::Sealed {
+                persona: "outgoing".into(),
+                protection: "fixture".into(),
+            }),
+            None,
+        );
         let (mut ui, take) = fixture();
         let mut shared = shared.borrow_mut();
         shared.backend = Some(CpalBackend::offline_for_test());
         begin_session(&mut shared, &ui).unwrap();
-        shared.backend.as_mut().unwrap().restore_loop_captures(vec![take.clone()]).unwrap();
-        shared.backend.as_mut().unwrap().set_loop_plan(&ui.requested_loop_plan().unwrap()).unwrap();
+        shared
+            .backend
+            .as_mut()
+            .unwrap()
+            .restore_loop_captures(vec![take.clone()])
+            .unwrap();
+        shared
+            .backend
+            .as_mut()
+            .unwrap()
+            .set_loop_plan(&ui.requested_loop_plan().unwrap())
+            .unwrap();
         let (started, started_rx) = std::sync::mpsc::channel();
         let (release, release_rx) = std::sync::mpsc::channel();
         let release_rx = std::sync::Mutex::new(release_rx);
-        shared.capture_persistence.worker = CodecWorker::with_encoder(Arc::new(move |rate, samples| {
-            started.send(()).unwrap();
-            release_rx.lock().unwrap().recv().unwrap();
-            woodshed_core::loop_capture::encode_capture(rate, samples)
-        }));
+        shared.capture_persistence.worker =
+            CodecWorker::with_encoder(Arc::new(move |rate, samples| {
+                started.send(()).unwrap();
+                release_rx.lock().unwrap().recv().unwrap();
+                super::codec_worker::encode_for_test(rate, samples)
+            }));
         let completed = completion_wake(&mut shared.capture_persistence);
         let epoch = ui.audio_session.clone();
-        assert_eq!(preserve_request(&mut shared, &mut ui), Preservation::Preparing);
+        assert_eq!(
+            preserve_request(&mut shared, &mut ui),
+            Preservation::Preparing
+        );
         await_completion(&started_rx);
         assert!(Arc::ptr_eq(&epoch, &ui.audio_session));
         assert!(ui.loop_captures.is_empty());
@@ -1632,10 +1868,14 @@ mod tests {
         assert_eq!(preserve_request(&mut shared, &mut ui), Preservation::Ready);
         assert!(Arc::ptr_eq(&epoch, &ui.audio_session));
         let store = shared.storage.as_ref().unwrap();
-        let restored = woodshed_core::storage::decode_session(&store.load().unwrap()).unwrap().session;
+        let restored = woodshed_core::storage::decode_session(&store.load().unwrap())
+            .unwrap()
+            .session;
         assert_eq!(restored.set.cards[0].label, "latest outgoing instruction");
-        let reference = &restored.loop_captures.takes[0];
-        assert_eq!(bits(&store.try_read_capture(restored.loop_captures.namespace.as_deref().unwrap(), reference).unwrap()), bits(&take.buffer.data));
+        assert_eq!(
+            bits(&stored_take(store, &restored)),
+            bits(&take.buffer.data)
+        );
     }
 
     #[test]
@@ -1684,7 +1924,7 @@ mod tests {
                 CodecWorker::with_encoder(Arc::new(move |rate, samples| {
                     started.send(()).unwrap();
                     release_rx.lock().unwrap().recv().unwrap();
-                    woodshed_core::loop_capture::encode_capture(rate, samples)
+                    super::codec_worker::encode_for_test(rate, samples)
                 }));
         }
         let logic: crate::sync::Logic = Box::new(woodshed_views::stage::stage_root);
@@ -1738,16 +1978,9 @@ mod tests {
             published.set.cards[1].label,
             "Edit while native close waits"
         );
-        assert_eq!(published.loop_captures.takes.len(), 1);
+        assert!(published.loop_captures.is_empty());
         assert_eq!(
-            bits(
-                &store
-                    .try_read_capture(
-                        published.loop_captures.namespace.as_deref().unwrap(),
-                        &published.loop_captures.takes[0],
-                    )
-                    .unwrap()
-            ),
+            bits(&stored_take(store, &published)),
             bits(&take.buffer.data)
         );
     }
@@ -1763,9 +1996,9 @@ mod tests {
         let mut state = CapturePersistence::default();
         state.worker = CodecWorker::with_encoder(Arc::new(move |rate, samples| {
             count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            woodshed_core::loop_capture::encode_capture(rate, samples)
+            super::codec_worker::encode_for_test(rate, samples)
         }));
-        let duplicate = vec![take.clone(), take];
+        let duplicate = vec![take.clone(), take.clone()];
         assert!(
             state
                 .persist_async(&storage, true, duplicate, &mut ui)
@@ -1774,6 +2007,37 @@ mod tests {
         assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 0);
         assert!(!state.worker.is_busy());
         assert_eq!(storage.load().unwrap(), "previous session");
+
+        // Past the frame budget, a new take is refused before any encoding,
+        // with a notice that names Purge.
+        let other = LoopSegmentId {
+            set: take.id.set,
+            card: woodshedding::rehearsal::CardId(take.id.card.0 + 1000),
+        };
+        state
+            .hosted
+            .accept_take(
+                other,
+                "Filler",
+                &vec![0.0; MAX_CAPTURE_FRAMES - take.buffer.len() + 1],
+                48_000,
+                timing_of(&take),
+                1,
+            )
+            .unwrap();
+        let refused = state
+            .persist_async(&storage, true, vec![take.clone()], &mut ui)
+            .unwrap_err();
+        assert!(refused.contains("Purge unused takes"), "{refused}");
+        assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 0);
+        assert_eq!(storage.load().unwrap(), "previous session");
+        let plan = ui.requested_loop_plan().unwrap();
+        assert!(
+            state
+                .permit_record(&plan, 48_000, Vec::new())
+                .unwrap_err()
+                .contains("Purge")
+        );
     }
 
     #[test]
@@ -1840,14 +2104,20 @@ mod tests {
         async fn scan(&self, start: &str, end: &str) -> Result<Vec<String>, StoreError> {
             self.inner.scan(start, end).await
         }
-        async fn apply(&self, _: &[WriteOp]) -> Result<(), StoreError> {
-            panic!("capture persistence must not assume multi-file apply is atomic")
+        async fn apply(&self, ops: &[WriteOp]) -> Result<(), StoreError> {
+            // All or nothing, like a transactional backend.
+            if ops.iter().any(|op| match op {
+                WriteOp::Put { key, .. } | WriteOp::Delete { key } => key.starts_with(self.key),
+            }) {
+                return Err(StoreError::Backend("fixture batch refused".into()));
+            }
+            self.inner.apply(ops).await
         }
     }
 
     #[test]
     fn companion_or_session_failure_retains_previous_session_and_live_take() {
-        for key in ["loop-pcm/", "session"] {
+        for key in ["hocket/", "session"] {
             let inner = MemoryBackend::default();
             let previous = r#"{"lens":"Chords","root_idx":3}"#;
             let good: SessionStore<HostBackend> = SessionStore::new(Box::new(inner.clone()));
@@ -1864,14 +2134,24 @@ mod tests {
                     .persist(&storage, true, vec![take.clone()], &mut ui)
                     .is_err()
             );
+            // Atomic failure: neither the Hocket bundle nor the session moved,
+            // the in-memory links rolled back and the live take is kept.
             assert_eq!(good.load().unwrap(), previous);
-            assert!(ui.loop_captures.is_empty());
+            assert!(ready(inner.list("hocket/")).unwrap().is_empty());
+            assert!(ui.recorder_links.is_empty());
+            assert!(state.hosted().links().links.is_empty());
+            assert!(state.hosted().media().iter().next().is_none());
             assert!(state.buffers.is_empty());
             assert_eq!(take.buffer.data[0].to_bits(), 0.125f32.to_bits());
             state
                 .persist(&good, true, vec![take.clone()], &mut ui)
                 .unwrap();
-            assert_eq!(ui.loop_captures.takes.len(), 1);
+            assert_eq!(ui.recorder_links.active.len(), 1);
+            assert_eq!(
+                ui.recorder_links.links.len(),
+                1,
+                "the failed attempt left no phrase"
+            );
             assert!(Arc::ptr_eq(
                 &state.buffers[0].buffer.data,
                 &take.buffer.data
@@ -1881,7 +2161,7 @@ mod tests {
 
     #[test]
     fn failed_legacy_migration_preserves_previous_refs_namespace_and_pcm_until_retry() {
-        for key in ["loop-pcm/", "session"] {
+        for key in ["hocket/", "session"] {
             let inner = MemoryBackend::default();
             let good: SessionStore<HostBackend> =
                 SessionStore::new(Box::new(SealedBackend::new(inner.clone(), [59; 32])));
@@ -1889,8 +2169,13 @@ mod tests {
             let legacy = seed_legacy(&good, &mut ui, &[take.clone()]);
             let previous = good.load().unwrap();
             let mut backend = CpalBackend::offline_for_test();
-            let mut state =
-                CapturePersistence::restore(Some(&good), &legacy, &mut backend).unwrap();
+            let mut state = CapturePersistence::restore(
+                Some(&good),
+                &legacy,
+                &TakeLinks::default(),
+                &mut backend,
+            )
+            .unwrap();
             let hydrated = backend.capture_snapshot();
             assert!(
                 state
@@ -1915,10 +2200,10 @@ mod tests {
             assert_eq!(good.load().unwrap(), previous);
             assert_eq!(ui.loop_captures, legacy);
             assert_eq!(state.manifest, legacy);
-            assert_eq!(state.namespace.as_deref(), Some(LEGACY_NAMESPACE));
+            assert!(state.hosted().links().is_empty());
             assert!(state.needs_migration());
             assert!(Arc::ptr_eq(
-                &state.buffers[0].buffer.data,
+                &state.legacy_buffers[0].buffer.data,
                 &hydrated[0].buffer.data
             ));
             assert_eq!(
@@ -1926,9 +2211,11 @@ mod tests {
                 bits(&take.buffer.data)
             );
             state.persist(&good, true, hydrated, &mut ui).unwrap();
+            assert!(ui.loop_captures.is_empty());
             assert_eq!(
-                ui.loop_captures.takes[0].codec,
-                LoopCaptureCodec::WavpackF32V1
+                ui.recorder_links.links.len(),
+                1,
+                "no duplicate from the failed try"
             );
             assert!(!state.needs_migration());
         }
@@ -1963,7 +2250,8 @@ mod tests {
         crate::drive::frame(&mut shared, &mut ui);
         await_completion(&wakes);
         persist_if_changed(&mut shared, &mut ui);
-        assert_eq!(ui.loop_captures.version, 2);
+        assert!(ui.loop_captures.is_empty());
+        assert_eq!(ui.recorder_links.active.len(), 1);
         assert!(!pending(&shared, &ui));
         let reopened = woodshed_core::storage::decode_session(
             &shared.storage.as_ref().unwrap().load().unwrap(),
@@ -1972,6 +2260,7 @@ mod tests {
         .session;
         assert_eq!(reopened.set.cards[1].label, "Edit at legacy migration wake");
         assert_eq!(reopened.loop_captures, ui.loop_captures);
+        assert_eq!(reopened.recorder_links, ui.recorder_links);
         begin_session(&mut shared, &incoming).unwrap();
         assert!(
             shared
@@ -1994,7 +2283,13 @@ mod tests {
             .unwrap();
         ready(inner.delete(&key)).unwrap();
         let mut backend = CpalBackend::offline_for_test();
-        let mut state = CapturePersistence::restore(Some(&storage), &legacy, &mut backend).unwrap();
+        let mut state = CapturePersistence::restore(
+            Some(&storage),
+            &legacy,
+            &TakeLinks::default(),
+            &mut backend,
+        )
+        .unwrap();
         assert!(!state.needs_migration());
         state
             .persist(&storage, true, backend.capture_snapshot(), &mut ui)
@@ -2044,15 +2339,7 @@ mod tests {
         let published = woodshed_core::storage::decode_session(&raw.load().unwrap())
             .unwrap()
             .session;
-        assert_eq!(published.loop_captures.takes.len(), 1);
-        assert_eq!(
-            raw.try_read_capture(
-                published.loop_captures.namespace.as_deref().unwrap(),
-                &published.loop_captures.takes[0]
-            )
-            .unwrap()[0],
-            0.125
-        );
+        assert_eq!(stored_take(&raw, &published)[0], 0.125);
         assert_eq!(take.buffer.data[0], 0.125);
     }
 
@@ -2166,7 +2453,7 @@ mod tests {
         persist_if_changed(&mut shared, &mut ui);
         let mut reopened = UiState::new();
         crate::session::restore(shared.storage.as_ref().unwrap(), &mut reopened);
-        assert_eq!(reopened.loop_captures.takes.len(), 1);
+        assert_eq!(reopened.recorder_links.active.len(), 1);
         assert_eq!(reopened.set.cards[1].label, "Current edit at completion");
         assert!(!pending(&shared, &ui));
         assert!(
@@ -2225,25 +2512,22 @@ mod tests {
         state
             .persist(&storage, true, vec![take.clone()], &mut ui)
             .unwrap();
-        let manifest = ui.loop_captures.clone();
-        let key = woodshed_core::loop_capture::pcm_key(
-            manifest.namespace.as_deref().unwrap(),
-            &manifest.takes[0].digest,
-        )
-        .unwrap();
-        // Use actual backend damage, not an empty-catalog substitute.
-        let mut write = std::pin::pin!(storage.backend().put(&key, b"truncated"));
-        use std::future::Future;
-        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-        assert!(matches!(
-            write.as_mut().poll(&mut context),
-            std::task::Poll::Ready(Ok(()))
-        ));
+        let links = ui.recorder_links.clone();
+        assert_eq!(links.active.len(), 1);
+        // Damage the stored Hocket media itself, not a substitute catalog.
+        let media: Vec<String> = ready(storage.backend().list("hocket/"))
+            .unwrap()
+            .into_iter()
+            .filter(|key| key.contains("/media/"))
+            .collect();
+        assert_eq!(media.len(), 1);
+        ready(storage.backend().put(&media[0], b"truncated")).unwrap();
         let mut backend = CpalBackend::offline_for_test();
         backend.clear_loop_session();
         let mut restored =
-            CapturePersistence::restore(Some(&storage), &manifest, &mut backend).unwrap();
-        assert_eq!(restored.unavailable.len(), 1);
+            CapturePersistence::restore(Some(&storage), &ui.loop_captures, &links, &mut backend)
+                .unwrap();
+        assert_eq!(restored.hosted_unavailable, vec![take.id]);
         assert!(backend.capture_snapshot().is_empty());
         assert!(
             restored
@@ -2258,19 +2542,18 @@ mod tests {
         restored
             .persist(&storage, true, Vec::new(), &mut ui)
             .unwrap();
-        assert_eq!(ui.loop_captures, manifest);
+        assert_eq!(ui.recorder_links, links);
         assert!(
             ui.loop_capture_notice
                 .as_ref()
                 .unwrap()
                 .contains("unavailable or damaged")
         );
-        backend.clear_stored_capture(take.id).unwrap();
         restored.forget(take.id);
         restored
             .persist(&storage, true, Vec::new(), &mut ui)
             .unwrap();
-        assert!(ui.loop_captures.is_empty());
+        assert!(ui.recorder_links.active.is_empty());
         assert!(ui.loop_capture_notice.is_none());
     }
 
@@ -2284,8 +2567,13 @@ mod tests {
         storage.save(&previous);
         let mut backend = CpalBackend::offline_for_test();
         backend.clear_loop_session();
-        let mut state =
-            CapturePersistence::restore(Some(&storage), &ui.loop_captures, &mut backend).unwrap();
+        let mut state = CapturePersistence::restore(
+            Some(&storage),
+            &ui.loop_captures,
+            &ui.recorder_links,
+            &mut backend,
+        )
+        .unwrap();
         assert!(state.blocked.is_some());
         assert!(state.persist(&storage, true, Vec::new(), &mut ui).is_err());
         assert_eq!(storage.load().unwrap(), previous);
@@ -2308,9 +2596,13 @@ mod tests {
         assert_eq!(reopened.set.cards[0].label, ui.set.cards[0].label);
         assert_eq!(reopened.loop_captures, manifest);
         let mut backend = CpalBackend::offline_for_test();
-        let mut state =
-            CapturePersistence::restore(Some(&storage), &reopened.loop_captures, &mut backend)
-                .unwrap();
+        let mut state = CapturePersistence::restore(
+            Some(&storage),
+            &reopened.loop_captures,
+            &reopened.recorder_links,
+            &mut backend,
+        )
+        .unwrap();
         assert!(state.blocked.is_none());
         assert_eq!(state.unavailable, manifest.takes);
         reopened.set.cards[1].label = "Current ordinary edit".into();
@@ -2367,7 +2659,7 @@ mod tests {
             state
                 .permit_record(&ui.requested_loop_plan().unwrap(), 48_000, vec![take])
                 .unwrap_err()
-                .contains("frame budget")
+                .contains("size limit")
         );
     }
 
@@ -2612,8 +2904,13 @@ mod tests {
         }
         let mut backend = CpalBackend::offline_for_test();
         backend.clear_loop_session();
-        let mut state =
-            CapturePersistence::restore(Some(&storage), &ui.loop_captures, &mut backend).unwrap();
+        let mut state = CapturePersistence::restore(
+            Some(&storage),
+            &ui.loop_captures,
+            &ui.recorder_links,
+            &mut backend,
+        )
+        .unwrap();
         if mode == "migrate" {
             let legacy = ui.loop_captures.clone();
             assert_eq!(legacy.version, 1);
@@ -2621,11 +2918,15 @@ mod tests {
             state
                 .persist(&storage, true, backend.capture_snapshot(), &mut ui)
                 .unwrap();
-            assert_eq!(ui.loop_captures.version, 2);
-            assert_eq!(ui.loop_captures.namespace, legacy.namespace);
+            // The legacy reference moves into Hocket's bundle as a linked take.
+            assert!(ui.loop_captures.is_empty());
+            assert_eq!(ui.recorder_links.active.len(), 1);
+            let published = woodshed_core::storage::decode_session(&storage.load().unwrap())
+                .unwrap()
+                .session;
             assert_eq!(
-                ui.loop_captures.takes[0].codec,
-                LoopCaptureCodec::WavpackF32V1
+                bits(&stored_take(&storage, &published)),
+                bits(&expected.buffer.data)
             );
             assert_eq!(
                 bits(
@@ -2639,7 +2940,9 @@ mod tests {
                 bits(&backend.capture_snapshot()[0].buffer.data),
                 bits(&expected.buffer.data)
             );
-            println!("fresh process: V1 raw migrated to exact current WavPack; legacy blob retained");
+            println!(
+                "fresh process: V1 raw migrated into the hosted Hocket bundle; legacy blob retained"
+            );
         } else if mode == "seed" {
             backend
                 .restore_loop_captures(vec![expected.clone()])
@@ -2658,6 +2961,7 @@ mod tests {
             );
         } else if mode == "reopen-cleared" {
             assert!(ui.loop_captures.is_empty());
+            assert!(ui.recorder_links.active.is_empty());
             assert!(backend.capture_snapshot().is_empty());
             backend
                 .set_loop_plan(&ui.requested_loop_plan().unwrap())
@@ -2665,7 +2969,7 @@ mod tests {
             assert!(backend.song_loop_bars().iter().all(|present| !present));
             println!("fresh process: cleared capture remains absent");
         } else {
-            assert_eq!(ui.loop_captures.takes.len(), 1);
+            assert_eq!(ui.recorder_links.active.len(), 1);
             let restored = backend.capture_snapshot();
             assert_eq!(restored.len(), 1);
             assert_eq!(restored[0].id, expected.id);
@@ -2707,7 +3011,7 @@ mod tests {
                 state
                     .persist(&storage, true, backend.capture_snapshot(), &mut ui)
                     .unwrap();
-                assert!(ui.loop_captures.is_empty());
+                assert!(ui.recorder_links.active.is_empty());
                 println!("fresh process: clock refusal resolved by explicit clear and persisted");
             }
         }
@@ -2756,10 +3060,17 @@ mod tests {
             .try_save(&serde_json::to_string(&ui.to_persisted()).unwrap())
             .unwrap();
         let mut backend = CpalBackend::offline_for_test();
-        let mut state =
-            CapturePersistence::restore(Some(&storage), &old_manifest, &mut backend).unwrap();
+        let mut state = CapturePersistence::restore(
+            Some(&storage),
+            &old_manifest,
+            &TakeLinks::default(),
+            &mut backend,
+        )
+        .unwrap();
         assert!(state.unavailable.is_empty());
-        assert!(!state.changed(&backend.capture_snapshot()));
+        // A legacy take is pending migration into Hocket's bundle, so the
+        // restored state already differs from what is stored.
+        assert!(state.changed(&backend.capture_snapshot()));
         let mut takes = backend.capture_snapshot();
         assert!(takes[0].legacy_clock);
         assert_eq!(bits(&takes[0].buffer.data), bits(&samples));
@@ -2791,27 +3102,52 @@ mod tests {
         state
             .persist(&storage, true, backend.capture_snapshot(), &mut ui)
             .unwrap();
-        assert_eq!(ui.loop_captures.version, CAPTURE_VERSION);
-        assert_eq!(ui.loop_captures.takes.len(), 2);
-        let original_after = ui.loop_captures.takes.iter().find(|take| take.id == original.id).unwrap();
-        assert_eq!(original_after, &original);
-        let new_take = ui.loop_captures.takes.iter().find(|take| take.id == plan.segments[1].id).unwrap();
-        assert_eq!(new_take.clock.as_deref(), Some(woodshed_core::loop_capture::PER_BEAT_CLOCK));
+        assert!(ui.loop_captures.is_empty());
+        assert_eq!(ui.recorder_links.active.len(), 2);
+        let original_after = ui
+            .recorder_links
+            .link(ui.recorder_links.active_phrase(original.id).unwrap())
+            .unwrap();
+        assert_eq!(original_after.timing, TakeTiming::of_ref(&original));
+        let new_take = ui
+            .recorder_links
+            .link(
+                ui.recorder_links
+                    .active_phrase(plan.segments[1].id)
+                    .unwrap(),
+            )
+            .unwrap()
+            .clone();
+        assert_eq!(
+            new_take.timing.clock.as_deref(),
+            Some(woodshed_core::loop_capture::PER_BEAT_CLOCK)
+        );
         assert_eq!(ready(inner.get(&old_key)).unwrap().unwrap(), encrypted_blob);
         let reopened = woodshed_core::storage::decode_session(&storage.load().unwrap())
             .unwrap()
             .session;
         let mut fresh = CpalBackend::offline_for_test();
-        let restored =
-            CapturePersistence::restore(Some(&storage), &reopened.loop_captures, &mut fresh)
-                .unwrap();
+        let restored = CapturePersistence::restore(
+            Some(&storage),
+            &reopened.loop_captures,
+            &reopened.recorder_links,
+            &mut fresh,
+        )
+        .unwrap();
         assert!(restored.unavailable.is_empty());
         let snapshots = fresh.capture_snapshot();
         assert_eq!(snapshots.len(), 2);
-        let restored_original = snapshots.iter().find(|take| take.id == original.id).unwrap();
+        let restored_original = snapshots
+            .iter()
+            .find(|take| take.id == original.id)
+            .unwrap();
         assert!(restored_original.legacy_clock);
         assert_eq!(bits(&restored_original.buffer.data), bits(&samples));
-        assert!(snapshots.iter().any(|take| take.id == new_take.id && !take.legacy_clock));
+        assert!(
+            snapshots
+                .iter()
+                .any(|take| take.id == plan.segments[1].id && !take.legacy_clock)
+        );
         fresh.set_loop_plan(&plan).unwrap();
         let (again, _) = fresh.export_backing().unwrap();
         assert_eq!(again.bars[0].duration_samples(48_000.0), 253_744);

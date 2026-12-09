@@ -54,7 +54,10 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
         let appearance_attempted = if storage.is_some() {
             woodshed_views::appearance::commit_selection(ui, |settings| {
                 let store = storage.ok_or("Choose a persona before saving appearance.")?;
-                let json = settings.clone().into_local_checkpoint().map_err(|error| error.to_string())?;
+                let json = settings
+                    .clone()
+                    .into_local_checkpoint()
+                    .map_err(|error| error.to_string())?;
                 store
                     .try_save_settings(&json)
                     .map_err(|error| error.to_string())
@@ -216,6 +219,10 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
                             ui.loop_notice = Some(reason);
                         }
                     },
+                    AudioRequest::LoopPurgeTakes => {
+                        capture_persistence.request_purge();
+                        ui.loop_notice = None;
+                    },
                     AudioRequest::LoopClear(id) => {
                         let visible = ui.stored_take(id)
                             || ui.loop_retained_ids.contains(&id)
@@ -270,10 +277,12 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
                             Err("Audio output is unavailable.".into()),
                         );
                     },
-                    AudioRequest::LoopClear(id)
-                        if ui.stored_take(id) =>
-                    {
+                    AudioRequest::LoopClear(id) if ui.stored_take(id) => {
                         capture_persistence.forget(id);
+                        ui.loop_notice = None;
+                    },
+                    AudioRequest::LoopPurgeTakes => {
+                        capture_persistence.request_purge();
                         ui.loop_notice = None;
                     },
                     other => retained_requests.push(other),

@@ -72,7 +72,10 @@ pub(crate) fn after_dispatch_with(
     });
 }
 
-fn protect_destination(shared: &crate::shared::Shared, target: &Path) -> Result<(), String> {
+pub(crate) fn protect_destination(
+    shared: &crate::shared::Shared,
+    target: &Path,
+) -> Result<(), String> {
     let target = crate::paths::absolute(target)?;
     if let Some(root) = shared.data_root.as_ref() {
         let root = crate::wav_export::normalized(root)?;

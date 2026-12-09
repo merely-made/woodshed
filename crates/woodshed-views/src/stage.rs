@@ -14,10 +14,10 @@ use cambium::{
     GraphCanvasRelation, GraphCanvasSubgraph, GraphCanvasSwatch, GraphViewport, SelectState,
     TextInput, clickable, custom_leaf, el, map_state, on_focus, select, text, text_field_typed,
 };
+pub use guitar::route_host_events as route_guitar_events;
 pub use looper::recorder::{
     RECORDER_MOUNT, RecorderKey, dispatch as dispatch_recorder, projection as recorder_projection,
 };
-pub use guitar::route_host_events as route_guitar_events;
 pub use looper::{RecorderBuffer, RecorderObservation};
 use woodshed_core::arrangement::{GraphArrangement, arrange_graph};
 use woodshed_core::audio::{
@@ -89,9 +89,9 @@ mod rehearsal;
 mod related;
 mod scale_patterns;
 mod set_tray;
-pub mod suggestions;
 mod settings;
 mod shapes;
+pub mod suggestions;
 mod templates;
 mod tools;
 
@@ -1183,6 +1183,13 @@ pub struct UiState {
     pub loop_captures: woodshed_core::loop_capture::LoopCaptureManifest,
     /// Links to the hosted Hocket takes; the host keeps this current.
     pub recorder_links: woodshed_core::loop_capture::TakeLinks,
+    /// Takes Purge would drop, as the host last counted them.
+    pub loop_purgeable: usize,
+    /// The person pressed Purge and has not yet confirmed or cancelled.
+    pub loop_purge_confirm: bool,
+    /// Export to Hocket was pressed; the host chooses a file and writes it.
+    pub loop_hocket_export: bool,
+    pub loop_hocket_notice: Option<String>,
     pub loop_capture_notice: Option<String>,
     /// Completed live custody, including takes not yet confirmed in storage.
     pub loop_retained_ids: Vec<LoopSegmentId>,
@@ -1487,6 +1494,10 @@ impl UiState {
             recorder_observation: Default::default(),
             loop_captures: Default::default(),
             recorder_links: Default::default(),
+            loop_purgeable: 0,
+            loop_purge_confirm: false,
+            loop_hocket_export: false,
+            loop_hocket_notice: None,
             loop_capture_notice: None,
             loop_retained_ids: Vec::new(),
             loop_export_requests: Vec::new(),
@@ -2441,7 +2452,10 @@ impl UiState {
             Err(error) => {
                 self.refuse_current_rehearsal(format!(
                     "{}: {error}",
-                    self.practice_card_caption(self.rehearsal_owner.unwrap_or(self.working_sets.active_id), card.id)
+                    self.practice_card_caption(
+                        self.rehearsal_owner.unwrap_or(self.working_sets.active_id),
+                        card.id
+                    )
                 ));
                 return;
             },
@@ -2656,6 +2670,10 @@ impl UiState {
         self.looper = session.looper.clone();
         self.loop_captures = session.loop_captures.clone();
         self.recorder_links = session.recorder_links.clone();
+        self.loop_purgeable = 0;
+        self.loop_purge_confirm = false;
+        self.loop_hocket_export = false;
+        self.loop_hocket_notice = None;
         self.loop_capture_notice = None;
         self.loop_retained_ids = session
             .loop_captures

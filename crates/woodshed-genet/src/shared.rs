@@ -237,8 +237,6 @@ pub struct Shared {
     /// The one Ringdown session (GUI plan R3), borrowing `midi`'s pedal
     /// handle. The Guitar section, key forwarding and stdio share it.
     pub guitar: ringdown_session::Session,
-    /// The hosted Hocket session fetched guitar loops land in (R7).
-    pub guitar_loops: crate::guitar_loop::GuitarLoops,
     /// Named slots over a host backend: files on desktop, OPFS on the web host.
     /// Which backend is decided at startup by [`open_store_as`] — sealed to the
     /// chosen persona when the family vault opens, plain files otherwise.
@@ -343,7 +341,6 @@ impl Shared {
             backend: None,
             midi,
             guitar,
-            guitar_loops: Default::default(),
             storage,
             data_root,
             theme_library,

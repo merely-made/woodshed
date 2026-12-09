@@ -112,7 +112,7 @@ fn a_guitar_loop_on_the_usb_volume_lands_in_hocket_at_its_bar_length() {
 
     let mut ui = UiState::new();
     ui.guitar.fetch_loop = true;
-    let mut hocket = crate::guitar_loop::GuitarLoops::default();
+    let mut hocket = crate::capture_persistence::CapturePersistence::default();
     crate::guitar::fetch_loop(&session, &mut ui);
     assert!(!ui.guitar.fetch_loop);
     assert!(session.has_host_work());
@@ -124,18 +124,21 @@ fn a_guitar_loop_on_the_usb_volume_lands_in_hocket_at_its_bar_length() {
         "{notice}"
     );
     assert!(!notice.to_lowercase().contains("sync"));
-    let recorded = &hocket.recorder().session;
+    let recorded = &hocket.hosted().bundle().session;
     let track = &recorded.tracks[0];
-    assert_eq!(track.name, crate::guitar_loop::TRACK);
+    assert_eq!(track.name, crate::hosted_recorder::GUITAR_TRACK);
     let phrase = &recorded.phrases[&track.layers[0].phrase_id];
     assert_eq!((phrase.length_bars, phrase.bpm), (4, 90.0));
+    // Stored with the next save, under the persona seal like Card takes.
+    assert!(hocket.has_unsaved_guitar_loop());
     // The take holds four bars of 4/4 at 90, to within one block.
     let bar_samples = 4.0 * 60.0 / 90.0 * 44_100.0;
     let held = samples as f64 / bar_samples;
     assert!((held - 4.0).abs() < 256.0 / bar_samples, "{held}");
-    // The copy sits beside Ringdown's settings; the volume is unchanged.
+    // The unsealed staging copy beside Ringdown's settings is gone once
+    // Hocket holds the audio; the volume is unchanged.
     let copied = crate::guitar::loops_dir(&session).join("loop0030.wav");
-    assert!(copied.is_file());
+    assert!(!copied.exists());
     assert_eq!(std::fs::read_dir(&loops).unwrap().count(), 1);
 }
 

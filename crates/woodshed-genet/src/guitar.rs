@@ -16,7 +16,7 @@ use woodshed_core::settings::SettingsPage;
 use woodshed_core::storage::AppSection;
 use woodshed_views::stage::UiState;
 
-use crate::guitar_loop::GuitarLoops;
+use crate::capture_persistence::CapturePersistence;
 use crate::{shared::Shared, sync::Ctx};
 
 /// Ringdown's per-machine settings file, which the Ringdown app reads too.
@@ -129,18 +129,27 @@ pub(crate) fn fetch_loop(session: &Session, ui: &mut UiState) {
     ui.guitar.loop_notice = session.snapshot().notice;
 }
 
-/// Hand every loop the session copied out to Hocket.
-pub(crate) fn land_loops(session: &Session, loops: &mut GuitarLoops, ui: &mut UiState) {
+/// Hand every loop the session copied out to the hosted Hocket session,
+/// which stores it under the active persona with the next save.
+///
+/// The copy beside Ringdown's settings is shared by every persona and is not
+/// sealed, so it is removed once read, whether or not the import succeeded.
+/// The guitar keeps its own loop; fetching again recovers a failed import.
+pub(crate) fn land_loops(session: &Session, loops: &mut CapturePersistence, ui: &mut UiState) {
     for fetched in session.take_fetched_loops() {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| {
-                u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-            });
-        ui.guitar.loop_notice = Some(match loops.import(&fetched, now) {
+        let mut notice = match loops.accept_guitar_loop(&fetched) {
             Ok(imported) => imported.notice(),
             Err(error) => format!("Guitar loop not added to Hocket: {error}"),
-        });
+        };
+        if let Err(error) = std::fs::remove_file(&fetched.path) {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                notice.push_str(&format!(
+                    " The unsealed copy at {} could not be removed: {error}",
+                    fetched.path.display()
+                ));
+            }
+        }
+        ui.guitar.loop_notice = Some(notice);
     }
 }
 
@@ -159,7 +168,7 @@ pub(crate) fn project(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     let session = shared.guitar.clone();
     let pending = session.has_host_work();
     if pending || ctx.runner.state().guitar.fetch_loop || !ctx.runner.state().guitar.session {
-        let loops = &mut shared.guitar_loops;
+        let loops = &mut shared.capture_persistence;
         ctx.runner.update(|ui| {
             ui.guitar.session = true;
             fetch_loop(&session, ui);

@@ -6,6 +6,29 @@ use woodshed_core::storage::{
 const PRACTICE_WAV_PREFIX: &str = "practice-wav/";
 const SUGGESTION_REPLAY_PREFIX: &str = "suggestion-replay/";
 const MAX_PRACTICE_WAV_FILE_BYTES: usize = MAX_PRACTICE_WAV_BYTES + 40;
+const HOCKET_PREFIX: &str = "hocket/";
+
+fn lower_hex(text: &str, length: usize) -> bool {
+    text.len() == length
+        && text
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// A hosted Hocket bundle entry: `hocket/<session>/manifest.cbor`,
+/// `meta.json` or `media/<blake3>.wv`. Returns the session and the entry.
+fn hocket_entry(key: &str) -> Option<(&str, &str)> {
+    let (session, entry) = key.strip_prefix(HOCKET_PREFIX)?.split_once('/')?;
+    if !lower_hex(session, 32) {
+        return None;
+    }
+    let known = matches!(entry, "manifest.cbor" | "meta.json")
+        || entry
+            .strip_prefix("media/")
+            .and_then(|media| media.strip_suffix(".wv"))
+            .is_some_and(|hash| lower_hex(hash, 64));
+    known.then_some((session, entry))
+}
 
 fn bounded_slot(key: &str) -> Option<(&'static str, usize)> {
     if key == "owner" {
@@ -49,6 +72,13 @@ impl FsBackend {
                         .join(format!("{digest}.bin")),
                 ))
             },
+            _ if key.starts_with(HOCKET_PREFIX) => {
+                let (session, entry) = hocket_entry(key)
+                    .ok_or_else(|| StoreError::Backend("Unknown Woodshed storage key.".into()))?;
+                Ok(Some(
+                    self.directory.join("hocket").join(session).join(entry),
+                ))
+            },
             _ => {
                 let (namespace, digest) = key
                     .strip_prefix("loop-pcm/")
@@ -60,6 +90,47 @@ impl FsBackend {
                     .map(|directory| directory.join(namespace).join(format!("{digest}.bin"))))
             },
         }
+    }
+
+    fn list_hocket(&self, prefix: &str, keys: &mut Vec<String>) -> Result<(), StoreError> {
+        let read = |path: &Path| match std::fs::read_dir(path) {
+            Ok(entries) => Ok(Some(entries)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(StoreError::Backend(error.to_string())),
+        };
+        let mut push = |key: String| {
+            if key.starts_with(prefix) && hocket_entry(&key).is_some() {
+                keys.push(key);
+            }
+        };
+        let Some(sessions) = read(&self.directory.join("hocket"))? else {
+            return Ok(());
+        };
+        for session in sessions {
+            let session = session.map_err(|error| StoreError::Backend(error.to_string()))?;
+            let Some(name) = session.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            if !lower_hex(&name, 32) {
+                continue;
+            }
+            for file in ["manifest.cbor", "meta.json"] {
+                if session.path().join(file).is_file() {
+                    push(format!("{HOCKET_PREFIX}{name}/{file}"));
+                }
+            }
+            if let Some(media) = read(&session.path().join("media"))? {
+                for entry in media {
+                    let entry = entry.map_err(|error| StoreError::Backend(error.to_string()))?;
+                    if let Some(file) = entry.file_name().to_str() {
+                        if entry.path().is_file() {
+                            push(format!("{HOCKET_PREFIX}{name}/media/{file}"));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn capture_dir(&self) -> Option<PathBuf> {
@@ -204,6 +275,9 @@ impl Backend for FsBackend {
                     }
                 }
             }
+        }
+        if HOCKET_PREFIX.starts_with(prefix) || prefix.starts_with(HOCKET_PREFIX) {
+            self.list_hocket(prefix, &mut keys)?;
         }
         for (directory, key_from_digest) in [
             (

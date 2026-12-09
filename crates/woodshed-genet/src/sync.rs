@@ -44,6 +44,7 @@ pub fn after_dispatch(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     push_backend(shared, ctx);
     crate::wav_export::after_dispatch(shared, ctx);
     crate::music_export::after_dispatch(shared, ctx);
+    crate::hocket_export::after_dispatch(shared, ctx);
     crate::practice_clip::after_dispatch(ctx);
     crate::practice_wav::after_dispatch(shared, ctx);
     // Window verbs used to be drained here from four `UiState` flags. The
@@ -248,12 +249,16 @@ pub(crate) fn execute_recorder_request(
             Ok(true)
         },
         (RecorderBacking::Saved(song), RecorderCommand::RecordSavedBar(id)) => {
-            let index = song.index_of(*id).ok_or("That bar is absent from the admitted song.")?;
+            let index = song
+                .index_of(*id)
+                .ok_or("That bar is absent from the admitted song.")?;
             backend.recorder_arm_saved(index)?;
             Ok(false)
         },
         (RecorderBacking::Saved(song), RecorderCommand::ClearSavedBar(id)) => {
-            let index = song.index_of(*id).ok_or("That bar is absent from the admitted song.")?;
+            let index = song
+                .index_of(*id)
+                .ok_or("That bar is absent from the admitted song.")?;
             backend.recorder_clear_saved(index)?;
             Ok(true)
         },

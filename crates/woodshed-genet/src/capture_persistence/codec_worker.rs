@@ -3,15 +3,27 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
 
-use woodshed_core::loop_capture::{EncodedCapture, encode_capture};
+use hocket_model::MediaRef;
 
 use super::{CaptureSnapshot, same_take};
 
-type Encoder = Arc<dyn Fn(u32, &[f32]) -> Result<EncodedCapture, String> + Send + Sync>;
+/// Hash and encode one take as Hocket media (`media/<hash>.wv` bytes).
+type Encoder = Arc<dyn Fn(u32, &[f32]) -> Result<(MediaRef, Vec<u8>), String> + Send + Sync>;
+
+fn encode_media(rate: u32, samples: &[f32]) -> Result<(MediaRef, Vec<u8>), String> {
+    hocket_project::project_store::encode_media_buffer(samples, rate)
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+pub(super) fn encode_for_test(rate: u32, samples: &[f32]) -> Result<(MediaRef, Vec<u8>), String> {
+    encode_media(rate, samples)
+}
 
 pub(super) struct PreparedTake {
     pub take: CaptureSnapshot,
-    pub encoded: Arc<EncodedCapture>,
+    pub media: MediaRef,
+    pub encoded: Arc<Vec<u8>>,
 }
 
 struct Job {
@@ -71,11 +83,11 @@ impl CodecWorker {
         self.prepared.clear();
     }
 
-    pub fn encoded(&self, take: &CaptureSnapshot) -> Option<&EncodedCapture> {
+    pub fn encoded(&self, take: &CaptureSnapshot) -> Option<&[u8]> {
         self.prepared
             .iter()
             .find(|prepared| same_take(&prepared.take, take))
-            .map(|prepared| prepared.encoded.as_ref())
+            .map(|prepared| prepared.encoded.as_slice())
     }
 
     pub fn prepare(
@@ -162,7 +174,7 @@ impl CodecWorker {
         let encoder = self
             .encoder
             .clone()
-            .unwrap_or_else(|| Arc::new(encode_capture));
+            .unwrap_or_else(|| Arc::new(encode_media));
         std::thread::Builder::new()
             .name("woodshed-capture-codec".into())
             .spawn(move || {
@@ -173,12 +185,14 @@ impl CodecWorker {
                             if generation.load(Ordering::Acquire) != job.generation {
                                 return Ok(Vec::new());
                             }
-                            let encoded = encoder(take.buffer.sample_rate_hz, &take.buffer.data)?;
+                            let (media, encoded) =
+                                encoder(take.buffer.sample_rate_hz, &take.buffer.data)?;
                             if generation.load(Ordering::Acquire) != job.generation {
                                 return Ok(Vec::new());
                             }
                             prepared.push(PreparedTake {
                                 take,
+                                media,
                                 encoded: Arc::new(encoded),
                             });
                         }

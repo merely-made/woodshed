@@ -278,7 +278,7 @@ fn rollback_restores_links_and_drops_staged_media() {
 }
 
 #[test]
-fn links_to_absent_takes_refuse_to_open() {
+fn links_to_absent_takes_open_as_unavailable() {
     let backend = MemoryBackend::new();
     let mut recorder = HostedRecorder::default();
     recorder
@@ -287,8 +287,38 @@ fn links_to_absent_takes_refuse_to_open() {
     commit(&recorder, &backend);
     let mut links = recorder.links().clone();
     links.links[0].track = TrackId::new();
-    assert!(HostedRecorder::open(&backend, links).is_err());
+    let opened = HostedRecorder::open(&backend, links).unwrap();
+    assert!(opened.active_unavailable(card(1)));
     let mut other = recorder.links().clone();
     other.session = SessionId::new();
     assert!(HostedRecorder::open(&backend, other).is_err());
+}
+
+#[test]
+fn export_writes_a_hock_that_hocket_loads() {
+    let mut recorder = HostedRecorder::default();
+    recorder
+        .accept_take(card(1), "Verse", &tone(0.1, 100), 48_000, timing(), 1)
+        .unwrap();
+    recorder
+        .accept_take(card(2), "Chorus", &tone(0.2, 100), 48_000, timing(), 2)
+        .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("takes.hock");
+    recorder.export_hock(&path).unwrap();
+    assert!(recorder.export_hock(&path).is_err(), "never overwrites");
+    let loaded =
+        pollster::block_on(ProjectStore::new(muniment::ZipBackend::open(&path).unwrap()).load())
+            .unwrap();
+    assert_eq!(&loaded.bundle, recorder.bundle());
+    assert!(loaded.missing_media.is_empty());
+    assert!(loaded.unreadable_media.is_empty());
+    let names: Vec<_> = loaded
+        .bundle
+        .session
+        .tracks
+        .iter()
+        .map(|t| t.name.as_str())
+        .collect();
+    assert_eq!(names, vec!["Verse", "Chorus"]);
 }

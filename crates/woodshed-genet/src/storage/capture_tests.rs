@@ -229,15 +229,32 @@ fn practice_wav_reopens_from_immutable_sealed_storage() {
     assert_eq!(raw.len(), wav.len() + 40);
     assert_ne!(raw, wav);
     assert_eq!(store.try_write_practice_wav(wav).unwrap(), digest);
-    assert_eq!(ready(backend(directory.path()).get(&key)).unwrap().unwrap(), raw);
+    assert_eq!(
+        ready(backend(directory.path()).get(&key)).unwrap().unwrap(),
+        raw
+    );
 
     let reopened = SessionStore::new(SealedBackend::new(backend(directory.path()), [3; 32]));
-    assert_eq!(reopened.try_read_practice_wav(&digest, wav.len()).unwrap(), wav);
-    assert!(reopened.try_read_practice_wav(&digest, wav.len() + 1).is_err());
-    assert_eq!(ready(reopened.backend().list("practice-wav/")).unwrap(), vec![key]);
+    assert_eq!(
+        reopened.try_read_practice_wav(&digest, wav.len()).unwrap(),
+        wav
+    );
+    assert!(
+        reopened
+            .try_read_practice_wav(&digest, wav.len() + 1)
+            .is_err()
+    );
+    assert_eq!(
+        ready(reopened.backend().list("practice-wav/")).unwrap(),
+        vec![key]
+    );
     let wrong_persona = SessionStore::new(SealedBackend::new(backend(directory.path()), [4; 32]));
     assert!(wrong_persona.try_write_practice_wav(wav).is_err());
-    assert!(wrong_persona.try_read_practice_wav(&digest, wav.len()).is_err());
+    assert!(
+        wrong_persona
+            .try_read_practice_wav(&digest, wav.len())
+            .is_err()
+    );
 }
 
 #[test]
@@ -248,7 +265,10 @@ fn local_wav_region_spans_multiple_sealed_slots() {
     *bytes.last_mut().unwrap() = 0x45;
     let digest = store.try_write_wav_region(&bytes).unwrap();
     assert_eq!(blake3::hash(&bytes).to_hex().as_str(), digest);
-    assert_eq!(store.try_read_wav_region(&digest, bytes.len()).unwrap(), bytes);
+    assert_eq!(
+        store.try_read_wav_region(&digest, bytes.len()).unwrap(),
+        bytes
+    );
     assert!(store.try_read_wav_region(&digest, bytes.len() - 1).is_err());
 }
 
@@ -342,4 +362,29 @@ fn accepted_suggestion_replay_reopens_in_its_sealed_persona_store() {
         store().try_read_suggestion_replay(&reference).unwrap_err(),
         "replay record missing"
     );
+}
+
+#[test]
+fn hosted_hocket_bundle_keys_round_trip_and_unknown_entries_are_refused() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = backend(directory.path());
+    let manifest = format!("hocket/{NAMESPACE}/manifest.cbor");
+    let media = format!("hocket/{NAMESPACE}/media/{}.wv", "ab".repeat(32));
+    ready(store.put(&manifest, b"manifest")).unwrap();
+    ready(store.put(&media, b"media")).unwrap();
+    assert_eq!(ready(store.get(&media)).unwrap().unwrap(), b"media");
+    let mut listed = ready(store.list(&format!("hocket/{NAMESPACE}/"))).unwrap();
+    listed.sort();
+    assert_eq!(listed, vec![manifest.clone(), media.clone()]);
+    assert!(ready(store.list("session")).unwrap().is_empty());
+    for bad in [
+        format!("hocket/{NAMESPACE}/other.bin"),
+        format!("hocket/{NAMESPACE}/media/../../session"),
+        "hocket/NOT-A-SESSION/manifest.cbor".to_string(),
+        format!("hocket/{NAMESPACE}/media/{}.wv", "AB".repeat(32)),
+    ] {
+        assert!(ready(store.put(&bad, b"x")).is_err(), "{bad}");
+    }
+    ready(store.delete(&media)).unwrap();
+    assert!(ready(store.get(&media)).unwrap().is_none());
 }

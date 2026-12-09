@@ -184,40 +184,23 @@ impl HostedRecorder {
             return Err("Hocket takes belong to another session.".into());
         }
         let unavailable = loaded.unavailable_media();
-        let recorder = Self {
+        Ok(Self {
             bundle: loaded.bundle,
             media: loaded.media,
             links,
             unavailable,
-        };
-        recorder.check_links()?;
-        Ok(recorder)
+        })
     }
 
-    /// Every link must name a phrase on its track in the bundle.
-    fn check_links(&self) -> Result<(), String> {
+    /// A link whose phrase is not on its track in the bundle (an interrupted
+    /// save on a store without transactions) is kept, and its audio counts
+    /// as unavailable until the person clears it.
+    fn dangling(&self, track: TrackId, phrase: PhraseId) -> bool {
         let session = &self.bundle.session;
-        let on_track = |track: TrackId, phrase: PhraseId| {
-            session
-                .track(track)
-                .is_some_and(|t| t.layers.iter().any(|layer| layer.phrase_id == phrase))
-                && session.phrases.contains_key(&phrase)
-        };
-        if self
-            .links
-            .links
-            .iter()
-            .all(|link| on_track(link.track, link.phrase))
-            && self
-                .links
-                .guitar
-                .iter()
-                .all(|take| on_track(take.track, take.phrase))
-        {
-            Ok(())
-        } else {
-            Err("Saved take links name Hocket takes the project does not hold.".into())
-        }
+        !(session
+            .track(track)
+            .is_some_and(|t| t.layers.iter().any(|layer| layer.phrase_id == phrase))
+            && session.phrases.contains_key(&phrase))
     }
 
     pub fn links(&self) -> &TakeLinks {
@@ -253,7 +236,11 @@ impl HostedRecorder {
     /// The active take on `id`, when its audio is available.
     pub fn active(&self, id: LoopSegmentId) -> Option<(&[f32], u32, &TakeTiming)> {
         let phrase = self.links.active_phrase(id)?;
-        let timing = &self.links.link(phrase)?.timing;
+        let link = self.links.link(phrase)?;
+        if self.dangling(link.track, phrase) {
+            return None;
+        }
+        let timing = &link.timing;
         let buffer = self.media.get(&self.media_of(phrase)?)?;
         Some((&buffer.samples, buffer.sample_rate, timing))
     }
@@ -266,6 +253,9 @@ impl HostedRecorder {
     /// The selected guitar loop, when its audio is available.
     pub fn active_guitar(&self) -> Option<(&[f32], u32, &GuitarTake)> {
         let take = self.links.active_guitar()?;
+        if self.dangling(take.track, take.phrase) {
+            return None;
+        }
         let buffer = self.media.get(&self.media_of(take.phrase)?)?;
         Some((&buffer.samples, buffer.sample_rate, take))
     }
@@ -498,7 +488,7 @@ impl HostedRecorder {
         session.tracks.clear();
         session.phrases.clear();
         self.bundle = ProjectBundle::new(session, History::new());
-        let mut replay = |this: &mut Self, track: TrackId, phrase: PhraseId| {
+        let replay = |this: &mut Self, track: TrackId, phrase: PhraseId| {
             let (Some(old_track), Some(old_phrase)) =
                 (old.session.track(track), old.session.phrases.get(&phrase))
             else {
@@ -558,6 +548,28 @@ impl HostedRecorder {
         self.media.retain(|reference| kept.contains(reference));
         self.unavailable
             .retain(|reference| kept.contains(reference));
+    }
+
+    /// Write the bundle and its available media as a standalone `.hock`
+    /// archive at `path`, which must not exist yet. A copy: edits made in
+    /// standalone Hocket do not come back.
+    ///
+    /// # Errors
+    /// The archive cannot be created or written.
+    pub fn export_hock(&self, path: &std::path::Path) -> Result<(), String> {
+        if path.exists() {
+            return Err(format!("{} already exists.", path.display()));
+        }
+        let backend = muniment::ZipBackend::open(path).map_err(|error| error.to_string())?;
+        let store = ProjectStore::new(backend);
+        let ops = pollster::block_on(store.plan_save(
+            &self.bundle,
+            &self.media,
+            &BTreeMap::new(),
+            &self.unavailable,
+        ))
+        .map_err(|error| error.to_string())?;
+        pollster::block_on(store.backend().apply(&ops)).map_err(|error| error.to_string())
     }
 
     /// The bundle's save batch, prefixed for the inner backend. The caller

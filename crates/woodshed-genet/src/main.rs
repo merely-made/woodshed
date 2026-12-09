@@ -28,11 +28,12 @@ mod audio;
 mod capture_persistence;
 mod desktop;
 mod drive;
-mod handoff;
 mod fold_receipt;
 mod fonts;
 mod guitar;
 mod guitar_loop;
+mod handoff;
+mod hocket_export;
 mod hosted_recorder;
 #[cfg(test)]
 mod layout_tests;
@@ -41,21 +42,21 @@ mod midi;
 mod midi_diagnostics;
 mod music_export;
 mod pack_io;
-mod suggest;
 mod paths;
 mod pedal_inputs;
 mod persona;
 #[cfg(test)]
 mod persona_store_receipt;
+mod practice_clip;
+mod practice_wav;
 mod scenario;
 mod session;
 mod shared;
 mod storage;
+mod suggest;
 mod sync;
 mod text;
 mod transport_bridge;
-mod practice_clip;
-mod practice_wav;
 mod wav_export;
 mod wav_file;
 mod window_geometry;
@@ -75,9 +76,9 @@ use woodshed_views::stage::{UiChild, UiState, ViewportClass, stage_root};
 use crate::audio::CpalBackend;
 use crate::shared::Shared;
 use crate::sync::{Ctx, Logic};
+use crate::window_geometry::{initial_window_geometry, persist_window_geometry};
 #[cfg(test)]
 use crate::window_geometry::{to_host_geometry, to_window_settings};
-use crate::window_geometry::{initial_window_geometry, persist_window_geometry};
 
 /// One preservation path for native close, explicit retry/discard, and the
 /// completion of another product close decision such as appearance.
@@ -326,7 +327,10 @@ fn hooks(
                 frame_handoff.borrow_mut().poll(&mut shared, ctx);
             }
             if ctx.runner.state().persona.is_none()
-                && !matches!(shared.seal, Some(woodshed_views::persona::PracticeSeal::Pending { .. }))
+                && !matches!(
+                    shared.seal,
+                    Some(woodshed_views::persona::PracticeSeal::Pending { .. })
+                )
             {
                 if let Some(request) = practice_request.take() {
                     if let Err(error) = request.open(&mut shared, ctx) {
@@ -409,9 +413,10 @@ fn hooks(
                 scenario::drive(lane, ctx);
             }
             let mut mailbox = bridge.borrow_mut();
-            if mailbox.as_mut().is_some_and(|bridge| {
-                bridge.poll(&mut after_frame_shared.borrow_mut(), ctx)
-            }) {
+            if mailbox
+                .as_mut()
+                .is_some_and(|bridge| bridge.poll(&mut after_frame_shared.borrow_mut(), ctx))
+            {
                 *mailbox = None;
             }
             guard_requested_close(&mut after_frame_shared.borrow_mut(), ctx);
@@ -516,10 +521,12 @@ fn main() {
         }
     }
     let root = storage::configured_root().unwrap_or_else(|error| launch_error(&error));
-    let activation = practice_request.as_ref().map_or(handoff::Command::Activate, |request| {
-        request.to_handoff()
-    });
-    let owner = match handoff::claim_or_forward(&root, activation).unwrap_or_else(|error| launch_error(&error)) {
+    let activation = practice_request
+        .as_ref()
+        .map_or(handoff::Command::Activate, |request| request.to_handoff());
+    let owner = match handoff::claim_or_forward(&root, activation)
+        .unwrap_or_else(|error| launch_error(&error))
+    {
         Some(owner) => Rc::new(owner),
         None => return,
     };
@@ -549,7 +556,9 @@ fn main() {
         options,
         move |window, commands, wake| {
             let init = boot_state(&init_shared, window, commands, wake, frame);
-            init_handoff.borrow_mut().prepare(&init_owner, wake.callback());
+            init_handoff
+                .borrow_mut()
+                .prepare(&init_owner, wake.callback());
             init
         },
         hooks(&shared, practice_request, handoff),

@@ -200,7 +200,7 @@ setups report their parts skipped there and loops come over USB.
 - **Guitar loop into Hocket:** record a loop on the guitar, mount its USB
   disk, Guitar, `Fetch latest guitar loop`. **Done when:** the line under
   `Guitar loop` names the newest `/Loops` file's tempo, meter and bars as the
-  guitar shows them, a copy sits in the `loops` folder beside Ringdown's
+  guitar shows them, no copy is left in the `loops` folder beside Ringdown's
   `settings.json`, the volume's `Loops` folder is unchanged, and the take's
   length in seconds equals bars × beats × 60 ÷ BPM to within a few
   milliseconds. Note the line.
@@ -214,3 +214,13 @@ setups report their parts skipped there and loops come over USB.
   inputs; load a Set in the Looper. **Done when:** a press starts and the next
   pauses the Looper's backing, nothing is sent to the guitar for it, and
   choosing Rewind for it under Settings, Looper makes the next press rewind.
+
+## 6. Woodshed takes open in Hocket (Mac first, any OS)
+
+In Woodshed, record takes on two Cards of a Set in the Looper, clear one, then
+Looper, `Export to Hocket…` and save a `.hock`. Open it in `hocket-genet`.
+**Done when:** the file opens with no missing-media notice, each recorded Card
+is a track named after its Card label, the cleared Card's track has no active
+layer, and the active layers play together. Reopen Woodshed: the remaining
+take still plays from its Card, and `Purge unused takes` (after confirming)
+drops the cleared one.

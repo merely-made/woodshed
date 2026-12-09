@@ -280,6 +280,9 @@ pub enum AudioRequest {
     LoopRecordToggle(crate::loop_plan::LoopSegmentId),
     /// Clear only this Card's captured material.
     LoopClear(crate::loop_plan::LoopSegmentId),
+    /// Drop cleared and replaced takes, and take undo history, keeping each
+    /// Card's active take. Asked only after the person confirms.
+    LoopPurgeTakes,
 }
 
 /// The host-supplied audio realization. Implementations should be

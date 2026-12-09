@@ -324,7 +324,8 @@ fn source_controls(ui: &UiState) -> UiChild {
                         LooperSource::SavedSong => "Source: saved backing song".to_string(),
                         LooperSource::Set(owner) => format!(
                             "Source: {} · explicit {}/4 clock",
-                            ui.working_sets.name(owner).unwrap_or("Unavailable Set"), ui.looper.beats
+                            ui.working_sets.name(owner).unwrap_or("Unavailable Set"),
+                            ui.looper.beats
                         ),
                     }),
                 )
@@ -361,13 +362,7 @@ fn set_screen(ui: &UiState) -> UiChild {
     let loaded = ui
         .loop_admitted
         .as_ref()
-        .map(|plan| {
-            format!(
-                "Loaded Set: {} · {} Cards",
-                plan.name,
-                plan.segments.len()
-            )
-        })
+        .map(|plan| format!("Loaded Set: {} · {} Cards", plan.name, plan.segments.len()))
         .unwrap_or_else(|| "No Set backing admitted yet".into());
     Box::new(el("div", (
         el("div", (
@@ -381,7 +376,7 @@ fn set_screen(ui: &UiState) -> UiChild {
         )).attr("class","transport"),
         el("div",issues).attr("class","transport"),
         recorder_mount(ui),
-        el("div",text("Ordered Cards keep their own tempo and Bars or Seconds hold. Clear a captured mix before changing its clock. Stored material and WAV export stay with the owning Set/Card.")).attr("class","scale-name"),
+        el("div",text("Ordered Cards keep their own tempo and Bars or Seconds hold. Clear a captured mix before changing its clock. Clear silences a Card and keeps its audio until Purge unused takes. Stored material and WAV export stay with the owning Set/Card.")).attr("class","scale-name"),
     )))
 }
 
@@ -464,6 +459,77 @@ fn export_controls(ui: &UiState) -> UiChild {
     ))
 }
 
+/// Purge (with a confirming step) and the one-way export to a `.hock` file.
+fn take_controls(ui: &UiState) -> UiChild {
+    let mut controls: Vec<UiChild> = Vec::new();
+    if ui.loop_purge_confirm {
+        controls.push(Box::new(
+            el(
+                "div",
+                text(format!(
+                    "Purge drops {} cleared or replaced take(s) and the take undo history. Each Card's current take stays.",
+                    ui.loop_purgeable
+                )),
+            )
+            .attr("class", "t-readout"),
+        ));
+        controls.push(Box::new(clickable(
+            el("div", text("Purge"))
+                .attr("class", "t-btn")
+                .attr("role", "button")
+                .attr("data-action", "confirm-purge-takes"),
+            |ui: &mut UiState, _| {
+                if ui.loop_purge_confirm {
+                    ui.loop_purge_confirm = false;
+                    ui.request(AudioRequest::LoopPurgeTakes);
+                }
+            },
+        )));
+        controls.push(Box::new(clickable(
+            el("div", text("Cancel"))
+                .attr("class", "t-btn")
+                .attr("role", "button")
+                .attr("data-action", "cancel-purge-takes"),
+            |ui: &mut UiState, _| ui.loop_purge_confirm = false,
+        )));
+    } else if ui.loop_purgeable > 0 {
+        controls.push(Box::new(clickable(
+            el(
+                "div",
+                text(format!("Purge unused takes ({})", ui.loop_purgeable)),
+            )
+            .attr("class", "t-btn")
+            .attr("role", "button")
+            .attr("data-action", "purge-takes")
+            .attr(
+                "title",
+                "Drops cleared and replaced takes to free space. Asks first.",
+            ),
+            |ui: &mut UiState, _| ui.loop_purge_confirm = true,
+        )));
+    }
+    if !ui.recorder_links.is_empty() {
+        controls.push(Box::new(clickable(
+            el("div", text("Export to Hocket…"))
+                .attr("class", "t-btn")
+                .attr("role", "button")
+                .attr("data-action", "export-hocket")
+                .attr("aria-disabled", ui.loop_hocket_export.to_string())
+                .attr(
+                    "title",
+                    "Writes a copy of the takes as a .hock file. Hocket plays every Card's take at once; edits there do not come back.",
+                ),
+            |ui: &mut UiState, _| ui.loop_hocket_export = true,
+        )));
+    }
+    if let Some(notice) = &ui.loop_hocket_notice {
+        controls.push(Box::new(
+            el("div", text(notice.clone())).attr("class", "t-readout"),
+        ));
+    }
+    Box::new(el("div", controls).attr("class", "transport"))
+}
+
 pub(super) fn screen(ui: &UiState) -> UiChild {
     let retained_ids: std::collections::BTreeSet<_> = ui
         .loop_retained_ids
@@ -486,7 +552,11 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
                 )
                 .attr("class", "t-btn")
                 .attr("role", "button")
-                .attr("data-action", "clear-stored-loop"),
+                .attr("data-action", "clear-stored-loop")
+                .attr(
+                    "title",
+                    "Silences this Card. Its audio is kept until Purge unused takes.",
+                ),
                 move |ui: &mut UiState, _| {
                     if std::sync::Arc::ptr_eq(&session, &ui.audio_session) {
                         ui.request(AudioRequest::LoopClear(id));
@@ -515,6 +585,7 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
             )
             .attr("class", "t-readout"),
             el("div", retained).attr("class", "transport"),
+            take_controls(ui),
             body,
         ),
     ))

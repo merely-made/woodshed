@@ -154,6 +154,9 @@ impl muniment::Backend for SaveFailureBackend {
         self.inner.scan(start, end).await
     }
     async fn apply(&self, ops: &[muniment::backend::WriteOp]) -> Result<(), muniment::StoreError> {
+        if self.refusing.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(muniment::StoreError::Backend("test write refused".into()));
+        }
         self.inner.apply(ops).await
     }
 }
@@ -533,7 +536,9 @@ fn scrolling_settings_preserves_the_desktop_title_bar() {
     let mere = host.with_dom(|dom| {
         taproot::matching_classes(dom, &taproot::Selector::class("mere-title-button"))[0]
     });
-    let button = host.visible_rect(mere).expect("Mere is visible on local settings");
+    let button = host
+        .visible_rect(mere)
+        .expect("Mere is visible on local settings");
     host.move_to(360.0, 230.0);
     host.wheel(0.0, 220.0);
     assert!(host.element_scroll_total() > 0.0, "settings must scroll");

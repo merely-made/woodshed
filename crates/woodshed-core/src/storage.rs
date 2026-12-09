@@ -5,18 +5,18 @@
 //! supplies the backend. Flat file exchange and legacy local slots still read
 //! as the assembled product models.
 
-use muniment::{Backend, StoreError, WriteOp};
 use crate::loop_capture::{
-    EncodedCapture, LoopCaptureCodec, LoopCaptureRef, MAX_CAPTURE_FRAMES,
-    MAX_PCM_BYTES, PCM_HEADER_BYTES, decode_capture, encode_capture, encode_pcm, pcm_digest,
-    pcm_key, validate_namespace,
+    EncodedCapture, LoopCaptureCodec, LoopCaptureRef, MAX_CAPTURE_FRAMES, MAX_PCM_BYTES,
+    PCM_HEADER_BYTES, decode_capture, encode_capture, encode_pcm, pcm_digest, pcm_key,
+    validate_namespace,
 };
 pub use crate::settings::RelatedSettings;
+use muniment::{Backend, StoreError, WriteOp};
 
 pub mod legacy_pedal;
 pub mod partition;
 mod replay;
-pub use replay::{suggestion_replay_key, MAX_SUGGESTION_REPLAY_BYTES};
+pub use replay::{MAX_SUGGESTION_REPLAY_BYTES, suggestion_replay_key};
 mod session;
 pub use session::{AppSection, PersistedSession, SessionLoad, decode_session};
 
@@ -62,7 +62,9 @@ pub const MAX_PRACTICE_WAV_BYTES: usize = 16 * 1024 * 1024;
 
 pub fn practice_wav_key(digest: &str) -> Result<String, String> {
     if digest.len() != 64
-        || !digest.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        || !digest
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
     {
         return Err("Invalid practice recording digest.".into());
     }
@@ -150,18 +152,27 @@ impl<B: Backend> SessionStore<B> {
         self.try_write_slot(SESSION_SLOT, contents)
     }
 
-    /// Commit `ops` and the session slot in one atomic backend batch, then
-    /// verify the session by readback. A host uses this when the session
-    /// refers to records it writes alongside, such as a hosted Hocket bundle,
-    /// so a crash leaves both changed or neither.
+    /// Commit `ops` and the session slot in one backend batch, then verify
+    /// the session by readback. A host uses this when the session refers to
+    /// records it writes alongside, such as a hosted Hocket bundle.
+    ///
+    /// A transactional backend lands all of it or none. A backend that
+    /// applies in order (the desktop file store) gets every put first, then
+    /// the session, then every delete, so an interrupted batch leaves new
+    /// records the old session does not name, never a session naming records
+    /// that were not written or were already deleted.
     pub fn try_save_batch(&self, contents: &str, ops: Vec<WriteOp>) -> Result<(), StoreError> {
         let result = (|| {
             self.writable()?;
-            let mut ops = ops;
-            ops.push(WriteOp::Put {
+            let (mut ordered, deletes): (Vec<_>, Vec<_>) = ops
+                .into_iter()
+                .partition(|op| matches!(op, WriteOp::Put { .. }));
+            ordered.push(WriteOp::Put {
                 key: SESSION_SLOT.to_string(),
                 value: contents.as_bytes().to_vec(),
             });
+            ordered.extend(deletes);
+            let ops = ordered;
             pollster::block_on(self.backend.apply(&ops))?;
             if pollster::block_on(self.backend.get(SESSION_SLOT))?.as_deref()
                 != Some(contents.as_bytes())
@@ -238,7 +249,11 @@ impl<B: Backend> SessionStore<B> {
         let digest = blake3::hash(bytes).to_hex().to_string();
         let key = practice_wav_key(&digest)?;
         pollster::block_on(self.backend.put(&key, &index)).map_err(|e| e.to_string())?;
-        if pollster::block_on(self.backend.get(&key)).map_err(|e| e.to_string())?.as_ref() != Some(&index) {
+        if pollster::block_on(self.backend.get(&key))
+            .map_err(|e| e.to_string())?
+            .as_ref()
+            != Some(&index)
+        {
             return Err("Practice recording index did not persist.".into());
         }
         Ok(digest)
@@ -249,10 +264,12 @@ impl<B: Backend> SessionStore<B> {
             return self.try_read_practice_wav(digest, length);
         }
         let key = practice_wav_key(digest)?;
-        let index = pollster::block_on(self.backend.get(&key)).map_err(|e| e.to_string())?
+        let index = pollster::block_on(self.backend.get(&key))
+            .map_err(|e| e.to_string())?
             .ok_or("Practice recording index is missing.")?;
         if index.len() != length.div_ceil(MAX_PRACTICE_WAV_BYTES) * 32
-            || length as u64 > u64::from(u32::MAX) + 8 {
+            || length as u64 > u64::from(u32::MAX) + 8
+        {
             return Err("Invalid practice recording index.".into());
         }
         let mut bytes = Vec::new();
