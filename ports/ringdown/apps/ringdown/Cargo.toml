@@ -18,7 +18,7 @@ path = "src/main.rs"
 # The BLE-MIDI peripheral is another output on the one writer, opened only by
 # explicit output selection.
 default = ["ble-midi"]
-ble-midi = ["midi-runtime/ble-midi"]
+ble-midi = ["midi-runtime/ble-midi", "ringdown-session/ble-midi"]
 # Research opt-in: the private app link (Tones, app-link pads, setups applied
 # over Bluetooth). Never in a default or standards-only build (G1).
 hyvibe-rpc = ["dep:ringdown-app-link"]

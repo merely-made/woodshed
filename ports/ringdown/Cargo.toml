@@ -36,7 +36,7 @@ ringdown-client = { path = "crates/ringdown-client" }
 # thin host over them (GUI plan R4).
 ringdown-model = { path = "../../crates/ringdown-model", version = "0.1.0" }
 midi-runtime = { path = "../../crates/midi-runtime", version = "0.1.0", default-features = false }
-ringdown-session = { path = "../../crates/ringdown-session", version = "0.1.0" }
+ringdown-session = { path = "../../crates/ringdown-session", version = "0.1.0", default-features = false }
 ringdown-views = { path = "../../crates/ringdown-views", version = "0.1.0" }
 audio-runtime = { path = "../../crates/audio-runtime", version = "0.1.0" }
 audio-packs = { path = "../../crates/audio-packs", version = "0.1.0" }

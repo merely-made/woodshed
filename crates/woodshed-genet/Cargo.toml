@@ -39,7 +39,7 @@ woodshed-core = { workspace = true }
 woodshedding = { workspace = true }
 woodshed-audio = { workspace = true }
 # The process's one MIDI owner (ports, clock, pedal gate, stdio, diagnostics).
-midi-runtime = { workspace = true }
+midi-runtime = { workspace = true, features = ["ble-midi"] }
 # The one Ringdown session per process, docked as the Guitar section.
 ringdown-model = { workspace = true }
 ringdown-session = { workspace = true }

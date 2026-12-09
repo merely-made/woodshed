@@ -101,7 +101,7 @@ audio-pattern = { path = "crates/audio-pattern", version = "0.1.0" }
 audio-packs = { path = "crates/audio-packs", version = "0.1.0" }
 audio-pack-views = { path = "crates/audio-pack-views", version = "0.1.0" }
 ringdown-model = { path = "crates/ringdown-model", version = "0.1.0" }
-midi-runtime = { path = "crates/midi-runtime", version = "0.1.0" }
+midi-runtime = { path = "crates/midi-runtime", version = "0.1.0", default-features = false }
 ringdown-session = { path = "crates/ringdown-session", version = "0.1.0" }
 ringdown-views = { path = "crates/ringdown-views", version = "0.1.0" }
 midly = { version = "=0.5.3", default-features = false, features = ["std", "strict"] }

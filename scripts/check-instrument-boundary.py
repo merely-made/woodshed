@@ -6,7 +6,8 @@ Cargo.lock and metadata's full workspace package list also contain unselected
 optional dependencies, so neither is a valid substitute for walking the graph.
 
 With --suite, check every default graph named below on Linux, macOS and
-Windows, and run the negative controls, which must select a private crate.
+Windows, run the negative controls, which must select a private crate, and
+check that the radio-free builds leave out the BLE-MIDI peripheral crate.
 `cargo metadata` needs every workspace member's packages on disk; where it
 cannot run offline the walk falls back to `cargo tree` over the same selected
 normal/build edges, and the report names the method used.
@@ -39,6 +40,12 @@ DEFAULT_GRAPHS = [
 NEGATIVE_CONTROLS = [
     (ROOT / "ports/ringdown/Cargo.toml", "ringdown-probe", True, "hyvibe-rpc"),
     (ROOT / "ports/ringdown/Cargo.toml", "ringdown-desktop", False, "hyvibe-rpc"),
+]
+# Builds with default features off must leave the BLE-MIDI peripheral out:
+# the app's `ble-midi` feature is optional all the way down.
+RADIO = {"ble-peripheral-rust"}
+RADIO_FREE = [
+    (ROOT / "ports/ringdown/Cargo.toml", "ringdown-desktop"),
 ]
 
 
@@ -159,6 +166,21 @@ def suite():
             else:
                 failed = True
                 print(f"FAIL  negative control {label}: selects no private crate")
+    for manifest, package in RADIO_FREE:
+        for target in TARGETS:
+            report = check(manifest, package, target, no_default=True)
+            label = f"{package} --no-default-features {target}"
+            radio = sorted({p["name"] for p in report.get("packages", [])} & RADIO)
+            if not report["resolved"]:
+                failed = True
+                print(f"FAIL  radio-free {label}: not resolved ({report['error']})")
+            elif radio or report["private_dependencies"]:
+                failed = True
+                print(f"FAIL  radio-free {label}: selects "
+                      f"{', '.join(radio + report['private_dependencies'])}")
+            else:
+                print(f"pass  radio-free {label}: {len(report['packages'])} packages, "
+                      f"no BLE peripheral ({report['method']})")
     if failed:
         raise SystemExit("Boundary suite failed")
 
