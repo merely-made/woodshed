@@ -291,14 +291,17 @@ impl Inner {
             .find(|action| &action.id == id)
             .cloned()
     }
+    /// The actions this host acts on: without an app link, app actions stay
+    /// saved for the host that has one and match nothing here.
+    fn live(&self) -> Vec<ActionDef> {
+        ringdown_model::live_actions(self.actions(), self.app.link.is_some())
+    }
     /// Keep the gate's list and arming current. Configuration only.
     fn publish(&self) {
-        self.pedal.set_actions(self.actions());
-        self.pedal.configure_inputs(
-            self.actions(),
-            self.armed && !self.suspended,
-            self.armed_target,
-        );
+        let live = self.live();
+        self.pedal.set_actions(&live);
+        self.pedal
+            .configure_inputs(&live, self.armed && !self.suspended, self.armed_target);
     }
     fn disarm(&mut self) {
         self.armed = false;
@@ -428,6 +431,8 @@ impl Inner {
 
 #[cfg(test)]
 mod file_tests;
+#[cfg(test)]
+mod inert_tests;
 #[cfg(test)]
 mod link_tests;
 #[cfg(test)]

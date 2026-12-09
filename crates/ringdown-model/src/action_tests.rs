@@ -191,3 +191,33 @@ fn report_summary_keeps_the_label_text() {
     assert_eq!(wire["action"], "effect-next");
     assert_eq!(wire["outcome"], "refused");
 }
+
+#[test]
+fn a_saved_app_action_may_share_an_input_only_across_hosts() {
+    let key = Shortcut {
+        key: "1".into(),
+        shift: false,
+        alt: false,
+    };
+    let mut actions = Profile::seed().actions;
+    actions.extend(Profile::app_link_actions());
+    let slot = actions
+        .iter()
+        .position(|a| a.route() == Route::App)
+        .unwrap();
+    actions[4].mapping.keyboard = Some(key.clone());
+    actions[slot].mapping.keyboard = Some(key.clone());
+    // A host without the link cannot see the app action, so the saved list
+    // allows the clash; the linked host's whole list still finds it.
+    assert_eq!(validate_actions(&actions), Ok(()));
+    assert!(duplicate_mapping(&actions).is_some());
+    let live = live_actions(&actions, false);
+    assert_eq!(live.len(), 11);
+    assert_eq!(duplicate_mapping(&live), None);
+    let found = keyboard_action(&live, &key).unwrap().unwrap();
+    assert_eq!(found.id, actions[4].id);
+    assert_eq!(live_actions(&actions, true), actions);
+    // Two app actions on one key clash in every host.
+    actions[slot + 1].mapping.keyboard = Some(key);
+    assert!(validate_actions(&actions).is_err());
+}

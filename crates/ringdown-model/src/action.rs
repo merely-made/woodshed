@@ -136,6 +136,12 @@ impl ActionDef {
             | ActionKind::MetronomeStop => Route::App,
         }
     }
+    /// Whether a host acts on this action. A host without an app link keeps
+    /// app-link actions saved, untouched, for the host that has one; there
+    /// they match no key or controller and count for no duplicate.
+    pub fn live(&self, app_link: bool) -> bool {
+        app_link || self.route() != Route::App
+    }
     pub fn binding(&self) -> Option<&Binding> {
         match &self.kind {
             ActionKind::Pedal { binding } => Some(binding),
@@ -299,7 +305,12 @@ pub fn validate_actions(actions: &[ActionDef]) -> Result<(), ValidationError> {
             });
         }
     }
-    if let Some(conflict) = duplicate_mapping(actions) {
+    // A saved list serves hosts with and without the app link. One without
+    // it cannot see app actions, so an app action may share an input with
+    // another kind of action here; the host with the link shows both and
+    // refuses arming over the clash.
+    let app = |action: &ActionDef| action.route() == Route::App;
+    if let Some(conflict) = first_duplicate(actions, |a, b| app(a) == app(b)) {
         return Err(ValidationError {
             action: Some(conflict.second.clone()),
             message: conflict.to_string(),
@@ -326,10 +337,30 @@ impl fmt::Display for MappingConflict {
     }
 }
 
-/// The first duplicate keyboard or controller mapping in list order.
+/// The actions a host acts on, in list order (see [`ActionDef::live`]).
+pub fn live_actions(actions: &[ActionDef], app_link: bool) -> Vec<ActionDef> {
+    actions
+        .iter()
+        .filter(|action| action.live(app_link))
+        .cloned()
+        .collect()
+}
+
+/// The first duplicate keyboard or controller mapping in list order. Pass
+/// the host's [`live_actions`].
 pub fn duplicate_mapping(actions: &[ActionDef]) -> Option<MappingConflict> {
+    first_duplicate(actions, |_, _| true)
+}
+
+fn first_duplicate(
+    actions: &[ActionDef],
+    counts: impl Fn(&ActionDef, &ActionDef) -> bool,
+) -> Option<MappingConflict> {
     for (index, second) in actions.iter().enumerate() {
-        for first in &actions[..index] {
+        for first in actions[..index]
+            .iter()
+            .filter(|first| counts(first, second))
+        {
             let input = if second.mapping.keyboard.is_some()
                 && first.mapping.keyboard == second.mapping.keyboard
             {
@@ -351,7 +382,8 @@ pub fn duplicate_mapping(actions: &[ActionDef]) -> Option<MappingConflict> {
     None
 }
 
-/// The Ringdown-targeted action a key fires, if any.
+/// The Ringdown-targeted action a key fires, if any. Pass the host's
+/// [`live_actions`].
 ///
 /// # Errors
 /// Refuses when more than one action holds the key.

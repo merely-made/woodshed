@@ -9,7 +9,7 @@ impl Inner {
         let app_route = self.app.route.clone();
         // App-link actions exist as data in every profile once a link was
         // installed; a build without one shows none of them.
-        let shown = |action: &&ActionDef| linked || action.route() != Route::App;
+        let shown = |action: &&ActionDef| action.live(linked);
         let usb_route = self.usb_state();
         let pads = self
             .actions()

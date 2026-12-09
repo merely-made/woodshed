@@ -208,10 +208,23 @@ impl Inner {
         &mut self,
         edit: impl FnOnce(&mut Vec<ActionDef>) -> Result<(), String>,
     ) -> Result<(), String> {
+        let linked = self.app.link.is_some();
+        let clashed = ringdown_model::duplicate_mapping(&self.live()).is_some();
         self.settings_edit(|settings| {
             let profile = settings.active_mut().ok_or("No active profile")?;
             edit(&mut profile.actions)?;
-            ringdown_model::validate_actions(&profile.actions).map_err(|error| error.to_string())
+            ringdown_model::validate_actions(&profile.actions)
+                .map_err(|error| error.to_string())?;
+            // The saved list lets an app action share an input with another
+            // action (a host without the link cannot see it). This host
+            // refuses an edit that makes a clash among what it acts on.
+            match ringdown_model::duplicate_mapping(&ringdown_model::live_actions(
+                &profile.actions,
+                linked,
+            )) {
+                Some(conflict) if !clashed => Err(conflict.to_string()),
+                _ => Ok(()),
+            }
         })?;
         self.input_notice = Some("Edited; inputs disarmed".into());
         Ok(())

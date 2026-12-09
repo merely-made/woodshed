@@ -11,7 +11,8 @@ impl Inner {
             self.input_notice = Some("Pedal inputs cannot be armed right now".into());
             return;
         }
-        if ringdown_model::duplicate_mapping(self.actions()).is_some() {
+        let live = self.live();
+        if ringdown_model::duplicate_mapping(&live).is_some() {
             self.input_notice = Some("Duplicate input mappings; assign distinct controls".into());
             return;
         }
@@ -19,7 +20,7 @@ impl Inner {
             self.input_notice = Some("Select a ready MIDI output before arming inputs".into());
             return;
         };
-        let usable = self.actions().iter().any(|action| {
+        let usable = live.iter().any(|action| {
             let mapped = action
                 .mapping
                 .keyboard
@@ -169,11 +170,12 @@ impl Inner {
         if !self.armed {
             return false;
         }
-        let host = self.actions().iter().find(|action| {
+        let live = self.live();
+        let host = live.iter().find(|action| {
             action.mapping_target == MappingTarget::Host
                 && action.mapping.keyboard.as_ref() == Some(key)
         });
-        let found = match ringdown_model::keyboard_action(self.actions(), key) {
+        let found = match ringdown_model::keyboard_action(&live, key) {
             Err(error) => {
                 self.disarm();
                 self.input_notice = Some(error.into());
@@ -220,8 +222,8 @@ impl Inner {
 
     fn capture_key(&mut self, id: &ActionId, key: &Shortcut) {
         if let Some(other) = self
-            .actions()
-            .iter()
+            .live()
+            .into_iter()
             .find(|other| &other.id != id && other.mapping.keyboard.as_ref() == Some(key))
         {
             self.input_notice = Some(format!(
@@ -281,7 +283,8 @@ impl Inner {
         if !self.armed || self.host_held.contains(&event.binding) {
             return;
         }
-        if let Some(action) = self.actions().iter().find(|action| {
+        let live = self.live();
+        if let Some(action) = live.iter().find(|action| {
             action.mapping_target == MappingTarget::Host
                 && action.mapping.controller == Some(event.binding)
         }) {
@@ -292,7 +295,7 @@ impl Inner {
         }
         // The gate admits pedal actions on the input callback; app-link
         // actions are the session's (R6). One send per press.
-        if let Some(action) = self.actions().iter().find(|action| {
+        if let Some(action) = live.iter().find(|action| {
             action.mapping_target == MappingTarget::Ringdown
                 && action.route() == Route::App
                 && action.mapping.controller == Some(event.binding)
@@ -305,8 +308,8 @@ impl Inner {
 
     fn capture_controller(&mut self, id: &ActionId, event: ControllerEvent) {
         if let Some(other) = self
-            .actions()
-            .iter()
+            .live()
+            .into_iter()
             .find(|other| &other.id != id && other.mapping.controller == Some(event.binding))
         {
             self.input_notice = Some(format!(
