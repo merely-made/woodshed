@@ -26,7 +26,6 @@
 //! - [`offline`] — render a pattern to a `Vec<f32>` or `.wav` without
 //!   going through cpal.
 //! - [`midi`] — MIDI in/out, clock-slave BPM derivation.
-//! - [`looper`] — bar-aligned audio loop record + overdub.
 
 pub mod backing_phrase;
 pub mod calibration;
@@ -34,7 +33,6 @@ pub mod capture_feed;
 pub mod chord_audio;
 pub mod engine;
 pub mod input;
-pub mod looper;
 pub use woodshed_instrument::midi;
 pub mod offline;
 pub mod onset;
@@ -53,7 +51,6 @@ pub use input::{
     InputHealth, LooperCaptureAnalyzer, LooperCaptureHandle, PitchAnalyzer, TunerEngine,
     TunerHandle, TunerSnapshot,
 };
-pub use looper::Looper;
 pub use midi::{
     MidiClockSync, MidiError, MidiEvent, MidiIn, MidiInState, MidiOut,
     list_input_ports as list_midi_input_ports, list_output_ports as list_midi_output_ports,

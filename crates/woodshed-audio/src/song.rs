@@ -2,9 +2,8 @@
 //!
 //! A [`Song`] is an ordered list of [`Bar`]s. Each bar carries its own
 //! BPM, time signature, optional recorded audio, and optional chord
-//! reference. Songs are the upgrade path from the single-bar
-//! [`crate::Looper`]: a one-bar song with a recorded audio buffer *is*
-//! a simple looper.
+//! reference. A one-bar song with a recorded audio buffer is a simple
+//! looper.
 //!
 //! # What this module is, what it isn't
 //!
