@@ -285,6 +285,7 @@ fn stale_open_cannot_replace_current_session_or_associate_its_path() {
         bundle: ProjectBundle::new(Session::new_default(), History::new()),
         media: InMemoryStore::new(),
         missing_media: BTreeSet::new(),
+        unreadable_media: BTreeSet::new(),
     };
     state.apply_project_update(reply(
         &old,
@@ -322,6 +323,7 @@ fn matching_incoming_is_staged_and_matching_open_retires_it() {
         bundle: ProjectBundle::new(Session::new_default(), History::new()),
         media: InMemoryStore::new(),
         missing_media: BTreeSet::new(),
+        unreadable_media: BTreeSet::new(),
     };
     let expected = loaded.bundle.session.id;
     state.apply_project_update(reply(

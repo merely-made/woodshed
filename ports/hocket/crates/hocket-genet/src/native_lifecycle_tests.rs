@@ -21,6 +21,7 @@ fn loaded() -> LoadedProject {
         bundle: ProjectBundle::new(Session::new_default(), History::new()),
         media: InMemoryStore::new(),
         missing_media: BTreeSet::new(),
+        unreadable_media: BTreeSet::new(),
     }
 }
 

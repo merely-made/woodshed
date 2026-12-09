@@ -1229,8 +1229,9 @@ impl AppState {
                 let Some((path, loaded)) = self.loaded_project.take() else { return; };
                 self.stop_all();
                 self.retire_project_work();
+                let unavailable = loaded.unavailable_media();
                 self.recorder.replace_project(
-                    loaded.bundle.session, loaded.bundle.history, loaded.media, loaded.missing_media,
+                    loaded.bundle.session, loaded.bundle.history, loaded.media, unavailable,
                 );
                 self.recorder.audio_pack = loaded.bundle.audio_pack;
                 self.pack_notice.clear();

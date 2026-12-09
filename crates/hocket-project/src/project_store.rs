@@ -19,10 +19,10 @@
 //! a carrier, so the reference is verified against the *decoded* audio on load,
 //! not the file bytes.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use muniment::{Backend, StoreError, WriteOp};
 use hocket_model::{MediaRef, PersistenceError, ProjectBundle};
+use muniment::{Backend, StoreError, WriteOp};
 
 use crate::media::{InMemoryStore, MediaBuffer, MediaStore, hash_buffer};
 
@@ -41,13 +41,27 @@ pub struct ProjectStore<B> {
 }
 
 /// A manifest plus every media blob that was available at load time. Missing
-/// blobs do not prevent opening the project: their layers remain in history but
-/// stay silent until a peer, backup, or later import supplies the media.
+/// or unreadable blobs do not prevent opening the project: their layers remain
+/// in history but stay silent until a peer, backup, or later import supplies
+/// the media.
 #[derive(Clone, Debug)]
 pub struct LoadedProject {
     pub bundle: ProjectBundle,
     pub media: InMemoryStore,
     pub missing_media: BTreeSet<MediaRef>,
+    /// Blobs present under their key that do not decode to the referenced
+    /// audio. Kept apart from `missing_media` so a host can say which.
+    pub unreadable_media: BTreeSet<MediaRef>,
+}
+
+impl LoadedProject {
+    /// Every reference whose audio is unavailable, missing or unreadable.
+    pub fn unavailable_media(&self) -> BTreeSet<MediaRef> {
+        self.missing_media
+            .union(&self.unreadable_media)
+            .copied()
+            .collect()
+    }
 }
 
 #[derive(Debug)]
@@ -79,17 +93,17 @@ impl std::fmt::Display for ProjectStoreError {
                     "project save is missing {} media blob(s)",
                     references.len()
                 )
-            }
+            },
             Self::InvalidMedia { reference, reason } => {
                 write!(f, "media {reference} is invalid: {reason}")
-            }
+            },
             Self::MediaEncode(error) => write!(f, "media encoding failed: {error}"),
             Self::MediaHashMismatch { expected, actual } => {
                 write!(
                     f,
                     "media hash mismatch: expected {expected}, found {actual}"
                 )
-            }
+            },
         }
     }
 }
@@ -118,67 +132,91 @@ impl<B: Backend> ProjectStore<B> {
     }
 
     /// Save every referenced media blob and the manifest in one backend batch.
-    /// An existing blob is reused only when it decodes to the exact referenced
-    /// audio; a missing, corrupt, or externally-edited blob is overwritten with
-    /// the known-good in-memory bytes rather than failing the save. Media no
-    /// longer referenced (e.g. saving a different project over the file) is
-    /// pruned, so discarded audio is not retained. Transactional backends make
-    /// the whole batch all-or-nothing.
+    /// Media is content-addressed, so a `media/<hash>.wv` key already present
+    /// is trusted and not rewritten; [`load`](Self::load) verifies blobs
+    /// against their reference and [`repair_media`](Self::repair_media)
+    /// rewrites corrupt ones. Media no longer referenced (e.g. saving a
+    /// different project over the file) is pruned, so discarded audio is not
+    /// retained. Transactional backends make the whole batch all-or-nothing.
     pub async fn save(
         &self,
         bundle: &ProjectBundle,
         media: &impl MediaStore,
     ) -> Result<(), ProjectStoreError> {
+        let writes = self
+            .plan_save(bundle, media, &BTreeMap::new(), &BTreeSet::new())
+            .await?;
+        self.backend.apply(&writes).await?;
+        Ok(())
+    }
+
+    /// Compute the batch [`save`](Self::save) would apply, without applying
+    /// it, so a host can commit it atomically with its own writes.
+    ///
+    /// `pre_encoded` holds `.wv` bytes a host already produced with
+    /// [`encode_media_buffer`] off its control thread; any new media without
+    /// bytes there is encoded here. `allowed_missing` names references that
+    /// were already unavailable when the project was loaded: they neither
+    /// block the save nor lose their stored key. Any other reference absent
+    /// from `media` refuses the save.
+    pub async fn plan_save(
+        &self,
+        bundle: &ProjectBundle,
+        media: &impl MediaStore,
+        pre_encoded: &BTreeMap<MediaRef, Vec<u8>>,
+        allowed_missing: &BTreeSet<MediaRef>,
+    ) -> Result<Vec<WriteOp>, ProjectStoreError> {
         bundle.validate()?;
         let references = referenced_media(bundle);
         let missing: BTreeSet<MediaRef> = references
             .iter()
-            .filter(|reference| media.get(reference).is_none())
+            .filter(|reference| {
+                media.get(reference).is_none() && !allowed_missing.contains(reference)
+            })
             .copied()
             .collect();
         if !missing.is_empty() {
             return Err(ProjectStoreError::MissingMedia(missing));
         }
 
-        let wanted_keys: BTreeSet<String> =
-            references.iter().map(|reference| media_key(*reference)).collect();
+        let wanted_keys: BTreeSet<String> = references
+            .iter()
+            .map(|reference| media_key(*reference))
+            .collect();
+        let existing: BTreeSet<String> =
+            self.backend.list(MEDIA_PREFIX).await?.into_iter().collect();
 
-        let mut writes = Vec::with_capacity(references.len() + 1);
+        let mut writes = Vec::with_capacity(references.len() + 2);
         for reference in &references {
             let reference = *reference;
-            let buffer = media
-                .get(&reference)
-                .expect("missing references checked above");
-            // The in-memory store is keyed by content hash, so a mismatch here
-            // is an internal inconsistency, not recoverable user data.
-            let actual = hash_buffer(&buffer.samples, buffer.sample_rate);
-            if actual != reference {
-                return Err(ProjectStoreError::MediaHashMismatch {
-                    expected: reference,
-                    actual,
-                });
-            }
             let key = media_key(reference);
-            // Reuse the stored blob only if it is present and decodes to exactly
-            // this audio. Otherwise overwrite it: we validated the in-memory
-            // bytes above, so a corrupt or tampered-with `.wv` self-heals on
-            // save instead of blocking every future save.
-            let reusable = match self.backend.get(&key).await? {
-                Some(existing) => decode_media(reference, &existing)
-                    .map(|stored| hash_buffer(&stored.samples, stored.sample_rate) == reference)
-                    .unwrap_or(false),
-                None => false,
-            };
-            if !reusable {
-                writes.push(WriteOp::Put {
-                    key,
-                    value: encode_media(buffer)?,
-                });
+            if existing.contains(&key) {
+                continue;
             }
+            let Some(buffer) = media.get(&reference) else {
+                // Already unavailable at load; nothing to write.
+                continue;
+            };
+            let value = match pre_encoded.get(&reference) {
+                Some(bytes) => bytes.clone(),
+                None => {
+                    // The in-memory store is keyed by content hash, so a
+                    // mismatch is an internal inconsistency, not user data.
+                    let actual = hash_buffer(&buffer.samples, buffer.sample_rate);
+                    if actual != reference {
+                        return Err(ProjectStoreError::MediaHashMismatch {
+                            expected: reference,
+                            actual,
+                        });
+                    }
+                    encode_media(buffer)?
+                },
+            };
+            writes.push(WriteOp::Put { key, value });
         }
 
         // Prune media entries the current project no longer references.
-        for existing_key in self.backend.list(MEDIA_PREFIX).await? {
+        for existing_key in existing {
             if !wanted_keys.contains(&existing_key) {
                 writes.push(WriteOp::Delete { key: existing_key });
             }
@@ -192,12 +230,47 @@ impl<B: Backend> ProjectStore<B> {
             key: MANIFEST_KEY.to_string(),
             value: bundle.to_bytes()?,
         });
-        self.backend.apply(&writes).await?;
-        Ok(())
+        Ok(writes)
+    }
+
+    /// Verify every stored blob that `media` holds and rewrite any that is
+    /// missing or does not decode to its reference. Returns how many were
+    /// rewritten. Save no longer does this, since it trusts present keys.
+    pub async fn repair_media(
+        &self,
+        media: &impl MediaStore,
+        bundle: &ProjectBundle,
+    ) -> Result<usize, ProjectStoreError> {
+        let mut writes = Vec::new();
+        for reference in referenced_media(bundle) {
+            let Some(buffer) = media.get(&reference) else {
+                continue;
+            };
+            let key = media_key(reference);
+            let good = match self.backend.get(&key).await? {
+                Some(existing) => decode_media(reference, &existing)
+                    .map(|stored| hash_buffer(&stored.samples, stored.sample_rate) == reference)
+                    .unwrap_or(false),
+                None => false,
+            };
+            if !good {
+                writes.push(WriteOp::Put {
+                    key,
+                    value: encode_media(buffer)?,
+                });
+            }
+        }
+        let repaired = writes.len();
+        if repaired > 0 {
+            self.backend.apply(&writes).await?;
+        }
+        Ok(repaired)
     }
 
     /// Load the manifest and every available blob. Missing blob keys are
-    /// reported in [`LoadedProject::missing_media`] rather than failing open.
+    /// reported in [`LoadedProject::missing_media`] and blobs that do not
+    /// decode to their reference in [`LoadedProject::unreadable_media`],
+    /// rather than failing open.
     pub async fn load(&self) -> Result<LoadedProject, ProjectStoreError> {
         let bytes = self
             .backend
@@ -207,26 +280,31 @@ impl<B: Backend> ProjectStore<B> {
         let bundle = ProjectBundle::from_bytes(&bytes)?;
         let mut media = InMemoryStore::new();
         let mut missing_media = BTreeSet::new();
+        let mut unreadable_media = BTreeSet::new();
 
         for reference in referenced_media(&bundle) {
             let Some(bytes) = self.backend.get(&media_key(reference)).await? else {
                 missing_media.insert(reference);
                 continue;
             };
-            let buffer = decode_media(reference, &bytes)?;
-            let actual = media.put(&buffer.samples, buffer.sample_rate);
-            if actual != reference {
-                return Err(ProjectStoreError::MediaHashMismatch {
-                    expected: reference,
-                    actual,
-                });
+            let Ok(buffer) = decode_media(reference, &bytes) else {
+                unreadable_media.insert(reference);
+                continue;
+            };
+            // Hash before admitting, so a blob that decodes to other audio
+            // never enters the store under a key it does not own.
+            if hash_buffer(&buffer.samples, buffer.sample_rate) != reference {
+                unreadable_media.insert(reference);
+                continue;
             }
+            media.put(&buffer.samples, buffer.sample_rate);
         }
 
         Ok(LoadedProject {
             bundle,
             media,
             missing_media,
+            unreadable_media,
         })
     }
 }
@@ -269,8 +347,25 @@ fn media_key(reference: MediaRef) -> String {
 /// Handles any length and capture rate (no WAV 4 GiB or rate-table limit).
 /// Identity still travels in the content-addressed file name, not the bytes.
 fn encode_media(buffer: &MediaBuffer) -> Result<Vec<u8>, ProjectStoreError> {
-    wavicle::encode_float(1, buffer.sample_rate, &buffer.samples)
+    encode_samples(&buffer.samples, buffer.sample_rate)
+}
+
+fn encode_samples(samples: &[f32], sample_rate: u32) -> Result<Vec<u8>, ProjectStoreError> {
+    wavicle::encode_float(1, sample_rate, samples)
         .map_err(|error| ProjectStoreError::MediaEncode(error.to_string()))
+}
+
+/// Hash and encode one mono phrase with no storage access, so a host can run
+/// WavPack on a codec lane and pass the bytes to
+/// [`ProjectStore::plan_save`] as `pre_encoded`.
+pub fn encode_media_buffer(
+    samples: &[f32],
+    sample_rate: u32,
+) -> Result<(MediaRef, Vec<u8>), ProjectStoreError> {
+    Ok((
+        hash_buffer(samples, sample_rate),
+        encode_samples(samples, sample_rate)?,
+    ))
 }
 
 /// Decode a stored `.wv` phrase back to samples. The caller re-hashes the
@@ -301,9 +396,9 @@ fn decode_media(reference: MediaRef, bytes: &[u8]) -> Result<MediaBuffer, Projec
 
 #[cfg(test)]
 mod tests {
+    use hocket_model::{Edit, History, Layer, Phrase, Session};
     use muniment::{Backend, MemoryBackend};
     use pollster::block_on;
-    use hocket_model::{Edit, History, Layer, Phrase, Session};
 
     use super::*;
 
@@ -341,8 +436,10 @@ mod tests {
             }
             let mut invalid = ProjectBundle::new(Session::new_default(), History::new());
             invalid.history.head = hocket_model::NodeId::new();
-            assert!(matches!(project.save(&invalid, &InMemoryStore::new()).await,
-                Err(ProjectStoreError::Manifest(PersistenceError::History(_)))));
+            assert!(matches!(
+                project.save(&invalid, &InMemoryStore::new()).await,
+                Err(ProjectStoreError::Manifest(PersistenceError::History(_)))
+            ));
             assert_eq!(backend.list("").await.unwrap(), keys);
             for (key, bytes) in &before {
                 assert_eq!(backend.get(key).await.unwrap(), *bytes);
@@ -351,8 +448,10 @@ mod tests {
             // ensure failed load never repairs or prunes its stored bytes.
             let corrupt = cbor_core::Value::serialized(&invalid).unwrap().encode();
             backend.put(MANIFEST_KEY, &corrupt).await.unwrap();
-            assert!(matches!(project.load().await,
-                Err(ProjectStoreError::Manifest(PersistenceError::History(_)))));
+            assert!(matches!(
+                project.load().await,
+                Err(ProjectStoreError::Manifest(PersistenceError::History(_)))
+            ));
             assert_eq!(backend.get(MANIFEST_KEY).await.unwrap(), Some(corrupt));
             for (key, bytes) in before {
                 if key != MANIFEST_KEY {
@@ -419,7 +518,10 @@ mod tests {
             // The provenance entry is human-readable JSON naming the format.
             let meta = backend.get("meta.json").await.unwrap().unwrap();
             let meta = String::from_utf8(meta).unwrap();
-            assert!(meta.contains("\"format\": \"hocket-project\""), "meta.json: {meta}");
+            assert!(
+                meta.contains("\"format\": \"hocket-project\""),
+                "meta.json: {meta}"
+            );
         });
     }
 
@@ -473,13 +575,16 @@ mod tests {
                 .await
                 .unwrap();
 
-            let error = project.load().await.unwrap_err();
-            assert!(matches!(error, ProjectStoreError::InvalidMedia { .. }));
+            let loaded = project.load().await.unwrap();
+            assert_eq!(loaded.unreadable_media, BTreeSet::from([reference]));
+            assert!(loaded.missing_media.is_empty());
+            assert!(loaded.media.is_empty());
+            assert_eq!(loaded.unavailable_media(), BTreeSet::from([reference]));
         });
     }
 
     #[test]
-    fn save_heals_a_corrupt_existing_media_blob() {
+    fn repair_heals_a_corrupt_existing_media_blob() {
         block_on(async {
             let backend = MemoryBackend::new();
             let project = ProjectStore::new(backend.clone());
@@ -492,8 +597,11 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Save must not abort: it overwrites the bad blob with valid audio.
+            // Save trusts the present key; repair rewrites the bad blob.
             project.save(&bundle, &media).await.unwrap();
+            assert_eq!(project.load().await.unwrap().unreadable_media.len(), 1);
+            assert_eq!(project.repair_media(&media, &bundle).await.unwrap(), 1);
+            assert_eq!(project.repair_media(&media, &bundle).await.unwrap(), 0);
 
             // The project now reopens cleanly with the healed media.
             let loaded = project.load().await.unwrap();
@@ -534,9 +642,144 @@ mod tests {
             project.save(&bundle_b, &media_b).await.unwrap();
 
             // Project A's media is gone, not retained as an orphan blob.
-            assert!(backend.get(&media_key(reference_a)).await.unwrap().is_none());
+            assert!(
+                backend
+                    .get(&media_key(reference_a))
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
             let media_keys = backend.list(MEDIA_PREFIX).await.unwrap();
             assert_eq!(media_keys.len(), 1, "only project B's media remains");
+        });
+    }
+
+    fn append_take(bundle: &mut ProjectBundle, media: MediaRef, now: u64) {
+        let session = &mut bundle.session;
+        let phrase = Phrase::new(media, session.bars_per_phrase, session.bpm, now);
+        let layer = Layer::new(phrase.id);
+        let track_id = session.tracks[0].id;
+        bundle.history.commit(
+            Edit::AppendLayer {
+                track_id,
+                phrase,
+                layer,
+            },
+            session,
+            now,
+        );
+    }
+
+    fn puts(writes: &[WriteOp]) -> Vec<&str> {
+        writes
+            .iter()
+            .filter_map(|op| match op {
+                WriteOp::Put { key, .. } if key.starts_with(MEDIA_PREFIX) => Some(key.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn plan_save_skips_existing_media_keys() {
+        block_on(async {
+            let backend = MemoryBackend::new();
+            let project = ProjectStore::new(backend.clone());
+            let mut media = InMemoryStore::new();
+            let mut bundle = bundle_with_one_layer(&mut media);
+            project.save(&bundle, &media).await.unwrap();
+            let first = bundle.session.phrases.values().next().unwrap().media;
+            // A present key is trusted even if its bytes are not audio.
+            backend.put(&media_key(first), b"trusted").await.unwrap();
+            let second = media.put(&[0.5, 0.5], 48_000);
+            append_take(&mut bundle, second, 2);
+            let writes = project
+                .plan_save(&bundle, &media, &BTreeMap::new(), &BTreeSet::new())
+                .await
+                .unwrap();
+            assert_eq!(puts(&writes), vec![media_key(second).as_str()]);
+            assert!(!writes.iter().any(|op| matches!(op, WriteOp::Delete { .. })));
+            // plan_save never applies.
+            assert!(backend.get(&media_key(second)).await.unwrap().is_none());
+        });
+    }
+
+    #[test]
+    fn plan_save_uses_pre_encoded_bytes() {
+        block_on(async {
+            let project = ProjectStore::new(MemoryBackend::new());
+            let mut media = InMemoryStore::new();
+            let bundle = bundle_with_one_layer(&mut media);
+            let reference = bundle.session.phrases.values().next().unwrap().media;
+            let (encoded_ref, _) = encode_media_buffer(&[0.25, -0.5, 0.75], 48_000).unwrap();
+            assert_eq!(encoded_ref, reference);
+            // Marker bytes prove the plan used them rather than re-encoding.
+            let pre = BTreeMap::from([(reference, b"pre-encoded".to_vec())]);
+            let writes = project
+                .plan_save(&bundle, &media, &pre, &BTreeSet::new())
+                .await
+                .unwrap();
+            assert!(writes.iter().any(|op| matches!(op,
+                WriteOp::Put { key, value } if *key == media_key(reference) && value == b"pre-encoded")));
+        });
+    }
+
+    #[test]
+    fn plan_save_prunes_unreferenced_media() {
+        block_on(async {
+            let backend = MemoryBackend::new();
+            let project = ProjectStore::new(backend.clone());
+            backend.put("media/stale.wv", b"old").await.unwrap();
+            let mut media = InMemoryStore::new();
+            let bundle = bundle_with_one_layer(&mut media);
+            let writes = project
+                .plan_save(&bundle, &media, &BTreeMap::new(), &BTreeSet::new())
+                .await
+                .unwrap();
+            assert!(writes.iter().any(|op| matches!(op,
+                WriteOp::Delete { key } if key == "media/stale.wv")));
+        });
+    }
+
+    #[test]
+    fn plan_save_keeps_already_missing_media_without_blocking_new_takes() {
+        block_on(async {
+            let backend = MemoryBackend::new();
+            let project = ProjectStore::new(backend.clone());
+            let mut populated = InMemoryStore::new();
+            let mut bundle = bundle_with_one_layer(&mut populated);
+            let lost = bundle.session.phrases.values().next().unwrap().media;
+            // The lost take's key is present but unreadable; it must survive.
+            backend.put(&media_key(lost), b"damaged").await.unwrap();
+            let mut media = InMemoryStore::new();
+            let fresh = media.put(&[0.1, 0.2], 48_000);
+            append_take(&mut bundle, fresh, 2);
+
+            let refused = project
+                .plan_save(&bundle, &media, &BTreeMap::new(), &BTreeSet::new())
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(refused, ProjectStoreError::MissingMedia(m) if m == BTreeSet::from([lost]))
+            );
+
+            let allowed = BTreeSet::from([lost]);
+            let writes = project
+                .plan_save(&bundle, &media, &BTreeMap::new(), &allowed)
+                .await
+                .unwrap();
+            assert_eq!(puts(&writes), vec![media_key(fresh).as_str()]);
+            assert!(!writes.iter().any(|op| matches!(op, WriteOp::Delete { .. })));
+
+            // A new phrase whose media is absent is still refused.
+            let ghost = MediaRef([9; 32]);
+            append_take(&mut bundle, ghost, 3);
+            assert!(
+                project
+                    .plan_save(&bundle, &media, &BTreeMap::new(), &allowed)
+                    .await
+                    .is_err()
+            );
         });
     }
 }
