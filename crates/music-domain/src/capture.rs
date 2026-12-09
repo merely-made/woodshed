@@ -1,4 +1,5 @@
 //! Portable capture references, declared clocks and resource limits.
+use hocket_model::{PhraseId, SessionId, TrackId};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use woodshedding::identity::{CardId, WorkingSetId};
@@ -211,36 +212,192 @@ impl LoopCaptureRef {
         if self.id.set.0 == 0 || self.id.card.0 == 0 {
             return Err("Loop capture requires a nonzero Set/Card identity.".into());
         }
-        if !self.bpm.is_finite() || self.bpm < 1.0 || !(1..=16).contains(&self.beats) {
-            return Err("Loop capture has an invalid tempo, meter or hold.".into());
-        }
         validate_pcm_shape(self.sample_rate, self.frames)?;
-        match (self.clock.as_deref(), self.seconds) {
-            (Some(SECONDS_CLOCK), Some(seconds)) => {
-                if self.bars != 0 || !seconds.is_finite() || seconds < 0.5 {
-                    return Err("Seconds capture requires a finite duration of at least 0.5 seconds and zero bars.".into());
-                }
-                let frames = audio_primitives::timing::seconds_to_frames(seconds, self.sample_rate)
+        validate_clock(
+            self.bpm,
+            self.beats,
+            self.bars,
+            self.clock.as_deref(),
+            self.seconds,
+            Some((self.sample_rate, self.frames)),
+        )?;
+        validate_hex(&self.digest, 64, "digest")?;
+        Ok(())
+    }
+}
+
+/// Tempo, meter, hold and clock policy shared by legacy refs and Hocket links.
+/// `recorded` carries the sample rate and frame count where they are known, so
+/// a seconds clock can be matched against its rounded frame count.
+fn validate_clock(
+    bpm: f32,
+    beats: u8,
+    bars: u8,
+    clock: Option<&str>,
+    seconds: Option<f64>,
+    recorded: Option<(u32, usize)>,
+) -> Result<(), String> {
+    if !bpm.is_finite() || bpm < 1.0 || !(1..=16).contains(&beats) {
+        return Err("Loop capture has an invalid tempo, meter or hold.".into());
+    }
+    match (clock, seconds) {
+        (Some(SECONDS_CLOCK), Some(seconds)) => {
+            if bars != 0 || !seconds.is_finite() || seconds < 0.5 {
+                return Err("Seconds capture requires a finite duration of at least 0.5 seconds and zero bars.".into());
+            }
+            if let Some((rate, recorded_frames)) = recorded {
+                let frames = audio_primitives::timing::seconds_to_frames(seconds, rate)
                     .map_err(|reason| format!("Seconds capture clock is invalid: {reason}."))?;
                 // Shared timing owns rounding and the checked integer boundary.
                 // Apply the capture budget in u64 before narrowing to usize.
-                if frames > MAX_CAPTURE_FRAMES as u64 || frames as usize != self.frames {
+                if frames > MAX_CAPTURE_FRAMES as u64 || frames as usize != recorded_frames {
                     return Err("Seconds capture frame count differs from its recorded clock or exceeds its bounded budget.".into());
                 }
-            },
-            (None | Some(PER_BEAT_CLOCK), None) if self.bars > 0 => {},
-            (Some(SECONDS_CLOCK), None) => {
-                return Err("Seconds capture clock requires explicit seconds metadata.".into());
-            },
-            (None | Some(PER_BEAT_CLOCK), Some(_)) => {
-                return Err("Seconds metadata requires the seconds-v1 capture clock.".into());
-            },
-            (None | Some(PER_BEAT_CLOCK), None) => {
-                return Err("Bars capture requires a positive bar count.".into());
-            },
-            _ => return Err("Unsupported loop capture clock policy.".into()),
+            }
+        },
+        (None | Some(PER_BEAT_CLOCK), None) if bars > 0 => {},
+        (Some(SECONDS_CLOCK), None) => {
+            return Err("Seconds capture clock requires explicit seconds metadata.".into());
+        },
+        (None | Some(PER_BEAT_CLOCK), Some(_)) => {
+            return Err("Seconds metadata requires the seconds-v1 capture clock.".into());
+        },
+        (None | Some(PER_BEAT_CLOCK), None) => {
+            return Err("Bars capture requires a positive bar count.".into());
+        },
+        _ => return Err("Unsupported loop capture clock policy.".into()),
+    }
+    Ok(())
+}
+
+pub const TAKE_LINKS_VERSION: u32 = 1;
+/// Superseded and cleared takes stay linked until Purge; the frame budget
+/// bounds their audio, and this bounds the link list itself.
+pub const MAX_TAKE_LINKS: usize = MAX_CAPTURE_TAKES * 8;
+
+/// Woodshed's timing for one Hocket-owned take. Placement, not audio.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TakeTiming {
+    pub bpm: f32,
+    pub beats: u8,
+    pub bars: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clock: Option<String>,
+}
+
+impl TakeTiming {
+    pub fn validate(&self) -> Result<(), String> {
+        validate_clock(
+            self.bpm,
+            self.beats,
+            self.bars,
+            self.clock.as_deref(),
+            self.seconds,
+            None,
+        )
+    }
+
+    /// The legacy reference's clock, unchanged.
+    pub fn of_ref(take: &LoopCaptureRef) -> Self {
+        Self {
+            bpm: take.bpm,
+            beats: take.beats,
+            bars: take.bars,
+            seconds: take.seconds,
+            clock: take.clock.clone(),
         }
-        validate_hex(&self.digest, 64, "digest")?;
+    }
+}
+
+/// Links one Card occurrence to a phrase in the hosted Hocket session.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TakeLink {
+    pub id: LoopSegmentId,
+    pub track: TrackId,
+    pub phrase: PhraseId,
+    pub timing: TakeTiming,
+}
+
+/// The currently active phrase for one Card. Absent after Clear.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActiveTake {
+    pub id: LoopSegmentId,
+    pub phrase: PhraseId,
+}
+
+/// Woodshed's links into the Hocket session that owns its Set takes.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TakeLinks {
+    pub version: u32,
+    /// The hosted Hocket session; nil until the first take.
+    pub session: SessionId,
+    pub links: Vec<TakeLink>,
+    pub active: Vec<ActiveTake>,
+}
+
+impl Default for TakeLinks {
+    fn default() -> Self {
+        Self {
+            version: TAKE_LINKS_VERSION,
+            session: SessionId(Default::default()),
+            links: Vec::new(),
+            active: Vec::new(),
+        }
+    }
+}
+
+impl TakeLinks {
+    pub fn is_empty(&self) -> bool {
+        self.links.is_empty() && self.active.is_empty()
+    }
+
+    pub fn active_phrase(&self, id: LoopSegmentId) -> Option<PhraseId> {
+        self.active
+            .iter()
+            .find(|active| active.id == id)
+            .map(|active| active.phrase)
+    }
+
+    pub fn link(&self, phrase: PhraseId) -> Option<&TakeLink> {
+        self.links.iter().find(|link| link.phrase == phrase)
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if self.version != TAKE_LINKS_VERSION {
+            return Err("Unsupported take link version.".into());
+        }
+        if self.session.0.is_nil() && !self.is_empty() {
+            return Err("Take links require a Hocket session identity.".into());
+        }
+        if self.links.len() > MAX_TAKE_LINKS {
+            return Err(format!("Take links exceed {MAX_TAKE_LINKS} entries."));
+        }
+        let mut phrases = BTreeSet::new();
+        for link in &self.links {
+            if !link.id.set.is_assigned() || !link.id.card.is_assigned() {
+                return Err("Take link requires a nonzero Set/Card identity.".into());
+            }
+            if !phrases.insert(link.phrase) {
+                return Err("Take links repeat a Hocket phrase.".into());
+            }
+            link.timing.validate()?;
+        }
+        let mut cards = BTreeSet::new();
+        for active in &self.active {
+            if !cards.insert(active.id) {
+                return Err("Take links repeat an active Card.".into());
+            }
+            if !self
+                .links
+                .iter()
+                .any(|link| link.id == active.id && link.phrase == active.phrase)
+            {
+                return Err("Active take points at a phrase its Card does not link.".into());
+            }
+        }
         Ok(())
     }
 }
@@ -276,4 +433,145 @@ pub fn pcm_key(namespace: &str, digest: &str) -> Result<String, String> {
     validate_namespace(namespace)?;
     validate_hex(digest, 64, "digest")?;
     Ok(format!("loop-pcm/{namespace}/{digest}"))
+}
+
+#[cfg(test)]
+mod take_link_tests {
+    use super::*;
+    use uuid::Uuid;
+
+    fn u(n: u8) -> Uuid {
+        Uuid::from_bytes([n; 16])
+    }
+
+    fn id(set: u128, card: u128) -> LoopSegmentId {
+        LoopSegmentId {
+            set: WorkingSetId(set),
+            card: CardId(card),
+        }
+    }
+
+    fn bars() -> TakeTiming {
+        TakeTiming {
+            bpm: 96.0,
+            beats: 4,
+            bars: 2,
+            seconds: None,
+            clock: Some(PER_BEAT_CLOCK.into()),
+        }
+    }
+
+    fn links() -> TakeLinks {
+        TakeLinks {
+            session: SessionId(u(7)),
+            links: vec![
+                TakeLink {
+                    id: id(1, 2),
+                    track: TrackId(u(1)),
+                    phrase: PhraseId(u(2)),
+                    timing: bars(),
+                },
+                TakeLink {
+                    id: id(1, 2),
+                    track: TrackId(u(1)),
+                    phrase: PhraseId(u(3)),
+                    timing: TakeTiming {
+                        bpm: 96.0,
+                        beats: 4,
+                        bars: 0,
+                        seconds: Some(3.5),
+                        clock: Some(SECONDS_CLOCK.into()),
+                    },
+                },
+            ],
+            active: vec![ActiveTake {
+                id: id(1, 2),
+                phrase: PhraseId(u(3)),
+            }],
+            ..TakeLinks::default()
+        }
+    }
+
+    #[test]
+    fn take_links_round_trip() {
+        let links = links();
+        links.validate().unwrap();
+        let json = serde_json::to_string(&links).unwrap();
+        assert_eq!(serde_json::from_str::<TakeLinks>(&json).unwrap(), links);
+        assert_eq!(links.active_phrase(id(1, 2)), Some(PhraseId(u(3))));
+    }
+
+    #[test]
+    fn duplicate_phrase_is_refused() {
+        let mut links = links();
+        links.links[1].phrase = PhraseId(u(2));
+        links.active[0].phrase = PhraseId(u(2));
+        assert!(
+            links
+                .validate()
+                .unwrap_err()
+                .contains("repeat a Hocket phrase")
+        );
+    }
+
+    #[test]
+    fn duplicate_active_card_is_refused() {
+        let mut links = links();
+        links.active.push(ActiveTake {
+            id: id(1, 2),
+            phrase: PhraseId(u(2)),
+        });
+        assert!(links.validate().unwrap_err().contains("active Card"));
+    }
+
+    #[test]
+    fn dangling_active_pointer_is_refused() {
+        let mut links = links();
+        links.active[0].phrase = PhraseId(u(9));
+        assert!(links.validate().is_err());
+        let mut links = self::links();
+        links.active[0].id = id(1, 5);
+        assert!(links.validate().is_err());
+    }
+
+    #[test]
+    fn bad_timing_is_refused() {
+        let mut links = links();
+        links.links[0].timing.bars = 0;
+        assert!(links.validate().is_err());
+        let mut links = self::links();
+        links.links[1].timing.bars = 1;
+        assert!(links.validate().is_err());
+        let mut links = self::links();
+        links.links[0].timing.bpm = f32::NAN;
+        assert!(links.validate().is_err());
+    }
+
+    #[test]
+    fn session_and_identity_are_required() {
+        let mut links = links();
+        links.session = SessionId(Uuid::nil());
+        assert!(links.validate().is_err());
+        let mut links = self::links();
+        links.links[0].id = id(0, 2);
+        assert!(links.validate().is_err());
+        let mut links = self::links();
+        links.version = 2;
+        assert!(links.validate().is_err());
+    }
+
+    #[test]
+    fn empty_links_are_skipped() {
+        #[derive(Serialize)]
+        struct Holder {
+            #[serde(skip_serializing_if = "TakeLinks::is_empty")]
+            links: TakeLinks,
+        }
+        let json = serde_json::to_string(&Holder {
+            links: TakeLinks::default(),
+        })
+        .unwrap();
+        assert_eq!(json, "{}");
+        TakeLinks::default().validate().unwrap();
+    }
 }

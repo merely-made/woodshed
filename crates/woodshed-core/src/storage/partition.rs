@@ -265,6 +265,8 @@ partition!(PersistedSession => AuthoredSession, DeviceSession {
         retained_sets: crate::retained_sets::RetainedSets, working_sets: crate::working_sets::WorkingSets,
         musical_context: crate::musical_context::MusicalContext, song: crate::song::SongDoc,
         looper: crate::loop_plan::LooperConfig, loop_captures: crate::loop_capture::LoopCaptureManifest,
+        #[serde(default, skip_serializing_if = "crate::loop_capture::TakeLinks::is_empty")]
+        recorder_links: crate::loop_capture::TakeLinks,
         practice_history: crate::history::PracticeHistory,
         #[serde(default, skip_serializing_if = "crate::suggestions::SuggestionLedger::is_empty")]
         suggestions: crate::suggestions::SuggestionLedger,

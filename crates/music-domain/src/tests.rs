@@ -28,6 +28,7 @@ struct Records {
     set: Set,
     retained: retained_sets::RetainedSets,
     captures: LoopCaptureManifest,
+    take_links: capture::TakeLinks,
 }
 
 impl Records {
@@ -42,6 +43,7 @@ impl Records {
             set,
             retained,
             captures,
+            take_links: Default::default(),
         }
     }
 
@@ -53,6 +55,7 @@ impl Records {
             looper_source: Some(self.working.active_id),
             song_bars: vec![BarId::fresh()],
             captures: &self.captures,
+            take_links: &self.take_links,
             audio_pack: None,
         }
     }

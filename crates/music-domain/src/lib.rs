@@ -24,6 +24,7 @@ pub struct WoodshedCandidate<'a> {
     pub looper_source: Option<WorkingSetId>,
     pub song_bars: Vec<BarId>,
     pub captures: &'a capture::LoopCaptureManifest,
+    pub take_links: &'a capture::TakeLinks,
     pub audio_pack: Option<&'a audio_packs::PackSelection>,
 }
 
@@ -92,6 +93,8 @@ impl WoodshedCandidate<'_> {
             Admission::Shared => self.captures.validate()?,
             Admission::LocalCheckpoint => self.captures.validate_retained()?,
         }
+        // Links stay valid when their Set or Card is deleted, like legacy refs.
+        self.take_links.validate()?;
         if let Some(pack) = &self.audio_pack {
             pack.validate()
                 .map_err(|e| format!("Woodshed audio pack: {e}"))?;

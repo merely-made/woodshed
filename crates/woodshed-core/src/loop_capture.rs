@@ -10,8 +10,8 @@ use std::collections::BTreeSet;
 
 pub use music_domain::capture::{
     CAPTURE_VERSION, LoopCaptureCodec, LoopCaptureManifest, LoopCaptureRef, MAX_CAPTURE_FRAMES,
-    MAX_CAPTURE_TAKES, MAX_PCM_BYTES, PCM_HEADER_BYTES, PCM_VERSION, PER_BEAT_CLOCK, SECONDS_CLOCK,
-    pcm_key, validate_namespace,
+    MAX_CAPTURE_TAKES, MAX_PCM_BYTES, MAX_TAKE_LINKS, PCM_HEADER_BYTES, PCM_VERSION, PER_BEAT_CLOCK,
+    SECONDS_CLOCK, ActiveTake, TakeLink, TakeLinks, TakeTiming, pcm_key, validate_namespace,
 };
 use music_domain::capture::{PCM_MAGIC, WAVPACK_MAGIC, WAVPACK_VERSION, validate_pcm_shape};
 

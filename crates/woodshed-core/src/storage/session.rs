@@ -92,6 +92,11 @@ pub struct PersistedSession {
     /// Missing/corrupt references remain authored data until explicitly cleared.
     #[serde(default, skip_serializing_if = "LoopCaptureManifest::is_empty")]
     pub loop_captures: LoopCaptureManifest,
+    /// Links from Cards to takes owned by the hosted Hocket session, plus
+    /// Woodshed's timing and the active take per Card. Legacy `loop_captures`
+    /// entries migrate here on open and that manifest shrinks to empty.
+    #[serde(default, skip_serializing_if = "crate::loop_capture::TakeLinks::is_empty")]
+    pub recorder_links: crate::loop_capture::TakeLinks,
     /// Typed catalog engagement used by Related ranking and future history
     /// views. Defaults empty for sessions written before the field existed.
     pub practice_history: crate::history::PracticeHistory,
@@ -163,6 +168,7 @@ impl PersistedSession {
             looper_source,
             song_bars: self.song.bars.iter().map(|bar| bar.id).collect(),
             captures: &self.loop_captures,
+            take_links: &self.recorder_links,
             audio_pack: self.audio_pack.as_ref(),
         }
     }
@@ -186,6 +192,7 @@ impl PersistedSession {
             audio_pack: None,
             looper: crate::loop_plan::LooperConfig::default(),
             loop_captures: LoopCaptureManifest::default(),
+            recorder_links: Default::default(),
             practice_history: practice_history.clone(),
             suggestions: Default::default(),
             workspace_json: None,

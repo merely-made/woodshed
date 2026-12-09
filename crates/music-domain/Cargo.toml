@@ -16,5 +16,9 @@ hocket-model.workspace = true
 serde.workspace = true
 woodshedding.workspace = true
 
+[dev-dependencies]
+serde_json.workspace = true
+uuid.workspace = true
+
 [lints]
 workspace = true
