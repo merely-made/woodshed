@@ -21,9 +21,19 @@ pub(crate) enum Pending {
     Status,
     Action(ActionDef),
     Setup,
-    Push { slot: u8, revision: u64 },
-    Live { slot: u8, revision: u64 },
-    Restore { revisions: Vec<u64> },
+    Push {
+        slot: u8,
+        revision: u64,
+    },
+    /// One live write; `key` is its coalescing key (one in flight per key).
+    Live {
+        slot: u8,
+        revision: u64,
+        key: String,
+    },
+    Restore {
+        revisions: Vec<u64>,
+    },
     Loop,
 }
 

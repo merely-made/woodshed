@@ -2,7 +2,7 @@
 //! every edit since the last acknowledged write reached the guitar.
 use super::link_tests::{Fake, applied_octave, linked, ready, sent};
 use super::*;
-use crate::app_link::{AppEvent, AppRequest};
+use crate::app_link::{AppEvent, AppRequest, ToneEdit};
 use ringdown_model::{Phase, ToneChange, ToneState};
 
 #[test]
@@ -82,4 +82,96 @@ fn a_reconnect_needs_an_apply_before_live_writes() {
         "a stale baseline addresses nothing"
     );
     assert_eq!(session.snapshot().tone_slots[0].state, ToneState::Local);
+}
+
+/// The outstanding live writes, oldest first.
+fn live_writes(session: &Session) -> Vec<u64> {
+    let inner = session.0.borrow();
+    inner
+        .app
+        .outstanding
+        .iter()
+        .filter(|(_, p)| matches!(p, crate::link::Pending::Live { .. }))
+        .map(|(id, _)| *id)
+        .collect()
+}
+
+#[test]
+fn one_live_write_per_knob_in_flight_and_the_latest_value_wins() {
+    let (session, _bench, _dir, fake) = linked();
+    ready(&session, &fake);
+    applied_octave(&session, &fake);
+    session.send(Command::SetLiveApply(true));
+    let writes = |fake: &Fake| -> Vec<ToneEdit> {
+        fake.sent()
+            .into_iter()
+            .filter_map(|r| match r {
+                AppRequest::ApplyEdit(edit) => Some(edit),
+                _ => None,
+            })
+            .collect()
+    };
+    let shift = |value: f64| Command::EditTone {
+        slot: 0,
+        change: ToneChange::Param {
+            index: 0,
+            key: "Shift".into(),
+            value,
+        },
+    };
+    let later = |session: &Session| {
+        session.0.borrow_mut().app.skew += LIVE_GAP * 3;
+        session.poll();
+    };
+    session.send(shift(-10.0));
+    assert_eq!(writes(&fake).len(), 1);
+    // A slow link: gaps pass, but the knob's write is still in flight, so
+    // nothing more goes out for it and only the latest value is kept.
+    for value in [-9.0, -8.0, -7.0] {
+        later(&session);
+        session.send(shift(value));
+        later(&session);
+    }
+    assert_eq!(writes(&fake).len(), 1, "no backlog behind the first write");
+    // Another knob is its own key.
+    session.send(Command::EditTone {
+        slot: 0,
+        change: ToneChange::Gain(12.0),
+    });
+    assert_eq!(writes(&fake).len(), 2);
+    // The first write ends: the latest waiting value goes out at once.
+    let first = live_writes(&session)[0];
+    fake.push(AppEvent::Sent {
+        request_id: first,
+        parsed: true,
+    });
+    session.poll();
+    let sent = writes(&fake);
+    assert_eq!(sent.len(), 3);
+    let ToneEdit::Effect { effect, .. } = &sent[2] else {
+        panic!("an effect write, not {:?}", sent[2]);
+    };
+    assert_eq!(effect.param("Shift"), Some(-7.0));
+    for request_id in live_writes(&session) {
+        fake.push(AppEvent::Sent {
+            request_id,
+            parsed: true,
+        });
+    }
+    later(&session);
+    later(&session);
+    assert_eq!(writes(&fake).len(), 3, "nothing stale lands afterwards");
+    assert_eq!(session.snapshot().tone_slots[0].state, ToneState::Sent);
+    // A timeout is unknown; the value waiting behind it is never sent.
+    session.send(shift(-6.0));
+    session.send(shift(-5.0));
+    assert_eq!(writes(&fake).len(), 4);
+    fake.push(AppEvent::Timeout {
+        request_id: live_writes(&session)[0],
+        detail: "no answer within 10s".into(),
+    });
+    later(&session);
+    later(&session);
+    assert_eq!(writes(&fake).len(), 4);
+    assert_eq!(session.snapshot().tone_slots[0].state, ToneState::Unknown);
 }

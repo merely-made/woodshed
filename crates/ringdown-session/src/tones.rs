@@ -13,7 +13,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-/// At most one live write per knob (or gain, or sustain) per slot this often.
+/// At most one live write per knob (or gain, or sustain) per slot this often,
+/// and never while that knob's previous write is unanswered.
 pub const LIVE_GAP: Duration = Duration::from_millis(100);
 
 /// The snapshot file's name beside the settings file.
@@ -37,6 +38,9 @@ pub(crate) struct Tones {
     slots: [Slot; TONE_SLOTS as usize],
     pub notice: Option<String>,
     last_sent: BTreeMap<(u8, String), Instant>,
+    /// Knobs with a newer value waiting for their gap or for their write in
+    /// flight to end. The value is the slot's tone when it goes out, so the
+    /// latest wins and nothing queues behind it.
     pending: BTreeSet<(u8, String)>,
 }
 impl Tones {
@@ -186,13 +190,7 @@ impl Inner {
             }
             return Ok(());
         }
-        let due = self
-            .app
-            .tones
-            .last_sent
-            .get(&(slot, key.clone()))
-            .is_none_or(|at| self.now().saturating_duration_since(*at) >= LIVE_GAP);
-        if due {
+        if self.live_due(slot, &key, self.now()) {
             self.send_live(slot, key);
         } else {
             self.app.tones.pending.insert((slot, key));
@@ -233,14 +231,34 @@ impl Inner {
         };
         let revision = s.revision;
         let now = self.now();
-        self.app.tones.last_sent.insert((slot, key), now);
+        self.app.tones.last_sent.insert((slot, key.clone()), now);
         self.app_request(
             AppRequest::ApplyEdit(edit),
-            Pending::Live { slot, revision },
+            Pending::Live {
+                slot,
+                revision,
+                key,
+            },
         );
     }
 
-    /// Live writes that waited out their gap.
+    /// A knob may be written now: its gap has passed and its previous write
+    /// was answered (a slow link builds no backlog of stale values).
+    fn live_due(&self, slot: u8, key: &str, now: Instant) -> bool {
+        let in_flight =
+            self.app.outstanding.values().any(
+                |p| matches!(p, Pending::Live { slot: s, key: k, .. } if *s == slot && k == key),
+            );
+        !in_flight
+            && self
+                .app
+                .tones
+                .last_sent
+                .get(&(slot, key.to_owned()))
+                .is_none_or(|at| now.saturating_duration_since(*at) >= LIVE_GAP)
+    }
+
+    /// Live writes that waited out their gap and their write in flight.
     pub(crate) fn flush_live(&mut self) {
         let now = self.now();
         let due: Vec<(u8, String)> = self
@@ -248,13 +266,7 @@ impl Inner {
             .tones
             .pending
             .iter()
-            .filter(|key| {
-                self.app
-                    .tones
-                    .last_sent
-                    .get(*key)
-                    .is_none_or(|at| now.saturating_duration_since(*at) >= LIVE_GAP)
-            })
+            .filter(|(slot, key)| self.live_due(*slot, key, now))
             .cloned()
             .collect();
         for key in due {
@@ -292,7 +304,7 @@ impl Inner {
     pub(crate) fn tone_answer(&mut self, pending: Pending, event: &AppEvent) {
         let (slot, revision, live) = match pending {
             Pending::Push { slot, revision } => (slot, revision, false),
-            Pending::Live { slot, revision } => (slot, revision, true),
+            Pending::Live { slot, revision, .. } => (slot, revision, true),
             Pending::Restore { .. } => {
                 self.app.tones.notice = Some(match classify(event) {
                     Answer::Applied => "Restore finished; each slot shows its result".into(),

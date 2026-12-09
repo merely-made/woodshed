@@ -326,6 +326,14 @@ fn live_edits_coalesce_to_one_write_per_knob_per_gap() {
     assert_eq!(edits(&fake), 2, "another knob has its own gap");
     session.poll();
     assert_eq!(edits(&fake), 2, "the same knob waits");
+    // Its first write is answered; the gap still holds the next one back.
+    let first = session.0.borrow().app.outstanding.keys().copied().min();
+    fake.push(AppEvent::Sent {
+        request_id: first.unwrap(),
+        parsed: true,
+    });
+    session.poll();
+    assert_eq!(edits(&fake), 2, "the gap still applies");
     skew(&session, LIVE_GAP);
     session.poll();
     assert_eq!(edits(&fake), 3, "one write carries the latest value");
