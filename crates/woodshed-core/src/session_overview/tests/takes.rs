@@ -198,3 +198,47 @@ fn take_edits_advance_revisions_and_keep_existing_slots() {
     assert_ne!(projection.instance(&verse), Some(verse_slot));
     assert_eq!(projection.instance(&chorus), Some(chorus_slot));
 }
+
+#[test]
+fn hosted_takes_appear_only_while_active() {
+    use crate::loop_capture::{ActiveTake, TakeLink, TakeLinks, TakeTiming};
+    use crate::loop_capture::{PhraseId, SessionId, TrackId};
+    let mut set = Set::default();
+    let sets = crate::working_sets::WorkingSets::default();
+    set.push(riff("Verse"));
+    set.push(riff("Chorus"));
+    let segment = |card: usize| LoopSegmentId {
+        set: sets.active_id,
+        card: set.cards[card].id,
+    };
+    let timing = TakeTiming {
+        bpm: 120.0,
+        beats: 4,
+        bars: 2,
+        seconds: None,
+        clock: Some(crate::loop_capture::PER_BEAT_CLOCK.into()),
+    };
+    let (verse, chorus) = (PhraseId::new(), PhraseId::new());
+    let links = TakeLinks {
+        session: SessionId::new(),
+        links: vec![
+            TakeLink { id: segment(0), track: TrackId::new(), phrase: verse, timing: timing.clone() },
+            // Cleared: linked, not active.
+            TakeLink { id: segment(1), track: TrackId::new(), phrase: chorus, timing },
+        ],
+        active: vec![ActiveTake { id: segment(0), phrase: verse }],
+        ..TakeLinks::default()
+    };
+    links.validate().unwrap();
+    let graph = take_overview_with(&set, &sets, None, &LoopCaptureManifest::default(), &links);
+    let take = |id| {
+        graph
+            .nodes
+            .iter()
+            .find(|node| node.id == OverviewNodeId::Artifact(SessionArtifactId::LoopTake(id)))
+    };
+    let verse = take(segment(0)).expect("active take is shown");
+    assert_eq!(verse.label, "Take · Verse");
+    assert!(verse.detail.contains("4.0 s"), "{}", verse.detail);
+    assert!(take(segment(1)).is_none());
+}

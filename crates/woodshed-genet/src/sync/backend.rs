@@ -217,7 +217,7 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
                         }
                     },
                     AudioRequest::LoopClear(id) => {
-                        let visible = ui.loop_captures.takes.iter().any(|take| take.id == id)
+                        let visible = ui.stored_take(id)
                             || ui.loop_retained_ids.contains(&id)
                             || ui
                                 .loop_admitted
@@ -271,7 +271,7 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
                         );
                     },
                     AudioRequest::LoopClear(id)
-                        if ui.loop_captures.takes.iter().any(|take| take.id == id) =>
+                        if ui.stored_take(id) =>
                     {
                         capture_persistence.forget(id);
                         ui.loop_notice = None;

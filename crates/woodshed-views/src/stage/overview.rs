@@ -79,6 +79,7 @@ pub fn overview_snapshot(ui: &UiState) -> OverviewSnapshot {
         runner_owner: ui.rehearsal_owner,
         admitted_loop_plan: ui.loop_admitted.as_ref(),
         loop_captures: &ui.loop_captures,
+        take_links: &ui.recorder_links,
         session: SessionOverviewInput {
             working_set: &ui.set,
             retained_sets: &ui.retained_sets,

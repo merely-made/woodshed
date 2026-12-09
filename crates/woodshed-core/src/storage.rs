@@ -5,7 +5,7 @@
 //! supplies the backend. Flat file exchange and legacy local slots still read
 //! as the assembled product models.
 
-use muniment::{Backend, StoreError};
+use muniment::{Backend, StoreError, WriteOp};
 use crate::loop_capture::{
     EncodedCapture, LoopCaptureCodec, LoopCaptureRef, MAX_CAPTURE_FRAMES,
     MAX_PCM_BYTES, PCM_HEADER_BYTES, decode_capture, encode_capture, encode_pcm, pcm_digest,
@@ -148,6 +148,43 @@ impl<B: Backend> SessionStore<B> {
     /// durability; already-existing identical bytes cannot prove a new write.
     pub fn try_save(&self, contents: &str) -> Result<(), StoreError> {
         self.try_write_slot(SESSION_SLOT, contents)
+    }
+
+    /// Commit `ops` and the session slot in one atomic backend batch, then
+    /// verify the session by readback. A host uses this when the session
+    /// refers to records it writes alongside, such as a hosted Hocket bundle,
+    /// so a crash leaves both changed or neither.
+    pub fn try_save_batch(&self, contents: &str, ops: Vec<WriteOp>) -> Result<(), StoreError> {
+        let result = (|| {
+            self.writable()?;
+            let mut ops = ops;
+            ops.push(WriteOp::Put {
+                key: SESSION_SLOT.to_string(),
+                value: contents.as_bytes().to_vec(),
+            });
+            pollster::block_on(self.backend.apply(&ops))?;
+            if pollster::block_on(self.backend.get(SESSION_SLOT))?.as_deref()
+                != Some(contents.as_bytes())
+            {
+                return Err(StoreError::Backend(format!(
+                    "{SESSION_SLOT} write could not be verified by readback."
+                )));
+            }
+            Ok(())
+        })();
+        let mut errors = self
+            .write_errors
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        match &result {
+            Ok(()) => {
+                errors.remove(SESSION_SLOT);
+            },
+            Err(error) => {
+                errors.insert(SESSION_SLOT, format!("{SESSION_SLOT}: {error}"));
+            },
+        }
+        result
     }
 
     pub fn try_read_practice_wav(&self, digest: &str, length: usize) -> Result<Vec<u8>, String> {

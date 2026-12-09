@@ -45,6 +45,7 @@ fn configured_overview_uses_real_banks_and_background_runner_owner() {
         runner_owner: Some(background),
         admitted_loop_plan: None,
         loop_captures: &LoopCaptureManifest::default(),
+        take_links: &Default::default(),
     };
     let graph = configured_session_overview(&input);
     assert!(

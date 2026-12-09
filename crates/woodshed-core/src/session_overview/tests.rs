@@ -88,6 +88,7 @@ fn backing_overview(admitted_loop_plan: Option<&LoopPlan>) -> OverviewSnapshot {
         runner_owner: Some(editing),
         admitted_loop_plan,
         loop_captures: &LoopCaptureManifest::default(),
+        take_links: &Default::default(),
     });
     assert_eq!(serde_json::to_value(&song).unwrap(), payload);
     assert_eq!(
@@ -410,6 +411,7 @@ fn parked_catalog_set_keeps_its_relation_while_manual_unknown_set_is_focused() {
             runner_owner: None,
             admitted_loop_plan: None,
             loop_captures: &LoopCaptureManifest::default(),
+            take_links: &Default::default(),
         })
     }
     let mut current = Set::default();
@@ -480,6 +482,16 @@ fn take_overview(
     admitted: Option<&LoopPlan>,
     manifest: &LoopCaptureManifest,
 ) -> OverviewSnapshot {
+    take_overview_with(set, sets, admitted, manifest, &Default::default())
+}
+
+fn take_overview_with(
+    set: &Set,
+    sets: &crate::working_sets::WorkingSets,
+    admitted: Option<&LoopPlan>,
+    manifest: &LoopCaptureManifest,
+    links: &crate::loop_capture::TakeLinks,
+) -> OverviewSnapshot {
     use crate::catalog_explorations::{CatalogExplorationState, CatalogExplorations};
     configured_session_overview(&ConfiguredSessionOverviewInput {
         session: SessionOverviewInput {
@@ -496,6 +508,7 @@ fn take_overview(
         runner_owner: None,
         admitted_loop_plan: admitted,
         loop_captures: manifest,
+        take_links: links,
     })
 }
 

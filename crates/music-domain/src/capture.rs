@@ -1,5 +1,5 @@
 //! Portable capture references, declared clocks and resource limits.
-use hocket_model::{PhraseId, SessionId, TrackId};
+pub use hocket_model::{PhraseId, SessionId, TrackId};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use woodshedding::identity::{CardId, WorkingSetId};
@@ -327,6 +327,14 @@ pub struct ActiveTake {
     pub phrase: PhraseId,
 }
 
+/// A take that belongs to no Card: a loop copied off the guitar.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GuitarTake {
+    pub track: TrackId,
+    pub phrase: PhraseId,
+    pub timing: TakeTiming,
+}
+
 /// Woodshed's links into the Hocket session that owns its Set takes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -336,6 +344,12 @@ pub struct TakeLinks {
     pub session: SessionId,
     pub links: Vec<TakeLink>,
     pub active: Vec<ActiveTake>,
+    /// Guitar loops on their own Card-less track, oldest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub guitar: Vec<GuitarTake>,
+    /// The guitar loop now selected on that track.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guitar_active: Option<PhraseId>,
 }
 
 impl Default for TakeLinks {
@@ -345,13 +359,24 @@ impl Default for TakeLinks {
             session: SessionId(Default::default()),
             links: Vec::new(),
             active: Vec::new(),
+            guitar: Vec::new(),
+            guitar_active: None,
         }
     }
 }
 
 impl TakeLinks {
     pub fn is_empty(&self) -> bool {
-        self.links.is_empty() && self.active.is_empty()
+        self.links.is_empty()
+            && self.active.is_empty()
+            && self.guitar.is_empty()
+            && self.guitar_active.is_none()
+    }
+
+    /// The selected guitar loop, if any.
+    pub fn active_guitar(&self) -> Option<&GuitarTake> {
+        let phrase = self.guitar_active?;
+        self.guitar.iter().find(|take| take.phrase == phrase)
     }
 
     pub fn active_phrase(&self, id: LoopSegmentId) -> Option<PhraseId> {
@@ -372,7 +397,7 @@ impl TakeLinks {
         if self.session.0.is_nil() && !self.is_empty() {
             return Err("Take links require a Hocket session identity.".into());
         }
-        if self.links.len() > MAX_TAKE_LINKS {
+        if self.links.len() + self.guitar.len() > MAX_TAKE_LINKS {
             return Err(format!("Take links exceed {MAX_TAKE_LINKS} entries."));
         }
         let mut phrases = BTreeSet::new();
@@ -384,6 +409,15 @@ impl TakeLinks {
                 return Err("Take links repeat a Hocket phrase.".into());
             }
             link.timing.validate()?;
+        }
+        for take in &self.guitar {
+            if !phrases.insert(take.phrase) {
+                return Err("Take links repeat a Hocket phrase.".into());
+            }
+            take.timing.validate()?;
+        }
+        if self.guitar_active.is_some() && self.active_guitar().is_none() {
+            return Err("Active guitar loop points at a phrase it does not link.".into());
         }
         let mut cards = BTreeSet::new();
         for active in &self.active {
@@ -545,6 +579,36 @@ mod take_link_tests {
         let mut links = self::links();
         links.links[0].timing.bpm = f32::NAN;
         assert!(links.validate().is_err());
+    }
+
+    #[test]
+    fn guitar_takes_share_the_phrase_space() {
+        let mut links = links();
+        let take = GuitarTake {
+            track: TrackId(u(8)),
+            phrase: PhraseId(u(9)),
+            timing: bars(),
+        };
+        links.guitar.push(take.clone());
+        links.guitar_active = Some(take.phrase);
+        links.validate().unwrap();
+        assert_eq!(links.active_guitar(), Some(&take));
+        let json = serde_json::to_string(&links).unwrap();
+        assert_eq!(serde_json::from_str::<TakeLinks>(&json).unwrap(), links);
+        let mut dangling = links.clone();
+        dangling.guitar_active = Some(PhraseId(u(10)));
+        assert!(dangling.validate().is_err());
+        let mut repeated = links.clone();
+        repeated.guitar[0].phrase = PhraseId(u(2));
+        repeated.guitar_active = Some(PhraseId(u(2)));
+        assert!(repeated.validate().is_err());
+        let only_guitar = TakeLinks {
+            session: SessionId(u(7)),
+            guitar: vec![take],
+            ..TakeLinks::default()
+        };
+        assert!(!only_guitar.is_empty());
+        only_guitar.validate().unwrap();
     }
 
     #[test]

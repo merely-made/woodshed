@@ -317,6 +317,8 @@ pub struct ConfiguredSessionOverviewInput<'a> {
     pub admitted_loop_plan: Option<&'a LoopPlan>,
     /// The persisted capture manifest. Takes are referenced, never written.
     pub loop_captures: &'a LoopCaptureManifest,
+    /// Links to Hocket-owned takes; only each Card's active take appears.
+    pub take_links: &'a crate::loop_capture::TakeLinks,
 }
 
 /// Overview of multiple real owners. No legacy active-Set alias is emitted.
@@ -494,9 +496,43 @@ pub fn configured_session_overview(input: &ConfiguredSessionOverviewInput<'_>) -
 fn append_loop_takes(result: &mut OverviewSnapshot, input: &ConfiguredSessionOverviewInput<'_>) {
     use OverviewNodeId::Artifact;
     use SessionArtifactId::{LoopTake, WorkingSetInstance};
+    struct Take {
+        id: LoopSegmentId,
+        bars: u8,
+        beats: u8,
+        bpm: f32,
+        seconds: f64,
+    }
     let manifest = input.loop_captures;
-    let refused = manifest.validate().err();
-    for take in manifest.takes.iter().take(MAX_CAPTURE_TAKES) {
+    let refused = manifest
+        .validate()
+        .err()
+        .or_else(|| input.take_links.validate().err());
+    let legacy = manifest.takes.iter().map(|take| Take {
+        id: take.id,
+        bars: take.bars,
+        beats: take.beats,
+        bpm: take.bpm,
+        seconds: if take.sample_rate > 0 {
+            take.frames as f64 / f64::from(take.sample_rate)
+        } else {
+            0.0
+        },
+    });
+    let links = input.take_links;
+    let hosted = links.active.iter().filter_map(|active| {
+        let timing = &links.link(active.phrase)?.timing;
+        Some(Take {
+            id: active.id,
+            bars: timing.bars,
+            beats: timing.beats,
+            bpm: timing.bpm,
+            seconds: timing.seconds.unwrap_or_else(|| {
+                f64::from(timing.bars) * f64::from(timing.beats) * 60.0 / f64::from(timing.bpm)
+            }),
+        })
+    });
+    for take in hosted.chain(legacy).take(MAX_CAPTURE_TAKES) {
         let id = Artifact(LoopTake(take.id));
         if result.nodes.iter().any(|node| node.id == id) {
             continue;
@@ -512,11 +548,7 @@ fn append_loop_takes(result: &mut OverviewSnapshot, input: &ConfiguredSessionOve
                 .map(|node| node.label.clone())
         });
         let card = owner.and_then(|set| set.card(take.id.card));
-        let seconds = if take.sample_rate > 0 {
-            take.frames as f64 / f64::from(take.sample_rate)
-        } else {
-            0.0
-        };
+        let seconds = take.seconds;
         let clock = format!(
             "{} × {}/4 at {} bpm, {:.1} s",
             take.bars, take.beats, take.bpm, seconds

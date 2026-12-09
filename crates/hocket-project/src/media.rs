@@ -58,6 +58,22 @@ impl InMemoryStore {
     pub fn new() -> Self {
         Self::default()
     }
+
+    /// Keep only the buffers `keep` accepts, e.g. those a compacted project
+    /// still references.
+    pub fn retain(&mut self, mut keep: impl FnMut(&MediaRef) -> bool) {
+        self.buffers.retain(|reference, _| keep(reference));
+    }
+
+    /// Every stored buffer, in reference order.
+    pub fn iter(&self) -> impl Iterator<Item = (&MediaRef, &MediaBuffer)> {
+        self.buffers.iter()
+    }
+
+    /// Total samples across every stored buffer.
+    pub fn total_frames(&self) -> usize {
+        self.buffers.values().map(|buffer| buffer.samples.len()).sum()
+    }
 }
 
 impl MediaStore for InMemoryStore {
@@ -103,6 +119,18 @@ pub fn hash_buffer(samples: &[f32], sample_rate: u32) -> MediaRef {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retain_keeps_only_accepted_buffers() {
+        let mut store = InMemoryStore::new();
+        let a = store.put(&[0.1, 0.2], 48_000);
+        let b = store.put(&[0.3], 48_000);
+        assert_eq!(store.total_frames(), 3);
+        store.retain(|reference| *reference == b);
+        assert!(store.get(&a).is_none());
+        assert_eq!(store.iter().map(|(r, _)| *r).collect::<Vec<_>>(), vec![b]);
+        assert_eq!(store.total_frames(), 1);
+    }
 
     #[test]
     fn put_returns_stable_ref_for_same_bytes() {

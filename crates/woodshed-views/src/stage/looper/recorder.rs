@@ -230,11 +230,11 @@ fn policy(ui: &super::UiState) -> HostPolicy<RecorderKey> {
     let observed = &ui.recorder_observation;
     let clearable=rows.iter().enumerate().filter(|(index,key)| {
         observed.buffers.get(*index).and_then(Option::as_ref).is_some()
-            || matches!(key.target,RecorderTarget::Card(id) if ui.loop_captures.takes.iter().any(|take|take.id==id))
+            || matches!(key.target,RecorderTarget::Card(id) if ui.stored_take(id))
     }).map(|(_,key)|key.clone()).collect();
     let unavailable_media=rows.iter().enumerate().filter(|(index,key)| {
         observed.buffers.get(*index).and_then(Option::as_ref).is_none()
-            && matches!(key.target,RecorderTarget::Card(id) if ui.loop_captures.takes.iter().any(|take|take.id==id))
+            && matches!(key.target,RecorderTarget::Card(id) if ui.stored_take(id))
     }).map(|(_,key)|key.clone()).collect();
     let selected = match context.guard.as_ref() {
         BackingGuard::Set(_) => rows.iter().find(

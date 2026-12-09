@@ -33,6 +33,7 @@ mod fold_receipt;
 mod fonts;
 mod guitar;
 mod guitar_loop;
+mod hosted_recorder;
 #[cfg(test)]
 mod layout_tests;
 mod leaves;

@@ -58,7 +58,7 @@ pub fn projection(ui: &super::super::UiState) -> RecorderProjection<'_, Recorder
         };
         let unavailable = match key.target {
             RecorderTarget::Card(id) => {
-                ui.loop_captures.takes.iter().any(|take| take.id == id)
+                ui.stored_take(id)
                     && observed
                         .buffers
                         .get(index)

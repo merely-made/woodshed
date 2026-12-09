@@ -1181,6 +1181,8 @@ pub struct UiState {
     pub looper: LooperConfig,
     /// References to sealed companion PCM; hosts own loading and writing it.
     pub loop_captures: woodshed_core::loop_capture::LoopCaptureManifest,
+    /// Links to the hosted Hocket takes; the host keeps this current.
+    pub recorder_links: woodshed_core::loop_capture::TakeLinks,
     pub loop_capture_notice: Option<String>,
     /// Completed live custody, including takes not yet confirmed in storage.
     pub loop_retained_ids: Vec<LoopSegmentId>,
@@ -1484,6 +1486,7 @@ impl UiState {
             looper: LooperConfig::default(),
             recorder_observation: Default::default(),
             loop_captures: Default::default(),
+            recorder_links: Default::default(),
             loop_capture_notice: None,
             loop_retained_ids: Vec::new(),
             loop_export_requests: Vec::new(),
@@ -2559,6 +2562,7 @@ impl UiState {
         session.working_sets = self.working_sets.clone();
         session.looper = self.looper.clone();
         session.loop_captures = self.loop_captures.clone();
+        session.recorder_links = self.recorder_links.clone();
         session.musical_context = self.musical_context.normalized();
         session.relationship_reading_json = self.relationship_reading_json.clone();
         session.overview_presentation_json = self
@@ -2651,12 +2655,14 @@ impl UiState {
         self.song = session.song.clone();
         self.looper = session.looper.clone();
         self.loop_captures = session.loop_captures.clone();
+        self.recorder_links = session.recorder_links.clone();
         self.loop_capture_notice = None;
         self.loop_retained_ids = session
             .loop_captures
             .takes
             .iter()
             .map(|take| take.id)
+            .chain(session.recorder_links.active.iter().map(|active| active.id))
             .collect();
         self.loop_admitted = None;
         self.recorder_observation = Default::default();

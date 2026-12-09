@@ -534,3 +534,45 @@ fn legacy_tabs_migrate_to_current_sections() {
 
 #[path = "tests/durability.rs"]
 mod durability;
+
+#[test]
+fn session_batch_lands_with_its_records_and_respects_refusal() {
+    let inner = muniment::MemoryBackend::default();
+    let store = SessionStore::new(inner.clone());
+    store
+        .try_save_batch(
+            "with records",
+            vec![muniment::WriteOp::Put {
+                key: "hocket/x/manifest.cbor".into(),
+                value: b"bundle".to_vec(),
+            }],
+        )
+        .unwrap();
+    assert_eq!(
+        pollster::block_on(inner.get("hocket/x/manifest.cbor"))
+            .unwrap()
+            .unwrap(),
+        b"bundle"
+    );
+    assert_eq!(
+        pollster::block_on(inner.get(SESSION_SLOT)).unwrap().unwrap(),
+        b"with records"
+    );
+    assert!(store.save_problem().is_none());
+    store.refuse_writes("quarantined");
+    assert!(
+        store
+            .try_save_batch(
+                "refused",
+                vec![muniment::WriteOp::Delete {
+                    key: "hocket/x/manifest.cbor".into()
+                }]
+            )
+            .is_err()
+    );
+    assert!(
+        pollster::block_on(inner.get("hocket/x/manifest.cbor"))
+            .unwrap()
+            .is_some()
+    );
+}

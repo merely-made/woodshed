@@ -209,6 +209,13 @@ impl UiState {
         }
     }
 
+    /// Whether the Card has a stored take: an active Hocket take, or a legacy
+    /// reference not yet migrated.
+    pub fn stored_take(&self, id: LoopSegmentId) -> bool {
+        self.recorder_links.active_phrase(id).is_some()
+            || self.loop_captures.takes.iter().any(|take| take.id == id)
+    }
+
     pub fn requested_loop_plan(&self) -> Result<LoopPlan, Vec<LoopReadiness>> {
         let LooperSource::Set(owner) = self.looper.source else {
             return Err(vec![LoopReadiness {
@@ -463,6 +470,7 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
         .iter()
         .copied()
         .chain(ui.loop_captures.takes.iter().map(|take| take.id))
+        .chain(ui.recorder_links.active.iter().map(|active| active.id))
         .collect();
     let retained: Vec<UiChild> = retained_ids
         .into_iter()
