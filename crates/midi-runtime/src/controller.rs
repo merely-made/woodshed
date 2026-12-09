@@ -73,7 +73,11 @@ impl Controller {
         self.invalidated = true;
         self.edges.reset();
     }
-    pub fn replace_source(&mut self, active: bool) -> u64 {
+    /// A new input (or none) replaces the current one. A hold the old input
+    /// started ends here: its release is sent (or waits for its own press),
+    /// so a lost control cannot leave the guitar pressed.
+    pub fn replace_source(&mut self, active: bool, dispatcher: &Dispatcher) -> u64 {
+        self.end_hold(dispatcher);
         self.invalidate();
         self.history.clear();
         self.overflowed = false;
@@ -92,9 +96,20 @@ impl Controller {
     }
     /// The input went away under the host: same as a source change, with
     /// the notice the old desktop panel showed.
-    pub fn lost(&mut self) {
-        self.replace_source(false);
+    pub fn lost(&mut self, dispatcher: &Dispatcher) {
+        self.replace_source(false, dispatcher);
         self.lost = true;
+    }
+    /// Release the momentary action this input pressed, if any. Nothing is
+    /// sent when the press was refused or the receiver changed.
+    fn end_hold(&mut self, dispatcher: &Dispatcher) {
+        let Some((action, binding)) = self.holding.take() else {
+            return;
+        };
+        if let Some((report, _)) = dispatcher.release(&action, None) {
+            let event = ControllerEvent { binding, value: 0 };
+            self.decision(&event, &report);
+        }
     }
     /// History since the last drain, plus any lifetime change. Preparation
     /// and display only: live dispatch already happened in [`Self::receive`].

@@ -171,3 +171,62 @@ fn second_momentary_while_one_is_held_is_refused() {
     );
     assert!(rx.try_recv().is_err());
 }
+#[test]
+fn release_during_its_own_press_is_sent_once_the_press_completes() {
+    let (d, rx) = fixture();
+    let def = momentary();
+    d.press(&def, None);
+    let mut press = pedal(&rx);
+    // Key up while the press still occupies the one slot.
+    let (waiting, reply) = d.release(&def, None).expect("held press");
+    assert_eq!(waiting.outcome, Outcome::Queued);
+    assert!(reply.is_none());
+    assert!(rx.try_recv().is_err(), "nothing sent before the press ends");
+    assert!(d.held_by(&def), "a busy refusal keeps the hold");
+    assert!(d.release(&def, None).is_none(), "one release per press");
+    press.report.accepted_messages = 1;
+    press.finish(Outcome::Accepted, "fixture: OS accepted the press");
+    let mut release = pedal(&rx);
+    assert_eq!(release.messages, [vec![0xb0, 70, 0]]);
+    assert_eq!(release.report.id, waiting.id);
+    release.finish(Outcome::Accepted, "fixture");
+    assert!(rx.try_recv().is_err(), "exactly one release");
+    assert!(!d.held_by(&def));
+}
+#[test]
+fn release_behind_another_tap_waits_for_the_slot() {
+    let (d, rx) = fixture();
+    let def = momentary();
+    d.press(&def, None);
+    pedal(&rx).finish(Outcome::Accepted, "fixture");
+    // A pad tap takes the slot; the key up arrives meanwhile.
+    assert_eq!(d.submit(&next(binding())).0.outcome, Outcome::Queued);
+    let mut tap = pedal(&rx);
+    assert_eq!(d.release(&def, None).unwrap().0.outcome, Outcome::Queued);
+    assert!(rx.try_recv().is_err());
+    tap.finish(Outcome::Accepted, "fixture");
+    assert_eq!(pedal(&rx).messages, [vec![0xb0, 70, 0]]);
+    assert!(rx.try_recv().is_err());
+}
+#[test]
+fn waiting_release_is_dropped_with_a_refused_press_or_a_changed_output() {
+    let (d, rx) = fixture();
+    let def = momentary();
+    d.press(&def, None);
+    let press = pedal(&rx);
+    d.release(&def, None).unwrap();
+    // The worker refuses the press before any byte: nothing to release.
+    drop(press);
+    assert!(rx.try_recv().is_err());
+    assert!(!d.held_by(&def));
+    // A press that went out, then the receiver changes before the slot frees.
+    d.press(&def, None);
+    let mut press = pedal(&rx);
+    d.release(&def, None).unwrap();
+    d.state.lock().unwrap().generation = Some(8);
+    press.report.accepted_messages = 1;
+    press.finish(Outcome::Accepted, "fixture");
+    assert!(rx.try_recv().is_err(), "never released to a replacement");
+    let ended = d.last.lock().unwrap().clone().unwrap();
+    assert!(ended.detail.contains("press not repeated"));
+}

@@ -12,7 +12,17 @@ pub(crate) struct Held {
     release: Vec<u8>,
     revision: u64,
     generation: Option<u64>,
+    /// A release that found the one slot busy: its report id and action. It
+    /// is admitted once, when the slot frees, unless the hold ends first.
+    pending: Option<(u64, ActionDef)>,
 }
+
+/// Why an admission queued nothing.
+enum Refusal {
+    Busy,
+    Other(String),
+}
+const BUSY: &str = "A pedal action is still pending; nothing queued";
 
 enum Gesture {
     /// Press, then the binding's release after its `release_ms`.
@@ -121,29 +131,90 @@ impl Dispatcher {
     }
     /// Key or pad up: the second admission of a momentary action. `None` when
     /// nothing is held for it: a tap, a press without a release message, a
-    /// refused press, or a hold that ended when the output changed.
+    /// refused press, a hold that ended when the output changed, or a release
+    /// already waiting. A release that finds the slot busy (its own press
+    /// still in flight, or another tap) keeps the hold and is admitted once
+    /// when the slot frees; it is reported `Queued` meanwhile.
     pub fn release(
         &self,
         action: &ActionDef,
         expected: Option<(u64, Option<u64>)>,
     ) -> Option<(Report, Option<Receiver<Report>>)> {
         self.drop_stale_hold();
-        let held = {
-            let mut held = self.held.lock().unwrap();
-            if held.as_ref()?.action != action.id {
-                return None;
-            }
-            held.take()?
-        };
-        let target = (held.revision, held.generation);
+        let mut held = self.held.lock().unwrap();
+        let hold = held.as_mut().filter(|hold| hold.action == action.id)?;
+        if hold.pending.is_some() {
+            return None;
+        }
+        let target = (hold.revision, hold.generation);
+        let id = self.next_id();
         if expected.is_some_and(|expected| expected != target) {
+            *held = None;
+            drop(held);
             return Some(self.refuse(
-                self.next_id(),
+                id,
                 action,
                 "Release target changed; release not sent, nothing replayed".into(),
             ));
         }
-        Some(self.admit(action, Some(target), Gesture::Release(held.release)))
+        let bytes = hold.release.clone();
+        match self.try_admit(id, action, Some(target), Gesture::Release(bytes)) {
+            Ok((report, rx, request)) => {
+                *held = None;
+                drop(held);
+                self.queue(request);
+                Some((report, Some(rx)))
+            },
+            Err(Refusal::Busy) => {
+                hold.pending = Some((id, action.clone()));
+                let report = Report {
+                    id,
+                    action: action.id.clone(),
+                    label: action.label.clone(),
+                    outcome: Outcome::Queued,
+                    accepted_messages: 0,
+                    detail: "Release waits for the pending pedal action; sent once when it \
+                             completes, never replayed"
+                        .into(),
+                };
+                diagnostics::record("release-pending", Some(id), None, None, &[], || {
+                    format!("press={}; {}", hold.press_id, report.summary())
+                });
+                *self.last.lock().unwrap() = Some(report.clone());
+                Some((report, None))
+            },
+            Err(Refusal::Other(detail)) => {
+                *held = None;
+                drop(held);
+                Some(self.refuse(id, action, detail))
+            },
+        }
+    }
+    /// Admit a release that waited for the slot. Called after any request
+    /// frees the slot; a hold that ended meanwhile sends nothing.
+    fn send_pending_release(&self) {
+        self.drop_stale_hold();
+        let mut held = self.held.lock().unwrap();
+        let Some(hold) = held.as_mut() else { return };
+        let Some((id, action)) = hold.pending.clone() else {
+            return;
+        };
+        let target = (hold.revision, hold.generation);
+        let bytes = hold.release.clone();
+        match self.try_admit(id, &action, Some(target), Gesture::Release(bytes)) {
+            Ok((_, _, request)) => {
+                *held = None;
+                drop(held);
+                self.queue(request);
+            },
+            // Another admission took the slot first; its completion retries.
+            Err(Refusal::Busy) => {},
+            Err(Refusal::Other(detail)) => {
+                *held = None;
+                drop(held);
+                self.refuse(id, &action, detail);
+            },
+        }
     }
     pub fn held_by(&self, action: &ActionDef) -> bool {
         self.held
@@ -210,6 +281,25 @@ impl Dispatcher {
         gesture: Gesture,
     ) -> (Report, Option<Receiver<Report>>) {
         let id = self.next_id();
+        match self.try_admit(id, action, expected, gesture) {
+            Ok((report, rx, request)) => {
+                self.queue(request);
+                (report, Some(rx))
+            },
+            Err(Refusal::Busy) => self.refuse(id, action, BUSY.into()),
+            Err(Refusal::Other(detail)) => self.refuse(id, action, detail),
+        }
+    }
+    /// Admission without the refusal report or the send, so a release can
+    /// tell a busy slot from an ended hold and send after dropping the hold
+    /// lock. Never takes the hold lock for a release.
+    fn try_admit(
+        &self,
+        id: u64,
+        action: &ActionDef,
+        expected: Option<(u64, Option<u64>)>,
+        gesture: Gesture,
+    ) -> Result<(Report, Receiver<Report>, Request), Refusal> {
         diagnostics::record(
             "admission",
             Some(id),
@@ -219,12 +309,12 @@ impl Dispatcher {
             || format!("action={}; kind={:?}", action.id, action.kind),
         );
         let Some(binding) = action.binding() else {
-            return self.refuse(id, action, "Not a pedal action; nothing queued".into());
+            return Err(Refusal::Other("Not a pedal action; nothing queued".into()));
         };
         let (messages, release) = match gesture {
             Gesture::Release(bytes) => (vec![bytes], None),
             Gesture::Tap | Gesture::Press => match binding.messages() {
-                Err(error) => return self.refuse(id, action, error),
+                Err(error) => return Err(Refusal::Other(error)),
                 Ok(mut messages) if matches!(gesture, Gesture::Press) => {
                     let release = messages.get(1).cloned();
                     messages.truncate(1);
@@ -239,37 +329,27 @@ impl Dispatcher {
             (state.ready && state.revision == revision, state.generation)
         };
         if expected.is_some_and(|target| target != (revision, generation)) {
-            return self.refuse(
-                id,
-                action,
+            return Err(Refusal::Other(
                 "Script target changed; request fresh status before another explicit trigger"
                     .into(),
-            );
+            ));
         }
         if !ready {
-            return self.refuse(
-                id,
-                action,
+            return Err(Refusal::Other(
                 "Selected MIDI receiver is not ready; nothing queued".into(),
-            );
+            ));
         }
         if release.is_some() && self.held.lock().unwrap().is_some() {
-            return self.refuse(
-                id,
-                action,
+            return Err(Refusal::Other(
                 "Another momentary action is held; nothing queued".into(),
-            );
+            ));
         }
         if self
             .busy
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .is_err()
         {
-            return self.refuse(
-                id,
-                action,
-                "A pedal action is still pending; nothing queued".into(),
-            );
+            return Err(Refusal::Busy);
         }
         for (index, bytes) in messages.iter().enumerate() {
             diagnostics::record(
@@ -298,6 +378,7 @@ impl Dispatcher {
                 release,
                 revision,
                 generation,
+                pending: None,
             });
         }
         let (reply, rx) = sync_channel(1);
@@ -310,17 +391,17 @@ impl Dispatcher {
             due: Instant::now(),
             expires: Instant::now() + Duration::from_millis(100),
             reply: Some(reply),
-            busy: self.busy.clone(),
-            last: self.last.clone(),
-            output: self.state.clone(),
-            hold: self.held.clone(),
+            gate: self.clone(),
         };
-        // Dropping an unreceived Request records a terminal refusal and frees
-        // the gate; no action can be left waiting for another output lifetime.
+        Ok((report, rx, request))
+    }
+    /// Send outside every gate lock: dropping an unreceived Request records a
+    /// terminal refusal and frees the gate, so no action is left waiting for
+    /// another output lifetime.
+    fn queue(&self, request: Request) {
         if let Err(error) = self.tx.send(ClockCmd::Pedal(request)) {
             drop(error);
         }
-        (report, Some(rx))
     }
 }
 
@@ -335,10 +416,9 @@ pub(crate) struct Request {
     pub due: Instant,
     pub expires: Instant,
     reply: Option<SyncSender<Report>>,
-    busy: Arc<AtomicBool>,
-    last: Arc<Mutex<Option<Report>>>,
-    output: Arc<Mutex<OutputState>>,
-    hold: Arc<Mutex<Option<Held>>>,
+    /// The gate that admitted it: its slot, last report, output readout and
+    /// hold, and the release that may be waiting for the slot.
+    gate: Dispatcher,
 }
 impl Request {
     pub fn finish(&mut self, outcome: Outcome, detail: impl Into<String>) {
@@ -354,20 +434,21 @@ impl Request {
         );
         if let Some(reply) = self.reply.take() {
             if outcome == Outcome::Uncertain {
-                let mut state = self.output.lock().unwrap();
+                let mut state = self.gate.state.lock().unwrap();
                 state.pedal_failure = Some(self.report.clone());
                 state.failure(self.report.summary());
             }
             if outcome == Outcome::Refused {
                 // A refused press holds nothing; its release is dropped.
-                let mut hold = self.hold.lock().unwrap();
+                let mut hold = self.gate.held.lock().unwrap();
                 if hold.as_ref().is_some_and(|h| h.press_id == self.report.id) {
                     *hold = None;
                 }
             }
-            *self.last.lock().unwrap() = Some(self.report.clone());
-            self.busy.store(false, Ordering::Release);
+            *self.gate.last.lock().unwrap() = Some(self.report.clone());
+            self.gate.busy.store(false, Ordering::Release);
             let _ = reply.send(self.report.clone());
+            self.gate.send_pending_release();
         }
     }
     pub fn cancel(&mut self, detail: &str) {
@@ -386,115 +467,8 @@ impl Drop for Request {
         }
     }
 }
-
-/// What a host or the Ringdown session holds: the one admission gate and the
-/// live controller gate of the process's MIDI owner. Cloning shares both.
-#[derive(Clone)]
-pub struct PedalHandle {
-    pub(crate) dispatcher: Dispatcher,
-    pub(crate) controller: Arc<Mutex<controller::Controller>>,
-    /// Set once the opt-in stdio script channel starts.
-    pub(crate) scripts: Arc<AtomicBool>,
-    pub(crate) diagnostics: Arc<Mutex<Option<crate::diagnostic_status::Cache>>>,
-}
-impl PedalHandle {
-    pub(crate) fn new(
-        dispatcher: Dispatcher,
-        controller: Arc<Mutex<controller::Controller>>,
-    ) -> Self {
-        Self {
-            dispatcher,
-            controller,
-            scripts: Arc::new(AtomicBool::new(false)),
-            diagnostics: Arc::new(Mutex::new(None)),
-        }
-    }
-    /// Controller history since the last call, for learning and display,
-    /// with any input or receiver lifetime change. Never dispatches: live
-    /// controller actions already went through the callback-side gate.
-    pub fn input_events(&self) -> ringdown_model::ControllerBatch {
-        self.controller.lock().unwrap().drain()
-    }
-    /// Whether a MIDI input is open for controller mappings and learning.
-    pub fn input_connected(&self) -> bool {
-        self.controller.lock().unwrap().active()
-    }
-    /// Whether the opt-in stdio script channel is running.
-    pub fn scripts_enabled(&self) -> bool {
-        self.scripts.load(Ordering::Acquire)
-    }
-    /// The list scripts may name and status reports. Configuration only:
-    /// nothing is sent.
-    pub fn set_actions(&self, actions: &[ActionDef]) {
-        let mut current = self.dispatcher.actions.lock().unwrap();
-        if current.as_slice() != actions {
-            *current = actions.to_vec();
-        }
-    }
-    pub fn actions(&self) -> Vec<ActionDef> {
-        self.dispatcher.actions.lock().unwrap().clone()
-    }
-    /// One explicit tap, never retained for a future connection.
-    pub fn trigger(&self, action: &ActionDef) -> Report {
-        self.dispatcher.submit(action).0
-    }
-    /// A tap addressed to the receiver the input was armed for.
-    pub fn trigger_for_target(&self, action: &ActionDef, target: Target) -> Report {
-        let report = self
-            .dispatcher
-            .submit_expected(action, Some((target.revision, target.generation)))
-            .0;
-        diagnostics::record(
-            "desktop-decision",
-            Some(report.id),
-            Some(target.revision),
-            target.generation,
-            &[],
-            || report.summary(),
-        );
-        report
-    }
-    /// Key or pad down; see [`ringdown_model::Press`].
-    pub fn press(&self, action: &ActionDef, target: Option<Target>) -> Report {
-        self.dispatcher
-            .press(action, target.map(|t| (t.revision, t.generation)))
-            .0
-    }
-    /// Key or pad up. `None` when nothing was held for this action.
-    pub fn release(&self, action: &ActionDef, target: Option<Target>) -> Option<Report> {
-        self.dispatcher
-            .release(action, target.map(|t| (t.revision, t.generation)))
-            .map(|(report, _)| report)
-    }
-    /// Prepare the live controller gate. Learning and history polling do not
-    /// authorize actions. Arming and target identity are live, never saved.
-    pub fn configure_inputs(&self, actions: &[ActionDef], armed: bool, target: Option<Target>) {
-        self.controller
-            .lock()
-            .unwrap()
-            .configure(actions, armed, target);
-    }
-    /// Actual receiver identity, independent of the pending-action slot.
-    pub fn target(&self) -> Option<Target> {
-        self.dispatcher.target()
-    }
-    pub fn report(&self) -> Option<Report> {
-        self.dispatcher.last.lock().unwrap().clone()
-    }
-    pub fn route(&self) -> RouteState {
-        self.dispatcher.route()
-    }
-    /// Whether the live controller gate is armed right now.
-    pub fn armed(&self) -> bool {
-        self.controller.lock().unwrap().armed()
-    }
-    pub fn busy(&self) -> bool {
-        self.dispatcher.busy.load(Ordering::Acquire)
-    }
-    pub fn status(&self) -> serde_json::Value {
-        self.dispatcher.status(self.armed())
-    }
-}
+mod handle;
+pub use handle::PedalHandle;
 
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) fn fixture() -> (Dispatcher, std::sync::mpsc::Receiver<ClockCmd>) {

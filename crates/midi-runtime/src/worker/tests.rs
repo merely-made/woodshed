@@ -270,7 +270,7 @@ fn note_previous_and_keyboard_binding_reach_identical_writer_messages() {
         generation: Some(7),
     };
     let mut controller = Controller::default();
-    let epoch = controller.replace_source(true);
+    let epoch = controller.replace_source(true, &dispatcher);
     controller.configure(&actions, false, Some(target));
     controller.configure(&actions, true, Some(target));
     controller.receive(

@@ -27,7 +27,7 @@ fn fixture() -> (
     });
     let actions = profile.actions;
     let mut controller = Controller::default();
-    let epoch = controller.replace_source(true);
+    let epoch = controller.replace_source(true, &dispatcher);
     let target = Target {
         revision: 1,
         generation: Some(7),
@@ -89,7 +89,7 @@ fn unarmed_history_is_observed_without_replaying_on_arm() {
 fn source_and_receiver_changes_need_disarm_ack_and_fresh_release() {
     let (mut c, d, rx, actions, epoch, target) = fixture();
     c.receive(epoch, cc(0), &d);
-    let next = c.replace_source(true);
+    let next = c.replace_source(true, &d);
     c.take_invalidation();
     c.configure(&actions, true, Some(target)); // stale armed view
     c.receive(epoch, cc(127), &d); // retired callback
@@ -220,9 +220,79 @@ fn learn_history_drains_once_and_overflow_disarms() {
     assert!(!controller.armed());
     // Losing the input reports the old disconnect notice.
     controller.configure(&actions, false, Some(target));
-    controller.lost();
+    controller.lost(&dispatcher);
     let batch = controller.drain();
     assert!(batch.invalidated);
     assert!(batch.notice.unwrap().contains("disconnected"));
     assert!(!controller.active());
+}
+/// Make `effect-next` momentary, rearm, and show the control released once
+/// (a press counts only after a release was seen).
+fn momentary(
+    c: &mut Controller,
+    d: &Dispatcher,
+    epoch: u64,
+    actions: &mut [ActionDef],
+    target: Target,
+) {
+    let next = next_mut(actions);
+    next.press = Press::Momentary;
+    next.binding_mut().unwrap().release = Some(0);
+    c.configure(actions, false, Some(target));
+    c.configure(actions, true, Some(target));
+    c.receive(epoch, cc(0), d);
+}
+fn pedal(rx: &Receiver<ClockCmd>) -> crate::Request {
+    let ClockCmd::Pedal(request) = rx.try_recv().expect("one admission") else {
+        panic!("not pedal")
+    };
+    request
+}
+#[test]
+fn fast_controller_press_and_release_both_reach_the_writer() {
+    let (mut c, d, rx, mut actions, epoch, target) = fixture();
+    momentary(&mut c, &d, epoch, &mut actions, target);
+    // CC 127 then CC 0 before the worker drains the press.
+    c.receive(epoch, cc(127), &d);
+    c.receive(epoch, cc(0), &d);
+    let mut press = pedal(&rx);
+    assert_eq!(press.messages, [vec![176, 67, 127]]);
+    assert!(rx.try_recv().is_err());
+    press.report.accepted_messages = 1;
+    press.finish(Outcome::Accepted, "fixture");
+    assert_eq!(pedal(&rx).messages, [vec![176, 67, 0]]);
+    assert!(rx.try_recv().is_err());
+}
+#[test]
+fn input_loss_releases_the_hold_that_input_started() {
+    let (mut c, d, rx, mut actions, epoch, target) = fixture();
+    momentary(&mut c, &d, epoch, &mut actions, target);
+    c.receive(epoch, cc(127), &d);
+    let mut press = pedal(&rx);
+    press.report.accepted_messages = 1;
+    press.finish(Outcome::Accepted, "fixture");
+    // The controller is unplugged mid-hold.
+    c.lost(&d);
+    assert_eq!(pedal(&rx).messages, [vec![176, 67, 0]]);
+    assert!(c.holding.is_none());
+    assert!(!d.held_by(next_mut(&mut actions)));
+    // Another momentary press is no longer refused as held.
+    let other = next_mut(&mut actions).clone();
+    assert_eq!(d.press(&other, None).0.outcome, Outcome::Queued);
+}
+#[test]
+fn replacing_the_input_mid_press_releases_once_the_press_completes() {
+    let (mut c, d, rx, mut actions, epoch, target) = fixture();
+    momentary(&mut c, &d, epoch, &mut actions, target);
+    c.receive(epoch, cc(127), &d);
+    let mut press = pedal(&rx);
+    let fresh = c.replace_source(true, &d);
+    assert!(c.holding.is_none());
+    assert!(rx.try_recv().is_err());
+    press.report.accepted_messages = 1;
+    press.finish(Outcome::Accepted, "fixture");
+    assert_eq!(pedal(&rx).messages, [vec![176, 67, 0]]);
+    // The new input's release of the old control sends nothing more.
+    c.receive(fresh, cc(0), &d);
+    assert!(rx.try_recv().is_err());
 }

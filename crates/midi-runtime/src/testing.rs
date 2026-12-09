@@ -79,7 +79,18 @@ impl Bench {
     }
     /// Open a controller input, as connecting a MIDI input port does.
     pub fn open_input(&mut self) {
-        self.epoch = self.handle.controller.lock().unwrap().replace_source(true);
+        let dispatcher = self.handle.dispatcher.clone();
+        self.epoch = self
+            .handle
+            .controller
+            .lock()
+            .unwrap()
+            .replace_source(true, &dispatcher);
+    }
+    /// The input disappears under the host, as `MidiHost::poll` finds it.
+    pub fn lose_input(&mut self) {
+        let dispatcher = self.handle.dispatcher.clone();
+        self.handle.controller.lock().unwrap().lost(&dispatcher);
     }
     /// One live controller message on the input callback.
     pub fn controller(&mut self, event: MidiEvent) {

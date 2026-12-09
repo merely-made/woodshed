@@ -115,7 +115,7 @@ impl MidiHost {
             self.controller.lock().unwrap().invalidate();
         }
         if self.input.as_ref().is_some_and(|input| !input.is_ready()) {
-            self.controller.lock().unwrap().lost();
+            self.controller.lock().unwrap().lost(&self.pedal.dispatcher);
             self.input = None;
             self.connected_in = None;
         }
@@ -140,7 +140,7 @@ impl MidiHost {
             .controller
             .lock()
             .unwrap()
-            .replace_source(port.is_some());
+            .replace_source(port.is_some(), &self.pedal.dispatcher);
         match port {
             None => {
                 self.input = None;
@@ -165,7 +165,10 @@ impl MidiHost {
                         self.error = None;
                     },
                     Err(e) => {
-                        self.controller.lock().unwrap().replace_source(false);
+                        self.controller
+                            .lock()
+                            .unwrap()
+                            .replace_source(false, &self.pedal.dispatcher);
                         self.input = None;
                         self.connected_in = None;
                         self.error = Some(format!("midi in: {e}"));
@@ -276,7 +279,10 @@ impl MidiHost {
 
 impl Drop for MidiHost {
     fn drop(&mut self) {
-        self.controller.lock().unwrap().replace_source(false);
+        self.controller
+            .lock()
+            .unwrap()
+            .replace_source(false, &self.pedal.dispatcher);
         let _ = self.clock_tx.send(ClockCmd::Stop);
         if let Some(thread) = self.clock_thread.take() {
             let _ = thread.join();
