@@ -16,6 +16,10 @@
 //! Patterns over USB (R5): the session owns the kit selection the Patterns
 //! screen edits, builds the guitar's file and writes it to the mounted
 //! volume only on an explicit Send, under the written-file manifest (G7).
+//!
+//! Seams with a host (R7): the guitar's newest loop is copied out over the
+//! app link or from the USB volume and handed over with its tempo, meter and
+//! bar count; presses of host-targeted mappings are handed over by id.
 
 mod app_link;
 mod edit;
@@ -23,8 +27,12 @@ mod file;
 pub mod guitar_export;
 mod inputs;
 mod link;
+pub mod loopfile;
+mod loops;
 mod patterns;
 mod project;
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
 mod tones;
 mod usb;
 
@@ -34,6 +42,7 @@ pub use app_link::{
 pub use file::settings_path;
 pub use guitar_export::GuitarFile;
 pub use link::PEDAL_LOSS_WINDOW;
+pub use loops::{FetchedLoop, LOOPS};
 pub use midi_runtime::PedalHandle;
 pub use patterns::USB_POLL;
 pub use ringdown_model::{Command, Learning, RouteRequest, Snapshot, Source};
@@ -90,6 +99,8 @@ struct Inner {
     export_busy: bool,
     pending_export: Option<Vec<u8>>,
     patterns: patterns::Patterns,
+    /// Guitar loops copied out for the host (R7), oldest first.
+    fetched_loops: Vec<loops::FetchedLoop>,
 }
 
 impl Session {
@@ -121,6 +132,7 @@ impl Session {
             export_busy: false,
             pending_export: None,
             patterns: patterns::Patterns::default(),
+            fetched_loops: Vec::new(),
         };
         inner.publish();
         Session(Rc::new(RefCell::new(inner)))
@@ -374,5 +386,7 @@ impl Inner {
 
 #[cfg(test)]
 mod link_tests;
+#[cfg(test)]
+mod loops_tests;
 #[cfg(test)]
 mod tests;

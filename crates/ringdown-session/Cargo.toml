@@ -23,6 +23,10 @@ audio-pattern.workspace = true
 midly.workspace = true
 sha2 = "0.10"
 
+[features]
+# `testing::ScriptedAppLink` for hosts' tests. Never a shipping feature.
+test-support = []
+
 [dev-dependencies]
 midi-runtime = { workspace = true, features = ["test-support"] }
 tempfile = "3"

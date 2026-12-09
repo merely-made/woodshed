@@ -366,27 +366,7 @@ impl Inner {
             },
             Pending::Action(action) => self.action_answer(&action, &event),
             Pending::Setup => self.setup_answer(&event),
-            Pending::Loop => {
-                self.notice = Some(match event {
-                    AppEvent::LoopFetched {
-                        path,
-                        bpm,
-                        meter,
-                        bars,
-                        ..
-                    } => format!(
-                        "Guitar loop copied to {}: {bpm} BPM, {}/{}, {bars} bars",
-                        path.display(),
-                        meter.0,
-                        meter.1
-                    ),
-                    other => match classify(&other) {
-                        Answer::Refused(reason) => format!("Guitar loop not copied: {reason}"),
-                        Answer::Unknown(detail) => format!("Guitar loop copy unknown: {detail}"),
-                        Answer::Applied => "Guitar loop copied".into(),
-                    },
-                });
-            },
+            Pending::Loop => self.loop_answer(event),
             pending @ (Pending::Push { .. } | Pending::Live { .. } | Pending::Restore { .. }) => {
                 self.tone_answer(pending, &event);
             },
