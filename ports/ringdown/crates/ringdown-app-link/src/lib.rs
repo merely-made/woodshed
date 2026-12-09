@@ -7,7 +7,8 @@
 //! One worker thread owns a tokio runtime and the held
 //! [`ringdown_ble::instrument::Session`]. Requests arrive over a channel and
 //! are carried out one at a time, in order; events go back over another, and
-//! the session drains them once per frame. Every request is answered once.
+//! the session drains them once per frame. Every request is answered once,
+//! also when the worker thread dies: whatever it held ends as unknown.
 //! A request whose outcome is unknown (no answer in time, a broken link) is
 //! answered [`AppEvent::Timeout`] and is never retried. `ReadConfig` is not
 //! reachable from any request.
@@ -21,7 +22,8 @@ pub use worker::{Device, Opener, Worker};
 use ringdown_ble::instrument::{self, InstrumentError};
 use ringdown_model::EffectCatalog;
 use ringdown_session::{AppEvent, AppLink, AppRequest};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::collections::BTreeSet;
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::Duration;
 
 /// Finds a guitar over Bluetooth and holds it as an instrument session.
@@ -61,6 +63,8 @@ pub struct AppLinkWorker {
     events: Receiver<AppEvent>,
     /// Answers made here when the worker is gone, so no request waits forever.
     local: Vec<AppEvent>,
+    /// Requests handed to the worker and not yet answered.
+    open: BTreeSet<u64>,
     catalog: EffectCatalog,
 }
 
@@ -103,8 +107,36 @@ impl AppLinkWorker {
             requests: Some(requests),
             events,
             local: Vec::new(),
+            open: BTreeSet::new(),
             catalog: convert::catalog(),
         }
+    }
+}
+
+impl AppLinkWorker {
+    /// The worker is gone (it panicked, or its channel closed): every request
+    /// it held, running or queued, ends once as unknown, and the link is Lost.
+    fn worker_stopped(&mut self) {
+        // Answers the worker sent before it stopped still count.
+        for event in self.events.try_iter() {
+            if let Some(id) = event.answers() {
+                self.open.remove(&id);
+            }
+            self.local.push(event);
+        }
+        if self.requests.take().is_none() && self.open.is_empty() {
+            return;
+        }
+        for request_id in std::mem::take(&mut self.open) {
+            self.local.push(AppEvent::Timeout {
+                request_id,
+                detail: "The app-link worker stopped; outcome unknown, not retried".into(),
+            });
+        }
+        self.local.push(AppEvent::Phase {
+            phase: ringdown_model::Phase::Lost,
+            detail: "The app-link worker stopped".into(),
+        });
     }
 }
 
@@ -113,21 +145,32 @@ impl AppLink for AppLinkWorker {
         if let Some(requests) = &self.requests
             && requests.send((id, request)).is_ok()
         {
+            self.open.insert(id);
             return;
         }
-        if self.requests.take().is_some() {
-            self.local.push(AppEvent::Phase {
-                phase: ringdown_model::Phase::Lost,
-                detail: "The app-link worker stopped".into(),
-            });
-        }
+        self.worker_stopped();
         self.local.push(AppEvent::Refused {
             request_id: id,
             reason: "The app-link worker stopped; nothing sent".into(),
         });
     }
     fn poll(&mut self) -> Vec<AppEvent> {
-        let mut events: Vec<AppEvent> = self.events.try_iter().collect();
+        let mut events = Vec::new();
+        loop {
+            match self.events.try_recv() {
+                Ok(event) => {
+                    if let Some(id) = event.answers() {
+                        self.open.remove(&id);
+                    }
+                    events.push(event);
+                },
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    self.worker_stopped();
+                    break;
+                },
+            }
+        }
         events.append(&mut self.local);
         events
     }
@@ -138,3 +181,5 @@ impl AppLink for AppLinkWorker {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod uncertain_tests;

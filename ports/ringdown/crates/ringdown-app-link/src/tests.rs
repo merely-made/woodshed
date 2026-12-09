@@ -25,7 +25,7 @@ fn spawn(script: Vec<Option<Value>>) -> (AppLinkWorker, ScriptLog) {
     (AppLinkWorker::spawn_with(Scripted(Some(link))), log)
 }
 /// Send one request and collect events until it is answered.
-fn ask(link: &mut AppLinkWorker, id: u64, request: AppRequest) -> Vec<AppEvent> {
+pub(super) fn ask(link: &mut AppLinkWorker, id: u64, request: AppRequest) -> Vec<AppEvent> {
     link.request(id, request);
     let deadline = Instant::now() + Duration::from_secs(10);
     let mut events = Vec::new();
@@ -38,10 +38,10 @@ fn ask(link: &mut AppLinkWorker, id: u64, request: AppRequest) -> Vec<AppEvent> 
     }
     panic!("request {id} was not answered: {events:?}");
 }
-fn last(events: Vec<AppEvent>) -> AppEvent {
+pub(super) fn last(events: Vec<AppEvent>) -> AppEvent {
     events.into_iter().last().expect("an answer")
 }
-fn connected(script: Vec<Option<Value>>) -> (AppLinkWorker, ScriptLog) {
+pub(super) fn connected(script: Vec<Option<Value>>) -> (AppLinkWorker, ScriptLog) {
     let (mut link, log) = spawn(script);
     let events = ask(&mut link, 1, AppRequest::Connect);
     assert_eq!(
@@ -60,10 +60,10 @@ fn connected(script: Vec<Option<Value>>) -> (AppLinkWorker, ScriptLog) {
     );
     (link, log)
 }
-fn yes() -> Option<Value> {
+pub(super) fn yes() -> Option<Value> {
     Some(Value::Bool(true))
 }
-fn octave() -> ToneSpec {
+pub(super) fn octave() -> ToneSpec {
     ToneSpec {
         chain: vec![ToneEffect {
             params: vec![ToneParam {

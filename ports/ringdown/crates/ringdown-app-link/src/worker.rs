@@ -4,7 +4,7 @@
 use crate::convert;
 use ringdown::link::Link;
 use ringdown::rpc::RpcError;
-use ringdown_client::{Guitar, MAX_FILE_CHUNK, TransportError};
+use ringdown_client::{Guitar, MAX_DRAIN, MAX_FILE_CHUNK, TransportError};
 use ringdown_model::Phase;
 use ringdown_session::{AppEvent, AppRequest, MetronomeRequest, SlotOutcome, ToneEdit};
 use std::fmt::Display;
@@ -46,7 +46,8 @@ impl<L: Link<Error: Display>> Device for Guitar<L> {
 }
 
 /// What a failed request means for its outcome.
-enum Failure {
+#[derive(Debug)]
+pub(crate) enum Failure {
     /// Refused before the wire, or answered with an error: nothing applied.
     Refused(String),
     /// No answer, or an answer that could not be read: outcome unknown.
@@ -54,9 +55,13 @@ enum Failure {
     /// The link broke: outcome unknown, and the connection is gone.
     Lost(String),
 }
-fn failure(error: &TransportError) -> Failure {
+pub(crate) fn failure(error: &TransportError) -> Failure {
     match error {
         TransportError::Timeout { .. } | TransportError::Rpc(RpcError::Decode(_)) => {
+            Failure::Unknown(error.to_string())
+        },
+        // Earlier frames of the message already went out.
+        TransportError::ChunkRejected { frame, .. } if *frame > 1 => {
             Failure::Unknown(error.to_string())
         },
         TransportError::Link(_) => Failure::Lost(error.to_string()),
@@ -110,24 +115,32 @@ impl<O: Opener> Worker<O> {
                     }
                     return emit(AppEvent::Done { request_id: id });
                 }
-                match run(guitar, id, request).await {
-                    Ok(event) => emit(event),
-                    Err(error) => match failure(&error) {
-                        Failure::Refused(reason) => emit(AppEvent::Refused {
+                let result = match request {
+                    AppRequest::PushSlot { slot, tone } => match convert::bank(&tone) {
+                        Err(reason) => Err(Failure::Refused(reason)),
+                        Ok(bank) => push(guitar, slot, &bank).await.map(|()| AppEvent::Sent {
                             request_id: id,
-                            reason,
+                            parsed: true,
                         }),
-                        Failure::Unknown(detail) => emit(AppEvent::Timeout {
+                    },
+                    request => run(guitar, id, request).await.map_err(|e| failure(&e)),
+                };
+                match result {
+                    Ok(event) => emit(event),
+                    Err(Failure::Refused(reason)) => emit(AppEvent::Refused {
+                        request_id: id,
+                        reason,
+                    }),
+                    Err(Failure::Unknown(detail)) => emit(AppEvent::Timeout {
+                        request_id: id,
+                        detail,
+                    }),
+                    Err(Failure::Lost(detail)) => {
+                        emit(AppEvent::Timeout {
                             request_id: id,
                             detail,
-                        }),
-                        Failure::Lost(detail) => {
-                            emit(AppEvent::Timeout {
-                                request_id: id,
-                                detail,
-                            });
-                            self.lose(emit).await;
-                        },
+                        });
+                        self.lose(emit).await;
                     },
                 }
             },
@@ -216,16 +229,6 @@ async fn run<L: Link<Error: Display>>(
                 .sustain_killer(i64::from(slot), Some(killed), None)
                 .await?,
         )),
-        AppRequest::PushSlot { slot, tone } => match convert::bank(&tone) {
-            Ok(bank) => {
-                let parsed = push(guitar, slot, &bank).await?;
-                Ok(AppEvent::Sent {
-                    request_id: id,
-                    parsed,
-                })
-            },
-            Err(reason) => refused(id, reason),
-        },
         AppRequest::Metronome(request) => Ok(sent(match request {
             MetronomeRequest::Start => guitar.start_metronome(None, None, None, None).await?,
             MetronomeRequest::Stop => guitar.stop_metronome().await?,
@@ -238,22 +241,64 @@ async fn run<L: Link<Error: Display>>(
             },
         })),
         AppRequest::FetchLatestLoop { to } => fetch_loop(guitar, id, &to).await,
-        AppRequest::Connect | AppRequest::Release | AppRequest::RestoreProfile(_) => {
-            refused(id, "Handled by the worker".into())
-        },
+        AppRequest::Connect
+        | AppRequest::Release
+        | AppRequest::RestoreProfile(_)
+        | AppRequest::PushSlot { .. } => refused(id, "Handled by the worker".into()),
     }
 }
 
 /// Empty the slot's chain, then write the bank: the chain, the name, gain and
-/// sustain, in the order the firmware needs. True when every write parsed.
+/// sustain, in the order the firmware needs. `Ok` only when every write
+/// parsed. Until the first removal is answered nothing has changed, so its
+/// own failure keeps its class; after it, the slot may be partly rewritten,
+/// so any failure or `false` answer is unknown, never refused.
 async fn push<L: Link<Error: Display>>(
     guitar: &mut Guitar<L>,
     slot: u8,
     bank: &ringdown::effects::BankSpec,
-) -> Result<bool, TransportError> {
-    guitar.drain_chain(i64::from(slot)).await?;
-    let sent = guitar.push_bank(i64::from(slot), bank).await?;
-    Ok(sent.iter().all(ringdown_client::Sent::parsed))
+) -> Result<(), Failure> {
+    let slot = i64::from(slot);
+    let mut removed = guitar
+        .remove_effect(slot, 0)
+        .await
+        .map_err(|error| failure(&error))?
+        .parsed();
+    let mut count = 0;
+    while removed {
+        count += 1;
+        if count >= MAX_DRAIN {
+            return Err(uncertain(format!(
+                "the chain did not drain after {MAX_DRAIN} removals"
+            )));
+        }
+        removed = guitar
+            .remove_effect(slot, 0)
+            .await
+            .map_err(|error| after_drain(failure(&error)))?
+            .parsed();
+    }
+    let sent = guitar
+        .push_bank(slot, bank)
+        .await
+        .map_err(|error| after_drain(failure(&error)))?;
+    if sent.iter().all(ringdown_client::Sent::parsed) {
+        Ok(())
+    } else {
+        Err(uncertain("the guitar answered false to a write".into()))
+    }
+}
+fn uncertain(what: String) -> Failure {
+    Failure::Unknown(format!(
+        "{what} after the slot's chain was being rewritten; its contents are unknown"
+    ))
+}
+/// A failure once the slot may have changed: a refusal becomes unknown.
+fn after_drain(failure: Failure) -> Failure {
+    match failure {
+        Failure::Refused(reason) => uncertain(reason),
+        other => other,
+    }
 }
 
 /// Push each known slot in order. True when the link broke.
@@ -272,18 +317,16 @@ async fn restore<L: Link<Error: Display>>(
             Some(tone) => match convert::bank(&tone) {
                 Err(reason) => SlotOutcome::Refused(reason),
                 Ok(bank) => match push(guitar, slot, &bank).await {
-                    Ok(parsed) => SlotOutcome::Sent { parsed },
-                    Err(error) => match failure(&error) {
-                        Failure::Refused(reason) => SlotOutcome::Refused(reason),
-                        Failure::Unknown(detail) => {
-                            stopped = true;
-                            SlotOutcome::Unknown(detail)
-                        },
-                        Failure::Lost(detail) => {
-                            stopped = true;
-                            lost = true;
-                            SlotOutcome::Unknown(detail)
-                        },
+                    Ok(()) => SlotOutcome::Sent { parsed: true },
+                    Err(Failure::Refused(reason)) => SlotOutcome::Refused(reason),
+                    Err(Failure::Unknown(detail)) => {
+                        stopped = true;
+                        SlotOutcome::Unknown(detail)
+                    },
+                    Err(Failure::Lost(detail)) => {
+                        stopped = true;
+                        lost = true;
+                        SlotOutcome::Unknown(detail)
                     },
                 },
             },
