@@ -12,22 +12,22 @@ use std::rc::Rc;
 use std::time::Duration;
 
 #[derive(Clone, Default)]
-struct Fake {
+pub(super) struct Fake {
     sent: Rc<RefCell<Vec<(u64, AppRequest)>>>,
     events: Rc<RefCell<Vec<AppEvent>>>,
 }
 impl Fake {
-    fn sent(&self) -> Vec<AppRequest> {
+    pub(super) fn sent(&self) -> Vec<AppRequest> {
         self.sent.borrow().iter().map(|(_, r)| r.clone()).collect()
     }
     fn last_id(&self) -> u64 {
         self.sent.borrow().last().expect("a request").0
     }
-    fn push(&self, event: AppEvent) {
+    pub(super) fn push(&self, event: AppEvent) {
         self.events.borrow_mut().push(event);
     }
     /// Answer the newest request.
-    fn answer(&self, session: &Session, make: impl FnOnce(u64) -> AppEvent) {
+    pub(super) fn answer(&self, session: &Session, make: impl FnOnce(u64) -> AppEvent) {
         self.push(make(self.last_id()));
         session.poll();
     }
@@ -66,7 +66,7 @@ impl AppLink for Fake {
 fn id(text: &str) -> ActionId {
     ActionId::new(text).unwrap()
 }
-fn sent(parsed: bool) -> impl FnOnce(u64) -> AppEvent {
+pub(super) fn sent(parsed: bool) -> impl FnOnce(u64) -> AppEvent {
     move |request_id| AppEvent::Sent { request_id, parsed }
 }
 fn timeout(request_id: u64) -> AppEvent {
@@ -79,7 +79,7 @@ fn skew(session: &Session, by: Duration) {
     session.0.borrow_mut().app.skew += by;
 }
 
-fn linked() -> (Session, Bench, tempfile::TempDir, Fake) {
+pub(super) fn linked() -> (Session, Bench, tempfile::TempDir, Fake) {
     let dir = tempfile::tempdir().unwrap();
     let bench = Bench::new();
     let session = Session::open(bench.handle.clone(), dir.path().join("settings.json"));
@@ -88,7 +88,7 @@ fn linked() -> (Session, Bench, tempfile::TempDir, Fake) {
     (session, bench, dir, fake)
 }
 /// Connect, report Ready, answer the status read the session makes.
-fn ready(session: &Session, fake: &Fake) {
+pub(super) fn ready(session: &Session, fake: &Fake) {
     session.send(Command::Connect(Route::App));
     assert_eq!(fake.sent().last(), Some(&AppRequest::Connect));
     fake.answer(session, |request_id| AppEvent::Done { request_id });
@@ -109,7 +109,7 @@ fn ready(session: &Session, fake: &Fake) {
     });
 }
 /// Slot 1 holds an applied Pitch chain.
-fn applied_octave(session: &Session, fake: &Fake) {
+pub(super) fn applied_octave(session: &Session, fake: &Fake) {
     for change in [
         ToneChange::New,
         ToneChange::AddEffect {
@@ -312,6 +312,9 @@ fn live_edits_coalesce_to_one_write_per_knob_per_gap() {
     assert_eq!(session.snapshot().tone_slots[0].state, ToneState::Local);
 
     session.send(Command::SetLiveApply(true));
+    // That local edit never reached the guitar: Apply before live writes.
+    session.send(Command::ApplyTone(0));
+    fake.answer(&session, sent(true));
     session.send(shift(-10.0));
     assert_eq!(edits(&fake), 1, "the first edit goes at once");
     session.send(shift(-9.0));

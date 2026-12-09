@@ -395,3 +395,5 @@ mod link_tests;
 mod loops_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tones_tests;

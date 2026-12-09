@@ -40,8 +40,14 @@ pub(crate) struct Tones {
     pending: BTreeSet<(u8, String)>,
 }
 impl Tones {
+    /// The link went Off or Lost: waiting writes are dropped, and since the
+    /// vendor app may rewrite the profile meanwhile, no slot keeps its
+    /// baseline. Live writes after a reconnect need an Apply first.
     pub fn link_lost(&mut self) {
         self.pending.clear();
+        for slot in &mut self.slots {
+            slot.baseline = false;
+        }
     }
     pub fn busy(&self) -> bool {
         !self.pending.is_empty()
@@ -134,6 +140,7 @@ impl Inner {
     fn edit_tone(&mut self, slot: u8, change: &ToneChange) -> Result<(), String> {
         let slot = slot_index(slot)?;
         let catalog = self.catalog();
+        let live = self.settings.live_apply_tone_edits && self.app_ready();
         let s = &mut self.app.tones.slots[usize::from(slot)];
         match change {
             ToneChange::New => {
@@ -168,12 +175,15 @@ impl Inner {
             self.app.tones.drop_pending(slot);
             return Ok(());
         };
-        if !self.settings.live_apply_tone_edits {
-            return Ok(());
-        }
-        if !s.baseline || !self.app_ready() {
-            self.app.tones.notice =
-                Some("Edited locally; Apply the slot before live edits are written".into());
+        if !live || !s.baseline {
+            // This edit stays local, so the guitar no longer holds what the
+            // slot shows: only an Apply can make it Sent again.
+            s.baseline = false;
+            self.app.tones.drop_pending(slot);
+            if self.settings.live_apply_tone_edits {
+                self.app.tones.notice =
+                    Some("Edited locally; Apply the slot before live edits are written".into());
+            }
             return Ok(());
         }
         let due = self
@@ -251,6 +261,11 @@ impl Inner {
             self.app.tones.pending.remove(&key);
             if self.app_ready() && self.app.tones.slots[usize::from(key.0)].baseline {
                 self.send_live(key.0, key.1);
+            } else {
+                // The waiting edit never went out: the slot needs an Apply.
+                let s = &mut self.app.tones.slots[usize::from(key.0)];
+                s.baseline = false;
+                s.state = ToneState::Local;
             }
         }
     }
