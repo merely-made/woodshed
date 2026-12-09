@@ -171,6 +171,73 @@ fn momentary_key_down_and_up_send_two_admissions() {
 }
 
 #[test]
+fn a_held_key_releases_on_key_up_whatever_happened_since() {
+    let (session, mut bench, _dir) = session();
+    session.send(Command::SetPress {
+        action: id("effect-next"),
+        press: Press::Momentary,
+    });
+    let press = |session: &Session, bench: &mut Bench| {
+        session.send(Command::Arm(true));
+        assert!(session.key(&key("n"), KeyEdge::Down));
+        assert_eq!(bench.drain(), [vec![0xb0, 67, 127]]);
+    };
+    let up = |session: &Session, bench: &mut Bench| {
+        assert!(session.key(&key("n"), KeyEdge::Up));
+        assert_eq!(bench.drain(), [vec![0xb0, 67, 0]]);
+    };
+    // An edit disarms between Down and Up.
+    press(&session, &mut bench);
+    session.send(Command::RenameAction {
+        action: id("effect-previous"),
+        label: "Back".into(),
+    });
+    assert!(!session.snapshot().armed);
+    up(&session, &mut bench);
+    // A host gate suspends inputs.
+    press(&session, &mut bench);
+    session.suspend_inputs(true);
+    up(&session, &mut bench);
+    session.suspend_inputs(false);
+    // Learning starts.
+    press(&session, &mut bench);
+    session.send(Command::Learn {
+        action: id("effect-previous"),
+        kind: LearnKind::Key,
+    });
+    up(&session, &mut bench);
+    session.send(Command::CancelLearn);
+    // The action is removed.
+    press(&session, &mut bench);
+    session.send(Command::RemoveAction(id("effect-next")));
+    up(&session, &mut bench);
+    assert!(
+        !session.key(&key("n"), KeyEdge::Up),
+        "nothing held any more"
+    );
+    assert!(bench.drain().is_empty());
+}
+
+#[test]
+fn a_key_up_before_the_press_completes_still_releases() {
+    let (session, mut bench, _dir) = session();
+    session.send(Command::SetPress {
+        action: id("effect-next"),
+        press: Press::Momentary,
+    });
+    session.send(Command::Arm(true));
+    // Down and Up inside one frame: the press still holds the one slot.
+    assert!(session.key(&key("n"), KeyEdge::Down));
+    assert!(session.key(&key("n"), KeyEdge::Up));
+    assert_eq!(
+        session.snapshot().last_report.unwrap().outcome,
+        Outcome::Queued
+    );
+    assert_eq!(bench.drain(), [vec![0xb0, 67, 127], vec![0xb0, 67, 0]]);
+    assert!(bench.drain().is_empty());
+}
+
+#[test]
 fn duplicate_mappings_refuse_arming() {
     let (session, _bench, _dir) = session();
     // The edit itself is refused, so the list stays valid on disk...

@@ -101,6 +101,9 @@ struct Inner {
     patterns: patterns::Patterns,
     /// Guitar loops copied out for the host (R7), oldest first.
     fetched_loops: Vec<loops::FetchedLoop>,
+    /// A momentary pedal action a key pressed, with that key. Its key-up
+    /// releases it even after a disarm, a suspend, learning or a removal.
+    key_hold: Option<(Shortcut, ActionDef)>,
 }
 
 impl Session {
@@ -133,6 +136,7 @@ impl Session {
             pending_export: None,
             patterns: patterns::Patterns::default(),
             fetched_loops: Vec::new(),
+            key_hold: None,
         };
         inner.publish();
         Session(Rc::new(RefCell::new(inner)))
@@ -297,7 +301,9 @@ impl Inner {
 
     fn command(&mut self, command: Command) {
         match command {
-            Command::Trigger { action, source } => self.trigger(&action, source, KeyEdge::Tap),
+            Command::Trigger { action, source } => {
+                self.trigger(&action, source, KeyEdge::Tap);
+            },
             Command::Release { action } => self.release(&action),
             Command::Arm(true) => self.arm(),
             Command::Arm(false) => {
@@ -380,6 +386,8 @@ impl Inner {
                 self.disarm();
             }
             self.input_notice = Some("Output connection changed; pedal inputs disarmed".into());
+            // The pedal gate ended the hold with its receiver.
+            self.key_hold = None;
             self.target = target;
         }
         self.poll_inputs();

@@ -85,15 +85,21 @@ impl Inner {
     }
 
     /// Pads always work; keys, controllers and scripts need arming (G8).
-    pub(crate) fn trigger(&mut self, id: &ActionId, source: Source, edge: KeyEdge) {
+    /// The pedal gate's report, when the action reached it.
+    pub(crate) fn trigger(
+        &mut self,
+        id: &ActionId,
+        source: Source,
+        edge: KeyEdge,
+    ) -> Option<Report> {
         let Some(action) = self.action(id) else {
             self.notice = Some(format!("Unknown action `{id}`; nothing sent"));
-            return;
+            return None;
         };
         let target = if source.needs_arming() {
             if !self.armed || self.suspended {
                 self.refuse(&action, "Inputs are disarmed; nothing sent");
-                return;
+                return None;
             }
             self.armed_target
         } else {
@@ -102,11 +108,16 @@ impl Inner {
         match action.route() {
             Route::Pedal => {},
             Route::App if self.app.link.is_none() => {
-                return self.refuse(&action, "No app link in this build; nothing sent");
+                self.refuse(&action, "No app link in this build; nothing sent");
+                return None;
             },
-            Route::App => return self.trigger_app(&action),
+            Route::App => {
+                self.trigger_app(&action);
+                return None;
+            },
             Route::Usb => {
-                return self.refuse(&action, "Not available on this route yet; nothing sent");
+                self.refuse(&action, "Not available on this route yet; nothing sent");
+                return None;
             },
         }
         let report = match (target, edge) {
@@ -116,20 +127,33 @@ impl Inner {
             (Some(target), _) => self.pedal.trigger_for_target(&action, target),
         };
         self.outcomes.insert(action.id.clone(), report.outcome);
-        self.last_report = Some(report);
+        self.last_report = Some(report.clone());
+        Some(report)
     }
 
     pub(crate) fn release(&mut self, id: &ActionId) {
-        let Some(action) = self.action(id) else {
-            return;
-        };
-        if let Some(report) = self.pedal.release(&action, None) {
+        let held = self.key_hold.take_if(|(_, held)| &held.id == id);
+        if let Some(action) = held.map(|(_, held)| held).or_else(|| self.action(id)) {
+            self.release_def(&action);
+        }
+    }
+    fn release_def(&mut self, action: &ActionDef) {
+        if let Some(report) = self.pedal.release(action, None) {
             self.outcomes.insert(action.id.clone(), report.outcome);
             self.last_report = Some(report);
         }
     }
 
     pub(crate) fn key(&mut self, key: &Shortcut, edge: KeyEdge) -> bool {
+        // The key that pressed a held momentary action releases it, whatever
+        // happened since (disarm, suspend, learning, the action's removal).
+        // Modifiers may be let go first, so the key alone matches.
+        if edge == KeyEdge::Up {
+            if let Some((_, action)) = self.key_hold.take_if(|(held, _)| held.key == key.key) {
+                self.release_def(&action);
+                return true;
+            }
+        }
         if self.suspended {
             return false;
         }
@@ -179,7 +203,17 @@ impl Inner {
             // Fresh key-down only; releasing the key permits the next press.
             KeyEdge::Repeat => {},
             KeyEdge::Up => self.release(&action.id),
-            KeyEdge::Down | KeyEdge::Tap => self.trigger(&action.id, Source::Key, edge),
+            KeyEdge::Down => {
+                let report = self.trigger(&action.id, Source::Key, edge);
+                if action.press == ringdown_model::Press::Momentary
+                    && report.is_some_and(|r| r.outcome == Outcome::Queued)
+                {
+                    self.key_hold = Some((key.clone(), action));
+                }
+            },
+            KeyEdge::Tap => {
+                self.trigger(&action.id, Source::Key, edge);
+            },
         }
         true
     }
