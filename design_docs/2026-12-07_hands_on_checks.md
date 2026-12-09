@@ -139,7 +139,7 @@ restores the click on the new default device.
 ## 5. Ringdown app, Patterns and the app link (any OS)
 
 For [the Ringdown GUI plan](../ports/ringdown/design_docs/2026-12-08_gui_plan.md#qualification)
-R4, R5 and R6. Build from `ports/ringdown`: `cargo build --release -p ringdown-desktop`.
+R4 to R7. Build from `ports/ringdown`: `cargo build --release -p ringdown-desktop`.
 
 - **Window:** `target/release/ringdown --settings /tmp/rd.json`. **Done when:**
   the window shows the route strip and the Play, Patterns, Inputs and
@@ -192,3 +192,25 @@ anything else, and keep the file.
   check; it decides the default policy.
 - **Release:** Connection, App, Release. **Done when:** the lamp reads Off and
   the vendor app can connect at once.
+
+Woodshed's seams with the Guitar section (R7), in the default Woodshed build
+(`cargo run --release -p woodshed-genet`). Woodshed carries no app link, so
+setups report their parts skipped there and loops come over USB.
+
+- **Guitar loop into Hocket:** record a loop on the guitar, mount its USB
+  disk, Guitar, `Fetch latest guitar loop`. **Done when:** the line under
+  `Guitar loop` names the newest `/Loops` file's tempo, meter and bars as the
+  guitar shows them, a copy sits in the `loops` folder beside Ringdown's
+  `settings.json`, the volume's `Loops` folder is unchanged, and the take's
+  length in seconds equals bars × beats × 60 ÷ BPM to within a few
+  milliseconds. Note the line.
+- **Card setup link:** add a setup under Play, Setups…; in Rehearsal select a
+  Card, `Use` that setup, then `Load on guitar`. **Done when:** the Card shows
+  the load's result (each part skipped, no app link) and nothing reaches the
+  guitar. Delete the setup: the Card then reads `Setup … is missing`, with no
+  error.
+- **Host-targeted press:** Guitar, Inputs: give Loop Play Stop a MIDI
+  controller (Learn MIDI on a footswitch or pad), set its Target to Host, arm
+  inputs; load a Set in the Looper. **Done when:** a press starts and the next
+  pauses the Looper's backing, nothing is sent to the guitar for it, and
+  choosing Rewind for it under Settings, Looper makes the next press rewind.

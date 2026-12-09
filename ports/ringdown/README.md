@@ -77,6 +77,15 @@ same bytes anywhere. The volume is found by label on macOS and Linux; on
 Windows choose its folder under Patterns. Starting the pattern happens on the
 guitar.
 
+In Woodshed's Guitar section the same session also serves Woodshed (GUI plan
+R7): a Card can link a setup and load it from the Card editor (`Load on
+guitar`); `Fetch latest guitar loop` copies the guitar's newest `/Loops`
+recording off the mounted volume (or over the app link, where a build has
+one) and hands it to Hocket on a `Guitar loop` track at its own tempo, meter
+and bar count; and an action whose mapping Target is Host drives the Looper
+action chosen in Woodshed's Settings, Looper. Woodshed's builds carry no app
+link, so there a setup's parts report skipped and loops come over USB.
+
 ## Independent MIDI and Beats build
 
 Run from `ports/ringdown`:
