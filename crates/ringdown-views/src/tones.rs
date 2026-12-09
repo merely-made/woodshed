@@ -81,6 +81,8 @@ fn edit(slot: u8, change: ToneChange) -> Command {
     Command::EditTone { slot, change }
 }
 
+// One row per effect, each knob beside it: one screen's worth of controls.
+#[allow(clippy::too_many_lines)]
 fn chain<S: 'static, F>(
     slot: u8,
     tone: &ToneSpec,

@@ -19,7 +19,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-PRIVATE = {"ringdown", "ringdown-client", "ringdown-ble", "btleplug"}
+PRIVATE = {"ringdown", "ringdown-client", "ringdown-ble", "ringdown-app-link", "btleplug"}
 ROOT = Path(__file__).resolve().parent.parent
 TARGETS = ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin", "x86_64-pc-windows-msvc"]
 # Default graphs that must not select a private crate.
@@ -34,10 +34,11 @@ DEFAULT_GRAPHS = [
     # The Ringdown desktop app (GUI plan R4).
     (ROOT / "ports/ringdown/Cargo.toml", "ringdown-desktop"),
 ]
-# Research builds that must select one. The app with `hyvibe-rpc` joins when
-# its private app-link crate exists (GUI plan R6).
+# Research builds that must select one: the probe's RPC diagnostics and the
+# app with its private app link (GUI plan R6).
 NEGATIVE_CONTROLS = [
     (ROOT / "ports/ringdown/Cargo.toml", "ringdown-probe", True, "hyvibe-rpc"),
+    (ROOT / "ports/ringdown/Cargo.toml", "ringdown-desktop", False, "hyvibe-rpc"),
 ]
 
 

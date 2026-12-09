@@ -30,10 +30,10 @@ is for.
 ## Desktop app
 
 The `ringdown` app hosts the shared guitar-remote screens (the
-[GUI plan](design_docs/2026-12-08_gui_plan.md)) in its own window: Play,
-Patterns, Inputs and Connection over one Ringdown session and the process's
-one MIDI owner, the screens Woodshed docks as its Guitar section. Run from
-`ports/ringdown`:
+[GUI plan](design_docs/2026-12-08_gui_plan.md)) in its own window: Play
+(with setups), Patterns, Inputs and Connection over one Ringdown session and
+the process's one MIDI owner, the screens Woodshed docks as its Guitar
+section. Run from `ports/ringdown`:
 
 ```sh
 cargo build --release -p ringdown-desktop
@@ -51,6 +51,20 @@ Woodshed also reads (`<config dir>/merely/ringdown/settings.json`), unless
 default build carries no private crate; check it with
 `python3 scripts/check-instrument-boundary.py --suite` from the repository root.
 `Cargo.lock` is untracked, so `--locked` needs a lockfile resolved first.
+
+The research build adds the private app link:
+
+```sh
+cargo build --release -p ringdown-desktop --features hyvibe-rpc
+```
+
+It adds a Tones tab (nine slots, the effect chain, Apply, Snapshot, Restore
+and Import from USB), app pads (`tone-slot-1` to `tone-slot-9`,
+`metronome-start`, `metronome-stop`) and setups that switch a slot and set the
+metronome over the vendor app's Bluetooth link. A request that times out is
+shown as unknown and never resent. The vendor app overwrites the guitar's
+tones when it connects. This build is not a standards-only configuration: the
+boundary suite's negative control requires it to select the private crates.
 
 Patterns edits a kit pattern (Basic drums or a kit folder), auditions it on
 the computer (the audio device opens on the first Audition) and writes the

@@ -136,10 +136,10 @@ restores the click on the new default device.
   the default output. Same expectations, including the "sound moved or went
   silent" reading if no loss is reported.
 
-## 5. Ringdown app and Patterns (any OS)
+## 5. Ringdown app, Patterns and the app link (any OS)
 
 For [the Ringdown GUI plan](../ports/ringdown/design_docs/2026-12-08_gui_plan.md#qualification)
-R4 and R5. Build from `ports/ringdown`: `cargo build --release -p ringdown-desktop`.
+R4, R5 and R6. Build from `ports/ringdown`: `cargo build --release -p ringdown-desktop`.
 
 - **Window:** `target/release/ringdown --settings /tmp/rd.json`. **Done when:**
   the window shows the route strip and the Play, Patterns, Inputs and
@@ -156,3 +156,39 @@ R4 and R5. Build from `ports/ringdown`: `cargo build --release -p ringdown-deskt
   Ringdown, the factory files are unchanged and locked, and the pattern plays
   from the guitar's Beats menu (first bar once, then four repeating). Eject
   the volume from the system afterwards.
+
+The app link is a research build (R6). Build it separately from
+`ports/ringdown`: `cargo build --release -p ringdown-desktop --features
+hyvibe-rpc`. Close the vendor app first: it serves one client at a time and
+replaces the whole tone profile when it connects. Snapshot (Tones) before
+anything else, and keep the file.
+
+- **Tabs:** start the research build. **Done when:** a Tones tab sits between
+  Play and Patterns, Play shows nine Tone Slot pads and Metronome Start and
+  Stop beside the eleven pedal pads, and the default build (above) still shows
+  neither.
+- **Status read:** Connection, App, Connect. **Done when:** the App lamp goes
+  Connecting then Ready, the strip shows the battery, and Connection shows
+  `Guitar:` with the model, serial and both firmware versions matching the
+  guitar's own settings screen. Note the line in the result.
+- **One slot switch:** with the guitar on a slot other than 3, click the Tone
+  Slot 3 pad. **Done when:** the guitar's panel moves to slot 3 and the pad
+  reads `Parsed by guitar`. Mark it confirmed under Evidence; the evidence row
+  names this guitar, not `unknown`.
+- **One metronome change:** Play, Setups…, add a setup with tempo 96 and
+  3 beats per bar, Save, Load. **Done when:** the guitar's metronome reads
+  96 BPM and 3 beats, and the notice reports the metronome part applied (the
+  beat unit is not sent). Then Metronome Start and Stop pads start and stop
+  the click.
+- **Apply (optional, after a Snapshot):** Tones, an empty-looking slot, Start
+  a tone, + Pitch, Shift −12, Apply. **Done when:** that slot plays an octave
+  down and shows Sent. Restore then puts the snapshot back slot by slot, each
+  slot naming its result. Reconnecting the vendor app afterwards restores its
+  own profile.
+- **Holding both links:** with the pedal output (BLE) Ready and Hold both
+  links chosen, connect the app link. **Done when:** both stay Ready for a
+  minute of pad use, or the pedal drops and Connection suggests One link at a
+  time (it must not switch by itself). Record which. This is the plan's bench
+  check; it decides the default policy.
+- **Release:** Connection, App, Release. **Done when:** the lamp reads Off and
+  the vendor app can connect at once.

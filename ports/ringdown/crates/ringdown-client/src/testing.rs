@@ -21,6 +21,9 @@ use serde_json::Value;
 pub struct ScriptLog(Arc<Mutex<Vec<String>>>);
 impl ScriptLog {
     /// Every request written so far, as JSON text.
+    ///
+    /// # Panics
+    /// When a test panicked while the link held the record.
     pub fn written(&self) -> Vec<String> {
         self.0.lock().expect("script log").clone()
     }

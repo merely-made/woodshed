@@ -116,7 +116,7 @@ source keeps the original body, rulings and receipts.
 - [Microphone input through audio-runtime](2026-12-04_audio_runtime_input_plan.md#evidence) passed Linux software qualification for Woodshed, Redshank and Hocket.
 - [Hosted audio](2026-12-04_audio_host_mounts_plan.md#evidence) passed Linux offline qualification for mixing product graphs and removing a mount during playback.
 - [Stems from a Hocket layer](2026-12-04_hocket_stems_plan.md#evidence) is implemented and qualified with the tiny CPU checkpoint and offline playback.
-- [Hands-on checks](2026-12-07_hands_on_checks.md) — the RTX model run, the native shared audio stream and output unplug, Windows and Linux first; the Ringdown app window, pad bytes, audition and a pattern on the guitar.
+- [Hands-on checks](2026-12-07_hands_on_checks.md) — the RTX model run, the native shared audio stream and output unplug, Windows and Linux first; the Ringdown app window, pad bytes, audition and a pattern on the guitar; with `hyvibe-rpc`, the app link's status read, a slot switch, a metronome change and the bench check for holding both links.
 - [Genet host and platform acceptance](2026-11-03_genet_host_cross_platform_plan.md)
   — **In progress.** Desktop migration and S5 parity cut are complete. Open:
   desktop clipping and scroll reachability with cross-platform runs; the
