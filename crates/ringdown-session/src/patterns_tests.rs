@@ -129,6 +129,20 @@ fn new_files_take_the_next_number_and_enter_the_manifest() {
 }
 
 #[test]
+fn no_free_file_number_is_refused_in_words() {
+    let f = fixture();
+    std::fs::write(f.drums.join("4294967295-x.mid"), b"last").unwrap();
+    send(&f.session, "Groove");
+    assert!(
+        notice(&f.session).contains("No file number is free after 4294967295"),
+        "{}",
+        notice(&f.session)
+    );
+    let count = std::fs::read_dir(&f.drums).unwrap().count();
+    assert_eq!(count, 5, "nothing written");
+}
+
+#[test]
 fn replacing_an_unlocked_file_asks_first() {
     let f = fixture();
     send(&f.session, "Mine");

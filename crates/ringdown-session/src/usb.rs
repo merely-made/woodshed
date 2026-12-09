@@ -145,19 +145,29 @@ pub(crate) enum Target {
     Existing(DrumFile),
     New(String),
 }
-pub(crate) fn target(files: &[DrumFile], name: &str) -> Target {
+/// # Errors
+/// No number is free past the highest one on the volume.
+pub(crate) fn target(files: &[DrumFile], name: &str) -> Result<Target, String> {
     if let Some(file) = files
         .iter()
         .find(|file| split(&file.name).is_some_and(|(_, part)| part.eq_ignore_ascii_case(name)))
     {
-        return Target::Existing(file.clone());
+        return Ok(Target::Existing(file.clone()));
     }
-    let next = files
+    let highest = files
         .iter()
         .filter_map(|file| split(&file.name).map(|(number, _)| number))
-        .max()
-        .map_or(1, |highest| highest + 1);
-    Target::New(format!("{next:02}-{name}.mid"))
+        .max();
+    let next = match highest {
+        None => 1,
+        Some(highest) => highest.checked_add(1).ok_or_else(|| {
+            format!(
+                "No file number is free after {highest} in {DRUMS}; rename that file on the \
+                 guitar's disk to send a new pattern. Nothing was written"
+            )
+        })?,
+    };
+    Ok(Target::New(format!("{next:02}-{name}.mid")))
 }
 
 /// Write `bytes` as `drums/name`: temp file, rename, read back, compare.

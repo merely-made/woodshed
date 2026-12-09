@@ -258,7 +258,7 @@ impl Inner {
                 usb::DRUMS
             ));
         }
-        match usb::target(&self.patterns.files, &name) {
+        match usb::target(&self.patterns.files, &name)? {
             Target::Existing(existing) if existing.locked => Err(format!(
                 "{} was not written by Ringdown and is locked; choose another name",
                 existing.name
