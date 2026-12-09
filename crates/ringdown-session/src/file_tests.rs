@@ -121,7 +121,7 @@ fn a_newer_file_is_read_as_far_as_it_parses_and_never_written() {
         action: id("effect-next"),
         label: "Next".into(),
     });
-    assert!(!session.import(Profile::seed()));
+    assert!(!session.import_legacy("Ana", Profile::seed()));
     assert_eq!(std::fs::read(&path).unwrap(), bytes, "never overwritten");
     // A file that turns newer under a running session stops its saves too.
     let other = dir.path().join("other.json");

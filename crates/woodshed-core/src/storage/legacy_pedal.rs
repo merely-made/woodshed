@@ -3,9 +3,11 @@
 //! Real user data, not a code path (GUI plan R3). Woodshed's settings held it
 //! as `midi_pedal` until the Guitar section landed; the field is gone from
 //! [`crate::settings::AudioMidiSettings`]. A stored checkpoint still carrying
-//! it decodes, and the host reads the value once with [`read`] for the
-//! one-time import into Ringdown's settings file. The next settings save
-//! drops it.
+//! it decodes, and the host reads the value with [`read`] to import it into
+//! Ringdown's settings file as the persona's own profile. Until the host
+//! reports the import written ([`crate::storage::SessionStore::clear_legacy_pedal`]),
+//! every settings save carries the stored value forward ([`keep`]), so it is
+//! never dropped silently.
 
 use ringdown_model::legacy::Bindings;
 use serde_json::Value;
@@ -41,6 +43,65 @@ pub fn read(settings: &str) -> Option<Bindings> {
     serde_json::from_value::<Bindings>(old)
         .ok()
         .filter(|bindings| *bindings != Bindings::default())
+}
+
+/// The stored old value in a slot's raw contents, flat or checkpoint, when
+/// it is readable and differs from the defaults.
+fn stored(contents: &str) -> Option<Value> {
+    if !contents.contains(KEY) {
+        return None;
+    }
+    let value: Value = serde_json::from_str(contents).ok()?;
+    let old = match value.get(KEY) {
+        Some(old) => old.clone(),
+        None => value.get("authored")?.get("audio_midi")?.get(KEY)?.clone(),
+    };
+    serde_json::from_value::<Bindings>(old.clone())
+        .ok()
+        .filter(|bindings| *bindings != Bindings::default())
+        .map(|_| old)
+}
+
+/// `contents` about to replace `previous` in the settings slot, with the
+/// old value carried over when `previous` held one and `contents` does not.
+pub(super) fn keep(previous: Option<&str>, contents: &str) -> String {
+    let Some(old) = previous.and_then(stored) else {
+        return contents.to_owned();
+    };
+    if stored(contents).is_some() {
+        return contents.to_owned();
+    }
+    let Ok(mut value) = serde_json::from_str::<Value>(contents) else {
+        return contents.to_owned();
+    };
+    let fields = if value.get("woodshed_checkpoint").is_some() {
+        value
+            .get_mut("authored")
+            .and_then(|authored| authored.get_mut("audio_midi"))
+            .and_then(Value::as_object_mut)
+    } else {
+        value.as_object_mut()
+    };
+    match fields {
+        Some(fields) => {
+            fields.insert(KEY.into(), old);
+            value.to_string()
+        },
+        None => contents.to_owned(),
+    }
+}
+
+/// `contents` without the old value, or `None` when it holds none.
+pub(super) fn remove(contents: &str) -> Option<String> {
+    if !contents.contains(KEY) {
+        return None;
+    }
+    let mut value: Value = serde_json::from_str(contents).ok()?;
+    let removed = match value.as_object_mut()?.remove(KEY) {
+        Some(_) => true,
+        None => take(&mut value).is_some(),
+    };
+    removed.then(|| value.to_string())
 }
 
 #[cfg(test)]
@@ -109,5 +170,30 @@ mod tests {
             serde_json::to_value(Bindings::default()).unwrap();
         assert!(read(&defaults.to_string()).is_none());
         assert!(read("{}").is_none());
+    }
+
+    #[test]
+    fn settings_saves_keep_the_old_bindings_until_the_host_clears_them() {
+        use crate::storage::SessionStore;
+        let store = SessionStore::new(muniment::MemoryBackend::default());
+        store.save_settings(&old_checkpoint().to_string());
+        let current = AppSettings::default().into_local_checkpoint().unwrap();
+        // An ordinary save of the current shape does not drop them...
+        store.save_settings(&current);
+        let stored = store.load_settings().unwrap();
+        assert!(read(&stored).unwrap().effect_next.enabled);
+        assert!(decode_settings(&stored).is_ok());
+        // ...until the import is written and the host clears them.
+        store.clear_legacy_pedal().unwrap();
+        assert!(read(&store.load_settings().unwrap()).is_none());
+        store.save_settings(&current);
+        assert!(read(&store.load_settings().unwrap()).is_none());
+        store.clear_legacy_pedal().unwrap();
+        // A flat slot keeps them the same way.
+        let mut flat: Value = serde_json::to_value(AppSettings::default()).unwrap();
+        flat[KEY] = old_checkpoint()["authored"]["audio_midi"][KEY].clone();
+        store.save_settings(&flat.to_string());
+        store.save_settings(&serde_json::to_string(&AppSettings::default()).unwrap());
+        assert!(read(&store.load_settings().unwrap()).is_some());
     }
 }

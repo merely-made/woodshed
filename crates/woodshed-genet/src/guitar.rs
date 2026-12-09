@@ -40,20 +40,34 @@ pub fn settings_path(data_root: Option<&Path>) -> PathBuf {
     }
 }
 
-/// The one-time import of the pedal bindings Woodshed stored before Ringdown
-/// owned them. Runs when a persona's settings become readable; the session
-/// applies it only while no Ringdown settings file exists, so later calls
-/// change nothing.
+/// The import of the pedal bindings Woodshed stored before Ringdown owned
+/// them: the persona's own profile in Ringdown's settings, once per persona,
+/// whether or not that file exists. Runs when a persona's settings become
+/// readable. The store keeps the old value through every settings save until
+/// the import is written; then it is dropped.
 pub fn import_legacy(shared: &Shared) {
-    let Some(raw) = shared
-        .storage
-        .as_ref()
-        .and_then(|store| store.load_settings())
+    let Some(store) = shared.storage.as_ref() else {
+        return;
+    };
+    let Some(bindings) = store
+        .load_settings()
+        .and_then(|raw| woodshed_core::storage::legacy_pedal::read(&raw))
     else {
         return;
     };
-    if let Some(bindings) = woodshed_core::storage::legacy_pedal::read(&raw) {
-        shared.guitar.import(bindings.profile());
+    use woodshed_views::persona::PracticeSeal;
+    let persona = match &shared.seal {
+        Some(PracticeSeal::Sealed { persona, .. }) => persona.as_str(),
+        // Whose bindings these are is not known yet, and a pending identity
+        // saves nothing: wait until it settles.
+        Some(PracticeSeal::Pending { .. }) => return,
+        None => "Woodshed",
+    };
+    if shared.guitar.import_legacy(persona, bindings.profile()) {
+        if let Err(error) = store.clear_legacy_pedal() {
+            // Imported already; the next run finds it imported and retries.
+            eprintln!("[woodshed] could not drop imported pedal bindings: {error}");
+        }
     }
 }
 

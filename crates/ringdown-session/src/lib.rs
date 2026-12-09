@@ -194,23 +194,47 @@ impl Session {
         inner.suspended = suspended;
         inner.publish();
     }
-    /// The one-time import of bindings a host stored before Ringdown owned
-    /// them. Applies only when no settings file exists yet; then the given
-    /// profile replaces the seed and the file is written. True when imported.
-    pub fn import(&self, profile: ringdown_model::Profile) -> bool {
+    /// Import pedal bindings a host stored for `persona` before Ringdown
+    /// owned them, as that persona's own profile, once per persona, whether
+    /// or not a settings file exists. The profile becomes active when the
+    /// active one is still the untouched seed. True when the import is in the
+    /// settings file, now or from an earlier call: only then may the host
+    /// drop its stored copy. False when it could not be written; nothing
+    /// changes in memory then, so a later call tries again.
+    pub fn import_legacy(&self, persona: &str, profile: ringdown_model::Profile) -> bool {
         let mut inner = self.0.borrow_mut();
-        if inner.file.exists || inner.file.read_problem.is_some() {
+        let inner = &mut *inner;
+        if inner.file.read_problem.is_some() || profile.validate().is_err() {
             return false;
         }
-        if profile.validate().is_err() {
-            return false;
+        if inner.settings.legacy_imports.iter().any(|p| p == persona) {
+            return true;
         }
+        let before = inner.settings.clone();
+        let settings = &mut inner.settings;
+        let mut profile = ringdown_model::Profile {
+            name: link::unique_profile_name(settings, persona),
+            ..profile
+        };
+        if settings.app_actions_seeded {
+            link::add_app_actions(&mut profile);
+        }
+        let untouched = settings
+            .active()
+            .is_some_and(|active| link::is_untouched_seed(active));
+        settings.profiles.push(profile);
+        if untouched {
+            settings.active_profile = settings.profiles.len() - 1;
+        }
+        settings.legacy_imports.push(persona.to_owned());
         inner.disarm();
-        inner.settings.profiles = vec![profile];
-        inner.settings.active_profile = 0;
         inner.save();
+        let saved = inner.file.write_problem.is_none() && inner.file.read_problem.is_none();
+        if !saved {
+            inner.settings = before;
+        }
         inner.publish();
-        inner.file.exists
+        saved
     }
     /// Route requests only the host can carry out, oldest first.
     pub fn take_route_requests(&self) -> Vec<RouteRequest> {

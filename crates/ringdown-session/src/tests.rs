@@ -345,7 +345,7 @@ fn settings_are_written_atomically_and_reload() {
 }
 
 #[test]
-fn legacy_import_applies_once_and_only_without_a_file() {
+fn legacy_import_adds_each_persona_once_even_with_a_file() {
     const OLD: &str = r#"{
         "inputs": {"effect_next": {"keyboard": {"key": "n", "shift": false, "alt": true}}},
         "effect_next": {"enabled": true, "channel": 16, "kind": "note-on", "number": 127,
@@ -358,11 +358,20 @@ fn legacy_import_applies_once_and_only_without_a_file() {
     let path = dir.path().join("ringdown").join("settings.json");
     let mut bench = Bench::new();
     let session = Session::open(bench.handle.clone(), path.clone());
-    assert!(session.import(old.profile()));
+    assert!(session.import_legacy("Ana", old.profile()));
     assert!(path.exists());
-    assert!(!session.import(Profile::seed()), "a file exists now");
-    let reopened = Session::open(bench.handle.clone(), path);
+    // Once per persona: a second call changes nothing and says it is done.
+    assert!(session.import_legacy("Ana", Profile::seed()));
+    // Another persona's bindings join as their own profile, even though a
+    // file exists now; the active profile stays.
+    let mut other = Profile::seed();
+    other.name = "ignored".into();
+    assert!(session.import_legacy("Ben", other));
+    let reopened = Session::open(bench.handle.clone(), path.clone());
     let snapshot = reopened.snapshot();
+    let names: Vec<&str> = snapshot.profile_names.iter().map(String::as_str).collect();
+    assert_eq!(names, ["Default", "Ana", "Ben"]);
+    assert_eq!(snapshot.active_profile, 1);
     assert_eq!(snapshot.pads.len(), 11);
     // The pad is the old Trigger button: same gate, same bytes.
     reopened.send(Command::Trigger {
@@ -375,6 +384,42 @@ fn legacy_import_applies_once_and_only_without_a_file() {
         source: Source::Pad,
     });
     assert_eq!(bench.drain(), [vec![0xc0, 5]]);
+}
+
+#[test]
+fn legacy_import_joins_a_file_the_app_wrote_and_waits_when_it_cannot_write() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.json");
+    let bench = Bench::new();
+    // The app opened first and wrote its seed with a mapping of its own.
+    let app = Session::open(bench.handle.clone(), path.clone());
+    app.send(Command::SetKeyboard {
+        action: id("effect-previous"),
+        key: Some(key("p")),
+    });
+    let woodshed = Session::open(bench.handle.clone(), path.clone());
+    let legacy = ringdown_model::legacy::Bindings {
+        effect_next: enabled(9),
+        ..Default::default()
+    };
+    assert!(woodshed.import_legacy("Ana", legacy.profile()));
+    let snapshot = woodshed.snapshot();
+    assert_eq!(snapshot.profile_names, ["Default", "Ana"]);
+    assert_eq!(snapshot.active_profile, 0, "an edited profile stays active");
+    // A settings file that cannot be written: the host keeps its copy.
+    let blocked = dir.path().join("blocked");
+    std::fs::write(&blocked, b"a file, not a directory").unwrap();
+    let session = Session::open(bench.handle.clone(), blocked.join("settings.json"));
+    assert!(!session.import_legacy("Ana", legacy.profile()));
+    assert_eq!(
+        session.snapshot().profile_names,
+        ["Default"],
+        "nothing changed"
+    );
+    assert!(
+        !session.import_legacy("Ana", legacy.profile()),
+        "tried again"
+    );
 }
 
 #[test]
@@ -401,7 +446,7 @@ fn pad_click_sends_the_bytes_the_old_trigger_button_sent() {
     let dir = tempfile::tempdir().unwrap();
     let mut bench = Bench::new();
     let session = Session::open(bench.handle.clone(), dir.path().join("s.json"));
-    assert!(session.import(profile));
+    assert!(session.import_legacy("Woodshed", profile));
     session.send(Command::Trigger {
         action: id("effect-next"),
         source: Source::Pad,

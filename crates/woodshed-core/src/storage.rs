@@ -395,8 +395,34 @@ impl<B: Backend> SessionStore<B> {
 
     /// A preference is acknowledged only after backend acceptance and exact
     /// readback, just like the session that may depend on it.
+    ///
+    /// Pedal bindings stored before Ringdown owned them ride along until the
+    /// host has imported them ([`Self::clear_legacy_pedal`]).
     pub fn try_save_settings(&self, contents: &str) -> Result<(), muniment::StoreError> {
-        self.try_write_slot(SETTINGS_SLOT, contents)
+        let previous = self.raw(SETTINGS_SLOT);
+        let contents = legacy_pedal::keep(previous.as_deref(), contents);
+        self.try_write_slot(SETTINGS_SLOT, &contents)
+    }
+
+    /// Drop the stored pedal bindings once Ringdown's settings file holds
+    /// them. Nothing to do when the slot holds none.
+    pub fn clear_legacy_pedal(&self) -> Result<(), muniment::StoreError> {
+        match self
+            .raw(SETTINGS_SLOT)
+            .as_deref()
+            .and_then(legacy_pedal::remove)
+        {
+            Some(contents) => self.try_write_slot(SETTINGS_SLOT, &contents),
+            None => Ok(()),
+        }
+    }
+
+    /// A slot's stored text as written, before any unfolding.
+    fn raw(&self, slot: &str) -> Option<String> {
+        pollster::block_on(self.backend.get(slot))
+            .ok()
+            .flatten()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
     }
 
     fn try_write_slot(&self, slot: &'static str, contents: &str) -> Result<(), StoreError> {

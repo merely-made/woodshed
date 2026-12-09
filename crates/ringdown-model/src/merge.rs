@@ -7,8 +7,8 @@
 //! applied onto the fresh file, section by section:
 //!
 //! - profiles by name, and inside a profile actions by id;
-//! - setups by id; written files by name; capabilities per firmware and
-//!   action;
+//! - setups by id; written files by name; imported personas by name;
+//!   capabilities per firmware and action;
 //! - every other field (active profile, by name; policy, pairing, live apply,
 //!   USB override, export, the seeded flag) as a whole.
 //!
@@ -108,6 +108,13 @@ impl Settings {
                 &base.app_actions_seeded,
                 &ours.app_actions_seeded,
                 &fresh.app_actions_seeded,
+            ),
+            legacy_imports: merge_keyed(
+                &base.legacy_imports,
+                &ours.legacy_imports,
+                &fresh.legacy_imports,
+                Clone::clone,
+                |_, ours, _| ours.clone(),
             ),
         }
     }

@@ -243,3 +243,68 @@ fn a_host_targeted_controller_press_reaches_a_looper_transport_action() {
     crate::guitar::route_presses(&session, &mut ui);
     assert!(!ui.song_playing, "the next press pauses");
 }
+
+/// Old pedal bindings in a persona's Woodshed settings become that persona's
+/// own Ringdown profile even when the app wrote the file first, and the
+/// store keeps them through settings saves until the import is written.
+#[test]
+fn each_personas_old_pedal_bindings_become_its_profile_and_wait_until_written() {
+    use woodshed_core::storage::{SessionStore, legacy_pedal};
+    let mut checkpoint: serde_json::Value = serde_json::from_str(
+        &woodshed_core::settings::AppSettings::default()
+            .into_local_checkpoint()
+            .unwrap(),
+    )
+    .unwrap();
+    checkpoint["authored"]["audio_midi"]["midi_pedal"] = serde_json::json!({
+        "effect_next": {"enabled": true, "channel": 3, "kind": "note-on", "number": 60,
+            "value": 90, "release": 0}
+    });
+    let store = SessionStore::new(
+        Box::new(muniment::MemoryBackend::default()) as crate::storage::HostBackend
+    );
+    store.save_settings(&checkpoint.to_string());
+    let seal = woodshed_views::persona::PracticeSeal::Sealed {
+        persona: "Ana".into(),
+        protection: "test".into(),
+    };
+    let shared = Shared::with_store(Some(store), Some(seal), None);
+    let stored = |shared: &Rc<RefCell<Shared>>| {
+        let shared = shared.borrow();
+        let raw = shared.storage.as_ref().unwrap().load_settings().unwrap();
+        legacy_pedal::read(&raw)
+    };
+    let bench = Bench::new();
+    let dir = tempfile::tempdir().unwrap();
+    // The Ringdown file cannot be written yet: nothing is dropped.
+    let blocked = dir.path().join("blocked");
+    std::fs::write(&blocked, b"a file, not a directory").unwrap();
+    shared.borrow_mut().guitar = Session::open(bench.handle.clone(), blocked.join("s.json"));
+    crate::guitar::import_legacy(&shared.borrow());
+    let current = woodshed_core::settings::AppSettings::default()
+        .into_local_checkpoint()
+        .unwrap();
+    shared
+        .borrow()
+        .storage
+        .as_ref()
+        .unwrap()
+        .save_settings(&current);
+    assert!(stored(&shared).is_some(), "kept until written");
+
+    // The app opened first and wrote its own file.
+    let path = dir.path().join("ringdown").join("settings.json");
+    let app = Session::open(bench.handle.clone(), path.clone());
+    app.send(Command::RenameAction {
+        action: id("effect-on-off"),
+        label: "Fx".into(),
+    });
+    shared.borrow_mut().guitar = Session::open(bench.handle.clone(), path.clone());
+    crate::guitar::import_legacy(&shared.borrow());
+    let snapshot = shared.borrow().guitar.snapshot();
+    assert_eq!(snapshot.profile_names, ["Default", "Ana"]);
+    assert!(stored(&shared).is_none(), "dropped once written");
+    let reopened = Session::open(bench.handle.clone(), path);
+    let names = reopened.snapshot().profile_names;
+    assert_eq!(names, ["Default", "Ana"], "in the file the app reads");
+}

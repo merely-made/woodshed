@@ -19,17 +19,14 @@ fn guitar_pads_send_the_old_trigger_bytes_and_suppress_key_repeat() {
         },
         ..Default::default()
     };
-    let profile = stored.profile();
-    // The old button admitted the stored binding through the same handle.
-    let mut old = Bench::new();
-    old.handle.trigger(profile.action(&effect_next).unwrap());
-    let old_bytes = old.drain();
-    assert_eq!(old_bytes, [vec![0x92, 60, 90], vec![0x82, 60, 0]]);
+    // What the settings Trigger button wrote for this stored binding before
+    // R2 (note-on, channel 3, then its note-off): a literal, not recomputed.
+    let old_bytes = [vec![0x92, 60, 90], vec![0x82, 60, 0]];
 
     let mut bench = Bench::new();
     let session =
         ringdown_session::Session::open(bench.handle.clone(), crate::guitar::settings_path(None));
-    assert!(session.import(profile));
+    assert!(session.import_legacy("Woodshed", stored.profile()));
     let mut ui = UiState::new();
     ui.select_app_section(woodshed_core::storage::AppSection::Guitar);
     ui.guitar.snapshot = session.snapshot();
@@ -82,7 +79,7 @@ fn guitar_pads_send_the_old_trigger_bytes_and_suppress_key_repeat() {
         host.update(|ui| ui.guitar.commands.clear());
     }
     // A disabled binding is an unavailable pad: it says why and queues nothing.
-    assert!(host.click_on(&pad.containing("Trigger Effect Previous")));
+    assert!(host.click_on(&pad.clone().containing("Trigger Effect Previous")));
     assert!(host.state().guitar.commands.is_empty());
     assert_eq!(
         host.with_dom(|dom| taproot::matching_classes(
@@ -92,6 +89,26 @@ fn guitar_pads_send_the_old_trigger_bytes_and_suppress_key_repeat() {
         .len()),
         10
     );
+    assert!(bench.drain().is_empty());
+    // The old disconnected-output case: with the output gone, the pad says so
+    // and neither a click nor Enter or Space on it queues anything.
+    bench.replace_output();
+    session.poll();
+    host.update(|ui| ui.guitar.snapshot = session.snapshot());
+    let next = pad.containing("Trigger Effect Next");
+    assert!(host.with_dom(|dom| {
+        taproot::matching_classes(
+            dom,
+            &taproot::Selector::class("rd-pad-unavailable").containing("MIDI output is not ready"),
+        )
+        .len()
+            > 0
+    }));
+    assert!(host.click_on(&next));
+    for key in [NamedKey::Enter, NamedKey::Space] {
+        host.press_key(&KeyPress::new(Key::Named(key)));
+    }
+    assert!(host.state().guitar.commands.is_empty());
     assert!(bench.drain().is_empty());
 }
 

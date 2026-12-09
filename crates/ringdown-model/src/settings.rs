@@ -204,9 +204,13 @@ pub struct Settings {
     /// The app-link actions were added to the profiles once. Later installs
     /// add nothing, so an app action the player removed stays removed.
     pub app_actions_seeded: bool,
+    /// Personas whose pedal bindings Woodshed stored before Ringdown owned
+    /// them and that were imported here, each as its own profile.
+    pub legacy_imports: Vec<String>,
 }
 impl Settings {
-    /// 2 adds `app_actions_seeded`; a version 1 file is read and upgraded.
+    /// 2 adds `app_actions_seeded` and `legacy_imports`; a version 1 file is
+    /// read and upgraded.
     pub const VERSION: u32 = 2;
     /// Bring an older file's data to [`Self::VERSION`]. A version 1 file
     /// whose profiles already hold app-link actions was seeded by an
@@ -282,6 +286,7 @@ impl Default for Settings {
             guitar_export: GuitarExport::default(),
             written_files: Vec::new(),
             app_actions_seeded: false,
+            legacy_imports: Vec::new(),
         }
     }
 }

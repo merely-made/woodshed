@@ -158,6 +158,33 @@ pub(crate) fn add_app_actions(profile: &mut ringdown_model::Profile) {
     }
 }
 
+/// The active profile is the seed nobody edited (app actions aside).
+pub(crate) fn is_untouched_seed(profile: &ringdown_model::Profile) -> bool {
+    let app: Vec<ActionId> = ringdown_model::Profile::app_link_actions()
+        .into_iter()
+        .map(|action| action.id)
+        .collect();
+    let seed = ringdown_model::Profile::seed();
+    profile.name == seed.name
+        && profile
+            .actions
+            .iter()
+            .filter(|action| !app.contains(&action.id))
+            .eq(seed.actions.iter())
+}
+
+/// `name`, or `name (2)`, `name (3)`… when a profile already has it.
+pub(crate) fn unique_profile_name(settings: &Settings, name: &str) -> String {
+    let taken = |candidate: &str| settings.profiles.iter().any(|p| p.name == candidate);
+    let mut candidate = name.to_owned();
+    let mut n = 1;
+    while taken(&candidate) {
+        n += 1;
+        candidate = format!("{name} ({n})");
+    }
+    candidate
+}
+
 fn active(phase: Phase) -> bool {
     matches!(phase, Phase::Ready | Phase::Connecting)
 }
