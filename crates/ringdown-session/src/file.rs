@@ -82,12 +82,13 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Settings, String> {
     Ok(settings)
 }
 
-fn write_atomic(path: &Path, settings: &Settings) -> Result<(), String> {
+/// Temp file beside `path`, flushed, then renamed over it.
+pub(crate) fn write_atomic(path: &Path, value: &impl serde::Serialize) -> Result<(), String> {
     let parent = path
         .parent()
         .ok_or_else(|| format!("{} has no parent directory", path.display()))?;
     std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-    let bytes = serde_json::to_vec_pretty(settings).map_err(|error| error.to_string())?;
+    let bytes = serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?;
     let name = path
         .file_name()
         .map_or("settings.json".into(), |name| name.to_string_lossy());

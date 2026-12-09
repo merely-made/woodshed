@@ -6,15 +6,15 @@ use ringdown_model::{
 use taproot::Selector;
 
 #[derive(Default)]
-struct Host {
-    snapshot: Snapshot,
-    view: ViewState,
-    commands: Vec<Command>,
+pub(crate) struct Host {
+    pub snapshot: Snapshot,
+    pub view: ViewState,
+    pub commands: Vec<Command>,
 }
 
 /// What a session projects for a pedal-only build: a ready pedal route, the
 /// seed list with `effect-next` enabled, nothing else bound.
-fn pedal_only() -> Snapshot {
+pub(crate) fn pedal_only() -> Snapshot {
     let mut profile = Profile::seed();
     let next = profile
         .action_mut(&ActionId::new("effect-next").unwrap())
@@ -63,7 +63,7 @@ fn pedal_only() -> Snapshot {
     }
 }
 
-fn root(host: &Host) -> Child<Host> {
+pub(crate) fn root(host: &Host) -> Child<Host> {
     surface(
         &host.snapshot,
         &host.view,
@@ -72,7 +72,7 @@ fn root(host: &Host) -> Child<Host> {
     )
 }
 
-type H = Harness<Host, fn(&Host) -> Child<Host>, Child<Host>>;
+pub(crate) type H = Harness<Host, fn(&Host) -> Child<Host>, Child<Host>>;
 fn mount(tab: Tab) -> H {
     let host = Host {
         snapshot: pedal_only(),
@@ -86,10 +86,10 @@ fn mount(tab: Tab) -> H {
     harness.layout_at(1200.0, 1600.0);
     harness
 }
-fn count(host: &H, selector: &Selector) -> usize {
+pub(crate) fn count(host: &H, selector: &Selector) -> usize {
     host.with_dom(|dom| taproot::matching_classes(dom, selector).len())
 }
-fn id(text: &str) -> ActionId {
+pub(crate) fn id(text: &str) -> ActionId {
     ActionId::new(text).unwrap()
 }
 

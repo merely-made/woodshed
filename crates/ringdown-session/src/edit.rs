@@ -1,7 +1,7 @@
 //! Action, profile, setup and policy edits. Each edit is validated whole
 //! against the list it produces, disarms inputs, and is saved. None sends.
 use super::*;
-use ringdown_model::{ActionKind, Evidence, FirmwareKey, Profile, Setup};
+use ringdown_model::{ActionKind, Evidence, Profile, Setup};
 
 /// A slug from free text: lowercase letters and digits, single hyphens.
 fn slug(text: &str, fallback: &str) -> String {
@@ -111,11 +111,13 @@ impl Inner {
             Command::LoadSetup(id) => return self.load_setup(&id),
             Command::NextSetup => return self.step_setup(true),
             Command::PreviousSetup => return self.step_setup(false),
-            Command::MarkEvidence { action, evidence } => self.settings_edit(|s| {
-                s.capabilities
-                    .mark(FirmwareKey::unknown(), action, evidence);
-                Ok(())
-            }),
+            Command::MarkEvidence { action, evidence } => {
+                let key = self.app.firmware.clone();
+                self.settings_edit(|s| {
+                    s.capabilities.mark(key, action, evidence);
+                    Ok(())
+                })
+            },
             Command::SetLinkPolicy(policy) => self.settings_edit(|s| {
                 s.link_policy = policy;
                 Ok(())
@@ -218,7 +220,7 @@ impl Inner {
         self.input_notice = Some("Profile changed; inputs disarmed".into());
         Ok(())
     }
-    fn settings_edit(
+    pub(crate) fn settings_edit(
         &mut self,
         edit: impl FnOnce(&mut Settings) -> Result<(), String>,
     ) -> Result<(), String> {
@@ -253,38 +255,9 @@ impl Inner {
         self.load_setup(&id);
     }
 
-    /// Validate first, then apply each part over a route that exists. In this
-    /// build no part has a route: each is reported as skipped. The pattern
-    /// is a reminder; nothing selects it remotely.
-    fn load_setup(&mut self, id: &SetupId) {
-        let Some(setup) = self.settings.setups.iter().find(|s| &s.id == id).cloned() else {
-            self.notice = Some(format!("Setup `{id}` is missing"));
-            return;
-        };
-        if let Err(error) = setup.validate() {
-            self.notice = Some(format!("{}: {error}; nothing applied", setup.name));
-            return;
-        }
-        let mut parts = Vec::new();
-        if setup.tone_slot.is_some() {
-            parts.push("tone slot skipped (no app link)".to_string());
-        }
-        if setup.bpm.is_some() || setup.meter.is_some() {
-            parts.push("metronome skipped (no app link)".to_string());
-        }
-        if let Some(pattern) = &setup.pattern {
-            parts.push(format!("pattern reminder: {pattern}"));
-        }
-        if parts.is_empty() {
-            parts.push("nothing to apply".into());
-        }
-        self.current_setup = Some(setup.id.clone());
-        self.notice = Some(format!("{}: {}", setup.name, parts.join(" · ")));
-    }
-
     pub(crate) fn evidence(&self, action: &ActionId) -> Evidence {
         self.settings
             .capabilities
-            .evidence(&FirmwareKey::unknown(), action)
+            .evidence(&self.app.firmware, action)
     }
 }

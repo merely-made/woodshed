@@ -22,16 +22,22 @@ mod edit;
 mod file;
 pub mod guitar_export;
 mod inputs;
+mod link;
 mod patterns;
 mod project;
+mod tones;
 mod usb;
 
-pub use app_link::{AppEvent, AppLink, AppRequest};
+pub use app_link::{
+    AppEvent, AppLink, AppRequest, GuitarStatus, MetronomeRequest, SlotOutcome, ToneEdit,
+};
 pub use file::settings_path;
 pub use guitar_export::GuitarFile;
+pub use link::PEDAL_LOSS_WINDOW;
 pub use midi_runtime::PedalHandle;
 pub use patterns::USB_POLL;
 pub use ringdown_model::{Command, Learning, RouteRequest, Snapshot, Source};
+pub use tones::{LIVE_GAP, TONES_FILE};
 
 use file::SettingsFile;
 use ringdown_model::{ActionDef, ActionId, Outcome, Report, Settings, SetupId, Shortcut, Target};
@@ -77,7 +83,8 @@ struct Inner {
     /// reports once per press.
     host_held: Vec<ringdown_model::ControllerBinding>,
     route_requests: Vec<RouteRequest>,
-    app_link: Option<Box<dyn AppLink>>,
+    /// The app link and everything that rides on it (R6).
+    app: link::App,
     current_setup: Option<SetupId>,
     diagnostics_notice: Option<String>,
     export_busy: bool,
@@ -108,7 +115,7 @@ impl Session {
             host_events: Vec::new(),
             host_held: Vec::new(),
             route_requests: Vec::new(),
-            app_link: None,
+            app: link::App::default(),
             current_setup: None,
             diagnostics_notice: None,
             export_busy: false,
@@ -118,9 +125,12 @@ impl Session {
         inner.publish();
         Session(Rc::new(RefCell::new(inner)))
     }
-    /// Install the app link (R6). Default builds never call this.
+    /// Install the app link (R6). Default builds never call this. The tone
+    /// slot and metronome actions join every profile that lacks them.
     pub fn set_app_link(&self, link: Box<dyn AppLink>) {
-        self.0.borrow_mut().app_link = Some(link);
+        let mut inner = self.0.borrow_mut();
+        inner.install_app_link(link);
+        inner.publish();
     }
     pub fn snapshot(&self) -> Snapshot {
         self.0.borrow().snapshot()
@@ -146,7 +156,15 @@ impl Session {
     }
     pub fn needs_service(&self) -> bool {
         let inner = self.0.borrow();
-        inner.pedal.busy() || inner.learning.is_some() || inner.pending_export.is_some()
+        let app = &inner.app;
+        inner.pedal.busy()
+            || inner.learning.is_some()
+            || inner.pending_export.is_some()
+            || (app.link.is_some()
+                && (!app.outstanding.is_empty()
+                    || app.deferred.is_some()
+                    || app.tones.busy()
+                    || app.route.phase == ringdown_model::Phase::Connecting))
     }
     /// While a host gate is up (another modal question, a close in
     /// progress) inputs are disarmed and keys pass through to the host.
@@ -303,7 +321,7 @@ impl Inner {
             Command::ReleaseRoute(route) => self.route(RouteRequest::Release(route)),
             Command::Reopen(route) => self.route(RouteRequest::Reopen(route)),
             // Configuration only; the host owns the ports.
-            Command::MidiPort(request) => self.route_requests.push(RouteRequest::Port(request)),
+            Command::MidiPort(request) => self.route(RouteRequest::Port(request)),
             command @ (Command::SendPattern { .. }
             | Command::ConfirmReplace
             | Command::CancelReplace
@@ -311,26 +329,30 @@ impl Inner {
             | Command::SetGuitarExport(_)
             | Command::SetPatternTempo(_)
             | Command::SetUsbVolume(_)) => self.pattern_command(command),
+            Command::ScreenShown(screen) => self.screen_shown(screen),
+            command @ (Command::SwitchToneSlot(_)
+            | Command::EditTone { .. }
+            | Command::ApplyTone(_)
+            | Command::SnapshotTones { .. }
+            | Command::RestoreTones { .. }
+            | Command::ImportTonesFromUsb
+            | Command::SetLiveApply(_)) => self.tone_command(command),
             edit => self.edit(edit),
         }
     }
     fn route(&mut self, request: RouteRequest) {
-        let route = match request {
+        let route = match &request {
             RouteRequest::Connect(route)
             | RouteRequest::Release(route)
-            | RouteRequest::Reopen(route) => route,
+            | RouteRequest::Reopen(route) => *route,
+            RouteRequest::Port(ringdown_model::PortRequest::Output(_)) => {
+                return self.pedal_route(request);
+            },
             RouteRequest::Port(_) => return self.route_requests.push(request),
         };
         match route {
-            ringdown_model::Route::Pedal => self.route_requests.push(request),
-            ringdown_model::Route::App => match (&mut self.app_link, request) {
-                (Some(link), RouteRequest::Connect(_) | RouteRequest::Reopen(_)) => {
-                    link.request(AppRequest::Connect)
-                },
-                (Some(link), RouteRequest::Release(_)) => link.request(AppRequest::Release),
-                (Some(_), RouteRequest::Port(_)) => {},
-                (None, _) => self.notice = Some("No app link in this build".into()),
-            },
+            ringdown_model::Route::Pedal => self.pedal_route(request),
+            ringdown_model::Route::App => self.app_route(request),
             ringdown_model::Route::Usb => self.usb_route(&request),
         }
     }
@@ -346,12 +368,11 @@ impl Inner {
         self.poll_inputs();
         self.observe_report();
         self.poll_usb();
-        if let Some(link) = &mut self.app_link {
-            // R6 interprets these; R3 only keeps the queue drained.
-            let _ = link.poll();
-        }
+        self.poll_app();
     }
 }
 
+#[cfg(test)]
+mod link_tests;
 #[cfg(test)]
 mod tests;

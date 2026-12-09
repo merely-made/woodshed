@@ -13,6 +13,7 @@ publish = false
 [dependencies]
 ringdown-model.workspace = true
 midi-runtime.workspace = true
+serde = { workspace = true }
 serde_json = { workspace = true }
 directories = "6"
 # Patterns over USB (GUI plan R5): the session-owned kit selection, the

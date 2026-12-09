@@ -273,7 +273,7 @@ fn settings_are_written_atomically_and_reload() {
     assert_eq!(snapshot.profile_names, ["Default", "Gig"]);
     assert_eq!(snapshot.active_profile, 1);
     assert_eq!(snapshot.pads.last().unwrap().action, id("wah-toggle"));
-    assert_eq!(snapshot.setups[0].0.as_str(), "song-one");
+    assert_eq!(snapshot.setups[0].id.as_str(), "song-one");
     assert!(snapshot.settings_problem.is_none());
 }
 

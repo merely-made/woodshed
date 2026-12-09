@@ -3,8 +3,9 @@
 //! reach past them to a device. Neutral mirrors only: no private protocol type.
 use crate::{
     ActionDef, ActionId, DiagnosticsView, Evidence, FirmwareKey, GuitarExport, Learning,
-    LinkPolicy, MidiPorts, Outcome, Pairing, Report, Risk, Route, SetupId,
+    LinkPolicy, MidiPorts, Outcome, Pairing, Report, Risk, Route, Setup, SetupId,
 };
+use crate::{EffectCatalog, ToneSlotView};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,78 +47,6 @@ pub struct PadView {
     pub last_outcome: Option<Outcome>,
     /// Why the pad cannot fire now; `None` when it can.
     pub unavailable: Option<String>,
-}
-
-/// What Ringdown knows of a slot. Never "read from the guitar".
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum ToneState {
-    /// Edited here, not sent.
-    Local,
-    /// The last acknowledged write.
-    Sent,
-    #[default]
-    Unknown,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ToneSlotView {
-    /// 0..=8.
-    pub slot: u8,
-    pub state: ToneState,
-    pub tone: Option<ToneSpec>,
-}
-
-/// Neutral mirror of one effect knob in a chain.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ToneParam {
-    pub key: String,
-    pub value: f64,
-}
-
-/// Neutral mirror of one effect in a chain.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ToneEffect {
-    pub kind: String,
-    pub preset: String,
-    pub bypass: bool,
-    pub params: Vec<ToneParam>,
-}
-
-/// Neutral mirror of a bank: name, gain, feedback suppression, chain.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ToneSpec {
-    pub name: String,
-    pub gain_db: f32,
-    pub feedback_suppression: bool,
-    pub chain: Vec<ToneEffect>,
-    /// `None` means never written.
-    #[serde(default)]
-    pub sustain_killed: Option<bool>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct EffectParamInfo {
-    pub key: String,
-    pub min: f64,
-    pub max: f64,
-    pub default: f64,
-    pub unit: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct EffectKindInfo {
-    pub name: String,
-    pub params: Vec<EffectParamInfo>,
-}
-
-/// The effect kinds and parameter ranges an app link reports.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct EffectCatalog {
-    pub kinds: Vec<EffectKindInfo>,
 }
 
 /// A pattern file on the guitar's disk.
@@ -165,10 +94,20 @@ pub struct Snapshot {
     pub pads: Vec<PadView>,
     pub last_report: Option<Report>,
     pub notice: Option<String>,
-    pub setups: Vec<(SetupId, String)>,
+    pub setups: Vec<Setup>,
     pub app_link_present: bool,
+    /// The nine slots as Ringdown knows them; empty without an app link.
     pub tone_slots: Vec<ToneSlotView>,
     pub effect_catalog: EffectCatalog,
+    /// Snapshot, restore, import and apply results, in words.
+    pub tone_notice: Option<String>,
+    /// Knob, gain and sustain edits are written as they are made.
+    pub live_apply: bool,
+    /// What the guitar said about itself over the app link, when read.
+    pub guitar_status: Option<String>,
+    /// A link-policy suggestion for Connection (the pedal dropped soon after
+    /// the app link connected). Never acted on by itself.
+    pub link_notice: Option<String>,
     pub drum_files: Vec<DrumFile>,
     /// Presses of [`crate::MappingTarget::Host`] mappings, for the host to route.
     pub host_events: Vec<ActionId>,
@@ -217,6 +156,10 @@ impl Default for Snapshot {
             app_link_present: false,
             tone_slots: Vec::new(),
             effect_catalog: EffectCatalog::default(),
+            tone_notice: None,
+            live_apply: false,
+            guitar_status: None,
+            link_notice: None,
             drum_files: Vec::new(),
             host_events: Vec::new(),
             actions: Vec::new(),

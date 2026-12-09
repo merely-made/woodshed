@@ -26,9 +26,12 @@ impl Inner {
                 .as_ref()
                 .is_some_and(|key| key.valid())
                 || action.mapping.controller.is_some_and(|c| c.valid());
-            mapped
-                && action.mapping_target == MappingTarget::Ringdown
-                && action.binding().is_some_and(|b| b.messages().is_ok())
+            let sends = match action.route() {
+                Route::Pedal => action.binding().is_some_and(|b| b.messages().is_ok()),
+                Route::App => self.app.link.is_some(),
+                Route::Usb => false,
+            };
+            mapped && action.mapping_target == MappingTarget::Ringdown && sends
         });
         if !usable {
             self.input_notice =
@@ -98,11 +101,11 @@ impl Inner {
         };
         match action.route() {
             Route::Pedal => {},
-            Route::App if self.app_link.is_none() => {
+            Route::App if self.app.link.is_none() => {
                 return self.refuse(&action, "No app link in this build; nothing sent");
             },
-            // R6 maps tone and metronome actions onto app requests.
-            Route::App | Route::Usb => {
+            Route::App => return self.trigger_app(&action),
+            Route::Usb => {
                 return self.refuse(&action, "Not available on this route yet; nothing sent");
             },
         }
@@ -251,6 +254,18 @@ impl Inner {
             let id = action.id.clone();
             self.host_held.push(event.binding);
             self.host_events.push(id);
+            return;
+        }
+        // The gate admits pedal actions on the input callback; app-link
+        // actions are the session's (R6). One send per press.
+        if let Some(action) = self.actions().iter().find(|action| {
+            action.mapping_target == MappingTarget::Ringdown
+                && action.route() == Route::App
+                && action.mapping.controller == Some(event.binding)
+        }) {
+            let id = action.id.clone();
+            self.host_held.push(event.binding);
+            self.trigger(&id, Source::Controller, KeyEdge::Tap);
         }
     }
 

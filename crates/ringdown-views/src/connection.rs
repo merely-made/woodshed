@@ -280,6 +280,9 @@ where
     };
     let mut children: Vec<Child<S>> = vec![line("Routes".into(), "rd-heading")];
     children.extend(routes(snapshot, ctx));
+    if let Some(status) = &snapshot.guitar_status {
+        children.push(live(format!("Guitar: {status}")));
+    }
     if let Some(choices) = &snapshot.ports {
         children.extend(ports(choices, ctx));
     }
@@ -335,6 +338,14 @@ where
         )
         .attr("class", "rd-row"),
     ));
+    if let Some(notice) = &snapshot.link_notice {
+        children.push(Box::new(
+            el("div", cambium::text(notice.clone()))
+                .attr("class", "rd-line rd-warn")
+                .attr("aria-live", "polite")
+                .attr("data-ringdown-link-notice", "true"),
+        ));
+    }
     children.push(line("Evidence".into(), "rd-heading"));
     children.push(line(
         format!(

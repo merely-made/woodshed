@@ -7,25 +7,29 @@
 //! Ringdown app hosts it in its own window. `theme::sheet()` is the CSS.
 
 use cambium::{AnyView, GenetCtx, GenetElement, SelectState, TextInput, clickable, el, text};
-use ringdown_model::{ActionDef, ActionId, Command, MessageKind, Snapshot};
+use ringdown_model::{ActionDef, ActionId, Command, MessageKind, Screen, SetupId, Snapshot};
 
 mod connection;
 mod editor;
 mod inputs;
 mod patterns;
 mod play;
+mod setups;
 mod strip;
 pub mod theme;
+mod tones;
 
 pub use patterns::PatternRequest;
 
 pub type Child<S> = Box<dyn AnyView<S, (), GenetCtx, GenetElement>>;
 
-/// The screens in this build. Tones joins them with the app link (R6).
+/// The screens. Tones shows only with an app link
+/// ([`Snapshot::app_link_present`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tab {
     #[default]
     Play,
+    Tones,
     /// Shown only where the host carries out [`PatternRequest`]s
     /// ([`PatternsHost::enabled`]).
     Patterns,
@@ -33,10 +37,17 @@ pub enum Tab {
     Connection,
 }
 impl Tab {
-    pub const ALL: [Self; 4] = [Self::Play, Self::Patterns, Self::Inputs, Self::Connection];
+    pub const ALL: [Self; 5] = [
+        Self::Play,
+        Self::Tones,
+        Self::Patterns,
+        Self::Inputs,
+        Self::Connection,
+    ];
     pub fn label(self) -> &'static str {
         match self {
             Self::Play => "Play",
+            Self::Tones => "Tones",
             Self::Patterns => "Patterns",
             Self::Inputs => "Inputs",
             Self::Connection => "Connection",
@@ -72,9 +83,19 @@ pub struct Fields {
     pub release: TextInput,
     pub release_ms: TextInput,
     pub pattern_name: TextInput,
+    pub tone_name: TextInput,
+    pub tone_gain: TextInput,
+    pub tone_value: TextInput,
+    pub setup_name: TextInput,
+    pub setup_slot: TextInput,
+    pub setup_bpm: TextInput,
+    pub setup_beats: TextInput,
+    pub setup_unit: TextInput,
+    pub setup_pattern: TextInput,
+    pub setup_note: TextInput,
 }
 impl Fields {
-    pub const KEYS: [&'static str; 9] = [
+    pub const KEYS: [&'static str; 19] = [
         "label",
         "new-action",
         "profile-name",
@@ -84,6 +105,16 @@ impl Fields {
         "release-value",
         "release-ms",
         "pattern-name",
+        "tone-name",
+        "tone-gain",
+        "tone-value",
+        "setup-name",
+        "setup-slot",
+        "setup-bpm",
+        "setup-beats",
+        "setup-unit",
+        "setup-pattern",
+        "setup-note",
     ];
 }
 
@@ -101,6 +132,14 @@ pub struct ViewState {
     pub patterns: PatternsHost,
     /// Patterns-screen work for the host, oldest first.
     pub pattern_requests: Vec<PatternRequest>,
+    /// The tone slot open in the Tones editor, 0..=8.
+    pub tone_slot: u8,
+    /// The knob whose value draft is open: chain position and key.
+    pub tone_param: Option<(usize, String)>,
+    /// The setups list under Play is open.
+    pub show_setups: bool,
+    /// The setup whose editor is open.
+    pub editing_setup: Option<SetupId>,
 }
 impl Default for ViewState {
     fn default() -> Self {
@@ -113,6 +152,10 @@ impl Default for ViewState {
             show_history: false,
             patterns: PatternsHost::default(),
             pattern_requests: Vec::new(),
+            tone_slot: 0,
+            tone_param: None,
+            show_setups: false,
+            editing_setup: None,
         }
     }
 }
@@ -129,6 +172,16 @@ impl ViewState {
             "release-value" => &f.release,
             "release-ms" => &f.release_ms,
             "pattern-name" => &f.pattern_name,
+            "tone-name" => &f.tone_name,
+            "tone-gain" => &f.tone_gain,
+            "tone-value" => &f.tone_value,
+            "setup-name" => &f.setup_name,
+            "setup-slot" => &f.setup_slot,
+            "setup-bpm" => &f.setup_bpm,
+            "setup-beats" => &f.setup_beats,
+            "setup-unit" => &f.setup_unit,
+            "setup-pattern" => &f.setup_pattern,
+            "setup-note" => &f.setup_note,
             _ => return None,
         })
     }
@@ -144,6 +197,16 @@ impl ViewState {
             "release-value" => &mut f.release,
             "release-ms" => &mut f.release_ms,
             "pattern-name" => &mut f.pattern_name,
+            "tone-name" => &mut f.tone_name,
+            "tone-gain" => &mut f.tone_gain,
+            "tone-value" => &mut f.tone_value,
+            "setup-name" => &mut f.setup_name,
+            "setup-slot" => &mut f.setup_slot,
+            "setup-bpm" => &mut f.setup_bpm,
+            "setup-beats" => &mut f.setup_beats,
+            "setup-unit" => &mut f.setup_unit,
+            "setup-pattern" => &mut f.setup_pattern,
+            "setup-note" => &mut f.setup_note,
             _ => return None,
         })
     }
@@ -271,11 +334,20 @@ where
     F: Fn(&mut S, Command) + Clone + 'static,
 {
     let ctx = Ctx { lens, dispatch };
+    let linked = snapshot.app_link_present;
     let tabs: Vec<Child<S>> = Tab::ALL
         .into_iter()
         .filter(|tab| *tab != Tab::Patterns || view.patterns.enabled)
+        .filter(|tab| *tab != Tab::Tones || linked)
         .map(|tab| {
             let lens = ctx.lens;
+            let dispatch = ctx.dispatch.clone();
+            // The link policy may switch links by screen (R6).
+            let screen = match tab {
+                Tab::Play if linked => Some(Screen::Play),
+                Tab::Tones => Some(Screen::Tones),
+                _ => None,
+            };
             let selected = view.tab == tab;
             Box::new(clickable(
                 button(
@@ -290,14 +362,19 @@ where
                 )
                 .attr("role", "tab")
                 .attr("aria-selected", selected.to_string()),
-                move |state: &mut S, _| lens(state).tab = tab,
+                move |state: &mut S, _| {
+                    lens(state).tab = tab;
+                    if let Some(screen) = screen {
+                        dispatch(state, Command::ScreenShown(screen));
+                    }
+                },
             )) as Child<S>
         })
         .collect();
     let screen = match view.tab {
-        Tab::Play => play::screen(snapshot, &ctx),
+        Tab::Tones if linked => tones::screen(snapshot, view, &ctx),
         Tab::Patterns if view.patterns.enabled => patterns::screen(snapshot, view, &ctx),
-        Tab::Patterns => play::screen(snapshot, &ctx),
+        Tab::Play | Tab::Tones | Tab::Patterns => play::screen(snapshot, view, &ctx),
         Tab::Inputs => inputs::screen(snapshot, view, &ctx),
         Tab::Connection => connection::screen(snapshot, view, &ctx),
     };
@@ -319,3 +396,5 @@ where
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tones_tests;

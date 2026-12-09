@@ -56,6 +56,14 @@ pub fn sheet() -> &'static str {
   margin: 0 4px 4px 0; background-color: var(--rd-raised); color: var(--rd-text); }
 .ringdown .rd-file { font-family: monospace; font-size: 12px; }
 .ringdown .rd-warn { color: var(--rd-connecting); }
+.ringdown .rd-slots { display: flex; flex-wrap: wrap; width: 492px; }
+.ringdown .rd-slot { display: flex; flex-direction: column; width: 150px; min-height: 64px;
+  margin: 0 10px 10px 0; padding: 8px; border-radius: 10px; text-align: left;
+  border: 1px solid var(--rd-line); background-color: var(--rd-surface); color: var(--rd-text); }
+.ringdown .rd-slot-on { border: 2px solid var(--rd-accent); }
+.ringdown .rd-slot-number, .ringdown .rd-slot-state { color: var(--rd-dim); font-size: 12px; }
+.ringdown .rd-slot-local .rd-slot-state { color: var(--rd-connecting); }
+.ringdown .rd-slot-sent .rd-slot-state { color: var(--rd-ready); }
 .ringdown .rd-field { min-width: 80px; padding: 3px 6px; border: 1px solid var(--rd-line);
   border-radius: 6px; background-color: var(--rd-ground); }
 "#

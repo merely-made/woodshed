@@ -3,7 +3,7 @@
 //! data, so the shared views can emit it without depending on the session.
 use crate::{
     ActionId, Binding, ControllerBinding, Evidence, GuitarExport, LinkPolicy, MappingTarget,
-    Pairing, Press, Risk, Route, Setup, SetupId, Shortcut,
+    Pairing, Press, Risk, Route, Setup, SetupId, Shortcut, ToneChange,
 };
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -158,6 +158,41 @@ pub enum Command {
     SetPatternTempo(f32),
     /// Where the guitar's volume is mounted; `None` finds it by label.
     SetUsbVolume(Option<PathBuf>),
+
+    /// Select a tone slot (0..=8) on the guitar over the app link.
+    SwitchToneSlot(u8),
+    /// Edit a slot's local tone. With live apply on and the slot last
+    /// applied, knob, bypass, gain and sustain edits are also written,
+    /// at most once per knob per 100 ms.
+    EditTone {
+        slot: u8,
+        change: ToneChange,
+    },
+    /// Write a slot's local tone to the guitar.
+    ApplyTone(u8),
+    /// Save the nine local tones to a file; `None` is the file beside the
+    /// settings.
+    SnapshotTones {
+        path: Option<PathBuf>,
+    },
+    /// Load a tones file into local and push it slot by slot.
+    RestoreTones {
+        path: Option<PathBuf>,
+    },
+    /// Read the banks stored on the guitar's USB volume into local only.
+    ImportTonesFromUsb,
+    SetLiveApply(bool),
+    /// The host showed a screen; under One link at a time with switching by
+    /// screen, Play asks for the pedal link and Tones for the app link.
+    ScreenShown(Screen),
+}
+
+/// Screens the link policy can switch on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Screen {
+    Play,
+    Tones,
 }
 
 /// A route request only the host can carry out (it owns the port pickers).

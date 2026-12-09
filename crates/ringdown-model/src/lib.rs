@@ -10,6 +10,7 @@ mod command;
 pub mod input;
 pub mod legacy;
 mod settings;
+mod tone;
 mod view;
 
 pub use action::{
@@ -18,7 +19,8 @@ pub use action::{
 };
 pub use binding::{Binding, DEFAULT_RELEASE_MS, MessageKind, RELEASE_MS};
 pub use command::{
-    Command, DiagnosticsView, LearnKind, Learning, MidiPorts, PortRequest, RouteRequest, Source,
+    Command, DiagnosticsView, LearnKind, Learning, MidiPorts, PortRequest, RouteRequest, Screen,
+    Source,
 };
 pub use input::{
     ControllerBatch, ControllerBinding, ControllerEdges, ControllerEvent, ControllerKind, Edge,
@@ -28,7 +30,8 @@ pub use settings::{
     Capabilities, Evidence, FirmwareKey, GuitarExport, Intro, LinkPolicy, Pairing, Settings, Setup,
     SetupId, WrittenFile,
 };
-pub use view::{
-    DrumFile, EffectCatalog, EffectKindInfo, EffectParamInfo, PadView, PatternsView, Phase,
-    RouteState, Snapshot, ToneEffect, ToneParam, ToneSlotView, ToneSpec, ToneState,
+pub use tone::{
+    EffectCatalog, EffectKindInfo, EffectParamInfo, TONE_SLOTS, ToneChange, ToneEffect, ToneParam,
+    ToneSlotView, ToneSpec, ToneState,
 };
+pub use view::{DrumFile, PadView, PatternsView, Phase, RouteState, Snapshot};
