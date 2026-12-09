@@ -202,6 +202,14 @@ where
     if let Some(notice) = &p.notice {
         children.push(live(notice.clone()));
     }
+    if p.eject {
+        children.push(line(
+            "Eject the guitar's volume from the system before unplugging the cable; until then \
+             the file may not be complete on the guitar."
+                .into(),
+            "rd-line",
+        ));
+    }
     children.push(line(
         "Starting a pattern happens on the guitar: choose it in the guitar's Beats menu.".into(),
         "rd-line rd-dim",

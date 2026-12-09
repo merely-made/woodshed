@@ -81,6 +81,9 @@ pub struct PatternsView {
     /// A file waiting on the replace question.
     pub replace: Option<String>,
     pub notice: Option<String>,
+    /// A file was written to the mounted volume: the screen asks the player
+    /// to eject it before unplugging.
+    pub eject: bool,
 }
 
 /// Everything the surface reads, in one struct. Later phases add to it.

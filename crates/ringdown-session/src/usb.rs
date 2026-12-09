@@ -5,13 +5,21 @@
 //! Rules (G7): a file Ringdown did not write is locked, known by the
 //! manifest of names and SHA-256 hashes it keeps in settings. A locked target
 //! is refused; an unlocked one is replaced only after the player confirms.
-//! Writes go to a temporary name, are renamed into place, read back and
-//! compared before the manifest records them. Nothing is ever deleted, and no
+//! Writes go to a temporary name, are renamed into place, flushed with their
+//! folder, read back and compared before the manifest records them. The
+//! read-back may come from the system's cache, so the screen asks the player
+//! to eject the volume before unplugging. Nothing is ever deleted, and no
 //! folder other than `/Drums` is touched.
+//!
+//! Temporary names are new per attempt (`.ringdown-<pid>-<n>.tmp`): a leftover
+//! from a failed rename stays where it is and never blocks a name. A hidden
+//! name (leading dot) is never a pattern: such leftovers and macOS `._*`
+//! files are not listed and take no file number.
 use ringdown_model::{DrumFile, WrittenFile};
 use sha2::{Digest as _, Sha256};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The volume's label and its pattern folder.
 pub const LABEL: &str = "HYVIBE";
@@ -23,6 +31,10 @@ pub(crate) trait Disk {
     /// Create a new file (refusing an existing one), write and flush it.
     fn create(&self, path: &Path, bytes: &[u8]) -> io::Result<()>;
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
+    /// Flush a file's data and metadata to the device.
+    fn sync(&self, path: &Path) -> io::Result<()>;
+    /// Flush a folder's entries (the rename) to the device.
+    fn sync_dir(&self, dir: &Path) -> io::Result<()>;
 }
 
 pub(crate) struct StdDisk;
@@ -41,6 +53,19 @@ impl Disk for StdDisk {
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         std::fs::rename(from, to)
+    }
+    fn sync(&self, path: &Path) -> io::Result<()> {
+        std::fs::File::open(path)?.sync_all()
+    }
+    #[cfg(unix)]
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        std::fs::File::open(dir)?.sync_all()
+    }
+    /// Windows cannot open a folder for flushing through `std`; the file's
+    /// own flush and the eject the screen asks for cover it there.
+    #[cfg(not(unix))]
+    fn sync_dir(&self, _dir: &Path) -> io::Result<()> {
+        Ok(())
     }
 }
 
@@ -84,7 +109,7 @@ pub(crate) fn list(drums: &Path, written: &[WrittenFile]) -> io::Result<Vec<Drum
     for entry in std::fs::read_dir(drums)? {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !entry.file_type()?.is_file() || !is_midi(&name) {
+        if !entry.file_type()?.is_file() || !is_pattern(&name) {
             continue;
         }
         let bytes = std::fs::read(entry.path())?;
@@ -102,6 +127,12 @@ pub(crate) fn list(drums: &Path, written: &[WrittenFile]) -> io::Result<Vec<Drum
     Ok(files)
 }
 
+/// A `.mid` file that is not hidden: temporary names and the resource forks
+/// macOS leaves on a FAT volume start with a dot.
+fn is_pattern(name: &str) -> bool {
+    !name.starts_with('.') && is_midi(name)
+}
+
 fn is_midi(name: &str) -> bool {
     Path::new(name)
         .extension()
@@ -111,7 +142,7 @@ fn is_midi(name: &str) -> bool {
 /// The guitar's `NN-Name.mid` form: the number and the name part.
 fn split(file: &str) -> Option<(u32, &str)> {
     let stem = file.get(..file.len().checked_sub(4)?)?;
-    if !is_midi(file) {
+    if !is_pattern(file) {
         return None;
     }
     let (number, name) = stem.split_once('-')?;
@@ -139,19 +170,21 @@ pub(crate) fn clean_name(name: &str) -> Result<String, String> {
     Ok(cleaned)
 }
 
-/// Where a pattern named `name` goes: the existing file with that name part,
-/// or a new `NN-name.mid` with `NN` one past the highest number present.
+/// Where a pattern named `name` goes: a file Ringdown wrote with that name
+/// part (replaced after a question), or a new `NN-name.mid` with `NN` one past
+/// the highest number present. A factory or locked file with that name part
+/// is left alone: the new file sits beside it under its own number.
 pub(crate) enum Target {
     Existing(DrumFile),
     New(String),
 }
 /// # Errors
-/// No number is free past the highest one on the volume.
+/// No number is free past the highest one on the volume, or the new name is
+/// a locked file's (only possible when names differ in case).
 pub(crate) fn target(files: &[DrumFile], name: &str) -> Result<Target, String> {
-    if let Some(file) = files
-        .iter()
-        .find(|file| split(&file.name).is_some_and(|(_, part)| part.eq_ignore_ascii_case(name)))
-    {
+    if let Some(file) = files.iter().find(|file| {
+        !file.locked && split(&file.name).is_some_and(|(_, part)| part.eq_ignore_ascii_case(name))
+    }) {
         return Ok(Target::Existing(file.clone()));
     }
     let highest = files
@@ -167,12 +200,33 @@ pub(crate) fn target(files: &[DrumFile], name: &str) -> Result<Target, String> {
             )
         })?,
     };
-    Ok(Target::New(format!("{next:02}-{name}.mid")))
+    let new = format!("{next:02}-{name}.mid");
+    if let Some(file) = files
+        .iter()
+        .find(|file| file.name.eq_ignore_ascii_case(&new))
+    {
+        return Err(format!(
+            "{} was not written by Ringdown and is locked; choose another name",
+            file.name
+        ));
+    }
+    Ok(Target::New(new))
 }
 
-/// Write `bytes` as `drums/name`: temp file, rename, read back, compare.
-/// Returns the manifest entry to record; on a mismatch the file stays where
-/// it is (nothing is deleted) and nothing is recorded.
+/// Attempts at a fresh temporary name before giving up.
+const TEMP_TRIES: u32 = 64;
+
+/// A temporary name no earlier attempt used: this process and a counter.
+fn temp_name() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!(".ringdown-{}-{n}.tmp", std::process::id())
+}
+
+/// Write `bytes` as `drums/name`: a fresh temp file (flushed), rename, flush
+/// the file and its folder, read back, compare. Returns the manifest entry to
+/// record; on a mismatch the file stays where it is (nothing is deleted) and
+/// nothing is recorded.
 ///
 /// # Errors
 /// Any step failed, in words for the Patterns screen.
@@ -182,12 +236,23 @@ pub(crate) fn write(
     name: &str,
     bytes: &[u8],
 ) -> Result<WrittenFile, String> {
-    let temp = drums.join(format!(".ringdown-{name}.tmp"));
     let path = drums.join(name);
-    disk.create(&temp, bytes)
-        .map_err(|error| format!("Could not write {name}: {error}"))?;
+    let mut tries = 0;
+    let temp = loop {
+        let temp = drums.join(temp_name());
+        match disk.create(&temp, bytes) {
+            Ok(()) => break temp,
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists && tries < TEMP_TRIES => {
+                tries += 1;
+            },
+            Err(error) => return Err(format!("Could not write {name}: {error}")),
+        }
+    };
     disk.rename(&temp, &path)
         .map_err(|error| format!("Could not move {name} into place: {error}"))?;
+    disk.sync(&path)
+        .and_then(|()| disk.sync_dir(drums))
+        .map_err(|error| format!("Could not flush {name} to the guitar: {error}"))?;
     let back = disk
         .read(&path)
         .map_err(|error| format!("Could not read {name} back: {error}"))?;

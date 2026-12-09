@@ -154,8 +154,15 @@ R4 to R7. Build from `ports/ringdown`: `cargo build --release -p ringdown-deskto
 - **Pattern on the guitar:** mount the guitar's USB disk, Patterns, Send to
   guitar. **Done when:** the new `NN-backbeat.mid` is listed as written by
   Ringdown, the factory files are unchanged and locked, and the pattern plays
-  from the guitar's Beats menu (first bar once, then four repeating). Eject
-  the volume from the system afterwards.
+  from the guitar's Beats menu (first bar once, then four repeating). The
+  Patterns screen asks you to eject the volume before unplugging; eject it
+  from the system afterwards.
+- **Hidden files on the volume:** after a Send, list `/Drums` with hidden
+  files shown (`ls -la`, or Explorer with hidden items on). Look for `._*`
+  files (macOS writes them on FAT volumes) and `.ringdown-*.tmp` files (left
+  only by a failed send; Ringdown never deletes anything there). **Done
+  when:** the guitar's Beats list shows none of them; otherwise note which it
+  shows. Ringdown's own file list never shows them.
 
 The app link is a research build (R6). Build it separately from
 `ports/ringdown`: `cargo build --release -p ringdown-desktop --features

@@ -22,6 +22,8 @@ pub(crate) struct Patterns {
     volume: Option<PathBuf>,
     route: RouteState,
     files: Vec<DrumFile>,
+    /// The volume a file was written to since it was last found missing.
+    wrote_to: Option<PathBuf>,
     pub(crate) disk: Box<dyn Disk>,
 }
 impl Default for Patterns {
@@ -38,6 +40,7 @@ impl Default for Patterns {
                 ..RouteState::off(Route::Usb)
             },
             files: Vec::new(),
+            wrote_to: None,
             disk: Box::new(StdDisk),
         }
     }
@@ -145,6 +148,7 @@ impl Inner {
         p.volume = usb::find_volume(self.settings.usb_volume_override.as_deref());
         let Some(volume) = &p.volume else {
             p.files.clear();
+            p.wrote_to = None;
             p.route = RouteState {
                 route: Route::Usb,
                 phase: if was_ready { Phase::Lost } else { Phase::Off },
@@ -259,10 +263,6 @@ impl Inner {
             ));
         }
         match usb::target(&self.patterns.files, &name)? {
-            Target::Existing(existing) if existing.locked => Err(format!(
-                "{} was not written by Ringdown and is locked; choose another name",
-                existing.name
-            )),
             Target::Existing(existing) => {
                 self.patterns.notice = Some(format!("Replace {} on the guitar?", existing.name));
                 self.patterns.replace = Some((existing.name, file.bytes));
@@ -282,7 +282,12 @@ impl Inner {
             .clone()
             .filter(|_| self.patterns.route.phase == Phase::Ready)
             .ok_or_else(|| format!("The {} volume is gone; nothing written", usb::LABEL))?;
-        let existing = self.patterns.files.iter().find(|file| file.name == name);
+        // FAT names ignore case, so a rename onto another case replaces.
+        let existing = self
+            .patterns
+            .files
+            .iter()
+            .find(|file| file.name.eq_ignore_ascii_case(name));
         match (existing, replacing) {
             (Some(file), _) if file.locked => {
                 return Err(format!("{name} is locked; nothing written"));
@@ -302,8 +307,10 @@ impl Inner {
                 .retain(|file| file.name != entry.name);
             self.settings.written_files.push(entry);
             self.save();
+            self.patterns.wrote_to = Some(volume.clone());
             self.patterns.notice = Some(format!(
-                "Wrote {name} to the guitar. Start it from the guitar's Beats menu."
+                "Wrote {name} to the guitar. Eject the volume before unplugging, then start \
+                 it from the guitar's Beats menu."
             ));
         });
         self.scan_usb();
@@ -357,6 +364,7 @@ impl Inner {
             volume_override: self.settings.usb_volume_override.is_some(),
             replace: p.replace.as_ref().map(|(name, _)| name.clone()),
             notice: p.notice.clone(),
+            eject: p.wrote_to.is_some() && p.wrote_to == p.volume,
         }
     }
 }

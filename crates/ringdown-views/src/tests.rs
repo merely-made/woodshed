@@ -521,6 +521,11 @@ fn patterns_show_the_kit_the_guitar_files_and_send() {
     );
     assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Replace the file")));
     assert_eq!(host.state().commands.last(), Some(&Command::ConfirmReplace));
+    // After a send the fixed eject line shows.
+    let eject = Selector::class("rd-line").containing("Eject the guitar's volume");
+    assert_eq!(count(&host, &eject), 0);
+    host.update(|h| h.snapshot.patterns.eject = true);
+    assert_eq!(count(&host, &eject), 1);
 }
 
 #[test]

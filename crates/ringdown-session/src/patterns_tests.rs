@@ -93,19 +93,37 @@ fn listing_locks_every_file_the_manifest_does_not_match() {
 }
 
 #[test]
-fn a_locked_target_is_refused_and_untouched() {
+fn a_name_matching_a_locked_file_takes_the_next_number() {
     let f = fixture();
     send(&f.session, "Factory");
+    let written = std::fs::read(f.drums.join("04-Factory.mid"));
+    assert!(written.is_ok(), "{}", notice(&f.session));
+    assert_eq!(
+        std::fs::read(f.drums.join("01-Factory.mid")).unwrap(),
+        b"factory"
+    );
+    // Ringdown wrote 03-Changed.mid, but it changed since: locked too.
+    send(&f.session, "changed");
+    assert!(f.drums.join("05-changed.mid").exists());
+    assert_eq!(
+        std::fs::read(f.drums.join("03-Changed.mid")).unwrap(),
+        b"changed later"
+    );
+    assert_eq!(manifest(&f.settings).len(), 4);
+    // Only the exact target clashing with a locked file is refused: here
+    // the file to replace changed on the guitar after the question.
+    send(&f.session, "Mine");
+    std::fs::write(f.drums.join("02-Mine.mid"), b"edited elsewhere").unwrap();
+    f.session.send(Command::ConfirmReplace);
     assert!(
         notice(&f.session).contains("locked"),
         "{}",
         notice(&f.session)
     );
     assert_eq!(
-        std::fs::read(f.drums.join("01-Factory.mid")).unwrap(),
-        b"factory"
+        std::fs::read(f.drums.join("02-Mine.mid")).unwrap(),
+        b"edited elsewhere"
     );
-    assert_eq!(manifest(&f.settings).len(), 2);
 }
 
 #[test]
@@ -180,6 +198,103 @@ impl usb::Disk for Corrupt {
     fn rename(&self, from: &Path, to: &Path) -> std::io::Result<()> {
         usb::StdDisk.rename(from, to)
     }
+    fn sync(&self, path: &Path) -> std::io::Result<()> {
+        usb::StdDisk.sync(path)
+    }
+    fn sync_dir(&self, dir: &Path) -> std::io::Result<()> {
+        usb::StdDisk.sync_dir(dir)
+    }
+}
+
+/// The real disk, logging each step by file name.
+struct Logged(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
+impl Logged {
+    fn log(&self, step: &str, path: &Path) {
+        let name = path.file_name().unwrap().to_string_lossy();
+        self.0.borrow_mut().push(format!("{step} {name}"));
+    }
+}
+impl usb::Disk for Logged {
+    fn read(&self, path: &Path) -> std::io::Result<Vec<u8>> {
+        self.log("read", path);
+        usb::StdDisk.read(path)
+    }
+    fn create(&self, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+        self.log("create", path);
+        usb::StdDisk.create(path, bytes)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> std::io::Result<()> {
+        self.log("rename to", to);
+        usb::StdDisk.rename(from, to)
+    }
+    fn sync(&self, path: &Path) -> std::io::Result<()> {
+        self.log("sync", path);
+        usb::StdDisk.sync(path)
+    }
+    fn sync_dir(&self, dir: &Path) -> std::io::Result<()> {
+        self.log("sync dir", dir);
+        usb::StdDisk.sync_dir(dir)
+    }
+}
+
+#[test]
+fn a_send_syncs_before_it_reports_and_leftovers_never_block_or_list() {
+    let f = fixture();
+    // Leftovers of failed renames (this scheme's and the earlier one) and a
+    // macOS resource fork: never deleted, listed or counted.
+    let pid = std::process::id();
+    let mut leftovers = vec![
+        ".ringdown-04-Groove.mid.tmp".to_string(),
+        "._01-Factory.mid".into(),
+    ];
+    leftovers.extend((0..8).map(|n| format!(".ringdown-{pid}-{n}.tmp")));
+    for name in &leftovers {
+        std::fs::write(f.drums.join(name), b"left over").unwrap();
+    }
+    let log = std::rc::Rc::default();
+    f.session.0.borrow_mut().patterns.disk = Box::new(Logged(std::rc::Rc::clone(&log)));
+    assert!(!f.session.snapshot().patterns.eject);
+    send(&f.session, "Groove");
+    let bytes = std::fs::read(f.drums.join("04-Groove.mid"));
+    assert!(bytes.is_ok(), "{}", notice(&f.session));
+    assert_eq!(bytes.unwrap(), f.session.guitar_file().unwrap().bytes);
+    // The file and its folder are synced after the rename, before the
+    // read-back and the report.
+    let log = log.borrow();
+    let steps: Vec<&str> = log
+        .iter()
+        .map(String::as_str)
+        .skip_while(|step| step.starts_with("create"))
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            "rename to 04-Groove.mid",
+            "sync 04-Groove.mid",
+            "sync dir Drums",
+            "read 04-Groove.mid",
+        ]
+    );
+    assert!(log[0].starts_with("create .ringdown-") && log[0].ends_with(".tmp"));
+    for name in &leftovers {
+        assert_eq!(std::fs::read(f.drums.join(name)).unwrap(), b"left over");
+    }
+    assert_eq!(
+        files(&f.session),
+        [
+            ("01-Factory.mid".to_string(), true),
+            ("02-Mine.mid".to_string(), false),
+            ("03-Changed.mid".to_string(), true),
+            ("04-Groove.mid".to_string(), false),
+        ]
+    );
+    let snapshot = f.session.snapshot();
+    assert!(snapshot.patterns.eject);
+    assert!(
+        notice(&f.session).contains("Eject"),
+        "{}",
+        notice(&f.session)
+    );
 }
 
 #[test]
