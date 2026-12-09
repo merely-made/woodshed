@@ -24,7 +24,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::OnceLock;
 
-use portolan::{Author, Container, GraphLog, LogId, Relation, RelationClass};
+use periplus::{Author, Container, GraphLog, LogId, Relation, RelationClass};
 use woodshedding::{chord, exercise, progression, scale};
 
 /// woodshed's app-private relation family name.

@@ -77,7 +77,7 @@ document-session-api = { git = "https://github.com/merely-made/genet.git", branc
 # Canonical promoted families; keep registry and Git consumers type-identical.
 fieldbook = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 hodograph = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
-portolan = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
+periplus = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 quadstore = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 eidetic = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 errand = { git = "https://github.com/merely-made/errand.git", branch = "main" }
