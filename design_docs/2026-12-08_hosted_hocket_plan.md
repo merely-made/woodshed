@@ -1,18 +1,24 @@
 # Hocket owns Woodshed's Looper takes
 
 **Date:** 2026-12-08
-**Status:** ready for implementation.
-**Decided:** markik, 2026-12-08: when Woodshed hosts Hocket, Hocket owns the takes and Woodshed links to them. One data model in every host.
+**Status:** ready for implementation (revised 2026-12-08 after code review).
+**Decided:** markik, 2026-12-08:
+- When Woodshed hosts Hocket, Hocket owns the takes and Woodshed links to them. One data model in every host.
+- Hocket bundle writes and Woodshed session replacement commit in one atomic `muniment::Backend::apply` batch.
+- `hocket-project` trusts existing content-addressed media keys on save (verifying on load) and splits WavPack encoding from backend writes so encoding stays on `codec_worker`.
+- `TakeLinks` keeps one `TakeLink` per phrase plus one active-phrase pointer per Card; Clear removes the active pointer while keeping the phrase and its timing in the bundle and exports.
+- Total bundle frames stay bounded by `MAX_CAPTURE_FRAMES`; past the budget, new takes are refused with a notice. Purge compacts outside history by rebuilding the bundle from only the active takes (dropping cleared and superseded takes along with earlier undo states).
 **Implementer:** handed to Codex. Claude reviews the result against this plan.
 
 ## Why
 
-Woodshed's Looper already draws Hocket's surface (`hocket-views::projected_surface`) and uses Hocket's action rules (`hocket-recorder::host_policy`), but the takes are Woodshed data: `PersistedSession.loop_captures` (a `LoopCaptureManifest`) plus sealed PCM companions, handled by `woodshed-genet/src/capture_persistence.rs`. Standalone Hocket keeps a `Session` + `History` in a `.hock` project. The same widget therefore has two backing models. After this plan, a Woodshed take is a Hocket `Phrase` on a Hocket `Track` in a Hocket `ProjectBundle`, and Woodshed keeps only a link from each Card to it.
+Woodshed's Looper already draws Hocket's surface (`hocket-views::projected_surface`) and uses Hocket's action rules (`hocket-recorder::host_policy`), but the takes are Woodshed data: `PersistedSession.loop_captures` (a `LoopCaptureManifest`) plus sealed PCM companions, handled by `woodshed-genet/src/capture_persistence.rs`. Standalone Hocket keeps a `Session` + `History` in a `.hock` project. The same widget therefore has two backing models. After this plan, a Woodshed take is a Hocket `Phrase` on a Hocket `Track` in a Hocket `ProjectBundle`, and Woodshed keeps only links and active-take pointers from each Card to it.
 
 ## The split
 
-- **Hocket owns** the audio and its take history: one `ProjectBundle` (session, history) per Woodshed persona session, stored through `hocket-project::ProjectStore`. One `Track` per `LoopSegmentId` (Set + Card), in `PlaybackMode::SelectOne`. Each completed take is an `Edit::AppendLayer` followed by `Edit::SelectActiveLayer` to the new layer. Older takes stay as layers, so per-Card take history comes free.
-- **Woodshed owns** placement and timing: which Card a track belongs to, and each take's clock (bpm, beats, bars, seconds, clock policy). Woodshed's output runtime keeps scheduling playback. It plays the active layer's media for each Card.
+- **Hocket owns** the audio and its take history: one `ProjectBundle` (session, history) per Woodshed persona session, stored through `hocket-project::ProjectStore`. One `Track` per `LoopSegmentId` (Set + Card), in `PlaybackMode::SelectOne { active: None }`. Each completed take is an `Edit::AppendLayer` followed by `Edit::SelectActiveLayer` to the new layer. Older takes stay as layers until Purge, so per-Card take history comes free.
+- **Woodshed owns** placement, active selection for overview/admission, and timing: which Card a track belongs to, which phrase is active on each Card, and each take's clock (bpm, beats, bars, seconds, clock policy). `TakeTiming` is authoritative for Woodshed playback (for `seconds-v1` takes, `bars == 0` so Hocket's `Phrase.length_bars` is `0`, which Hocket does not read for scheduling). Woodshed's output runtime keeps scheduling playback and plays the active layer's media for each Card.
+- **Atomic custody**: both the Hocket bundle and the Woodshed session live in the same `SealedBackend`. Durable takes require an unlocked, sealed persona (`PracticeSeal::Sealed`), matching existing behavior; unsealed sessions refuse durable saves rather than writing plaintext.
 - Overdub stays in Woodshed's processor. A completed overdub take already contains the mix, so it is a new layer like any other, and `SelectOne` is correct for both replace and overdub.
 
 ## Out of scope
@@ -21,7 +27,6 @@ Woodshed's Looper already draws Hocket's surface (`hocket-views::projected_surfa
 - Saved-song bar takes (`RecorderTarget::SavedBar`). They are transient today and stay so.
 - Live editing of the same session from two processes. Step 6 is a one-way export.
 - Undo UI for takes in Woodshed. The history records edits; wiring undo is later work.
-- Purging old takes. See step 4's note on Clear.
 
 ## Steps
 
@@ -36,7 +41,7 @@ Commit on its own.
 
 ### 2. Link types in `music-domain`
 
-In `crates/music-domain/src/capture.rs`, beside `LoopCaptureRef`, add (serde derives matching `LoopCaptureRef`):
+In `crates/music-domain/src/capture.rs`, beside `LoopCaptureRef`, add (illustrative; serde derives matching `LoopCaptureRef`):
 
 ```rust
 /// Woodshed's timing for one Hocket-owned take. Placement, not audio.
@@ -56,75 +61,130 @@ pub struct TakeLink {
     pub timing: TakeTiming,
 }
 
+/// The currently active phrase for one Card. Absent after Clear.
+pub struct ActiveTake {
+    pub id: LoopSegmentId,
+    pub phrase: [u8; 16],  // hocket PhraseId uuid bytes
+}
+
 pub struct TakeLinks {
     pub version: u32,          // start at 1
     pub session: [u8; 16],     // hocket SessionId uuid bytes
     pub links: Vec<TakeLink>,
+    pub active: Vec<ActiveTake>,
 }
 ```
 
-`TakeLinks::validate()` refuses: more than `MAX_CAPTURE_TAKES * 8` links; two links with the same `phrase`; a link whose `timing` fails the same bpm/beats/bars/seconds/clock checks that `LoopCaptureRef` already applies (factor those checks into a shared private fn rather than copying them). Add `is_empty()` for `skip_serializing_if`.
+Use `Vec<ActiveTake>` rather than a map keyed by `LoopSegmentId` so JSON serialization stays valid.
+
+`TakeLinks::validate()` refuses:
+- unsupported `version` (anything other than `1`);
+- an all-zero `session` when `links` or `active` is non-empty;
+- more than `MAX_CAPTURE_TAKES * 8` links;
+- any `LoopSegmentId` with an unassigned Set or Card ID;
+- two links with the same `phrase`;
+- two `active` entries with the same `id`;
+- an `active` entry whose `(id, phrase)` does not appear in `links`;
+- a link whose `timing` fails the same bpm/beats/bars/seconds/clock checks that `LoopCaptureRef` already applies (factor those checks into a shared private fn rather than copying them; frame-count matching against `seconds` remains where frame count is known).
+
+Add `is_empty()` (`links.is_empty() && active.is_empty()`) for `skip_serializing_if`.
 
 `music-domain` has no `uuid` dependency; keep the byte arrays and convert at the Woodshed boundary.
 
-Tests in the same module: round-trip, duplicate phrase refused, bad timing refused, empty is skipped.
+Tests in the same module: round-trip, duplicate phrase refused, duplicate active Card refused, dangling active pointer refused, bad timing refused, empty is skipped.
 
 ### 3. Persisted session field
 
 In `crates/woodshed-core/src/storage/session.rs`, add `recorder_links: TakeLinks` next to `loop_captures` (`#[serde(default, skip_serializing_if = "TakeLinks::is_empty")]`). Give it an owner in `storage/partition.rs` (authored, like `loop_captures`). Keep `loop_captures`: it is read only by migration (step 5) and shrinks to empty as takes migrate.
 
-### 4. The hosted Hocket store in `woodshed-genet`
+### 4. `hocket-project` save split and atomic ops
 
-Add `woodshed-genet/src/hosted_recorder.rs` (and add `hocket-model` and `hocket-project` to `woodshed-genet`'s dependencies; both are already root workspace deps).
+In `crates/hocket-project/src/project_store.rs`:
 
-**Prefixed backend.** `ProjectStore::save` lists `media/` and deletes every key it did not just write. It must never see Woodshed's keys. Add `struct Prefixed<B> { inner: B, prefix: String }` implementing `muniment::Backend` by prepending `prefix` on every key in `get`/`put`/`list`/`write` and stripping it from `list` results. Prefix: `hocket/` + the persona session's namespace (the same namespace string `LoopCaptureManifest` uses; validate it with `validate_namespace`). Wrap the same `SealedBackend` that capture companions use today, so the Hocket bundle and media are sealed per persona. Test: a save through `Prefixed` leaves an unrelated key under the same inner backend untouched; a `list` returns only prefixed keys, stripped.
+1. **Split encode from write.** Expose a pure encoding function (e.g. `encode_media_buffer(samples: &[f32], sample_rate: u32) -> Result<(MediaRef, Vec<u8>), ProjectStoreError>`) so hosts can run WavPack encoding on a pure codec lane with zero storage or custody access.
+2. **Trust existing content-addressed keys on save.** Instead of fetching and decoding every stored `.wv` blob on every save, list `media/` once (already done for pruning) and skip `WriteOp::Put` for any `media/<hash>.wv` key already present. Integrity continues to be verified on `load` via `decode_media` and `hash_buffer`. Update `save_heals_a_corrupt_existing_media_blob` (or move healing to an explicit repair/verify call if needed) so the test suite matches the new contract.
+3. **Return `WriteOp`s for atomic host commits.** Add `ProjectStore::plan_save(&self, bundle, media, pre_encoded) -> Result<Vec<WriteOp>, ProjectStoreError>` (accepting a map of already-encoded `MediaRef -> Vec<u8>` bytes and falling back to encoding any uncached new media) that validates the bundle, computes the `Put`/`Delete` ops (including `media/` pruning, `meta.json`, and `manifest.cbor`), and returns them without calling `backend.apply`. Implement `ProjectStore::save` in terms of `plan_save` + `backend.apply`.
+4. **Missing or corrupt media resilience.** Allow `plan_save` to tolerate `MediaRef`s that were already absent at load time (passed via an `allowed_missing: &BTreeSet<MediaRef>` set, or equivalent) so one missing blob does not block every subsequent take from saving, while still rejecting newly added phrases whose media is missing. On `load`, record corrupt blobs alongside `missing_media` (e.g. `unreadable_media` or an unavailable set) rather than failing the entire bundle open, so unavailable takes remain visible and retained until the user clears or purges them.
 
-**`HostedRecorder`.** Owns `ProjectBundle`, an `InMemoryStore` of loaded media, and `TakeLinks`. API:
+Tests in `hocket-project`: `plan_save` skips re-encoding existing media keys, uses pre-encoded bytes without re-encoding, prunes unreferenced media, and preserves already-missing references without blocking new takes.
 
-- `open(store) -> Result<Self, String>`: load the bundle, or create a fresh `Session::new_with_track_count(0, PlaybackMode::SelectOne)` with a new `History`.
-- `track_for(id: LoopSegmentId, label: &str) -> TrackId`: find the link's track, or commit `Edit::AddTrack` with a `SelectOne` track named after the Card label.
-- `accept_take(id, label, samples, rate, timing, now) -> Result<(), String>`: put media, build `Phrase::new(media, timing.bars, timing.bpm, now)`, commit `AppendLayer` then `SelectActiveLayer { to: Some(new_index) }`, push a `TakeLink`.
-- `clear(id)`: commit `SelectActiveLayer { to: None }` on that Card's track. **Behavior change:** today Clear deletes the companion. After this, Clear only stops the take playing; its audio stays in the project. Say so in the Clear control's tooltip or status text.
-- `active(id) -> Option<(Arc<Vec<f32>>, u32, &TakeTiming)>`: the active layer's media and its link's timing.
-- `save(store)`: `ProjectStore::save`, then the caller commits the session with the new `recorder_links`. Order matters: bundle and media first, session reference last, as `capture_persistence.rs` already does for companions ("Session replacement is the commit point").
+### 5. The hosted Hocket store in `woodshed-genet`
 
-Run saves off the UI thread the way `capture_persistence.rs`'s `codec_worker` does today. Reuse that worker rather than adding a second one.
+Add `crates/woodshed-genet/src/hosted_recorder.rs` (and add `hocket-model` and `hocket-project` to `woodshed-genet`'s dependencies; both are already root workspace deps).
 
-### 5. Switch the Looper over, with migration
+**Prefixed backend.** `ProjectStore::plan_save` lists `media/` and deletes every key it did not just write. It must never see Woodshed's keys. Add `struct Prefixed<B> { inner: B, prefix: String }` implementing `muniment::Backend`:
+- Prefix every key in `get`, `put`, `delete`, `list` (strip prefix from results), `scan` (prefix both `start` and `end`, strip prefix from results), and `apply` (prefix every key inside `WriteOp::Put` and `WriteOp::Delete`).
+- Delegate `single_owner()` to `self.inner.single_owner()`.
+- Provide `prefix_ops(&self, ops: Vec<WriteOp>) -> Vec<WriteOp>` so Woodshed can combine Hocket's prefixed `WriteOp`s with Woodshed's own session `WriteOp::Put` in a single atomic `inner.apply(&combined)` call.
+- Prefix: `format!("hocket/{}/", hex(take_links.session))` (32 lowercase hex chars derived from `TakeLinks.session`, never from `LoopCaptureManifest.namespace`). Wrap the same `SealedBackend` that capture companions use today, so the Hocket bundle and media are sealed per persona.
+- Tests: a save through `Prefixed` leaves an unrelated key under the same inner backend untouched; `list` and `scan` return only prefixed keys, stripped; `apply` prefixes all ops.
 
-In `capture_persistence.rs` and its callers in `audio.rs` / `sync.rs`:
+**`HostedRecorder`.** Owns `ProjectBundle`, `InMemoryStore` of loaded media, `TakeLinks`, and the set of unavailable `MediaRef`s reported by `load`. API:
 
+- `open(store, links) -> Result<Self, String>`: if `links.session` is non-zero, load the bundle from `ProjectStore`; otherwise create a fresh `Session::new_with_track_count(0, PlaybackMode::SelectOne { active: None })` with `History::new()` and record `links.session = session.id.0.into_bytes()`.
+- `track_for(id: LoopSegmentId, label: &str) -> TrackId`: find the track from an existing `TakeLink` for `id`, or commit `Edit::AddTrack { track: Track::new_with_mode(label, color, PlaybackMode::SelectOne { active: None }) }`.
+- `accept_take(id, label, samples, rate, timing, now) -> Result<(), String>`:
+  - Check the total-frames budget: sum frames across all unique `MediaRef`s in `InMemoryStore` plus the new take (if its hash is not already present). If the total exceeds `MAX_CAPTURE_FRAMES`, refuse the take with a notice telling the user to Purge old takes.
+  - Put media into `InMemoryStore`, build `Phrase::new(media, timing.bars, timing.bpm, now)`, commit `Edit::AppendLayer { track_id, phrase, layer }` then `Edit::SelectActiveLayer { track_id, from, to: Some(new_index as u16) }`, push a `TakeLink`, and set/replace the Card's `ActiveTake` in `TakeLinks.active`.
+- `clear(id)`: commit `Edit::SelectActiveLayer { track_id, from, to: None }` on that Card's track and remove `id` from `TakeLinks.active`. The phrase and its `TakeLink` remain in the bundle and in exports. Update the Clear control's tooltip/status text to state that Clear silences the Card while keeping the audio until Purge.
+- `purge(&mut self)`: compaction outside history. Build a fresh `Session::new_with_track_count(0, PlaybackMode::SelectOne { active: None })` (preserving `session.id` so the storage prefix stays stable) and `History::new()`, replay only the takes currently listed in `TakeLinks.active` (one `AddTrack`, `AppendLayer`, `SelectActiveLayer` per active Card), retain only those `MediaRef`s in `InMemoryStore`, and retain only the corresponding entries in `TakeLinks.links`. Earlier undo states and all cleared or superseded takes are dropped; the next atomic save prunes their `media/*.wv` keys. Expose a **Purge unused takes** command in the Looper UI and reference it in the budget-exceeded notice.
+- `active(id) -> Option<(&[f32], u32, &TakeTiming)>`: return the active layer's media slice, sample rate, and timing from `InMemoryStore` and `TakeLinks` (avoiding per-admission `Vec` clones until copied into a `SampleBuffer` for the audio thread).
+- `plan_commit(prefixed_store, pre_encoded, session_key, session_bytes) -> Result<Vec<WriteOp>, String>`: call `ProjectStore::plan_save`, prefix the returned ops, append `WriteOp::Put { key: session_key, value: session_bytes }`, and return the single atomic batch for the control thread to pass to `inner.apply`.
+
+**Off-thread encoding.** Keep `codec_worker`'s contract intact ("No device, storage, UI or custody keys cross it"). `codec_worker` runs `hocket_project::encode_media_buffer` for newly captured takes and returns `PreparedMedia` to the control thread, which builds and applies the atomic `WriteOp` batch.
+
+### 6. Switch the Looper over, with migration
+
+In `crates/woodshed-genet/src/capture_persistence.rs` and its callers in `audio.rs` / `sync.rs`:
+
+- **Ownership**: `HostedRecorder` is the durable custody owner of takes and `TakeLinks`; `CpalBackend` holds admitted playback buffers for active Cards. `capture_persistence.rs` keeps its existing session-reset (`begin_session`), pending-publication, save-before-close (`preserve_request`), and backpressure machinery, driving `codec_worker` for encoding and `HostedRecorder::plan_commit` for atomic publication.
 - A completed Set take goes to `HostedRecorder::accept_take` instead of encoding a Woodshed companion and appending a `LoopCaptureRef`.
-- `RecorderCommand::ClearCard` calls `HostedRecorder::clear`.
-- Backing admission reads each Card's take from `HostedRecorder::active` instead of decoding a companion.
-- `session_overview.rs`'s `LoopTake` artifacts read from `recorder_links` (one artifact per Card with an active take; keep the existing "Set no longer available" wording for links whose Set is gone).
+- `RecorderCommand::ClearCard` calls `HostedRecorder::clear` and clears the Card's admitted buffer in `CpalBackend`.
+- Backing admission reads each active Card's take from `HostedRecorder::active` instead of decoding a companion.
+- `woodshed-core/src/session_overview.rs`'s `LoopTake` artifacts read from `recorder_links.active` (one artifact per Card with an active take; keep the existing "Set no longer available" wording for links whose Set is gone).
 
-**Migration**, on session open, per entry of `loop_captures`:
+**Migration**, on session open, for a session with non-empty `loop_captures`:
 
-1. Decode the companion with the existing `decode_capture`.
-2. On success, `accept_take` with the ref's timing (copy `bpm`, `beats`, `bars`, `seconds`, `clock`) and `now` (refs carry no capture time).
-3. After the bundle save succeeds, remove that entry from `loop_captures` and commit the session.
+1. Decode each entry of `loop_captures` with the existing `decode_capture`.
+2. For each decoded take, stage `accept_take` with the ref's timing (copy `bpm`, `beats`, `bars`, `seconds`, `clock`) and `now` (refs carry no capture time), and remove that entry from `loop_captures`.
+3. Commit the Hocket bundle and the updated Woodshed session (with the migrated entries removed from `loop_captures` and added to `recorder_links`) in **one atomic `apply` batch**. Because both land together or neither does, a crash cannot leave duplicate unlinked phrases or re-migrate already-migrated takes.
 4. On failure (missing or corrupt companion), leave the entry in `loop_captures`. Existing behavior for unavailable takes stays: shown, retained, cleared only by the person.
 
 Do not delete migrated companions in this step. Leave them for one release; removing them is a follow-up once a real session has migrated.
 
 Tests (extend the existing capture persistence tests and `scenario/mixed_looper.rs`):
 
-- Record a take, reopen: the take plays, `loop_captures` is empty, `recorder_links` has one link, the Hocket bundle has one track with one layer and an active selection.
-- Record twice on one Card: two layers, the second active.
-- Clear: active is `None`, both phrases remain in the pool, overview shows no take for that Card.
-- Migration: a session with two good refs and one missing companion opens with two links and one retained legacy ref; a second open does no further work.
-- A failed bundle save leaves the previous session and the live take, matching the existing failed-publication test.
+- Record a take, reopen: the take plays, `loop_captures` is empty, `recorder_links.active` and `recorder_links.links` each have one entry, and the Hocket bundle has one track with one layer and an active selection.
+- Record twice on one Card: two layers, second active; two `TakeLink`s, one `ActiveTake`.
+- Clear: Hocket active is `None`, `recorder_links.active` drops the Card, both phrases and their `TakeLink`s remain in the bundle, and overview shows no take for that Card.
+- Budget and Purge: exceeding `MAX_CAPTURE_FRAMES` refuses a new take with a notice; Purge drops cleared and superseded takes, shrinks the bundle, `InMemoryStore`, and `TakeLinks.links`, prunes unused `media/*.wv` keys on save, and frees budget for new takes.
+- Unsealed persona: refuses durable save and retains live takes in memory.
+- Migration: a session with two good refs and one missing companion opens with two links/active takes and one retained legacy ref; a second open does no further work.
+- Atomic failure: a failed `apply` leaves neither the Hocket bundle nor the persisted session changed, and retains the live take.
 
-### 6. Open in Hocket (one-way export)
+### 7. Open in Hocket (one-way export)
 
-Add a Looper menu command **Export to Hocket…** that writes the hosted bundle and its media to a `.hock` file through `ProjectStore<muniment::ZipBackend>`, using the existing save dialog path. Track names are Card labels, so the file is readable in standalone Hocket. The export is a copy; edits in standalone Hocket do not come back.
+Add a Looper menu command **Export to Hocket…** that writes the hosted bundle and its media to a `.hock` file through `ProjectStore<muniment::ZipBackend>`, using the existing save dialog path. Track names are Card labels, so the file is readable in standalone Hocket. Note that standalone Hocket plays all tracks with an active layer simultaneously, so the export is a multi-track snapshot of the session's Cards rather than sequential Set playback. The export is a copy; edits in standalone Hocket do not come back.
 
 Test: export, then `ProjectStore::load` on the zip returns the same session and no `missing_media`.
 
+## Findings
+
+- **2026-12-08 (review against live tree):**
+  - `crates/woodshed-audio/src/looper.rs` is exported in `lib.rs:56` and referenced only in `song.rs:6` doc comments and its own unit tests.
+  - `LoopCaptureManifest.namespace` is created on first take and reset to `None` when takes go empty (`crates/woodshed-genet/src/capture_persistence.rs:481-509`), so Hocket's storage prefix must derive from `TakeLinks.session` instead.
+  - `muniment::Backend` requires `get`, `put`, `delete`, `list`, `scan`, and `apply`, with defaulted `transact` and `single_owner`.
+  - `hocket-project::ProjectStore::save` currently fetches and decodes every existing media blob on every save (`crates/hocket-project/src/project_store.rs:162-171`) and refuses to save when any referenced blob is missing.
+  - `crates/woodshed-genet/src/capture_persistence/codec_worker.rs:1` forbids storage and custody keys on the codec lane; encoding must stay split from backend writes.
+  - `crates/woodshed-core/src/session_overview.rs` has no access to Hocket state, so `TakeLinks.active` is needed for overview to reflect Clear.
+
+## Progress
+
+- **2026-12-08:** Plan drafted and revised with code-review findings and design rulings (atomic commit, frame budget + Purge compaction, `hocket-project` encode/write split, `TakeLinks.active`).
+
 ## Done when
 
-- Steps 1 to 6 are committed to `main`, each with its focused checks passing.
-- `cargo test -p music-domain -p woodshed-core -p woodshed-genet` passes, plus `cargo check` in `ports/hocket` (nothing there should change, but it shares the Hocket crates).
+- Steps 1 to 7 are committed to `main`, each with its focused checks passing.
+- `cargo test -p music-domain -p hocket-project -p woodshed-core -p woodshed-genet` passes, plus `cargo check` in `ports/hocket` (nothing there should change, but it shares the Hocket crates).
 - A `.hock` exported from Woodshed opens in `hocket-genet` and plays (manual check on the Mac; record it in `2026-12-07_hands_on_checks.md`).
 - `DOC_README.md` lists this plan, and the "Shared recorder boundary" paragraph in `2026-11-03_audio_ports_rehome_plan.md` says that Hocket now owns Woodshed's Set takes and Woodshed owns their placement and timing.
