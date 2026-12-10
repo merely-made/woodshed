@@ -191,11 +191,7 @@ impl HandoffEnvelope {
             media: handoff_media,
         };
         let salt = handoff_salt(bundle.session.id);
-        let signer = identity.derive_keypair(&salt)?;
         let sender = identity.attest_derived_key(&salt)?;
-        if sender.derived() != &signer.public_key().to_bytes() {
-            return Err(HandoffError::InvalidSenderAttestation);
-        }
         let recipient = recipient.to_bytes();
         let unsigned = UnsignedHandoff {
             format_version: Self::FORMAT_VERSION,
@@ -204,7 +200,12 @@ impl HandoffEnvelope {
             recipient,
             payload: &payload,
         };
-        let signature = signer.sign(&cbor_bytes(&unsigned)?).to_bytes().to_vec();
+        // Signed where the identity keeps the key (dramatis persona document D92).
+        let (signer, signature) = identity.sign_derived(&salt, &cbor_bytes(&unsigned)?)?;
+        if sender.derived() != &signer {
+            return Err(HandoffError::InvalidSenderAttestation);
+        }
+        let signature = signature.to_vec();
         Ok(Self {
             format_version: Self::FORMAT_VERSION,
             session_id: bundle.session.id,

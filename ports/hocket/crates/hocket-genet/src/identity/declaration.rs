@@ -12,12 +12,13 @@ pub fn app_declaration() -> AppDeclaration {
                 CustodyOperation::Status,
                 CustodyOperation::Roster,
                 CustodyOperation::WatchLock,
-                CustodyOperation::Release,
                 CustodyOperation::Attest,
+                CustodyOperation::Sign,
             ]
             .into(),
-            salts: vec![SaltUse::persona(SaltPattern::Prefix(
-                "hocket/handoff/v2/".into(),
+            // Handoffs are signed in custody (dramatis persona document D92).
+            acts: vec![SaltUse::persona(SaltPattern::Prefix(
+                "hocket/handoff/v3/".into(),
             ))],
             ..CustodyUse::default()
         },
@@ -39,7 +40,7 @@ mod tests {
         let mut grant = AppGrant::new(AppId::new("hocket"));
         grant.routes = declaration.routes.clone();
         grant.custody.operations = declaration.custody.operations.clone();
-        grant.custody.salts = declaration.custody.salts.clone();
+        grant.custody.acts = declaration.custody.acts.clone();
         AppAuthority::new(declaration, grant)
     }
 
@@ -60,8 +61,8 @@ mod tests {
             CustodyOperation::Status,
             CustodyOperation::Roster,
             CustodyOperation::WatchLock,
-            CustodyOperation::Release,
             CustodyOperation::Attest,
+            CustodyOperation::Sign,
         ] {
             authority.custody_operation(operation).unwrap();
         }
@@ -70,6 +71,7 @@ mod tests {
             CustodyOperation::CreateProfile,
             CustodyOperation::IssueStationGrant,
             CustodyOperation::Payload,
+            CustodyOperation::Release,
         ] {
             assert!(matches!(
                 authority.custody_operation(operation),
@@ -79,15 +81,18 @@ mod tests {
     }
 
     #[test]
-    fn released_keys_stay_in_this_apps_persona_namespace() {
+    fn signed_keys_stay_in_this_apps_persona_namespace_and_are_never_released() {
         let authority = granted();
         // SessionId is a binary UUID, not a UTF-8 suffix.
-        let mut salt = b"hocket/handoff/v2/".to_vec();
+        let mut salt = b"hocket/handoff/v3/".to_vec();
         salt.extend_from_slice(&[0xff; 16]);
-        authority.salt(SaltSource::Persona, &salt, true).unwrap();
         authority.salt(SaltSource::Persona, &salt, false).unwrap();
         assert!(matches!(
-            authority.salt(SaltSource::Persona, b"hocket/handoff/v2/", true),
+            authority.salt(SaltSource::Persona, &salt, true),
+            Err(AuthorityRefusal::Undeclared { .. })
+        ));
+        assert!(matches!(
+            authority.salt(SaltSource::Persona, b"hocket/handoff/v3/", false),
             Err(AuthorityRefusal::Undeclared { .. })
         ));
         assert!(matches!(
@@ -105,8 +110,8 @@ mod tests {
         assert!(matches!(
             authority.salt(
                 SaltSource::Wallet,
-                b"hocket/handoff/v2/0123456789abcdef",
-                true
+                b"hocket/handoff/v3/0123456789abcdef",
+                false
             ),
             Err(AuthorityRefusal::Undeclared { .. })
         ));
@@ -116,14 +121,14 @@ mod tests {
     fn a_declaration_cannot_grant_itself_custody() {
         let authority = AppAuthority::new(app_declaration(), AppGrant::new(AppId::new("hocket")));
         assert!(matches!(
-            authority.custody_operation(CustodyOperation::Release),
+            authority.custody_operation(CustodyOperation::Sign),
             Err(AuthorityRefusal::NotGranted { .. })
         ));
         assert!(matches!(
             authority.salt(
                 SaltSource::Persona,
-                b"hocket/handoff/v2/0123456789abcdef",
-                true
+                b"hocket/handoff/v3/0123456789abcdef",
+                false
             ),
             Err(AuthorityRefusal::NotGranted { .. })
         ));

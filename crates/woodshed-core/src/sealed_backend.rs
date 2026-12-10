@@ -61,13 +61,14 @@ impl<B> SealedBackend<B> {
 
     /// Derive the sealing key from the user's personae identity, so a sealed
     /// store is readable on any device carrying the persona seed and opaque
-    /// without it.
+    /// without it. Custody releases it as a secret, never a keypair
+    /// (dramatis persona document D93).
     pub fn for_provider(
         inner: B,
         provider: &dyn IdentityProvider,
     ) -> Result<Self, personae::IdentityError> {
-        let key = provider.derive_keypair(WOODSHED_SEAL_CONTEXT)?.to_seed();
-        Ok(Self::new(inner, key))
+        let key = provider.derive_secret(WOODSHED_SEAL_CONTEXT)?;
+        Ok(Self::new(inner, *key))
     }
 
     fn seal(&self, bytes: &[u8]) -> Result<Vec<u8>, StoreError> {

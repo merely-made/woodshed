@@ -16,7 +16,7 @@ pub fn app_declaration() -> AppDeclaration {
                 CustodyOperation::ChooseProfile,
             ]
             .into(),
-            salts: vec![SaltUse::persona(SaltPattern::Exact(
+            secrets: vec![SaltUse::persona(SaltPattern::Exact(
                 "woodshed.practice-session.seal.v1".into(),
             ))],
             ..CustodyUse::default()
@@ -39,7 +39,7 @@ mod tests {
         let mut grant = AppGrant::new(AppId::new("woodshed"));
         grant.routes = declaration.routes.clone();
         grant.custody.operations = declaration.custody.operations.clone();
-        grant.custody.salts = declaration.custody.salts.clone();
+        grant.custody.secrets = declaration.custody.secrets.clone();
         AppAuthority::new(declaration, grant)
     }
 
