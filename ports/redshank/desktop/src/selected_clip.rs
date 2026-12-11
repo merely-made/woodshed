@@ -1,7 +1,7 @@
 // Copyright 2026 Mark Alan Boykin
 // SPDX-License-Identifier: MPL-2.0
 //! Owner-side selected-note disclosure. No recording acquisition or model writes.
-use fleece::portable_clip::{CaptureContext, ClipLimits};
+use gather::portable_clip::{CaptureContext, ClipLimits};
 use redshank_model::{AnnotationId, NoteBody, RedshankModel};
 use std::{
     io::Read,
@@ -92,7 +92,7 @@ impl SelectedNote {
         };
         let package = pollster::block_on(async {
             let mut memory = eidetic::MemoryBackend::new();
-            let id = fleece::portable_clip::retain_redshank_export(
+            let id = gather::portable_clip::retain_redshank_export(
                 &mut memory,
                 None,
                 &self.export,
@@ -101,7 +101,7 @@ impl SelectedNote {
                 limits,
             )
             .await?;
-            fleece::portable_clip::export_selected_clip(
+            gather::portable_clip::export_selected_clip(
                 &mut memory,
                 None,
                 id,
@@ -199,7 +199,7 @@ mod tests {
             .unwrap()
             .write(&path)
             .unwrap();
-        let package: fleece::portable_clip::ClipPackageV1 =
+        let package: gather::portable_clip::ClipPackageV1 =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(package.payloads.len(), 1);
         assert_eq!(package.clip.parts.len(), 1);
