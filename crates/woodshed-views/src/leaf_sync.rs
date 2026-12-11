@@ -2,160 +2,49 @@
 //! fretboards.
 //!
 //! Each is rebuilt only when the model behind it moves, keyed by a signature on
-//! [`Shared`]. The host owns the registry and renders whatever is in it at the
+//! [`LeafSync`]. The host owns the registry and renders whatever is in it at the
 //! boxes layout gives them; what belongs to woodshed is which leaf, from which
 //! model, in which palette.
 
-use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 
-use sprigging::{Leaf, LeafRegistry, PaintCx, Size, SizeHint};
-use woodshed_views::fretboard_leaf::{
+use sprigging::{LeafRegistry, Size};
+use crate::fretboard_leaf::{
     Dot, FRETBOARD_LEAF_KEY, FretboardLeaf, MarkerStyle, Orientation, REHEARSAL_FRETBOARD_LEAF_KEY,
 };
-use woodshed_views::stage::{NEIGHBORHOOD_LEAF_KEY, SET_GRAPH_LEAF_KEY, UiState};
+use crate::stage::{NEIGHBORHOOD_LEAF_KEY, SET_GRAPH_LEAF_KEY, UiState};
 
-use crate::shared::Shared;
-
-/// A frozen shared ambient frame beneath the interactive session graph.
-/// Only the graph publishes accessibility or accepts events. Both shared
-/// simulations currently emit rectangles, resized here to the actual leaf box
-/// without coupling their coordinates to the graph camera.
-struct OverviewAmbientLeaf {
-    graph: sprigging::GraphCanvas,
-    ambient: Vec<sprigging::PaintCmd>,
-    source_size: Size,
+/// What the leaf sync remembers between frames: one rebuild signature per
+/// custom-paint leaf, the recorder's leaves, and the camera each graph leaf was
+/// last painted with (overview, Related, relationship editor). Every host owns
+/// one beside its leaf registry, desktop and browser alike.
+pub struct LeafSync {
+    pub music_leaf_sig: Option<String>,
+    pub recorder_leaves: hocket_views::RecorderLeaves,
+    pub neighborhood_sig: u64,
+    pub set_graph_sig: u64,
+    pub overview_sig: u64,
+    pub relationship_sig: u64,
+    /// Scenarios compare this with the live camera to prove paint follows
+    /// camera commands.
+    pub painted_cameras: [(f32, f32, f32); 3],
+    pub fretboard_sig: u64,
+    pub rehearsal_fretboard_sig: u64,
 }
 
-impl Leaf for OverviewAmbientLeaf {
-    fn accessibility(&self, node: &mut accesskit::Node) {
-        self.graph.accessibility(node);
-    }
-
-    fn measure(&mut self, known: SizeHint, available: SizeHint) -> Size {
-        self.graph.measure(known, available)
-    }
-
-    fn paint(&mut self, cx: &mut PaintCx<'_>) {
-        let size = cx.size();
-        let sx = size.width / self.source_size.width.max(1.0);
-        let sy = size.height / self.source_size.height.max(1.0);
-        cx.push_clip_rect(0.0, 0.0, size.width, size.height);
-        for command in &self.ambient {
-            let mut command = command.clone();
-            if let sprigging::PaintCmd::DrawRect(rect) = &mut command {
-                let bounds = &mut rect.placement.bounds;
-                bounds.min.x *= sx;
-                bounds.max.x *= sx;
-                bounds.min.y *= sy;
-                bounds.max.y *= sy;
-            }
-            cx.emit(command);
+impl Default for LeafSync {
+    fn default() -> Self {
+        Self {
+            music_leaf_sig: None,
+            recorder_leaves: hocket_views::RecorderLeaves::new(crate::stage::RECORDER_MOUNT),
+            neighborhood_sig: 0,
+            set_graph_sig: 0,
+            overview_sig: 0,
+            relationship_sig: 0,
+            painted_cameras: [(0.0, 0.0, 0.0); 3],
+            fretboard_sig: 0,
+            rehearsal_fretboard_sig: 0,
         }
-        cx.pop_clip();
-        self.graph.paint(cx);
-    }
-
-    fn event(&mut self, event: &sprigging::LeafEvent) -> Option<sprigging::LeafAction> {
-        self.graph.event(event)
-    }
-
-    fn paint_dirty(&self) -> bool {
-        self.graph.paint_dirty()
-    }
-
-    fn layout_dirty(&self) -> bool {
-        self.graph.layout_dirty()
-    }
-}
-
-struct StageGuideSegment {
-    a: (f32, f32),
-    b: (f32, f32),
-    active: bool,
-}
-
-struct StageGuidesLeaf {
-    graph: sprigging::GraphCanvas,
-    segments: Vec<StageGuideSegment>,
-    viewport: cambium::GraphViewport,
-    inset: f32,
-}
-
-impl Leaf for StageGuidesLeaf {
-    fn accessibility(&self, node: &mut accesskit::Node) {
-        self.graph.accessibility(node);
-    }
-
-    fn measure(&mut self, known: SizeHint, available: SizeHint) -> Size {
-        self.graph.measure(known, available)
-    }
-
-    fn paint(&mut self, cx: &mut PaintCx<'_>) {
-        let size = cx.size();
-        cx.push_clip_rect(0.0, 0.0, size.width, size.height);
-        let color = sprigging::ColorF {
-            r: 0.47,
-            g: 0.53,
-            b: 0.70,
-            a: 0.28,
-        };
-        let active_color = sprigging::ColorF {
-            r: 0.93,
-            g: 0.70,
-            b: 0.28,
-            a: 0.72,
-        };
-        for segment in &self.segments {
-            let a = self.viewport.project(segment.a, size, self.inset);
-            let b = self.viewport.project(segment.b, size, self.inset);
-            cx.stroke_path(
-                sprigging::Path::polyline(&[a, b]),
-                sprigging::round_stroke(
-                    if segment.active { active_color } else { color },
-                    if segment.active { 2.0 } else { 1.0 },
-                ),
-            );
-        }
-        cx.pop_clip();
-        self.graph.paint(cx);
-    }
-
-    fn event(&mut self, event: &sprigging::LeafEvent) -> Option<sprigging::LeafAction> {
-        self.graph.event(event)
-    }
-
-    fn paint_dirty(&self) -> bool {
-        self.graph.paint_dirty()
-    }
-
-    fn layout_dirty(&self) -> bool {
-        self.graph.layout_dirty()
-    }
-}
-
-/// The product palette for a Related node kind. Lives host-side so Cambium's
-/// graph component stays palette-neutral; the same mapping drove the old glyph.
-fn related_kind_color(kind: &str) -> sprigging::ColorF {
-    let quiet = kind.starts_with("context:");
-    let base = kind
-        .strip_prefix("staged:")
-        .or_else(|| kind.strip_prefix("context:"))
-        .unwrap_or(kind);
-    let [r, g, b] = match base {
-        "Scale" => [0.30, 0.67, 0.76],
-        "Chord" => [0.91, 0.38, 0.25],
-        "Arpeggio" => [0.70, 0.46, 0.86],
-        "Progression" => [0.91, 0.68, 0.28],
-        "Exercise" => [0.40, 0.72, 0.42],
-        _ => [0.72, 0.74, 0.78],
-    };
-    let scale = if quiet { 0.62 } else { 1.0 };
-    sprigging::ColorF {
-        r: r * scale,
-        g: g * scale,
-        b: b * scale,
-        a: if quiet { 0.58 } else { 1.0 },
     }
 }
 
@@ -165,7 +54,7 @@ fn hasher() -> std::collections::hash_map::DefaultHasher {
 
 /// Refresh every leaf from the current state. Called from the frame hook,
 /// before the host lays out and paints.
-pub fn sync_all(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
+pub fn sync_all(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
     if let Some(draft) = ui.music_draft() {
         let signature = format!(
             "{:?}{:?}{:?}{}{:?}",
@@ -179,22 +68,22 @@ pub fn sync_all(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u64
                 ui.appearance.resolve(&ui.app_settings.appearance).palette
             )
         );
-        if shared.music_leaf_sig.as_ref() != Some(&signature) {
-            if let Some(leaf) = woodshed_views::stage::music_editor::notation_leaf(ui) {
+        if cache.music_leaf_sig.as_ref() != Some(&signature) {
+            if let Some(leaf) = crate::stage::music_editor::notation_leaf(ui) {
                 leaves.insert(
-                    woodshed_views::notation_leaf::NOTATION_LEAF_KEY,
+                    crate::notation_leaf::NOTATION_LEAF_KEY,
                     Box::new(leaf),
                 );
-                shared.music_leaf_sig = Some(signature);
+                cache.music_leaf_sig = Some(signature);
             }
         }
     }
 
-    let recorder = woodshed_views::stage::recorder_projection(ui);
-    shared
+    let recorder = crate::stage::recorder_projection(ui);
+    cache
         .recorder_leaves
         .reconcile_projection(leaves, &recorder);
-    sync_overview(shared, ui, leaves);
+    sync_overview(cache, ui, leaves);
     let mut h = hasher();
     ui.relationship_open.hash(&mut h);
     ui.relationship_reading_json.hash(&mut h);
@@ -203,27 +92,27 @@ pub fn sync_all(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u64
     ui.relationship_viewport.pan.1.to_bits().hash(&mut h);
     ui.relationship_viewport.zoom.to_bits().hash(&mut h);
     let sig = h.finish();
-    if ui.relationship_open && sig != shared.relationship_sig {
-        shared.relationship_sig = sig;
-        if let Some(swatch) = woodshed_views::stage::relationship_swatch(ui) {
+    if ui.relationship_open && sig != cache.relationship_sig {
+        cache.relationship_sig = sig;
+        if let Some(swatch) = crate::stage::relationship_swatch(ui) {
             let leaf = swatch.paint_leaf(|_: &&str| sprigging::ColorF {
                 r: 0.93,
                 g: 0.70,
                 b: 0.28,
                 a: 1.0,
             });
-            shared.painted_cameras[2] = painted_camera(leaf.viewport());
+            cache.painted_cameras[2] = painted_camera(leaf.viewport());
             leaves.insert(
-                woodshed_views::stage::RELATIONSHIP_GRAPH_LEAF_KEY,
+                crate::stage::RELATIONSHIP_GRAPH_LEAF_KEY,
                 Box::new(leaf),
             );
         }
     }
-    sync_related_swatch(shared, ui, leaves);
-    sync_set_graph_swatch(shared, ui, leaves);
-    sync_fretboard(shared, ui, leaves);
+    sync_related_swatch(cache, ui, leaves);
+    sync_set_graph_swatch(cache, ui, leaves);
+    sync_fretboard(cache, ui, leaves);
     sync_fretboard_active(ui, leaves);
-    sync_rehearsal_fretboard(shared, ui, leaves);
+    sync_rehearsal_fretboard(cache, ui, leaves);
 }
 
 fn painted_camera(viewport: sprigging::GraphViewport) -> (f32, f32, f32) {
@@ -231,8 +120,8 @@ fn painted_camera(viewport: sprigging::GraphViewport) -> (f32, f32, f32) {
 }
 
 /// The session Overview uses the same graph geometry for paint and native hit targets.
-fn sync_overview(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
-    let swatch = woodshed_views::stage::overview_swatch(ui);
+fn sync_overview(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
+    let swatch = crate::stage::overview_swatch(ui);
     let mut h = hasher();
     swatch.width.hash(&mut h);
     swatch.height.hash(&mut h);
@@ -259,10 +148,10 @@ fn sync_overview(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u6
     ui.overview_atmosphere.hash(&mut h);
     ui.overview_ambient.revision().hash(&mut h);
     let sig = h.finish();
-    if sig == shared.overview_sig {
+    if sig == cache.overview_sig {
         return;
     }
-    shared.overview_sig = sig;
+    cache.overview_sig = sig;
     let leaf = swatch.paint_leaf(|kind: &&str| {
         let (r, g, b) = match *kind {
             "background" => (0.35, 0.39, 0.43),
@@ -273,7 +162,7 @@ fn sync_overview(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u6
         };
         sprigging::ColorF { r, g, b, a: 1.0 }
     });
-    shared.painted_cameras[0] = painted_camera(leaf.viewport());
+    cache.painted_cameras[0] = painted_camera(leaf.viewport());
     let source_size = Size {
         width: swatch.width as f32,
         height: swatch.height as f32,
@@ -282,7 +171,7 @@ fn sync_overview(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u6
         .overview_ambient
         .paint(source_size.width, source_size.height);
     leaves.insert(
-        woodshed_views::stage::OVERVIEW_GRAPH_LEAF_KEY,
+        crate::stage::OVERVIEW_GRAPH_LEAF_KEY,
         Box::new(OverviewAmbientLeaf {
             graph: leaf,
             ambient,
@@ -296,17 +185,17 @@ fn sync_overview(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u6
 /// The pointer dispatch already rebuilt Woodshed's retained tree. Related and
 /// both fretboards cannot change from this gesture, so reconstructing their
 /// projections before every presented move only adds latency.
-pub fn sync_set_graph(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
-    sync_set_graph_swatch(shared, ui, leaves);
+pub fn sync_set_graph(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
+    sync_set_graph_swatch(cache, ui, leaves);
 }
 
-/// Paint the Related graph swatch's leaf from the shared swatch model (built by
+/// Paint the Related graph swatch's leaf from the cache swatch model (built by
 /// the view layer), rebuilding only when the paint changes (node
 /// positions/kinds, hovered emphasis, or size). The palette lives here so
 /// product colours stay app-side; the geometry and interactivity are the
 /// component's.
-fn sync_related_swatch(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
-    let swatch = woodshed_views::stage::related_swatch(ui);
+fn sync_related_swatch(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
+    let swatch = crate::stage::related_swatch(ui);
     let mut h = hasher();
     swatch.width.hash(&mut h);
     swatch.height.hash(&mut h);
@@ -335,20 +224,20 @@ fn sync_related_swatch(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegis
     swatch.viewport.pan.1.to_bits().hash(&mut h);
     swatch.viewport.zoom.to_bits().hash(&mut h);
     let sig = h.finish();
-    if sig == shared.neighborhood_sig {
+    if sig == cache.neighborhood_sig {
         return;
     }
-    shared.neighborhood_sig = sig;
+    cache.neighborhood_sig = sig;
     let leaf = swatch.paint_leaf(|kind: &&str| related_kind_color(kind));
-    shared.painted_cameras[1] = painted_camera(leaf.viewport());
+    cache.painted_cameras[1] = painted_camera(leaf.viewport());
     leaves.insert(NEIGHBORHOOD_LEAF_KEY, Box::new(leaf));
 }
 
 /// Paint the Set graph projection into the same leaf registry as the Related
 /// swatch. Its identity and edge filtering are owned by Woodshed; Cambium
-/// supplies the shared canvas and native hit targets.
-fn sync_set_graph_swatch(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
-    let swatch = woodshed_views::stage::set_graph_swatch(ui);
+/// supplies the cache canvas and native hit targets.
+fn sync_set_graph_swatch(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
+    let swatch = crate::stage::set_graph_swatch(ui);
     let mut h = hasher();
     swatch.width.hash(&mut h);
     swatch.height.hash(&mut h);
@@ -387,10 +276,10 @@ fn sync_set_graph_swatch(shared: &mut Shared, ui: &UiState, leaves: &mut LeafReg
         segment.active.hash(&mut h);
     }
     let sig = h.finish();
-    if sig == shared.set_graph_sig {
+    if sig == cache.set_graph_sig {
         return;
     }
-    shared.set_graph_sig = sig;
+    cache.set_graph_sig = sig;
     let graph = swatch.paint_leaf(|kind: &&str| related_kind_color(kind));
     let leaf = StageGuidesLeaf {
         graph,
@@ -404,7 +293,7 @@ fn sync_set_graph_swatch(shared: &mut Shared, ui: &UiState, leaves: &mut LeafReg
 /// The board's dots plus its shape are the model; the leaf paints the neck and
 /// markers. Rebuilt only on a board change — the run's live position rides
 /// [`sync_fretboard_active`].
-fn sync_fretboard(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
+fn sync_fretboard(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
     let st = &ui.stage;
     let marker_style = ui.app_settings.fretboard.marker_style.clone();
     let orientation = Orientation::from_name(&ui.app_settings.fretboard.orientation);
@@ -454,10 +343,10 @@ fn sync_fretboard(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u
         d.is_root.hash(&mut h);
     }
     let sig = h.finish();
-    if sig == shared.fretboard_sig {
+    if sig == cache.fretboard_sig {
         return;
     }
-    shared.fretboard_sig = sig;
+    cache.fretboard_sig = sig;
     leaves.insert(
         FRETBOARD_LEAF_KEY,
         Box::new(FretboardLeaf::new(
@@ -509,7 +398,7 @@ fn sync_fretboard_active(ui: &UiState, leaves: &mut LeafRegistry<u64>) {
 /// cursor (not the live Stage lens) and carrying that card's marks and mark
 /// mode. Only rebuilt while Rehearsal is on screen and the model changes; the
 /// label overlay drives click-to-mark.
-fn sync_rehearsal_fretboard(shared: &mut Shared, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
+fn sync_rehearsal_fretboard(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
     if !ui.selected_card_board_visible() {
         return;
     }
@@ -549,11 +438,11 @@ fn sync_rehearsal_fretboard(shared: &mut Shared, ui: &UiState, leaves: &mut Leaf
         d.excluded.hash(&mut h);
     }
     let sig = h.finish();
-    if sig == shared.rehearsal_fretboard_sig {
+    if sig == cache.rehearsal_fretboard_sig {
         sync_rehearsal_active(ui, leaves);
         return;
     }
-    shared.rehearsal_fretboard_sig = sig;
+    cache.rehearsal_fretboard_sig = sig;
     leaves.insert(
         REHEARSAL_FRETBOARD_LEAF_KEY,
         Box::new(FretboardLeaf::new(
@@ -589,10 +478,12 @@ fn sync_rehearsal_active(ui: &UiState, leaves: &mut LeafRegistry<u64>) {
 }
 
 #[cfg(test)]
-#[path = "leaves/atmosphere_tests.rs"]
 mod atmosphere_tests;
 
-#[path = "leaves/tonnetz.rs"]
 mod tonnetz;
 
 use tonnetz::tonnetz_segments;
+
+mod layers;
+
+use layers::{OverviewAmbientLeaf, StageGuideSegment, StageGuidesLeaf, related_kind_color};

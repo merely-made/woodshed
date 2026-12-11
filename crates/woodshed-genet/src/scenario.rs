@@ -3232,7 +3232,7 @@ impl Snapshot<'_, '_> {
                 CanvasSurface::Related => ui.related_viewport,
                 CanvasSurface::Relationship => ui.relationship_viewport,
             };
-            let painted = self.shared.painted_cameras[surface as usize];
+            let painted = self.shared.leaf_sync.painted_cameras[surface as usize];
             snap = snap
                 .with_field(format!("{prefix}-paint-zoom"), format!("{:.2}", painted.2))
                 .with_field(

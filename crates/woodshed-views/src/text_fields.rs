@@ -1,4 +1,4 @@
-//! The text seam: which field has the caret.
+//! The text seam: which field has the caret. Shared by every Woodshed host.
 //!
 //! The host owns the caret, the selection overlay, IME, drag selection, and
 //! visual (layout-aware) caret movement — but it cannot know where an
@@ -6,11 +6,10 @@
 //! the focused `div[role=textbox]` by the class of its wrapper, and hand back borrows of
 //! the matching [`TextInput`].
 
-use cambium_genet_winit_host::{FocusedTextSlot, Runner};
+use cambium_rootstock::{FocusedTextSlot, Runner};
 use layout_dom_api::{LayoutDom as _, LocalName, Namespace};
-use woodshed_views::stage::{UiChild, UiState};
 
-use crate::sync::Logic;
+use crate::stage::{UiChild, UiState};
 
 /// Woodshed's editable fields.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -21,7 +20,13 @@ enum Field {
 }
 
 /// Which field the focused node is, if it is one.
-pub fn focused_text(runner: &Runner<UiState, Logic, UiChild>) -> Option<FocusedTextSlot<UiState>> {
+/// Generic over the root closure, so the desktop and browser hosts share it.
+pub fn focused_text<Logic>(
+    runner: &Runner<UiState, Logic, UiChild>,
+) -> Option<FocusedTextSlot<UiState>>
+where
+    Logic: FnMut(&UiState) -> UiChild,
+{
     let node = runner.focus()?;
     {
         let key = {

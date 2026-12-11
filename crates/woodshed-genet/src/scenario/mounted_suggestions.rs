@@ -96,7 +96,7 @@ impl Mounted {
         let frame = shared.clone();
         hooks.frame = Box::new(move |ctx| {
             crate::sync_viewport(ctx);
-            crate::leaves::sync_all(&mut frame.borrow_mut(), ctx.runner.state(), ctx.leaves);
+            woodshed_views::leaf_sync::sync_all(&mut frame.borrow_mut().leaf_sync, ctx.runner.state(), ctx.leaves);
             false
         });
         let state = shared.clone();

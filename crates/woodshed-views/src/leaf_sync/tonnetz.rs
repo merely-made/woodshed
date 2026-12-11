@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::*;
 
 pub(super) fn tonnetz_segments(ui: &UiState) -> Vec<StageGuideSegment> {
@@ -7,7 +9,7 @@ pub(super) fn tonnetz_segments(ui: &UiState) -> Vec<StageGuideSegment> {
         let Some(anchor) = ui.pitch_motion_anchor.as_ref() else {
             return Vec::new();
         };
-        let snapshot = woodshed_views::stage::set_graph_snapshot(ui);
+        let snapshot = crate::stage::set_graph_snapshot(ui);
         let bounds = snapshot.snapshot.tables.bounds;
         let normalize = |x: f32, y: f32| {
             (
@@ -40,7 +42,7 @@ pub(super) fn tonnetz_segments(ui: &UiState) -> Vec<StageGuideSegment> {
     {
         return Vec::new();
     }
-    let snapshot = woodshed_views::stage::set_graph_snapshot(ui);
+    let snapshot = crate::stage::set_graph_snapshot(ui);
     let bounds = snapshot.snapshot.tables.bounds;
     let normalize = |(x, y): (f32, f32)| {
         (

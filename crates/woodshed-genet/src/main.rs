@@ -37,7 +37,6 @@ mod hocket_export;
 mod hosted_recorder;
 #[cfg(test)]
 mod layout_tests;
-mod leaves;
 mod midi;
 mod midi_diagnostics;
 mod music_export;
@@ -55,7 +54,6 @@ mod shared;
 mod storage;
 mod suggest;
 mod sync;
-mod text;
 mod transport_bridge;
 mod wav_export;
 mod wav_file;
@@ -246,55 +244,7 @@ fn escape_policy(
     if guitar.is_some_and(|guitar| pedal_inputs::keyboard(guitar, runner, press)) {
         return true;
     }
-    // A held Enter/Space must not repeatedly fire a performance action.
-    if press.repeat && matches!(press.key, Key::Named(NamedKey::Enter | NamedKey::Space)) {
-        use layout_dom_api::{LayoutDom as _, LocalName, Namespace};
-        if runner.focus().is_some_and(|node| {
-            runner
-                .dom()
-                .borrow()
-                .attribute(
-                    node,
-                    &Namespace::from(""),
-                    &LocalName::from("data-midi-pedal-trigger"),
-                )
-                .is_some()
-        }) {
-            return true;
-        }
-    }
-    if !matches!(press.key, Key::Named(NamedKey::Escape)) {
-        return false;
-    }
-    // While the persona gate is up, Escape is how you practise without a
-    // persona, and it has to work on the first press. The gate's picker does
-    // ask for the caret now, and would report its own Escape, but the policy
-    // answers first and consumes it: declining is not a thing to make
-    // conditional on a focus request having landed.
-    if runner.state().persona.is_some() {
-        runner.update(|ui| {
-            if let Some(pick) = ui.persona.as_mut() {
-                pick.record(woodshed_views::persona::dismissed());
-            }
-        });
-        return true;
-    }
-    // A captured musical gesture must cancel even when focus has moved.
-    if runner.state().music_drag_active() || runner.state().music_preview_active() {
-        runner.update(|ui| {
-            ui.cancel_music_drag();
-            if ui.music_preview_active() {
-                ui.cancel_music_pattern();
-            }
-        });
-        return true;
-    }
-    // Otherwise it closes any open dropdown.
-    runner.update(|ui| {
-        ui.tuning_dd.open = false;
-        ui.root_dd.open = false;
-    });
-    true
+    woodshed_views::host_keys::policy(runner, press)
 }
 
 fn hooks(
@@ -373,9 +323,9 @@ fn hooks(
             });
             let phase = std::time::Instant::now();
             if drag_active && !drive_rebuilt {
-                leaves::sync_set_graph(&mut shared, ctx.runner.state(), ctx.leaves);
+                woodshed_views::leaf_sync::sync_set_graph(&mut shared.leaf_sync, ctx.runner.state(), ctx.leaves);
             } else {
-                leaves::sync_all(&mut shared, ctx.runner.state(), ctx.leaves);
+                woodshed_views::leaf_sync::sync_all(&mut shared.leaf_sync, ctx.runner.state(), ctx.leaves);
             }
             previews.sync(ctx);
             arrangements.sync(ctx);
@@ -493,7 +443,7 @@ fn hooks(
             capture_close_requested.set(shared.capture_persistence.preparation_busy());
             disposition
         }),
-        focused_text: Box::new(text::focused_text),
+        focused_text: Box::new(woodshed_views::text_fields::focused_text),
         key_intercept: Box::new(move |runner, press| {
             escape_policy(Some(&key_guitar), runner, press)
         }),

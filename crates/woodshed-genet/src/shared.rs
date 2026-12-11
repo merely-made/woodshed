@@ -229,7 +229,6 @@ fn micros(elapsed: std::time::Duration) -> u64 {
 /// The application's own state, beside the host's.
 pub struct Shared {
     pub(crate) wav_practice: crate::practice_wav::Playback,
-    pub music_leaf_sig: Option<String>,
     /// The W0.1 audio seam: cpal on desktop, Web Audio on the web host.
     pub backend: Option<CpalBackend>,
     /// The MIDI seam: midir on desktop, Web MIDI on the web host.
@@ -270,25 +269,15 @@ pub struct Shared {
     pub last_song: Option<woodshed_core::song::SongDoc>,
     pub last_loop_plan: Option<woodshed_core::loop_plan::LoopPlan>,
     pub last_audio_session: Option<std::sync::Arc<()>>,
-    pub recorder_leaves: hocket_views::RecorderLeaves,
+    /// Rebuild signatures, recorder leaves and painted cameras for the
+    /// custom-paint leaves; the same cache the browser host keeps.
+    pub leaf_sync: woodshed_views::leaf_sync::LeafSync,
     pub capture_persistence: crate::capture_persistence::CapturePersistence,
     pub wav_export: crate::wav_export::WavExport,
     pub pack_io: crate::pack_io::PackIo,
     pub suggest: crate::suggest::SuggestHost,
     pub midi_diagnostics: crate::midi_diagnostics::DiagnosticExport,
 
-    /// Rebuild signatures for the custom-paint leaves: a leaf is re-rendered
-    /// only when the model behind it actually moved.
-    pub neighborhood_sig: u64,
-    pub set_graph_sig: u64,
-    pub overview_sig: u64,
-    pub relationship_sig: u64,
-    /// The camera each graph leaf was last painted with, as (pan x, pan y,
-    /// zoom), indexed overview / Related / relationship editor. Scenarios
-    /// compare it with the live camera to prove paint follows camera commands.
-    pub painted_cameras: [(f32, f32, f32); 3],
-    pub fretboard_sig: u64,
-    pub rehearsal_fretboard_sig: u64,
 
     /// Semantic transitions since the driver last drained them.
     pub events: Vec<String>,
@@ -337,7 +326,6 @@ impl Shared {
         );
         Rc::new(RefCell::new(Self {
             wav_practice: Default::default(),
-            music_leaf_sig: None,
             backend: None,
             midi,
             guitar,
@@ -354,21 +342,12 @@ impl Shared {
             last_song: None,
             last_loop_plan: None,
             last_audio_session: None,
-            recorder_leaves: hocket_views::RecorderLeaves::new(
-                woodshed_views::stage::RECORDER_MOUNT,
-            ),
+            leaf_sync: Default::default(),
             capture_persistence: Default::default(),
             wav_export: Default::default(),
             pack_io: Default::default(),
             suggest: Default::default(),
             midi_diagnostics: Default::default(),
-            neighborhood_sig: 0,
-            set_graph_sig: 0,
-            overview_sig: 0,
-            relationship_sig: 0,
-            painted_cameras: [(0.0, 0.0, 0.0); 3],
-            fretboard_sig: 0,
-            rehearsal_fretboard_sig: 0,
             events: Vec::new(),
             observed: Observed::default(),
             view_only_dispatches: 0,

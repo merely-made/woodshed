@@ -333,6 +333,15 @@ codegen-units = 1
 strip = true
 panic = "abort"
 
+# Woodshed's browser build (`scripts/build-web.sh`): the size profile the
+# merelyllc.com browser delivery plan measured on graphshell-web.
+[profile.web-release]
+inherits = "release"
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
 [workspace.lints.clippy]
 missing_errors_doc = "warn"
 missing_panics_doc = "warn"

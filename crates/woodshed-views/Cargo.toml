@@ -30,6 +30,10 @@ mere-surface-api = { workspace = true }
 workbench = { workspace = true }
 woodshedding = { workspace = true }
 cambium = { workspace = true, features = ["persona-picker"] }
+# The host-neutral runner and text seam, so `text_fields` serves the desktop
+# and browser hosts alike. Compiles for wasm32.
+cambium-rootstock = { workspace = true }
+layout-dom-api = { workspace = true }
 sprigging = { workspace = true }
 tinct = { workspace = true }
 tabard = { workspace = true }

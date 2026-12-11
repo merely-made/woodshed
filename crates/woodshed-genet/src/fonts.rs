@@ -3,20 +3,13 @@
 use cambium_genet_winit_host::HostFont;
 
 pub fn bundled_fonts() -> Vec<HostFont> {
-    [
-        include_bytes!("../../../assets/fonts/ibm-plex-mono/IBMPlexMono-Regular.ttf").as_slice(),
-        include_bytes!("../../../assets/fonts/ibm-plex-mono/IBMPlexMono-Bold.ttf").as_slice(),
-        include_bytes!("../../../assets/fonts/ibm-plex-mono/IBMPlexMono-Italic.ttf").as_slice(),
-        include_bytes!("../../../assets/fonts/ibm-plex-mono/IBMPlexMono-BoldItalic.ttf").as_slice(),
-        include_bytes!("../../../assets/fonts/source-serif-4/SourceSerif4.ttf").as_slice(),
-        include_bytes!("../../../assets/fonts/source-serif-4/SourceSerif4-Italic.ttf").as_slice(),
-    ]
-    .into_iter()
-    .map(|bytes| HostFont {
-        family: None,
-        bytes: bytes.to_vec(),
-    })
-    .collect()
+    woodshed_views::fonts::bundled_font_bytes()
+        .into_iter()
+        .map(|bytes| HostFont {
+            family: None,
+            bytes: bytes.to_vec(),
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -412,7 +412,7 @@ fn appearance_harness_for_frame(
             }
         },
         HostHooks {
-            focused_text: Box::new(text::focused_text),
+            focused_text: Box::new(woodshed_views::text_fields::focused_text),
             after_dispatch: Box::new(appearance::after_dispatch),
             close_request: Box::new(|ctx, _| appearance::close_request(ctx)),
             ..cambium_genet_winit_host::inert_hooks()
@@ -447,7 +447,7 @@ fn native_workshop_routes_name_and_stylesheet_text_through_owned_model() {
     // The stylesheet inspector owns the textarea; focus routing must also
     // work for textarea nodes, rather than only Woodshed's input fields.
     assert!(h.click_on(&sheet));
-    assert!(text::focused_text(h.runner()).is_some());
+    assert!(woodshed_views::text_fields::focused_text(h.runner()).is_some());
     h.key_injected("body { color: #abcdef; }");
     assert!(
         h.state()
