@@ -94,9 +94,13 @@ crates/
   wavicle/           Pure-Rust WavPack v5 codec.
   woodshed-views/    Cambium product views and CSS themes. No window
                      chrome, no audio drivers.
+  woodshed-playback/ The audio backend both hosts share, over woodshed-audio:
+                     practice clock, looper, previews and request handling.
+                     Recording custody stays in woodshed-genet.
   woodshed-genet/    The desktop application binary, composed on the
                      shared cambium-desktop host.
-  woodshed-web/      The same views mounted on a browser canvas; unshipped.
+  woodshed-web/      The same views and audio backend in a browser, live at
+                     mer3ly.net/woodshed. No microphone, MIDI or saving yet.
   woodshed-graph/    Theory catalog projected into the chartulary graph.
 ports/
   hocket/            Independently released loop recorder workspace.
@@ -110,8 +114,8 @@ Keep `woodshedding` and `audio-primitives` pure: no `cpal`, no UI, no file
 I/O. Portable pattern/sound kernels belong in `audio-pattern`; pack admission
 and sample-file I/O belong in `audio-packs`. Opening a device and owning the
 Firewheel context belong in `audio-runtime`; Woodshed's graph and its device
-policy stay in `woodshed-audio`, product composition in
-`woodshed-views`, host and native concerns in `woodshed-genet`. Products connect
+policy stay in `woodshed-audio`, the backend both hosts run in
+`woodshed-playback`, product composition in `woodshed-views`, host and native concerns in `woodshed-genet`. Products connect
 to their mount's bus. Only the host connects to the graph output. The
 process owner services the host once per frame. Do not re-add direct deps
 on genet-layout, genet-winit-host, netrender, or the paint-list crates. The
