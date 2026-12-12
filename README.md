@@ -59,8 +59,11 @@ route, honest practice history, and an intelligible next step.
   `woodshed-core` (portable state and host seams), `music-domain` (admission
   of a complete practice candidate before it is saved), `woodshed-graph` (theory
   catalog as a content graph), `woodshed-audio` (Firewheel output, tuner and
-  capture input), `woodshed-views` (Cambium product views), `woodshed-genet`
-  (desktop application), `woodshed-web` (unshipped browser host) and
+  capture input), `woodshed-playback` (the audio backend the desktop and
+  browser share), `woodshed-views` (Cambium product views), `woodshed-genet`
+  (desktop application), `woodshed-web` (browser host, live at
+  [mer3ly.net/woodshed](https://mer3ly.net/woodshed/) without microphone, MIDI
+  or saving yet) and
   `woodshed-instrument` (standard MIDI I/O and clock). Shared audio:
   `audio-stems` (CPU stem separation using a supplied checkpoint),
   `audio-runtime` (the one Firewheel context and device stream per process),
