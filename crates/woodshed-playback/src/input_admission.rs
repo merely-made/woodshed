@@ -1,7 +1,7 @@
 //! Native stream ownership never crosses the worker boundary. UI service only
 //! polls cloned analyzer handles; cancellation never joins a blocked OS call.
 use super::*;
-use std::time::Instant;
+use web_time::Instant;
 
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
 type Opener = Box<dyn FnMut() -> Result<InputSession, String> + Send>;
@@ -77,6 +77,9 @@ impl Worker {
         }
     }
     pub(super) fn request(&mut self, now: Instant) -> Result<(), String> {
+        if cfg!(target_arch = "wasm32") {
+            return Err("Microphone input is not available in the browser yet".into());
+        }
         if self.in_flight {
             return if self.expired {
                 Err(
@@ -276,7 +279,7 @@ impl CpalBackend {
         message
     }
 
-    pub(crate) fn input_admission_pending(&self) -> bool {
+    pub fn input_admission_pending(&self) -> bool {
         self.input_admission.needs_service()
     }
 

@@ -236,7 +236,7 @@ fn native_chooser_cancellation_is_one_request_and_writes_nothing() {
     ui.select_app_section(woodshed_core::storage::AppSection::Looper);
     {
         let mut shared = shared.borrow_mut();
-        let mut backend = crate::audio::CpalBackend::offline_for_test();
+        let mut backend = woodshed_playback::CpalBackend::offline_for_test();
         backend.try_set_song(&ui.song).unwrap();
         shared.backend = Some(backend);
         shared.last_song = Some(ui.song.clone());

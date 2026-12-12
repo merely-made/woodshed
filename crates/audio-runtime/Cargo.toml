@@ -17,5 +17,10 @@ publish = false
 firewheel = { workspace = true }
 audioadapter-buffers = { workspace = true }
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# CPAL's Web Audio host and the browser clock.
+firewheel = { workspace = true, features = ["wasm-bindgen"] }
+bevy_platform = { version = "0.19", default-features = false, features = ["web"] }
+
 [lints]
 workspace = true

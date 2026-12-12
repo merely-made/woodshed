@@ -41,7 +41,7 @@ struct BoundProgram {
 impl super::CpalBackend {
     /// A UI poll observes the clock and delivers commands; elapsed UI time is
     /// never an input to musical advancement.
-    pub(crate) fn sync_practice_clock(&mut self, ui: &mut UiState) -> bool {
+    pub fn sync_practice_clock(&mut self, ui: &mut UiState) -> bool {
         if !ui.practice_clock_managed {
             return false;
         }

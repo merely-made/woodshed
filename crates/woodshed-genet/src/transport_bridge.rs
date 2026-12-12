@@ -12,7 +12,8 @@ use serde_json::json;
 use woodshed_core::audio::AudioBackend as _;
 use woodshed_core::song::{SongBar, SongDoc};
 
-use crate::{Shared, audio::CpalBackend, sync::Ctx};
+use crate::{Shared, sync::Ctx};
+use woodshed_playback::CpalBackend;
 
 const STATUS_INTERVAL: Duration = Duration::from_millis(50);
 const QUIET_GAIN: f32 = 0.15;

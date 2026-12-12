@@ -13,15 +13,15 @@
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use web_time::Instant;
 
 use crate::input::Analyzer;
 
 // Re-export the pure DSP layer so downstream `crate::onset::*` /
 // `woodshed_audio::*` paths resolve unchanged after the extraction.
 pub use audio_primitives::onset::{
-    estimate_bpm, OnsetDetector, DEFAULT_FRAME_SIZE, DEFAULT_MEDIAN_WINDOW, DEFAULT_MIN_SPACING_MS,
-    DEFAULT_THRESHOLD_MULTIPLIER,
+    DEFAULT_FRAME_SIZE, DEFAULT_MEDIAN_WINDOW, DEFAULT_MIN_SPACING_MS,
+    DEFAULT_THRESHOLD_MULTIPLIER, OnsetDetector, estimate_bpm,
 };
 
 // =================================================================

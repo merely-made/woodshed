@@ -27,6 +27,7 @@ audio-packs.workspace = true
 audio-runtime = { workspace = true }
 firewheel = { workspace = true }
 rtrb = { workspace = true }
+web-time = { workspace = true }
 pitch-detector = { workspace = true }
 pitch-detection = { workspace = true }
 hound = { workspace = true }

@@ -19,10 +19,10 @@ use woodshed_core::storage::SessionStore;
 use woodshed_views::persona::PracticeSeal;
 use woodshed_views::stage::UiState;
 
-use crate::audio::{CaptureSnapshot, CpalBackend};
 use crate::hosted_recorder::HostedRecorder;
 use crate::shared::Shared;
 use crate::storage::HostBackend;
+use woodshed_playback::{CaptureSnapshot, CpalBackend};
 
 mod codec_worker;
 use codec_worker::{CodecWorker, PreparedTake};
@@ -883,6 +883,9 @@ pub fn persist_if_changed(shared: &mut Shared, ui: &mut UiState) {
         persist(shared, ui);
     }
 }
+
+#[cfg(test)]
+mod recorder_tests;
 
 #[cfg(test)]
 mod tests {

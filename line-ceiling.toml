@@ -10,8 +10,12 @@ path = "crates/woodshed-core/src/stage_scene.rs"
 reason = "The Stage projection: one Set, as a sceno scene. Existing source-size debt; a responsibility split must preserve StageSceneOptions, StageGraphSnapshot, StageSceneNode and existing module visibility."
 
 [[exception]]
-path = "crates/woodshed-genet/src/audio.rs"
-reason = "The desktop [AudioBackend]: one root-owned output runtime behind the core's seam (genet-host plan W0.1). Existing source-size debt; a responsibility split must preserve OutputHeartbeat, InputStream, InputSession and existing module visibility."
+path = "crates/woodshed-playback/src/lib.rs"
+reason = "The shared [AudioBackend]: one root-owned output runtime behind the core's seam (genet-host plan W0.1). Existing source-size debt, moved from woodshed-genet/src/audio.rs; a responsibility split must preserve InputStream, InputSession and existing module visibility."
+
+[[exception]]
+path = "crates/woodshed-playback/src/tests.rs"
+reason = "The backend's route tests, moved out of woodshed-genet/src/audio.rs whole. Existing source-size debt."
 
 [[exception]]
 path = "crates/woodshed-genet/src/capture_persistence.rs"

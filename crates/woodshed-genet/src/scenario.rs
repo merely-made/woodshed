@@ -1560,7 +1560,11 @@ impl Snapshot<'_, '_> {
             if ui.working_sets.active_id == id {
                 Some(ui.working_sets.active_name.as_str())
             } else {
-                ui.working_sets.inactive.iter().find(|set| set.id == id).map(|set| set.name.as_str())
+                ui.working_sets
+                    .inactive
+                    .iter()
+                    .find(|set| set.id == id)
+                    .map(|set| set.name.as_str())
             }
         };
         let observed = Observed::read(ui);
@@ -1868,13 +1872,32 @@ impl Snapshot<'_, '_> {
             )
             .with_field("working-set-id", ui.working_sets.active_id.0.to_string())
             .with_field("working-set-name", ui.working_sets.active_name.clone())
-            .with_field("runner-set-name", ui.rehearsal_owner.and_then(set_name).unwrap_or(""))
-            .with_field("recipe-owner-name", reading.as_ref().and_then(|r| r.source.as_ref()).and_then(|s| set_name(s.owner)).unwrap_or(""))
-            .with_field("recipe-selected-first", reading.as_ref().is_some_and(|r| {
-                r.source.as_ref().is_some_and(|s| s.cards.first().is_some_and(|card| {
-                    r.snapshot.selected_occurrence.as_deref() == Some(format!("set:{}:card:{}", s.owner.0, card.0).as_str())
-                }))
-            }).to_string())
+            .with_field(
+                "runner-set-name",
+                ui.rehearsal_owner.and_then(set_name).unwrap_or(""),
+            )
+            .with_field(
+                "recipe-owner-name",
+                reading
+                    .as_ref()
+                    .and_then(|r| r.source.as_ref())
+                    .and_then(|s| set_name(s.owner))
+                    .unwrap_or(""),
+            )
+            .with_field(
+                "recipe-selected-first",
+                reading
+                    .as_ref()
+                    .is_some_and(|r| {
+                        r.source.as_ref().is_some_and(|s| {
+                            s.cards.first().is_some_and(|card| {
+                                r.snapshot.selected_occurrence.as_deref()
+                                    == Some(format!("set:{}:card:{}", s.owner.0, card.0).as_str())
+                            })
+                        })
+                    })
+                    .to_string(),
+            )
             .with_field(
                 "scope-panel",
                 ui.workspace
@@ -2418,12 +2441,26 @@ impl Snapshot<'_, '_> {
                     .map_or("none".into(), audio_packs::PackSelection::revision),
             )
             .with_field("practice-saved", ui.practice_saved.to_string())
-            .with_field("persona-id", match ui.seal.as_ref() {
-                Some(woodshed_views::persona::PracticeSeal::Sealed { persona, .. }) => persona.clone(),
-                _ => "pending".into(),
-            })
-            .with_field("persona-owner", self.shared.store_binding.as_ref().map_or("".into(), |binding| binding.owner().to_string()))
-            .with_field("persona-switch-pending", ui.pending_persona_switch.is_some().to_string())
+            .with_field(
+                "persona-id",
+                match ui.seal.as_ref() {
+                    Some(woodshed_views::persona::PracticeSeal::Sealed { persona, .. }) => {
+                        persona.clone()
+                    },
+                    _ => "pending".into(),
+                },
+            )
+            .with_field(
+                "persona-owner",
+                self.shared
+                    .store_binding
+                    .as_ref()
+                    .map_or("".into(), |binding| binding.owner().to_string()),
+            )
+            .with_field(
+                "persona-switch-pending",
+                ui.pending_persona_switch.is_some().to_string(),
+            )
             .with_field(
                 "preview-starts",
                 self.shared
@@ -3503,7 +3540,7 @@ impl Automatable for Probe<'_, '_> {
             };
             let mut takes = backend.capture_snapshot();
             takes.retain(|take| take.id != segment.id);
-            takes.push(crate::audio::CaptureSnapshot {
+            takes.push(woodshed_playback::CaptureSnapshot {
                 seconds: segment.seconds,
                 legacy_clock: false,
                 id: segment.id,

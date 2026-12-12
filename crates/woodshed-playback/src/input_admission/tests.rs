@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::atomic::Ordering;
 use std::{marker::PhantomData, rc::Rc, sync::atomic::AtomicUsize, thread::ThreadId};
 
 struct StreamOwner {

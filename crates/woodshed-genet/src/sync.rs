@@ -9,6 +9,7 @@ use cambium_genet_winit_host::AppCtx;
 use woodshed_core::audio::{AudioBackend, AudioRequest, CalibrationStatus};
 use woodshed_core::loop_plan::{LoopPlan, LooperSource};
 use woodshed_core::song::SongDoc;
+use woodshed_playback::{admit_playback, publish_state, push_continuous, realize_request};
 use woodshed_views::stage::{UiChild, UiState};
 
 use crate::shared::Shared;
@@ -214,7 +215,7 @@ fn commit_personal_relation_intents(
 pub(crate) fn execute_recorder_request(
     request: &woodshed_core::audio::RecorderRequest,
     session: &std::sync::Arc<()>,
-    backend: &mut crate::audio::CpalBackend,
+    backend: &mut woodshed_playback::CpalBackend,
     persistence: &mut crate::capture_persistence::CapturePersistence,
     song: Option<&SongDoc>,
     plan: Option<&LoopPlan>,
@@ -308,79 +309,6 @@ pub(crate) fn poll_midi_state(
     ui.midi.error = midi.error().map(str::to_string);
     ui.midi.output_notice = midi.output_status().map(str::to_string);
     midi.needs_service()
-}
-
-/// Publish the admitted snapshot to the view. A refused edit must not make the
-/// timeline or capture controls describe a plan the engine never loaded.
-fn admit_playback(
-    ui: &mut UiState,
-    backend: &mut impl AudioBackend,
-    last_song: &mut Option<SongDoc>,
-    last_loop_plan: &mut Option<LoopPlan>,
-) {
-    let loaded_source = last_loop_plan
-        .as_ref()
-        .map_or(LooperSource::SavedSong, |plan| {
-            LooperSource::Set(plan.owner)
-        });
-    if ui.looper.source != loaded_source && backend.loop_capture_busy() {
-        ui.looper.source = loaded_source;
-        ui.loop_admitted = last_loop_plan.clone();
-        ui.loop_notice = Some("Stop recording / armed capture before changing backing source. The loaded backing remains active.".into());
-        return;
-    }
-    match ui.looper.source {
-        LooperSource::SavedSong => {
-            if last_loop_plan.is_some() || last_song.as_ref() != Some(&ui.song) {
-                match backend.try_set_song(&ui.song) {
-                    Ok(()) => {
-                        *last_song = Some(ui.song.clone());
-                        *last_loop_plan = None;
-                        ui.loop_admitted = None;
-                        ui.loop_notice = None;
-                    },
-                    Err(reason) => {
-                        ui.looper.source = loaded_source;
-                        ui.loop_admitted = last_loop_plan.clone();
-                        ui.loop_notice = Some(reason);
-                        if last_song.is_none() && last_loop_plan.is_none() {
-                            ui.song_playing = false;
-                        }
-                    },
-                }
-            }
-        },
-        LooperSource::Set(_) => {
-            match ui.requested_loop_plan() {
-                Ok(plan) => {
-                    if last_loop_plan.as_ref() != Some(&plan) {
-                        match backend.set_loop_plan(&plan) {
-                            Ok(()) => {
-                                *last_loop_plan = Some(plan);
-                                *last_song = None;
-                                ui.loop_notice = None;
-                                ui.song_bar_live = 0;
-                            },
-                            Err(reason) => ui.loop_notice = Some(reason),
-                        }
-                    }
-                },
-                Err(_) => ui.loop_notice = Some("The selected Set is not ready. The loaded backing remains unchanged; open a Card below to resolve its readiness.".into()),
-            }
-            ui.loop_admitted = last_loop_plan.clone();
-            if let Some(plan) = last_loop_plan.as_ref() {
-                if ui
-                    .loop_selected
-                    .is_none_or(|id| plan.index_of(id).is_none())
-                {
-                    ui.loop_selected = plan.segments.first().map(|segment| segment.id);
-                }
-            }
-            if last_loop_plan.is_none() && last_song.is_none() {
-                ui.song_playing = false;
-            }
-        },
-    }
 }
 
 #[cfg(test)]

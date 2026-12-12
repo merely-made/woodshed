@@ -13,25 +13,29 @@
 //! | entry | `run` owns the thread | `mount` returns, listeners keep it alive |
 //! | state | `Shared::boot`: settings, MIDI, sealed store | a fresh `UiState` |
 //!
+//! Sound is `woodshed-playback`, the desktop's own audio backend, reaching Web
+//! Audio through CPAL. See `audio`.
+//!
 //! ## What the browser build does not have yet
 //!
-//! Sound, MIDI and saving. `Shared::boot` opens a persona-sealed store, a MIDI
-//! host and a `cpal` audio backend, and none of those has a browser
-//! realization wired yet: WebAudio behind `woodshed-audio`'s seam, Web MIDI
-//! behind the MIDI seam, and muniment's IndexedDB backend behind the store.
-//! Until they land, a session starts fresh on every load, audio requests the
-//! views raise are dropped, and Run reports that no output clock exists.
+//! The microphone (tuner, recording, latency calibration), MIDI and saving.
+//! CPAL's Web Audio host has no input, Web MIDI is not behind the MIDI seam,
+//! and muniment's IndexedDB backend is not behind the store. Until they land, a
+//! session starts fresh on every load.
 //!
 //! ## Building it
 //!
-//! `scripts/build-web.sh` builds the size profile and runs wasm-bindgen. The
+//! `scripts/build-web.sh` builds the `web-release` profile and runs wasm-bindgen. The
 //! page needs a `<canvas>` sized by CSS; the host reads that box and sizes the
 //! backing store to physical pixels itself.
 #![cfg(target_arch = "wasm32")]
 
+mod audio;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use audio::WebAudio;
 use cambium_genet_web_host::mount;
 use cambium_rootstock::{CloseDisposition, HostFont, HostHooks, HostOptions, Init};
 use wasm_bindgen::prelude::*;
@@ -113,6 +117,8 @@ pub async fn start(canvas_id: Option<String>) -> Result<(), JsValue> {
     let boot = shared.clone();
     let frame = shared.clone();
     let dispatch = shared.clone();
+    let audio = Rc::new(RefCell::new(WebAudio::default()));
+    let (boot_audio, frame_audio, dispatch_audio) = (audio.clone(), audio.clone(), audio);
 
     let hooks: HostHooks<UiState, Logic, UiChild> = HostHooks {
         frame: Box::new(move |ctx| {
@@ -129,18 +135,18 @@ pub async fn start(canvas_id: Option<String>) -> Result<(), JsValue> {
                     let _ = ui.set_viewport_width(width) | ui.set_viewport_height(height);
                 }
                 ui.now_ms = browser_time_ms();
+                let sounding = frame_audio.borrow_mut().frame(ui);
                 ui.sync_neck();
                 ui.sync_card_rename();
                 ui.sync_arrangement_scene();
-                animating = ui.tick_overview_dynamics() | ui.tick_overview_atmosphere();
+                animating = ui.tick_overview_dynamics() | ui.tick_overview_atmosphere() | sounding;
             });
             let mut shared = frame.borrow_mut();
             leaf_sync::sync_all(&mut shared.leaf_sync, ctx.runner.state(), ctx.leaves);
             animating
         }),
         after_dispatch: Box::new(move |ctx| {
-            // No backend to hear them yet; dropping keeps the queue bounded.
-            ctx.runner.update(|ui| ui.audio_requests.clear());
+            ctx.runner.update(|ui| dispatch_audio.borrow_mut().push(ui));
             let sheet = appearance_stylesheet(ctx.runner.state());
             let mut shared = dispatch.borrow_mut();
             if sheet != shared.sheet {
@@ -160,7 +166,8 @@ pub async fn start(canvas_id: Option<String>) -> Result<(), JsValue> {
     mount(
         canvas,
         options,
-        move |window, _commands, _wake| {
+        move |window, _commands, wake| {
+            WebAudio::open_on_gesture(&boot_audio, wake);
             let mut ui = UiState::new();
             ui.enable_practice_clock();
             ui.event_clock = Some(browser_time_ms);

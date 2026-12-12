@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn audio_observation_refreshes_availability_and_clears_unobserved_tuner_readings() {
-    let mut backend = crate::audio::CpalBackend::offline_for_test();
+    let mut backend = woodshed_playback::CpalBackend::offline_for_test();
     let mut ui = UiState::new();
     ui.tuner.enabled = true;
     ui.tuner.reading = Some(woodshed_core::audio::TunerReading {
@@ -42,7 +42,7 @@ fn accepted_one_shot_status_stops_the_ui_without_restarting_or_retargeting_backi
     let plan = ui.requested_loop_plan().unwrap();
     ui.loop_admitted = Some(plan.clone());
     let payload = serde_json::to_value(ui.to_persisted()).unwrap();
-    let mut backend = crate::audio::CpalBackend::offline_for_test();
+    let mut backend = woodshed_playback::CpalBackend::offline_for_test();
     backend.set_loop_plan(&plan).unwrap();
     backend.set_song_transport(true);
     // Before a graph block, queued Play remains the accepted control fact.

@@ -164,7 +164,10 @@ fn quota_replaces_existing_ids_once_and_keeps_legacy_custody_separate() {
     admitted.segments[0].bars = 1;
     let song = bank.prepare(&admitted).unwrap();
     bank.plan = Some(admitted);
-    bank.saved_song.insert(woodshed_core::song::BarId(1), SampleBuffer::new(vec![0.1; 1], 1000));
+    bank.saved_song.insert(
+        woodshed_core::song::BarId(1),
+        SampleBuffer::new(vec![0.1; 1], 1000),
+    );
     bank.check_capture_quota(&song, 48000).unwrap();
     assert_eq!(bank.snapshot().len(), 256);
     bank.plan = None;
@@ -176,7 +179,10 @@ fn snapshots_share_completed_pcm_across_inactive_owners_and_exclude_saved_slots(
     let first = take(1, 1, 1000);
     let inactive = take(2, 9, 1000);
     let mut bank = LoopCaptures::default();
-    bank.saved_song.insert(woodshed_core::song::BarId(1), SampleBuffer::new(vec![0.2; 10], 1000));
+    bank.saved_song.insert(
+        woodshed_core::song::BarId(1),
+        SampleBuffer::new(vec![0.2; 10], 1000),
+    );
     bank.restore(vec![inactive.clone(), first.clone()]).unwrap();
     let snapshots = bank.snapshot();
     assert_eq!(
@@ -480,10 +486,7 @@ fn saved_backing_capture_slots_are_independent_of_card_capture_custody() {
     backing.bars[0].audio_buffer = Some(card_pcm.clone());
     bank.plan = Some(set_plan);
     bank.remember(&backing);
-    assert!(Arc::ptr_eq(
-        &bank.saved_song[&id].data,
-        &legacy_pcm.data
-    ));
+    assert!(Arc::ptr_eq(&bank.saved_song[&id].data, &legacy_pcm.data));
     bank.plan = None;
     bank.remember(&saved);
     let reloaded = bank.prepare(&plan(1)).unwrap();

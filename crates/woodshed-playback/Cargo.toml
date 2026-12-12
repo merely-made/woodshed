@@ -1,0 +1,34 @@
+[package]
+name = "woodshed-playback"
+version = "0.1.0"
+description = "Woodshed's audio backend over woodshed-audio: practice clock, looper, previews and capture policy, shared by the desktop and browser hosts."
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version = "1.97.1"
+publish = false
+
+[features]
+# Offline backends and stand-in microphones for other crates' tests.
+test-support = []
+
+[dependencies]
+audio-packs = { workspace = true }
+audio-pattern = { workspace = true }
+serde_json = { workspace = true }
+web-time = { workspace = true }
+woodshed-audio = { workspace = true }
+woodshed-core = { workspace = true }
+woodshed-views = { path = "../woodshed-views" }
+woodshedding = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Resolve macOS microphone consent before CPAL performs synchronous HAL setup.
+# Keep framework bindings limited to capture authorization and audio media type.
+objc2 = "0.6.4"
+block2 = "0.6.2"
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat", "block2"] }
+
+[lints]
+workspace = true

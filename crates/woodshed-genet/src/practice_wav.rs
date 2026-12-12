@@ -7,12 +7,12 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use woodshed_core::{storage::MAX_PRACTICE_WAV_BYTES, working_sets::WorkingSetId};
+use woodshed_playback::CpalBackend;
 use woodshed_views::workspace::WorkspacePanel;
 use woodshedding::rehearsal::{Set, WavPhrase, WavPhraseSource};
 
 use crate::{
     Shared,
-    audio::CpalBackend,
     practice_clip::{
         MAX_REQUEST_BYTES, http_url, read_request, require_sealed_store, write_receipt,
     },

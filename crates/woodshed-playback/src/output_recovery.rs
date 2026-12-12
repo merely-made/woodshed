@@ -15,7 +15,7 @@ impl CpalBackend {
         }
     }
 
-    pub(crate) fn request_native_output(&mut self) -> Result<(), String> {
+    pub fn request_native_output(&mut self) -> Result<(), String> {
         self.retry_output()?;
         if self.output_stream_count() != 1 {
             return Err("Woodshed has no native audio output stream.".into());
@@ -25,7 +25,7 @@ impl CpalBackend {
 
     /// Only an output request opens a replacement stream. Prepare the new
     /// graph before publishing it so a refused backing or kit remains retryable.
-    pub(crate) fn retry_output(&mut self) -> Result<(), String> {
+    pub fn retry_output(&mut self) -> Result<(), String> {
         let replacement = if let Some(output) = self.output.as_mut() {
             output.replacement_after_loss(
                 self.gain,

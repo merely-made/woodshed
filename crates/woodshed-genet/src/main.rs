@@ -24,7 +24,6 @@
 
 mod appearance;
 mod arrangement;
-mod audio;
 mod capture_persistence;
 mod desktop;
 mod drive;
@@ -71,12 +70,12 @@ use woodshed_core::audio::AudioBackend as _;
 use woodshed_core::midi::MidiBackend as _;
 use woodshed_views::stage::{UiChild, UiState, ViewportClass, stage_root};
 
-use crate::audio::CpalBackend;
 use crate::shared::Shared;
 use crate::sync::{Ctx, Logic};
 use crate::window_geometry::{initial_window_geometry, persist_window_geometry};
 #[cfg(test)]
 use crate::window_geometry::{to_host_geometry, to_window_settings};
+use woodshed_playback::CpalBackend;
 
 /// One preservation path for native close, explicit retry/discard, and the
 /// completion of another product close decision such as appearance.
@@ -323,9 +322,17 @@ fn hooks(
             });
             let phase = std::time::Instant::now();
             if drag_active && !drive_rebuilt {
-                woodshed_views::leaf_sync::sync_set_graph(&mut shared.leaf_sync, ctx.runner.state(), ctx.leaves);
+                woodshed_views::leaf_sync::sync_set_graph(
+                    &mut shared.leaf_sync,
+                    ctx.runner.state(),
+                    ctx.leaves,
+                );
             } else {
-                woodshed_views::leaf_sync::sync_all(&mut shared.leaf_sync, ctx.runner.state(), ctx.leaves);
+                woodshed_views::leaf_sync::sync_all(
+                    &mut shared.leaf_sync,
+                    ctx.runner.state(),
+                    ctx.leaves,
+                );
             }
             previews.sync(ctx);
             arrangements.sync(ctx);

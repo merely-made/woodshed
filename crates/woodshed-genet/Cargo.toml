@@ -37,7 +37,8 @@ async-trait = "0.1"
 pollster = "1"
 woodshed-core = { workspace = true }
 woodshedding = { workspace = true }
-woodshed-audio = { workspace = true }
+woodshed-audio = { workspace = true, features = ["ble-midi"] }
+woodshed-playback = { workspace = true }
 # The process's one MIDI owner (ports, clock, pedal gate, stdio, diagnostics).
 midi-runtime = { workspace = true, features = ["ble-midi"] }
 # The one Ringdown session per process, docked as the Guitar section.
@@ -84,6 +85,7 @@ castellan-client = { workspace = true }
 rfd = { version = "0.17.2", default-features = false }
 
 [dev-dependencies]
+woodshed-playback = { workspace = true, features = ["test-support"] }
 # A pedal handle over a recording writer, for the Guitar section's byte tests.
 midi-runtime = { workspace = true, features = ["test-support"] }
 # A scripted app link, for the Card setup link test (GUI plan R7).
@@ -94,14 +96,6 @@ rfd = { version = "0.17.2", default-features = false, features = ["gtk3"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-
-# Resolve macOS microphone consent before CPAL performs synchronous HAL setup.
-# Keep framework bindings limited to capture authorization and audio media type.
-objc2 = "0.6.4"
-block2 = "0.6.2"
-objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat", "block2"] }
 
 [lints]
 workspace = true

@@ -21,7 +21,13 @@
 //! — is framework-specific and lives in the consuming crate (see
 //! `woodshed-audio`'s `CalibrationSession`).
 
-use std::time::{Duration, Instant};
+use std::ops::Sub;
+use std::time::Duration;
+
+/// A point on whatever monotonic clock the host has: `std::time::Instant`, or a
+/// browser clock with the same arithmetic.
+pub trait Moment: Copy + PartialOrd + Sub<Self, Output = Duration> {}
+impl<T: Copy + PartialOrd + Sub<T, Output = Duration>> Moment for T {}
 
 /// Match window — onsets farther than this from an expected click are
 /// treated as unrelated and dropped. 200 ms accommodates extreme
@@ -43,9 +49,9 @@ pub struct LatencyEstimate {
 /// Pair each click with its nearest in-window onset and calculate the median
 /// from admitted (non-negative) offsets. The count and estimate are derived
 /// from the same pairing pass.
-pub fn estimate_latency_and_count(
-    expected_clicks: &[Instant],
-    detected_onsets: &[Instant],
+pub fn estimate_latency_and_count<M: Moment>(
+    expected_clicks: &[M],
+    detected_onsets: &[M],
     minimum_pairs: usize,
 ) -> LatencyEstimate {
     let mut deltas_ms: Vec<f32> = Vec::new();
@@ -53,9 +59,9 @@ pub fn estimate_latency_and_count(
         let mut best: Option<(f32, f32)> = None; // (abs_delta_ms, signed_delta_ms)
         for &onset in detected_onsets {
             let signed_delta_ms = if onset >= expected {
-                onset.duration_since(expected).as_secs_f32() * 1000.0
+                (onset - expected).as_secs_f32() * 1000.0
             } else {
-                -(expected.duration_since(onset).as_secs_f32() * 1000.0)
+                -((expected - onset).as_secs_f32() * 1000.0)
             };
             let abs = signed_delta_ms.abs();
             if abs > MATCH_WINDOW.as_secs_f32() * 1000.0 {
@@ -97,9 +103,9 @@ pub fn estimate_latency_and_count(
 /// Returns `None` if fewer than `minimum_pairs` good matches survive
 /// the window filter (the run was too noisy, or the user wasn't
 /// actually playing).
-pub fn estimate_latency_from_pairs(
-    expected_clicks: &[Instant],
-    detected_onsets: &[Instant],
+pub fn estimate_latency_from_pairs<M: Moment>(
+    expected_clicks: &[M],
+    detected_onsets: &[M],
     minimum_pairs: usize,
 ) -> Option<Duration> {
     estimate_latency_and_count(expected_clicks, detected_onsets, minimum_pairs).latency
@@ -107,13 +113,14 @@ pub fn estimate_latency_from_pairs(
 
 /// Count the admitted non-negative nearest click-onset pairs within the match
 /// window. This reports the same support used by the latency estimator.
-pub fn count_matches(clicks: &[Instant], onsets: &[Instant]) -> usize {
+pub fn count_matches<M: Moment>(clicks: &[M], onsets: &[M]) -> usize {
     estimate_latency_and_count(clicks, onsets, 0).matched_pairs
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     fn ms(n: u64) -> Duration {
         Duration::from_millis(n)

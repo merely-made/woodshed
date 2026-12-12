@@ -16,7 +16,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use woodshedding::rehearsal::WavPhraseSource;
 
-use crate::{Shared, audio::CpalBackend, sync::Ctx};
+use crate::{Shared, sync::Ctx};
+use woodshed_playback::CpalBackend;
 
 const ENDPOINT: &str = "turnstone-handoff.json";
 const MAX_FRAME: u64 = 16 * 1024;

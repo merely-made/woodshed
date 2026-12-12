@@ -17,10 +17,10 @@ use dramatis::roster::Roster;
 use woodshed_core::storage::SessionStore;
 use woodshed_views::theme::ThemeMode;
 
-use crate::audio::CpalBackend;
 use crate::midi::MidiHost;
 use crate::scenario::Observed;
 use crate::storage::{HostBackend, StoreBinding, open_store_as};
+use woodshed_playback::CpalBackend;
 
 /// Presented-frame timings gathered only while a Set-graph drag is active.
 /// The scenario receipt reads these, but the counters are also useful when a
@@ -277,7 +277,6 @@ pub struct Shared {
     pub pack_io: crate::pack_io::PackIo,
     pub suggest: crate::suggest::SuggestHost,
     pub midi_diagnostics: crate::midi_diagnostics::DiagnosticExport,
-
 
     /// Semantic transitions since the driver last drained them.
     pub events: Vec<String>,

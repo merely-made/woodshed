@@ -2,7 +2,7 @@
 
 Historical source: [Genet host: one codebase for desktop + web (mobile downstream)](archive_docs/2026-11-03/2026-07-04_genet_host_cross_platform_plan.md).
 
-Status (2026-11-03): **in progress; successor approved.**
+Status (2026-12-12): **in progress.** The browser host runs the real stage with sound; its microphone, MIDI, storage and accessibility remain open.
 
 ## Scope and findings
 Desktop migration and S5 parity cut are recorded complete; browser host, platform-specific desktop acceptance and publishing remain separate. Current host imports `cambium_genet_winit_host` at `crates/woodshed-genet/src/main.rs:57`. Original lines 9–11, 61–116.
@@ -19,6 +19,15 @@ Mobile shell is downstream of web deployment, not scheduled by this plan. Stroph
 ## Findings and progress
 
 No fresh build, test, headed, audio or hardware gate was run for this successor. Recheck open work against current source before implementation.
+
+### Browser output runs the desktop backend (2026-12-12)
+
+- `woodshed-playback` holds the audio backend that was `woodshed-genet/src/audio.rs`, plus the request handling both hosts share (`requests.rs`). Recording and stored takes stay in `woodshed-genet`, which owns that custody; `realize_request` hands those requests back.
+- CPAL's Web Audio host carries the same Firewheel graph. `OutputRuntime` renders on the page's own thread, two blocks ahead, so a slow repaint can outrun it. Blocks are 4096 frames in a tab (`OUTPUT_BLOCK_FRAMES`). An AudioWorklet would remove that coupling, but CPAL's needs shared memory, which needs cross-origin isolation headers GitHub Pages does not send.
+- A tab has no worker threads: preview voicing renders inline and the idle heartbeat does nothing (`preview.rs`, `heartbeat.rs`). `web-time` supplies `Instant`.
+- The output opens on the first gesture the browser accepts (`woodshed-web/src/audio.rs`); requests made before that wait in the queue.
+- CPAL's Web Audio host has no input, so the tuner, recording and calibration report that the microphone is unavailable.
+- `fonts_shape_remeasure_and_keep_authored_precedence_with_fixed_overlay_geometry` fails at `ca4881c0`, before the browser work, and still does.
 
 ### Dependency relock: crates still locked at several versions (2026-11-12)
 

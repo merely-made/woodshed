@@ -125,6 +125,7 @@ impl OutputRuntime {
     pub fn new() -> Result<Self, OutputError> {
         let host = AudioHost::open(RuntimeConfig {
             graph: graph_config(),
+            output_block_frames: OUTPUT_BLOCK_FRAMES,
             ..Default::default()
         })
         .map_err(|e| err(e.to_string()))?;
@@ -441,6 +442,14 @@ impl crate::calibration::ClickControl for OutputRuntime {
         OutputRuntime::stop_click(self)
     }
 }
+
+/// In a tab the graph renders on the page's own thread, two blocks ahead, so a
+/// block has to outlast a slow repaint. Natively it has its own thread.
+const OUTPUT_BLOCK_FRAMES: Option<u32> = if cfg!(target_arch = "wasm32") {
+    Some(4096)
+} else {
+    None
+};
 
 fn graph_config() -> FirewheelConfig {
     FirewheelConfig {

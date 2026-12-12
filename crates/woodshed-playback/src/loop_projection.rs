@@ -12,7 +12,7 @@ use woodshed_core::loop_plan::{LoopPlan, LoopSegment, LoopSegmentId};
 /// Cloning this snapshot shares the immutable samples; legacy saved-song
 /// compatibility buffers never enter this custody boundary.
 #[derive(Clone)]
-pub(crate) struct CaptureSnapshot {
+pub struct CaptureSnapshot {
     pub id: LoopSegmentId,
     pub bpm: f32,
     pub beats: u8,
@@ -23,7 +23,7 @@ pub(crate) struct CaptureSnapshot {
 }
 
 impl CaptureSnapshot {
-    pub(crate) fn clock_field(&self) -> Option<String> {
+    pub fn clock_field(&self) -> Option<String> {
         if self.seconds.is_some() {
             Some(woodshed_core::loop_capture::SECONDS_CLOCK.to_string())
         } else {
@@ -215,7 +215,10 @@ impl LoopCaptures {
                 }
             }
         } else {
-            self.saved_song = self.saved_bar_order.iter().zip(&song.bars)
+            self.saved_song = self
+                .saved_bar_order
+                .iter()
+                .zip(&song.bars)
                 .filter_map(|(&id, bar)| Some((id, bar.audio_buffer.clone()?)))
                 .collect();
         }

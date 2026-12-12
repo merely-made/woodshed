@@ -44,7 +44,8 @@
 //! the relevant handles so calibration composes with whatever
 //! transport the user is otherwise running.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 use crate::onset::OnsetHandle;
 use crate::sequencer::{SequencerPattern, Subdivision, TimeSignature};

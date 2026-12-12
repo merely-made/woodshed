@@ -274,7 +274,7 @@ fn prepare_checked(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::CpalBackend;
+    use crate::CpalBackend;
     use woodshedding::rehearsal::LoopMode;
 
     fn fixture() -> (UiState, CpalBackend) {

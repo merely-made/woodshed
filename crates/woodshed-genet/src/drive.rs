@@ -7,6 +7,9 @@
 
 use woodshed_core::audio::{AudioBackend, CalibrationStatus, TRANSPORT_MAX_BPM, TRANSPORT_MIN_BPM};
 use woodshed_core::midi::MidiBackend as _;
+use woodshed_playback::{AudioObservation, observe_audio};
+#[cfg(test)]
+use woodshed_playback::{CardPreviewAdmission, service_audition_request};
 use woodshed_views::stage::UiState;
 
 use crate::shared::Shared;
@@ -40,48 +43,9 @@ pub fn requires_live_frame(shared: &Shared, ui: &UiState) -> bool {
         || shared
             .backend
             .as_ref()
-            .is_some_and(crate::audio::CpalBackend::needs_service)
+            .is_some_and(woodshed_playback::CpalBackend::needs_service)
         || (shared.midi.connected_input().is_some()
             && (ui.midi.clock_slave || ui.section == woodshed_core::storage::AppSection::Settings))
-}
-
-/// Observations come from the accepted runtime, including after a one-shot
-/// stops. Reading them does not admit or replace any product source.
-pub struct AudioObservation {
-    playing: bool,
-    bar: Option<usize>,
-    capture_busy: bool,
-    loops: Vec<bool>,
-    error: Option<String>,
-    availability: woodshed_core::audio::AudioAvailability,
-    recorder: woodshed_views::stage::RecorderObservation,
-}
-
-impl AudioObservation {
-    pub fn changed(&self, ui: &UiState) -> bool {
-        self.playing != ui.song_playing
-            || self.bar.is_some_and(|bar| bar != ui.song_bar_live)
-            || self.capture_busy != ui.song_recording
-            || self.loops != ui.song_loop_bars
-            || self.error != ui.audio_error
-            || self.availability != ui.audio_availability
-            || self.recorder != ui.recorder_observation
-    }
-
-    pub fn apply(self, ui: &mut UiState) {
-        ui.song_playing = self.playing;
-        if let Some(bar) = self.bar {
-            ui.song_bar_live = bar;
-        }
-        ui.song_recording = self.capture_busy;
-        ui.song_loop_bars = self.loops;
-        ui.audio_error = self.error;
-        ui.audio_availability = self.availability;
-        if !ui.audio_availability.tuner_active {
-            ui.tuner.reading = None;
-        }
-        ui.recorder_observation = self.recorder;
-    }
 }
 
 /// Service the context even if every UI transport is stopped. Completed PCM
@@ -91,19 +55,6 @@ pub fn poll_audio(shared: &mut Shared) -> Option<AudioObservation> {
     let mut observation = observe_audio(backend);
     observation.recorder = backend.recorder_observation(shared.last_song.as_ref());
     Some(observation)
-}
-
-fn observe_audio(backend: &mut crate::audio::CpalBackend) -> AudioObservation {
-    backend.service();
-    AudioObservation {
-        playing: backend.observe_song_playing(),
-        bar: backend.song_bar(),
-        capture_busy: backend.loop_capture_busy(),
-        loops: backend.song_loop_bars(),
-        error: backend.error().map(str::to_owned),
-        availability: backend.availability(),
-        recorder: backend.recorder_observation(None),
-    }
 }
 
 /// Advance the live clocks against `ui`. Returns `true` while something is
@@ -121,7 +72,7 @@ pub fn frame(shared: &mut Shared, ui: &mut UiState) -> bool {
         ui.audio_availability = shared
             .backend
             .as_ref()
-            .map(crate::audio::CpalBackend::availability)
+            .map(woodshed_playback::CpalBackend::availability)
             .unwrap_or_default();
         if !ui.audio_availability.tuner_active {
             ui.tuner.reading = None;
@@ -239,44 +190,6 @@ fn refresh_rehearsal_clock(
     }
 }
 
-/// Explicit control-side preview admission; no fallback to the void audio API.
-pub(crate) trait CardPreviewAdmission: AudioBackend {
-    fn admit_card(
-        &mut self,
-        preview: &woodshed_core::card_timing::CardPreview,
-    ) -> Result<(), String>;
-    fn admit_audition(
-        &mut self,
-        _preview: &woodshed_core::card_timing::CardPreview,
-    ) -> Result<(), String> {
-        Err("This host cannot confirm audition admission.".into())
-    }
-}
-impl CardPreviewAdmission for crate::audio::CpalBackend {
-    fn admit_card(
-        &mut self,
-        preview: &woodshed_core::card_timing::CardPreview,
-    ) -> Result<(), String> {
-        self.admit_card_preview(preview)
-    }
-    fn admit_audition(
-        &mut self,
-        preview: &woodshed_core::card_timing::CardPreview,
-    ) -> Result<(), String> {
-        self.admit_audition_preview(preview)
-    }
-}
-
-pub(crate) fn service_audition_request(
-    ui: &mut UiState,
-    backend: &mut impl CardPreviewAdmission,
-    request: &woodshed_core::audio::AuditionRequest,
-) {
-    if ui.audition_is_current(request) {
-        let result = backend.admit_audition(&request.preview);
-        ui.finish_audition_admission(request, result);
-    }
-}
 #[cfg(test)]
 fn service_card_requests(ui: &mut UiState, backend: &mut impl CardPreviewAdmission) {
     // Consume only the leading audition/Card/cancel commands; other requests keep

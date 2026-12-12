@@ -19,10 +19,16 @@ pub(super) fn authorize(waiting: &mut dyn FnMut()) -> Result<(), String> {
         use objc2_av_foundation::{AVCaptureDevice, AVMediaTypeAudio};
         // Apple's constant is retained for the lifetime of the framework. Only
         // its documented audio type is passed to the authorization methods.
-        let media = unsafe { AVMediaTypeAudio }.ok_or("macOS microphone authorization is unavailable.")?;
+        let media =
+            unsafe { AVMediaTypeAudio }.ok_or("macOS microphone authorization is unavailable.")?;
         let status = unsafe { AVCaptureDevice::authorizationStatusForMediaType(media) };
-        eprintln!("[woodshed-input] microphone authorization status={}", status.0);
-        if !requires_request(status.0)? { return Ok(()); }
+        eprintln!(
+            "[woodshed-input] microphone authorization status={}",
+            status.0
+        );
+        if !requires_request(status.0)? {
+            return Ok(());
+        }
         let (reply, receiver) = std::sync::mpsc::sync_channel(1);
         let completion = block2::RcBlock::new(move |granted: Bool| {
             let _ = reply.send(granted.as_bool());

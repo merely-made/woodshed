@@ -8,7 +8,7 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     let availability = shared
         .backend
         .as_ref()
-        .map(crate::audio::CpalBackend::availability)
+        .map(woodshed_playback::CpalBackend::availability)
         .unwrap_or_default();
     if ctx.runner.state().audio_availability != availability {
         ctx.runner.update(|ui| {
@@ -66,32 +66,26 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
             false
         };
         if let Some(backend) = backend {
-            backend.sync_practice_clock(ui);
-            // Calibration owns the shared runtime's click lane during a run.
-            if !ui.calib_active {
-                if let Err(error) = backend.sync_pack(ui.audio_pack.as_ref(), ui.transport) {
-                    ui.pack_notice = error;
-                }
-                backend.set_metronome(ui.transport);
-            }
-            backend.set_tuner_enabled(ui.tuner.enabled);
-            admit_playback(ui, backend, last_song, last_loop_plan);
-            backend.set_song_transport(ui.song_playing);
+            push_continuous(ui, backend, last_song, last_loop_plan);
             // Every one-shot command the views queued this frame, realized in
             // the order the user asked for it. Draining here is the only place
             // a request is consumed, so none can be left set or cleared twice.
             let mut capture_changed = false;
             for request in std::mem::take(&mut ui.audio_requests) {
+                if let AudioRequest::PreviewPhrase { before, after, .. } = &request {
+                    if !before.is_empty() && !after.is_empty() {
+                        shared.events.push(format!(
+                            "audio-preview-phrase ordered before={} after={}",
+                            before.len(),
+                            after.len()
+                        ));
+                    }
+                }
+                // Recording and stored takes are this host's custody.
+                let Some(request) = realize_request(ui, backend, request) else {
+                    continue;
+                };
                 match request {
-                    AudioRequest::Audition(request) => {
-                        crate::drive::service_audition_request(ui, backend, &request);
-                    },
-                    AudioRequest::CardPreview(request) => {
-                        if ui.card_preview_is_current(&request) {
-                            let outcome = backend.admit_card_preview(&request.preview);
-                            ui.finish_card_preview_admission(&request, outcome);
-                        }
-                    },
                     AudioRequest::Recorder(request) => {
                         match execute_recorder_request(
                             &request,
@@ -104,69 +98,6 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
                             Ok(changed) => capture_changed |= changed,
                             Err(reason) => ui.loop_notice = Some(reason),
                         }
-                    },
-                    AudioRequest::SongRewind => backend.song_rewind(),
-                    AudioRequest::CancelPreview => backend.cancel_preview(),
-                    AudioRequest::PreviewVoicing => match ui.preview_voicing() {
-                        Ok(preview) => {
-                            if let Err(error) = backend.admit_card_preview(&preview) {
-                                ui.card_timing_notice = Some(format!("Queued preview: {error}"));
-                            }
-                        },
-                        Err(error) => ui.card_timing_notice = Some(error.to_string()),
-                    },
-                    AudioRequest::PreviewPitches {
-                        pitches,
-                        duration_s,
-                        strum_s,
-                    } => {
-                        if !pitches.is_empty() {
-                            if let Err(error) =
-                                backend.admit_card_preview(&(pitches, duration_s, strum_s))
-                            {
-                                ui.card_timing_notice = Some(format!("Queued preview: {error}"));
-                            }
-                        }
-                    },
-                    AudioRequest::PreviewPhrase {
-                        before,
-                        after,
-                        chord_duration_s,
-                        gap_s,
-                        strum_s,
-                    } => {
-                        if !before.is_empty() && !after.is_empty() {
-                            shared.events.push(format!(
-                                "audio-preview-phrase ordered before={} after={}",
-                                before.len(),
-                                after.len()
-                            ));
-                            backend.preview_phrase(
-                                &before,
-                                &after,
-                                chord_duration_s,
-                                gap_s,
-                                strum_s,
-                            );
-                        }
-                    },
-                    AudioRequest::PreviewNote(freq) => backend.preview_note(freq, 0.9),
-                    AudioRequest::CalibrationStart => {
-                        backend.calibration_start();
-                        ui.calib_status = backend.calibration_poll();
-                        ui.calib_active =
-                            matches!(ui.calib_status, CalibrationStatus::Running { .. });
-                    },
-                    AudioRequest::CalibrationCancel => {
-                        backend.calibration_cancel();
-                        ui.calib_active = false;
-                        ui.calib_status = CalibrationStatus::Idle;
-                    },
-                    AudioRequest::CalibrationAccept => {
-                        if let CalibrationStatus::Success { latency_ms, .. } = ui.calib_status {
-                            backend.set_latency_ms(Some(latency_ms));
-                        }
-                        ui.calib_status = CalibrationStatus::Idle;
                     },
                     AudioRequest::SongRecordToggle
                         if ui.looper.source == LooperSource::SavedSong
@@ -248,23 +179,14 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
                             }
                         }
                     },
+                    _ => {},
                 }
             }
             if capture_changed {
                 admit_playback(ui, backend, last_song, last_loop_plan);
                 backend.set_song_transport(ui.song_playing);
             }
-            ui.latency_ms = backend.latency_ms();
-            backend.song_set_record_replace(ui.song_record_replace);
-            // Source controls must include delayed legacy capture as well.
-            ui.song_recording = backend.loop_capture_busy();
-            ui.song_loop_bars = backend.song_loop_bars();
-            ui.audio_error = backend.error().map(str::to_owned);
-            ui.audio_availability = backend.availability();
-            if !ui.audio_availability.tuner_active {
-                ui.tuner.reading = None;
-            }
-            ui.recorder_observation = backend.recorder_observation(last_song.as_ref());
+            publish_state(ui, backend, last_song.as_ref());
         } else {
             ui.audio_availability = Default::default();
             ui.tuner.reading = None;

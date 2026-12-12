@@ -24,7 +24,7 @@
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use web_time::Instant;
 
 use audio_runtime::{AudioDeviceSelection, InputRequest, InputStream};
 use pitch_detection::detector::PitchDetector as McLeodTrait;

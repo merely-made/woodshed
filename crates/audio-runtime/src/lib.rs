@@ -87,14 +87,18 @@ pub struct RuntimeConfig {
     pub graph: FirewheelConfig,
     pub selection: AudioDeviceSelection,
     pub with_input: bool,
+    /// Frames per output block. `None` keeps the backend's own default.
+    pub output_block_frames: Option<u32>,
 }
 
 fn cpal_config(config: &RuntimeConfig) -> CpalConfig {
+    let output = CpalOutputConfig::default();
     let parse = |id: Option<&String>| id.and_then(|id| id.parse().ok());
     CpalConfig {
         output: CpalOutputConfig {
             device_id: parse(config.selection.output_id.as_ref()),
-            ..Default::default()
+            desired_block_frames: config.output_block_frames.or(output.desired_block_frames),
+            ..output
         },
         input: config.with_input.then(|| CpalInputConfig {
             device_id: parse(config.selection.input_id.as_ref()),

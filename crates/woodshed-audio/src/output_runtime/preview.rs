@@ -27,8 +27,49 @@ struct Mailbox {
     changed: Condvar,
     revision: AtomicU64,
 }
+impl Mailbox {
+    /// Wait for one request and render it. Returns false once closed.
+    fn render_next(&self) -> bool {
+        let request = {
+            let mut q = self.queue.lock().unwrap();
+            while q.pending.is_none() && !q.closed {
+                q = self.changed.wait(q).unwrap();
+            }
+            if q.closed {
+                return false;
+            }
+            q.running = true;
+            q.pending.take().unwrap()
+        };
+        let cancelled = || self.revision.load(Ordering::Acquire) != request.revision;
+        let buffer = crate::chord_audio::render_phrase_cancellable(
+            &request.groups,
+            request.gap_seconds,
+            request.rate,
+            &cancelled,
+        );
+        let wake = {
+            let mut q = self.queue.lock().unwrap();
+            q.running = false;
+            if !q.closed && !cancelled() {
+                if let Some(buffer) = buffer {
+                    q.completed = Some(Completion {
+                        buffer,
+                        revision: request.revision,
+                    });
+                }
+            }
+            q.wake.clone()
+        };
+        if let Some(wake) = wake {
+            wake();
+        }
+        true
+    }
+}
 pub(super) struct PreviewWorker {
     mailbox: Arc<Mailbox>,
+    #[cfg(not(target_arch = "wasm32"))]
     worker: Option<std::thread::JoinHandle<()>>,
 }
 impl PreviewWorker {
@@ -38,51 +79,17 @@ impl PreviewWorker {
             changed: Condvar::new(),
             revision: AtomicU64::new(0),
         });
-        let thread_mailbox = mailbox.clone();
-        let worker = std::thread::Builder::new()
-            .name("woodshed-preview".into())
-            .spawn(move || {
-                loop {
-                    let request = {
-                        let mut q = thread_mailbox.queue.lock().unwrap();
-                        while q.pending.is_none() && !q.closed {
-                            q = thread_mailbox.changed.wait(q).unwrap();
-                        }
-                        if q.closed {
-                            break;
-                        }
-                        q.running = true;
-                        q.pending.take().unwrap()
-                    };
-                    let cancelled =
-                        || thread_mailbox.revision.load(Ordering::Acquire) != request.revision;
-                    let buffer = crate::chord_audio::render_phrase_cancellable(
-                        &request.groups,
-                        request.gap_seconds,
-                        request.rate,
-                        &cancelled,
-                    );
-                    let wake = {
-                        let mut q = thread_mailbox.queue.lock().unwrap();
-                        q.running = false;
-                        if !q.closed && !cancelled() {
-                            if let Some(buffer) = buffer {
-                                q.completed = Some(Completion {
-                                    buffer,
-                                    revision: request.revision,
-                                });
-                            }
-                        }
-                        q.wake.clone()
-                    };
-                    if let Some(wake) = wake {
-                        wake();
-                    }
-                }
-            })
-            .expect("preview worker creation");
+        #[cfg(not(target_arch = "wasm32"))]
+        let worker = {
+            let mailbox = mailbox.clone();
+            std::thread::Builder::new()
+                .name("woodshed-preview".into())
+                .spawn(move || while mailbox.render_next() {})
+                .expect("preview worker creation")
+        };
         Self {
             mailbox,
+            #[cfg(not(target_arch = "wasm32"))]
             worker: Some(worker),
         }
     }
@@ -105,6 +112,9 @@ impl PreviewWorker {
             revision,
         });
         self.mailbox.changed.notify_one();
+        // A tab has no worker threads: the request just queued renders here.
+        #[cfg(target_arch = "wasm32")]
+        self.mailbox.render_next();
         revision
     }
     pub fn cancel(&self) -> u64 {
@@ -130,6 +140,7 @@ impl Drop for PreviewWorker {
             q.closed = true;
         }
         self.mailbox.changed.notify_one();
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }

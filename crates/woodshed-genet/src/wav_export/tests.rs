@@ -24,7 +24,7 @@ fn sealed_profile_export_reference() {
     crate::session::restore(&storage, &mut ui);
     let shared = Shared::with_store(Some(storage), Some(seal), None);
     let mut shared = shared.borrow_mut();
-    shared.backend = Some(crate::audio::CpalBackend::offline_for_test());
+    shared.backend = Some(woodshed_playback::CpalBackend::offline_for_test());
     crate::capture_persistence::begin_session(&mut shared, &ui).unwrap();
     let plan = ui.requested_loop_plan().unwrap();
     assert!(
@@ -334,7 +334,7 @@ fn snapshot_requires_current_admitted_backing_and_keeps_complete_pcm() {
     let mut shared = shared.borrow_mut();
     let mut ui = UiState::new();
     ui.song.bars.push(woodshed_core::song::SongBar::default());
-    let mut backend = crate::audio::CpalBackend::offline_for_test();
+    let mut backend = woodshed_playback::CpalBackend::offline_for_test();
     backend.try_set_song(&ui.song).unwrap();
     shared.backend = Some(backend);
     shared.last_song = Some(ui.song.clone());
