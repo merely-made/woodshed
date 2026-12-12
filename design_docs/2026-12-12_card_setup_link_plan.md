@@ -1,7 +1,7 @@
 # Card setup links leave the Card
 
 **Date:** 2026-12-12
-**Status:** ready for implementation pending one confirmation (where the link lives, below). No other open decisions.
+**Status:** ready for implementation; no open decisions.
 **Parent:** [Ringdown GUI plan](../ports/ringdown/design_docs/2026-12-08_gui_plan.md), R7 "Setup links", and the second review's item 13 (`/mnt/project-files/reviews/2026-12-09_ringdown_gui_review.md`).
 **Implementer:** Codex. Claude reviews the result against this plan.
 **Baseline:** woodshed `4dd51c7`.
@@ -13,7 +13,7 @@
 
 ## Decision
 
-- **Where the link lives:** a Woodshed-owned table from `CardId` to setup id, saved in the authored session beside `recorder_links`. (Recommended on the decision card of 2026-12-12; if markik picks the generic slot on Card instead, this plan is rewritten before Codex starts.)
+- **Where the link lives:** a Woodshed-owned table from `CardId` to setup id, saved in the authored session beside `recorder_links` (Mark, 2026-12-12, decision card; the alternative was a generic links slot on Card).
 
 Made here, cheap to reverse:
 
