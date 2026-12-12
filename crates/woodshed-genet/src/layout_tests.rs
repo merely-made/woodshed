@@ -1984,3 +1984,38 @@ fn search_results_open_on_focus_and_stay_closed_for_a_restored_query() {
         assert_eq!(class_count(&h, "search-list"), 0);
     }
 }
+
+#[test]
+fn the_related_swatch_is_a_note_clock_until_settings_choose_the_graph() {
+    for width in [1_100.0, 420.0] {
+        let mut h = harness(width, 664.0);
+        assert!(h.click_on(&Selector::class("workspace-panel").containing("Related")));
+        let face = rect(&h, "note-clock-face");
+        let column = rect(&h, "related-graph-col");
+        assert!(
+            face.0 >= column.0 && face.0 + face.2 <= column.0 + column.2,
+            "the face leaves its column at {width}: {face:?} in {column:?}"
+        );
+        assert_eq!(class_count(&h, "note-clock-label"), 12);
+        assert_eq!(class_count(&h, "related-camera-controls"), 0);
+        assert_eq!(class_count(&h, "note-clock-added"), 0);
+        h.update(|ui| ui.related_hover = ui.stage.related_target_for_id("scale:Major"));
+        assert!(class_count(&h, "note-clock-added") > 0);
+        assert_eq!(
+            rect(&h, "note-clock-face"),
+            face,
+            "hovering moved the face at {width}"
+        );
+
+        h.update(|ui| ui.related_hover = None);
+        h.update(|ui| {
+            ui.section = woodshed_core::storage::AppSection::Settings;
+            ui.app_settings.page = woodshed_core::settings::SettingsPage::Stage;
+        });
+        assert!(h.click_on(&Selector::class("side-item").containing("Related reading: Note clock")));
+        h.update(|ui| ui.section = woodshed_core::storage::AppSection::Stage);
+        assert_eq!(class_count(&h, "note-clock-face"), 0);
+        assert_eq!(class_count(&h, "related-camera-controls"), 1);
+        assert!(class_count(&h, "graph-canvas-swatch") > 0);
+    }
+}

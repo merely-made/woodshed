@@ -5,6 +5,12 @@ ui-zoom 1
 resize 1180 1000
 act relationship-example
 settle 5
+# The camera belongs to the Graph reading; the swatch opens on the note clock.
+click .pill Settings
+click .side-item Stage
+click .side-item Related reading: Note clock
+click .pill Stage
+settle 5
 click .workspace-panel Related
 settle 5
 assert snap related-label-geometry-available == true

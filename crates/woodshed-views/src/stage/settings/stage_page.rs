@@ -19,6 +19,10 @@ pub(super) fn stage_page(ui: &UiState) -> UiChild {
         "Selection depth: {}",
         ui.app_settings.stage.related.relation_depth
     );
+    let swatch_reading = format!(
+        "Related reading: {}",
+        ui.app_settings.stage.related.reading.label()
+    );
     let swatch_arrangement = format!(
         "Related graph arrangement: {}",
         ui.app_settings.stage.related.arrangement.label()
@@ -102,6 +106,13 @@ pub(super) fn stage_page(ui: &UiState) -> UiChild {
                         let depth = &mut ui.app_settings.stage.related.relation_depth;
                         *depth = if *depth >= 6 { 1 } else { *depth + 1 };
                         ui.related_relation = None;
+                    },
+                ),
+                clickable(
+                    el("div", text(swatch_reading)).attr("class", "side-item"),
+                    |ui: &mut UiState, _| {
+                        let related = &mut ui.app_settings.stage.related;
+                        related.reading = related.reading.next();
                     },
                 ),
                 clickable(

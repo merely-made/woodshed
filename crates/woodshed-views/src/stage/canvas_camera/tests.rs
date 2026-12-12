@@ -147,6 +147,7 @@ fn surfaces() -> Vec<(CanvasSurface, UiState)> {
     overview.stage_current(None);
     let mut related = UiState::new();
     related.stage.set_lens(woodshed_core::Lens::Chords);
+    related.app_settings.stage.related.reading = woodshed_core::settings::RelatedReading::Graph;
     vec![
         (CanvasSurface::Overview, overview),
         (CanvasSurface::Related, related),

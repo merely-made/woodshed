@@ -1,0 +1,31 @@
+# The Related swatch's note clock at rest, with a suggestion's row hovered, and
+# the Graph reading still one setting away. Run with WOODSHED_SCENARIO set to
+# this file, a fresh WOODSHED_DATA_DIR and WOODSHED_CAPTURE_DIR.
+settle 90
+ui-zoom 1
+resize 1280 752
+act relationship-example
+settle 10
+click .workspace-panel Related
+settle 5
+assert text A Minor Pentatonic: A C D E G
+capture 01_note_clock
+hover-related scale:In Sen
+settle 5
+assert text A In Sen: adds
+capture 02_note_clock_hovered
+resize 420 752
+settle 10
+capture 03_note_clock_narrow
+resize 1280 752
+click .pill Settings
+click .side-item Stage
+settle 5
+capture 04_related_reading_setting
+click .side-item Related reading: Note clock
+click .pill Stage
+click .workspace-panel Related
+settle 5
+assert snap related-face-nodes >= 1
+capture 05_graph_reading
+log note clock scenario complete

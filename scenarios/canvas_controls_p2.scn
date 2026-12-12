@@ -72,6 +72,11 @@ assert snap set-cards == 3
 capture 04b_relationship_wheel
 
 # Related graph.
+# The camera belongs to the Graph reading; the swatch opens on the note clock.
+click .pill Settings
+click .side-item Stage
+click .side-item Related reading: Note clock
+click .pill Stage
 click .workspace-panel Related
 settle 5
 click .related-camera-zoom-in Zoom in

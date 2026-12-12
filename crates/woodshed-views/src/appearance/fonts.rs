@@ -10,7 +10,8 @@ pub const READING: &str = ".recipe-desc, .recipe-body, .related-why, .related-su
 pub const HEADING: &str = ".chrome-title, .settings-heading, .set-heading, .related-heading, .recipe-name, .stage-context-title, .note-card-title";
 pub const LABEL: &str = ".set-card-title, .set-card-meta, .set-card-kind, .set-card-source, .bar-label, .bar-chord, .bar-meta, .stage-context-label, .set-graph-heading, .set-graph-layout-label, .set-graph-reading, .neck-label, .neck-value, .prog-numeral, .prog-chord, .tool-reading";
 pub const FRET_LABELS: &str =
-    ".fret-label, .fret-dot, .open-label, .fret-number, .graph-canvas-swatch-label";
+    ".fret-label, .fret-dot, .open-label, .fret-number, .graph-canvas-swatch-label, \
+     .note-clock-label";
 pub const CODE: &str = "code, pre, .machine-text";
 
 /// Current Woodshed text stays sans-serif until a role is explicitly authored

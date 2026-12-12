@@ -398,6 +398,8 @@ pub fn measure_surface_faces(ui: &UiState, surface: CanvasSurface) -> Option<Fac
             let swatch = super::overview::overview_swatch(ui);
             Some(measure(SwatchFaces::of(&swatch), LeafGeometry::of(&swatch)))
         },
+        // The note clock has no nodes and no camera to align.
+        CanvasSurface::Related if super::note_clock::note_clock_face(ui).is_some() => None,
         CanvasSurface::Related => {
             let swatch = super::related_swatch(ui);
             Some(measure(SwatchFaces::of(&swatch), LeafGeometry::of(&swatch)))

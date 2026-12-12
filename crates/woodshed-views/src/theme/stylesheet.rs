@@ -209,6 +209,17 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .related-graph-col {{ flex: 0 0 auto; background-color: {surface_2}; border-radius: 8px; padding: 4px; margin-right: 10px; margin-bottom: 10px; }}
 .related-camera-controls {{ display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 2px 2px; }}
 .related-camera-controls .t-btn {{ background-color: {surface_hover}; min-height: 28px; padding: 6px 10px; }}
+/* The note clock: names laid over its painted face, then the two materials. */
+.note-clock-face {{ position: relative; }}
+.note-clock-labels {{ position: absolute; top: 0; left: 0; }}
+.note-clock-label {{ position: absolute; display: flex; align-items: center; justify-content: center;
+                    font-size: 11px; line-height: 1; }}
+.note-clock-in {{ color: {on_primary}; font-weight: 700; }}
+.note-clock-added {{ color: {text}; font-weight: 700; }}
+.note-clock-outside {{ color: {text_dim}; font-size: 10px; }}
+.note-clock-material, .note-clock-comparison {{ padding: 0 4px; font-size: 11px; line-height: 14px; }}
+.note-clock-material {{ color: {text}; }}
+.note-clock-comparison {{ color: {text_dim}; min-height: 28px; margin-top: 2px; }}
 .related-pane-col {{ flex: 1; min-width: 150px; }}
 .claims-link-inspection {{ min-width: 0; }}
 .claims-link-inspection .opened-link-swatch {{ min-width: 0; max-width: 100%; }}

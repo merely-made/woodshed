@@ -65,6 +65,7 @@ mod instances;
 mod looper;
 pub mod music_editor;
 mod musical_context;
+pub mod note_clock;
 pub mod ontology;
 mod overview;
 pub mod overview_atmosphere;
@@ -4689,6 +4690,7 @@ mod evidence_tests {
     #[test]
     fn related_swatch_discloses_a_bounded_spanning_neighborhood() {
         let mut ui = UiState::new();
+        ui.app_settings.stage.related.reading = woodshed_core::settings::RelatedReading::Graph;
         ui.stage.set_lens(Lens::Chords);
         let snapshot = related_mere_snapshot(&ui);
         let compact = related_swatch_from_snapshot(&snapshot, &ui, false);

@@ -189,12 +189,24 @@ pub fn sync_set_graph(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegis
     sync_set_graph_swatch(cache, ui, leaves);
 }
 
-/// Paint the Related graph swatch's leaf from the cache swatch model (built by
+/// Paint the Related swatch's leaf: the note clock, or the graph from the cache swatch model (built by
 /// the view layer), rebuilding only when the paint changes (node
 /// positions/kinds, hovered emphasis, or size). The palette lives here so
 /// product colours stay app-side; the geometry and interactivity are the
 /// component's.
 fn sync_related_swatch(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
+    if let Some(face) = crate::stage::note_clock::note_clock_face(ui) {
+        let leaf = NoteClockLeaf::new(&face, ui);
+        let mut h = hasher();
+        "note-clock".hash(&mut h);
+        leaf.hash_into(&mut h);
+        let sig = h.finish();
+        if sig != cache.neighborhood_sig {
+            cache.neighborhood_sig = sig;
+            leaves.insert(NEIGHBORHOOD_LEAF_KEY, Box::new(leaf));
+        }
+        return;
+    }
     let swatch = crate::stage::related_swatch(ui);
     let mut h = hasher();
     swatch.width.hash(&mut h);
@@ -483,6 +495,10 @@ mod atmosphere_tests;
 mod tonnetz;
 
 use tonnetz::tonnetz_segments;
+
+mod note_clock;
+
+use note_clock::NoteClockLeaf;
 
 mod layers;
 

@@ -80,7 +80,11 @@ impl<T: Partition + Default> Partition for Option<T> {
 
 partition!(RelatedSettings => AuthoredRelated, DeviceRelated {
     authored { use_history: bool, dismissed_ids: Vec<String>, relation_depth: u8 }
-    device { show_neighborhood: bool, graph_scope: RelatedGraphScope, arrangement: GraphArrangement }
+    device {
+        show_neighborhood: bool, graph_scope: RelatedGraphScope, arrangement: GraphArrangement,
+        #[serde(default)]
+        reading: RelatedReading
+    }
     split {}
 });
 partition!(StageSettings => AuthoredStage, DeviceStage {

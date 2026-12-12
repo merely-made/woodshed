@@ -92,6 +92,21 @@ altered title still fails closed. The
 records the checks. Native GUI and headed acceptance of the label are not
 claimed.
 
+### Related note clock, 2026-12-12
+
+Ruling: the Related swatch draws the current material as a shape on the
+circle of fifths, and this is the default; the node graph stays selectable.
+`RelatedSettings::reading` (`NoteClock`, `Graph`) is this device's view and is
+cycled from Settings, Stage, "Related reading". Geometry and the
+shared/added classification are in `woodshed-core/src/note_clock.rs`, the view
+in `woodshed-views/src/stage/note_clock.rs`, the paint in
+`woodshed-views/src/leaf_sync/note_clock.rs`.
+
+A suggestion is compared at the current root, as choosing it would sound it.
+Progressions and exercises have no fixed pitch-class set, so they show the
+graph. A Tonnetz reading is not offered: the lattice in `tonnetz.rs` places
+only major and minor triads, so most materials would have no position.
+
 ### Search results over staging targets, 2026-11-24
 
 Finding:

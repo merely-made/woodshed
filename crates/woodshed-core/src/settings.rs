@@ -107,12 +107,40 @@ impl RelatedGraphScope {
     }
 }
 
+/// How the Related swatch draws the current material and its suggestions.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RelatedReading {
+    /// Notes on a circle of fifths. Material without a fixed pitch-class set
+    /// (progressions, exercises) shows the Graph instead.
+    #[default]
+    NoteClock,
+    /// Materials as nodes, placed by [`RelatedSettings::arrangement`].
+    Graph,
+}
+
+impl RelatedReading {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::NoteClock => "Note clock",
+            Self::Graph => "Graph",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::NoteClock => Self::Graph,
+            Self::Graph => Self::NoteClock,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RelatedSettings {
     pub use_history: bool,
     pub show_neighborhood: bool,
     pub dismissed_ids: Vec<String>,
+    pub reading: RelatedReading,
     /// Whether the swatch shows the joined whole mere or an N-depth
     /// neighborhood around the current material.
     pub graph_scope: RelatedGraphScope,
@@ -126,6 +154,7 @@ impl Default for RelatedSettings {
             use_history: true,
             show_neighborhood: true,
             dismissed_ids: Vec::new(),
+            reading: RelatedReading::NoteClock,
             graph_scope: RelatedGraphScope::Selection,
             relation_depth: 1,
             arrangement: GraphArrangement::Radial,
@@ -479,6 +508,33 @@ mod tests {
         assert_eq!(restored, settings);
         settings.stage.context.node_limit = 0;
         assert_eq!(settings.stage.context.node_limit(), 12);
+    }
+
+    #[test]
+    fn settings_saved_before_the_note_clock_open_on_it_and_keep_a_chosen_graph() {
+        let mut settings: AppSettings = serde_json::from_str(
+            r#"{"related":{"show_neighborhood":false,"arrangement":"Circle"}}"#,
+        )
+        .unwrap();
+        let related = &mut settings.stage.related;
+        assert_eq!(related.reading, RelatedReading::NoteClock);
+        assert_eq!(related.arrangement, GraphArrangement::Circle);
+        assert!(!related.show_neighborhood);
+        related.reading = related.reading.next();
+        assert_eq!(related.reading, RelatedReading::Graph);
+
+        let saved = settings.clone().into_local_checkpoint().unwrap();
+        assert_eq!(crate::storage::partition::decode_settings(&saved).unwrap(), settings);
+
+        // A checkpoint written before the field existed still opens.
+        let mut wire: serde_json::Value = serde_json::from_str(&saved).unwrap();
+        wire["device"]["stage"]["related"]
+            .as_object_mut()
+            .unwrap()
+            .remove("reading")
+            .expect("the reading is this device's view");
+        let old = crate::storage::partition::decode_settings(&wire.to_string()).unwrap();
+        assert_eq!(old.stage.related.reading, RelatedReading::NoteClock);
     }
 
     #[test]

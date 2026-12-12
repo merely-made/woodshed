@@ -381,13 +381,18 @@ pub(super) fn panel(ui: &UiState) -> UiChild {
         Box::new(el("div", rows).attr("class", "related-list"))
     };
 
-    // The interactive graph swatch: click a node to navigate, hover to link it to
+    // The swatch. The note clock is a fixed face: it follows the hovered row and
+    // needs no camera. The interactive graph: click a node to navigate, hover to link it to
     // its row, Expand to grow the canvas. Node click/hover route through the same
     // dispatch the pane uses, so the two stay in sync.
-    let graph: UiChild = if ui.workspace.active_panel()
+    let swatch_shown = ui.workspace.active_panel()
         == Some(crate::workspace::WorkspacePanel::Related)
-        && ui.app_settings.stage.related.show_neighborhood
-    {
+        && ui.app_settings.stage.related.show_neighborhood;
+    let graph: UiChild = if !swatch_shown {
+        Box::new(el("div", ()))
+    } else if let Some(face) = super::note_clock::note_clock_face(ui) {
+        Box::new(el("div", super::note_clock::view(&face)).attr("class", "related-graph-col"))
+    } else {
         let swatch = related_swatch(ui);
         Box::new(
             el(
@@ -431,8 +436,6 @@ pub(super) fn panel(ui: &UiState) -> UiChild {
             )
             .attr("class", "related-graph-col"),
         )
-    } else {
-        Box::new(el("div", ()))
     };
 
     let recent: Vec<UiChild> = ui

@@ -4418,6 +4418,16 @@ impl Probe<'_, '_> {
                 self.release(end.0, end.1);
                 Ok(())
             },
+            Some("hover-related") => {
+                // A catalog id may hold spaces, so the rest of the line is one.
+                let id = parts.collect::<Vec<_>>().join(" ");
+                let selector = Selector::class("related-claims").with_attr("data-target", id);
+                let hit = self
+                    .resolve(&selector)
+                    .ok_or("hover-related missed that suggestion's row")?;
+                self.moved(hit.point.0, hit.point.1);
+                Ok(())
+            },
             Some("drag-stage-graph-resize") => {
                 let dx: f32 = parts
                     .next()
