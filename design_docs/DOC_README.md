@@ -24,6 +24,9 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
 
 ## Active Plans
 
+- [Card setup links leave the Card](2026-12-12_card_setup_link_plan.md)
+  — `Card.guitar_setup` moves out of publishable `woodshedding` into a
+  Woodshed session table beside `recorder_links`, with a one-time import. For Codex.
 - [Hocket owns Woodshed's Looper takes](2026-12-08_hosted_hocket_plan.md)
   — Set takes become layers in a hosted Hocket session; Woodshed keeps links
   from Cards plus timing. Migration, one-way `.hock` export. Implemented 2026-12-09; Mac `.hock` check owed.
