@@ -32,6 +32,13 @@ are migration inputs. `music-domain/src/capture.rs` owns `TakeLinks`.
   [standalone check](2026-12-07_hands_on_checks.md#6-woodshed-takes-open-in-hocket-mac-first-any-os)
   additionally requires audible playback and reopening Woodshed.
 
+## Relationship to authored transitions, 2026-12-13
+
+[Pair rehearsal and recording](2026-12-13_practice_transitions_plan.md#pair-rehearsal-history-and-recordings)
+is proposed Woodshed placement work. Neither fitted edits nor inserted
+time change an existing take's media or clock. Existing Card and guitar
+links do not identify a recording across a pair of Cards.
+
 ## The split
 
 - **Hocket owns** the audio and its take history: one `ProjectBundle` (session, history) per Woodshed persona session, stored through `hocket-project::ProjectStore`. One `Track` per `LoopSegmentId` (Set + Card), in `PlaybackMode::SelectOne { active: None }`. Each completed take is an `Edit::AppendLayer` followed by `Edit::SelectActiveLayer` to the new layer. Older takes stay as layers until Purge, so per-Card take history comes free.

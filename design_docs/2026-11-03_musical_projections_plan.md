@@ -17,6 +17,15 @@ makes this a device-local reading. A shared pitch class says nothing about
 which string, finger or voice moved. The suggestions ledger records choices,
 not exact performance of the corresponding transitions.
 
+## Comparison design, 2026-12-13
+
+[Practice transitions D1–D4](2026-12-13_practice_transitions_plan.md#decisions)
+add the shared overlay and note/degree grid contract. Keep pitch-class
+matching, registered voice movement, physical contact changes and authored
+techniques distinct. A graph edge cannot establish a slide, tied note or
+performed transition. The Set owns the instructions and its runner supplies
+traversal evidence.
+
 ## Scope
 This plan supports Stage P4e/P4f without making projections authoritative over the Set. Existing Circle, Tonnetz, selected-shape and anchored motion slices are bounded; S1, S2 and S4 are partial and S3 remains planned except for explicitly qualified slices. Source original lines 1–48.
 

@@ -7,6 +7,17 @@ Rehearsal, the Looper and the browser Stage are implemented. The release
 criterion is still a playable path from discovery through practice history
 to a useful next choice that survives reopening.
 
+## Practice and transition design, 2026-12-13
+
+[Practice comparisons and playable transitions](2026-12-13_practice_transitions_plan.md)
+refines connected practice and the transition drill. The catalog remains
+the neck reference; Card and candidate overlays do not change that selection.
+Choosing a position changes what is played and staged. The Set still derives
+`Next` from order; a directed pair can additionally own named musical
+instructions. Inspecting a change, editing it and practising it have
+different effects. The instructions, time resolver and pair transport are
+planned, not present in current playback.
+
 ## Findings and progress, 2026-12-13
 
 - `woodshed-views/src/stage/related.rs` offers the note clock by default
@@ -137,7 +148,8 @@ shared/added classification are in `woodshed-core/src/note_clock.rs`, the view
 in `woodshed-views/src/stage/note_clock.rs`, the paint in
 `woodshed-views/src/leaf_sync/note_clock.rs`.
 
-A suggestion is compared at the current root, as choosing it would sound it.
+The current implementation compares a suggestion at the browsing root.
+The new design requires independently rooted candidates through audition and Add.
 Progressions and exercises have no fixed pitch-class set, so they show the
 graph. A Tonnetz reading is not offered: the lattice in `tonnetz.rs` places
 only major and minor triads, so most materials would have no position.
