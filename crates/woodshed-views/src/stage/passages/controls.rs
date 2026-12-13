@@ -1,11 +1,23 @@
+mod write;
+use write::writer;
+mod neck;
+mod practice;
+mod ruler;
 use super::*;
 fn action(
     label: impl Into<String>,
     f: impl Fn(&mut UiState) -> Result<(), String> + 'static,
 ) -> UiChild {
-    button(label, move |u| {
-        u.desk.message = f(u).err().unwrap_or_default()
-    })
+    let title = label.into();
+    let class = if matches!(title.as_str(), "Save & use" | "Practise pair") {
+        "t-btn join-primary"
+    } else {
+        "t-btn"
+    };
+    Box::new(clickable(
+        el("button", text(title)).attr("class", class),
+        move |u: &mut UiState, _| u.desk.message = f(u).err().unwrap_or_default(),
+    ))
 }
 fn change(label: impl Into<String>, f: impl Fn(&mut Draft) + 'static) -> UiChild {
     button(label, move |u| {
@@ -15,12 +27,53 @@ fn change(label: impl Into<String>, f: impl Fn(&mut Draft) + 'static) -> UiChild
         u.desk.message.clear()
     })
 }
+fn choice(label: impl Into<String>, selected: bool, f: impl Fn(&mut Draft) + 'static) -> UiChild {
+    Box::new(clickable(
+        el("button", text(label.into()))
+            .attr(
+                "class",
+                if selected {
+                    "t-btn join-choice join-chosen"
+                } else {
+                    "t-btn join-choice"
+                },
+            )
+            .attr("aria-pressed", selected.to_string()),
+        move |u: &mut UiState, _| {
+            if let Some(d) = &mut u.desk.draft {
+                f(d)
+            }
+            u.desk.message.clear()
+        },
+    ))
+}
 fn adjust(label: &str, n: i64, lo: i64, hi: i64, f: fn(&mut Draft, i64)) -> UiChild {
-    row(vec![
-        change(format!("{label} −"), move |d| f(d, (n - 1).max(lo))),
-        caption(n.to_string()),
-        change("+", move |d| f(d, (n + 1).min(hi))),
-    ])
+    let step = |sign: &'static str, by: i64| -> UiChild {
+        let name = format!("{} {label}", if by > 0 { "Increase" } else { "Decrease" });
+        Box::new(clickable(
+            el("button", text(sign))
+                .attr("class", "t-btn step-key")
+                .attr("aria-label", name),
+            move |u: &mut UiState, _| {
+                if let Some(d) = &mut u.desk.draft {
+                    f(d, (n + by).clamp(lo, hi));
+                }
+                u.desk.message.clear()
+            },
+        ))
+    };
+    Box::new(
+        el(
+            "div",
+            (
+                el("div", text(label.to_owned())).attr("class", "step-label"),
+                step("−", -1),
+                el("div", text(n.to_string())).attr("class", "step-value"),
+                step("+", 1),
+            ),
+        )
+        .attr("class", "join-step"),
+    )
 }
 fn part_label(p: Part, count: usize) -> String {
     match p {
@@ -56,15 +109,12 @@ fn event_label(e: &Event) -> String {
     };
     format!("{a}{n}")
 }
-fn inspection(ui: &UiState, c: &Card) -> UiChild {
+fn inspection(ui: &UiState, c: &Card, shape: &diagrams::Shape) -> UiChild {
     let mut source = Set::default();
     source.cards.push(c.clone());
     let program = ui.stage.practice_program(&source, ui.transport.bpm);
     let card = &program.cards[0];
-    let count = ui
-        .stage
-        .card_shape_geometry(c)
-        .map_or(ui.stage.string_count(), |g| g.string_count);
+    let count = shape.count;
     let mut notes = card
         .events
         .iter()
@@ -84,274 +134,30 @@ fn inspection(ui: &UiState, c: &Card) -> UiChild {
     if card.events.len() > 16 {
         notes.push("…".into())
     }
-    caption(format!(
-        "{} · {:?} · {:?} · {} · {}",
+    let title = format!(
+        "{}  ·  {}  ·  {}  ·  {}",
         c.label,
-        c.touch,
-        c.timing.hold,
-        c.setting.tuning.as_deref().unwrap_or("live"),
-        notes.join("  ")
-    ))
-}
-fn writer(ui: &UiState, d: &Draft) -> Vec<UiChild> {
-    let v = &d.version;
-    let mut out = vec![row(vec![
-        Box::new(map_state(text_field(&d.name), |u: &mut UiState| {
-            &mut u.desk.draft.as_mut().unwrap().name
-        })),
-        change("New version", |d| {
-            d.version.id = VersionId::fresh();
-            d.name = TextInput::new("Variation")
-        }),
-        change(
-            if v.replace_all {
-                "Replace all"
-            } else {
-                "Edit lines"
-            },
-            |d| d.version.replace_all ^= true,
-        ),
-        change("Fit", |d| {
-            d.version.span = Span::Fit {
-                tail: d.limit(),
-                head: 0,
-            }
-        }),
-        change("Insert", |d| {
-            d.version.span = Span::Insert {
-                length: d.limit(),
-                bpm: d.tempo,
-                beats_per_bar: 4,
-            }
-        }),
-        adjust("Cells/beat", v.grid as i64, 1, 9600, |d, n| {
-            d.version.grid = n as u16
-        }),
-    ])];
-    out.push(match v.span {
-        Span::Fit { tail, head } => row(vec![
-            caption("Fit · fixed downbeat"),
-            adjust("Tail", tail.into(), 0, 1024, |d, n| {
-                if let Span::Fit { tail, .. } = &mut d.version.span {
-                    *tail = n as u32
-                }
-            }),
-            adjust("Head", head.into(), 0, 1024, |d, n| {
-                if let Span::Fit { head, .. } = &mut d.version.span {
-                    *head = n as u32
-                }
-            }),
-        ]),
-        Span::Insert {
-            length,
-            bpm,
-            beats_per_bar,
-        } => row(vec![
-            caption("Insert · extra time"),
-            adjust("Length", length.into(), 1, 1024, |d, n| {
-                if let Span::Insert { length, .. } = &mut d.version.span {
-                    *length = n as u32
-                }
-            }),
-            adjust("Tempo", bpm.into(), 1, 999, |d, n| {
-                if let Span::Insert { bpm, .. } = &mut d.version.span {
-                    *bpm = n as u16
-                }
-            }),
-            adjust("Beats/bar", beats_per_bar.into(), 1, 32, |d, n| {
-                if let Span::Insert { beats_per_bar, .. } = &mut d.version.span {
-                    *beats_per_bar = n as u8
-                }
-            }),
-        ]),
-    });
-    for (i, line) in v.lines.iter().enumerate() {
-        let mut cells = vec![change(
-            format!(
-                "{}Line {} · {} · {:?}",
-                if d.line == i { "✓ " } else { "" },
-                i + 1,
-                part_label(line.part, ui.stage.string_count()),
-                line.binding
+        super::super::set_tray::touch_label(&c.touch),
+        super::super::set_tray::hold_label(&c.timing.hold),
+        c.setting.tuning.as_deref().unwrap_or("live")
+    );
+    Box::new(
+        el(
+            "div",
+            (
+                shape.diagram(),
+                el(
+                    "div",
+                    (
+                        el("div", text(title)).attr("class", "join-title"),
+                        caption(notes.join("  ")),
+                    ),
+                )
+                .attr("class", "set-info"),
             ),
-            move |d| d.line = i,
-        )];
-        let start = d.step.min(d.limit().saturating_sub(1)) / 24 * 24;
-        for j in start..(start + 24).min(d.limit()) {
-            let edge = matches!(v.span,Span::Fit{tail,..} if tail==j);
-            let label = line
-                .events
-                .iter()
-                .find(|e| e.at <= j && j < e.at + e.length)
-                .map_or("·".into(), |e| {
-                    if e.at == j {
-                        event_label(e)
-                    } else {
-                        "~".into()
-                    }
-                });
-            cells.push(change(
-                format!(
-                    "{}{}{} {label}",
-                    if edge { "┃B " } else { "" },
-                    if j == d.step && d.line == i {
-                        "▸"
-                    } else {
-                        ""
-                    },
-                    j
-                ),
-                move |d| {
-                    d.step = j;
-                    d.line = i
-                },
-            ))
-        }
-        out.push(row(cells));
-    }
-    let l = &v.lines[d.line];
-    let count = ui.stage.string_count();
-    let string = match l.part {
-        Part::String(s) => s,
-        _ => 0,
-    };
-    let (event, tone) = match l.part {
-        Part::Voice { event, tone } => (event, tone),
-        _ => (0, 0),
-    };
-    out.push(row(vec![
-        change("+ Line", |d| {
-            d.line = d.version.lines.len();
-            d.version.lines.push(blank_line());
-            d.step = 0
-        }),
-        change("Delete line", |d| {
-            if d.version.lines.len() > 1 {
-                d.version.lines.remove(d.line);
-                d.line = 0
-            }
-        }),
-        button("String −", move |u| {
-            if let Some(d) = &mut u.desk.draft {
-                d.line().part = Part::String((string + 1).min(count - 1))
-            }
-        }),
-        caption(format!("String {}", count.saturating_sub(string))),
-        change("String +", move |d| {
-            d.line().part = Part::String(string.saturating_sub(1))
-        }),
-        change("String", move |d| d.line().part = Part::String(string)),
-        change("Voice", move |d| {
-            d.line().part = Part::Voice { event, tone }
-        }),
-        adjust("Event", event as i64 + 1, 1, 4096, |d, n| {
-            if let Part::Voice { event, .. } = &mut d.line().part {
-                *event = n as u32 - 1
-            }
-        }),
-        adjust("Tone", tone as i64 + 1, 1, 128, |d, n| {
-            if let Part::Voice { tone, .. } = &mut d.line().part {
-                *tone = n as usize - 1
-            }
-        }),
-    ]));
-    let mut notes = vec![
-        adjust("Cell", d.step.into(), 0, 1024, |d, n| d.step = n as u32),
-        adjust("Duration", d.length.into(), 1, 1024, |d, n| {
-            d.length = n as u32
-        }),
-    ];
-    for a in [
-        Attack::Pick,
-        Attack::Tie,
-        Attack::Slide,
-        Attack::Hammer,
-        Attack::Pull,
-    ] {
-        notes.push(change(
-            format!("{}{:?}", if a == d.attack { "✓ " } else { "" }, a),
-            move |d| d.attack = a,
-        ))
-    }
-    out.push(row(notes));
-    let mut binds = vec![];
-    for (title, b) in [
-        ("Contact", Binding::Contact),
-        ("Pitch", Binding::Pitch),
-        ("Degree A", Binding::Degree(Reference::From)),
-        ("Degree B", Binding::Degree(Reference::To)),
-        (
-            "Key",
-            Binding::Degree(Reference::Key(ui.stage.root().pitch_class())),
-        ),
-    ] {
-        binds.push(change(title, move |d| {
-            d.line().binding = b;
-            d.value = match b {
-                Binding::Pitch => 60,
-                Binding::Degree(_) => 1,
-                _ => 0,
-            }
-        }))
-    }
-    binds.push(adjust("Value", d.value.into(), 0, 127, |d, n| {
-        d.value = n as u8
-    }));
-    if matches!(l.binding, Binding::Degree(_)) {
-        binds.push(adjust("Alter", d.alter.into(), -4, 4, |d, n| {
-            d.alter = n as i8
-        }));
-        binds.push(adjust("Octave", d.octave.into(), -1, 9, |d, n| {
-            d.octave = n as i8
-        }))
-    }
-    let note = match l.binding {
-        Binding::Contact => Note::Fret(d.value),
-        Binding::Pitch => Note::Midi(d.value),
-        Binding::Degree(_) => Note::Degree {
-            number: d.value,
-            alter: d.alter,
-            octave: d.octave,
-        },
-    };
-    binds.extend([
-        change(
-            format!(
-                "Enter {}",
-                event_label(&Event {
-                    at: 0,
-                    length: 1,
-                    note,
-                    attack: d.attack
-                })
-            ),
-            move |d| d.enter(note),
-        ),
-        change("Rest", |d| d.enter(Note::Rest)),
-        change("Erase", |d| {
-            let step = d.step;
-            d.line().events.retain(|e| e.at != step)
-        }),
-    ]);
-    out.push(row(binds));
-    if l.binding == Binding::Contact {
-        let mut tab = vec![
-            button(
-                if ui.desk.neck {
-                    "Stop neck input"
-                } else {
-                    "Write on neck"
-                },
-                |u| u.desk.neck ^= true,
-            ),
-            change("Open", |d| d.enter(Note::Open)),
-        ];
-        for f in 0..=ui.stage.fret_count {
-            tab.push(change(format!("{f}"), move |d| d.enter(Note::Fret(f))))
-        }
-        out.push(row(tab));
-    }
-    out
+        )
+        .attr("class", "join-end"),
+    )
 }
 pub(in super::super) fn panel(ui: &UiState) -> UiChild {
     let mut rows = vec![];
@@ -376,7 +182,7 @@ pub(in super::super) fn panel(ui: &UiState) -> UiChild {
     for t in &ui.set.transitions {
         let p = t.pair;
         if let Some(v) = t.active().filter(|v| matches!(v.span, Span::Insert { .. })) {
-            super::inspection::placement_warnings(ui,p,v,&mut rows);
+            super::inspection::placement_warnings(ui, p, v, &mut rows);
         }
         if !ui
             .set
@@ -400,11 +206,77 @@ pub(in super::super) fn panel(ui: &UiState) -> UiChild {
         return row(rows);
     };
     let pair = d.pair;
-    rows.push(caption("INSPECT   ·   Departure → landing"));
-    let mut toolbar = vec![
-        button("Cancel", |u| u.desk.draft = None),
-        button("Reverse", move |u| u.open_change(pair.reversed())),
-    ];
+    let title = |id| ui.set.card(id).map_or("Removed", |c| c.label.as_str());
+    let empty = d.version.lines.iter().all(|l| l.events.is_empty());
+    let saved = d
+        .original
+        .as_ref()
+        .is_some_and(|t| t.pair == pair && t.versions.contains(&d.updated()));
+    let dirty = !empty && !saved
+        || d.original
+            .as_ref()
+            .is_some_and(|t| t.versions.iter().any(|v| v.id == d.version.id) && !saved);
+    let mut modes = Vec::<UiChild>::new();
+    for (page, label) in [
+        (Page::Inspect, "Inspect"),
+        (Page::Write, "Write"),
+        (Page::Practise, "Practise"),
+    ] {
+        let active = page == ui.desk.page;
+        modes.push(Box::new(clickable(
+            el("button", text(label))
+                .attr(
+                    "class",
+                    if active {
+                        "t-btn join-mode join-here"
+                    } else {
+                        "t-btn join-mode"
+                    },
+                )
+                .attr("aria-pressed", active.to_string()),
+            move |u: &mut UiState, _| {
+                u.desk.page = page;
+                u.desk.neck = false
+            },
+        )));
+    }
+    let alerts = std::mem::take(&mut rows);
+    rows.insert(
+        0,
+        Box::new(
+            el(
+                "div",
+                (
+                    button(
+                        if dirty {
+                            "← Back · discard draft"
+                        } else {
+                            "← Back"
+                        },
+                        |u| {
+                            if u.pair_running() {
+                                u.stop_rehearsal()
+                            }
+                            u.desk.draft = None;
+                            u.desk.neck = false;
+                            u.desk.message.clear()
+                        },
+                    ),
+                    el(
+                        "div",
+                        text(format!("{}   →   {}", title(pair.from), title(pair.to))),
+                    )
+                    .attr("class", "join-pair"),
+                    el("div", modes).attr("class", "join-modes"),
+                ),
+            )
+            .attr("class", "join-heading"),
+        ),
+    );
+    if !alerts.is_empty() {
+        rows.push(row(alerts))
+    }
+    let mut toolbar = vec![button("Reverse", move |u| u.open_change(pair.reversed()))];
     for w in ui.set.cards.windows(2) {
         let p = Pair {
             from: w[0].id,
@@ -422,16 +294,11 @@ pub(in super::super) fn panel(ui: &UiState) -> UiChild {
             },
         ))
     }
-    rows.push(row(toolbar));
-    if let (Some(a), Some(b)) = (ui.set.card(pair.from), ui.set.card(pair.to)) {
-        rows.push(inspection(ui, a));
-        rows.push(inspection(ui, b));
-        rows.push(super::inspection::movement(ui,a,b));
-        rows.push(super::super::comparison::grid(ui, &[a, b]));
-    } else {
+    let (Some(a), Some(b)) = (ui.set.card(pair.from), ui.set.card(pair.to)) else {
         rows.push(caption("Endpoint removed. Choose another pair."));
-        return row(rows);
-    }
+        rows.push(row(toolbar));
+        return Box::new(el("div", rows).attr("class", "passage-editor"));
+    };
     let mut versions = vec![action("Use Direct", |u| u.commit_change(false, true))];
     let mut compare = vec![];
     for (id, label) in std::iter::once((None, "Direct".to_owned())).chain(
@@ -448,7 +315,7 @@ pub(in super::super) fn panel(ui: &UiState) -> UiChild {
         {
             let active = d.original.as_ref().and_then(|t| t.selected) == id;
             versions.push(change(
-                format!("{}{}", if active { "Playing · " } else { "" }, label),
+                format!("{}{}", if active { "In Set · " } else { "" }, label),
                 move |d| d.load(v.clone()),
             ))
         }
@@ -467,12 +334,9 @@ pub(in super::super) fn panel(ui: &UiState) -> UiChild {
             },
         ))
     }
-    rows.push(row(versions));
-    rows.push(caption(
-        "WRITE   ·   Edit the selected line in cells. A vertical line marks the downbeat.",
-    ));
-    rows.extend(writer(ui, d));
-    let timing = match d.run(ui, &[Some(d.updated())], false) {
+    let left = diagrams::Shape::card(ui, a);
+    let right = diagrams::Shape::card(ui, b);
+    let timing = match d.run(ui, &[(!empty).then(|| d.updated())], false) {
         Err(e) => e,
         Ok((p, _)) => {
             let duration = |i: usize| match p.cards[i].hold {
@@ -487,56 +351,83 @@ pub(in super::super) fn panel(ui: &UiState) -> UiChild {
             )
         },
     };
-    rows.push(caption(timing));
-    rows.push(row(vec![
-        action("Hear Direct", |u| u.run_change(false, true)),
-        change(if d.solo { "Solo string" } else { "All strings" }, |d| {
-            d.solo ^= true
-        }),
-        action("Hear draft", |u| u.run_change(false, false)),
-        action("Save", |u| u.commit_change(true, false)),
-        action("Save & use", |u| u.commit_change(true, true)),
-    ]));
-    rows.push(caption(
-        "PRACTISE PAIR   ·   Compare in selection order. Leave all unchecked to play the draft.",
+    let mut listen = vec![action("Hear Direct", |u| u.run_change(false, true))];
+    if !empty {
+        listen.push(action("Hear draft", |u| u.run_change(false, false)));
+        if matches!(d.version.lines[d.line].part, Part::String(_)) {
+            listen.push(choice("Solo string", d.solo, |d| d.solo ^= true));
+        }
+    }
+    if ui.pair_running() {
+        listen.push(button("Stop", UiState::stop_rehearsal))
+    }
+    listen.push(caption(timing));
+    if ui.desk.page == Page::Write {
+        listen.push(action("Save", |u| u.commit_change(true, false)));
+        listen.push(action("Save & use", |u| u.commit_change(true, true)));
+    }
+    rows.push(Box::new(
+        el("div", listen).attr("class", "join-tools join-listen"),
     ));
-    rows.push(row(compare));
-    rows.push(row(vec![
-        caption("Practice bounds in beats · 0 = whole Card"),
-        adjust("Lead", d.lead.into(), 0, 128, |d, n| d.lead = n as u8),
-        adjust("Landing", d.landing.into(), 0, 128, |d, n| {
-            d.landing = n as u8
-        }),
-    ]));
-    rows.push(row(vec![
-        adjust("Tempo", d.tempo.into(), 1, 999, |d, n| d.tempo = n as u16),
-        adjust("Passes", d.passes as i64, 1, 64, |d, n| {
-            d.passes = n as usize
-        }),
-        adjust("Manual A beats", d.manual[0].into(), 1, 128, |d, n| {
-            d.manual[0] = n as u8
-        }),
-        adjust("Manual B beats", d.manual[1].into(), 1, 128, |d, n| {
-            d.manual[1] = n as u8
-        }),
-        change("Reset", |d| {
-            d.rest = 0;
-            d.returning = false
-        }),
-        adjust("Rest beats", d.rest.into(), 0, 128, |d, n| {
-            d.rest = n as u8;
-            d.returning = false
-        }),
-        change(
-            if d.returning {
-                "✓ Play return"
-            } else {
-                "Play return"
-            },
-            |d| d.returning = true,
+    rows.push(neck::view(ui, d, a, b, &left, &right));
+    let mut details = Vec::new();
+    let section = |title: &str| ruler::tag(title, "join-section");
+    match ui.desk.page {
+        Page::Inspect => {
+            details.push(section("DEPARTURE  /  LANDING"));
+            details.push(Box::new(
+                el("div", (inspection(ui, a, &left), inspection(ui, b, &right)))
+                    .attr("class", "join-ends"),
+            ));
+            details.push(super::inspection::movement(ui, a, b));
+            details.push(row(vec![
+                section("NOTES  /  DEGREES"),
+                super::super::comparison::alignment(ui),
+            ]));
+            details.push(super::super::comparison::grid(ui, &[a, b]));
+            versions.extend(toolbar);
+            details.push(row(versions));
+        },
+        Page::Write => {
+            details.push(section("PASSAGE"));
+            if versions.len() > 1 {
+                details.push(row(versions))
+            }
+            details.extend(writer(ui, d, left.count.max(right.count), a, b));
+        },
+        Page::Practise => {
+            details.push(section("PRACTISE PAIR"));
+            details.extend(practice::tools(d, compare, a, b));
+        },
+    }
+    let name = d.name.text().trim();
+    let state = if empty {
+        "Direct".to_owned()
+    } else if saved {
+        format!("Saved  ·  {name}")
+    } else {
+        format!("Draft  ·  {name}")
+    };
+    let hint = if ui.desk.page == Page::Write {
+        "Select a cell and enter a note.  ·  ~ sustain   × unused   … several frets"
+    } else {
+        "Select a cell to write.  ·  ~ sustain   × unused   … several frets"
+    };
+    let tab = el(
+        "div",
+        (
+            row(vec![section("TAB"), caption(state)]),
+            ruler::score(d, &left, &right),
+            caption(hint),
         ),
-        action("Practise pair", |u| u.run_change(true, false)),
-        button("Stop", UiState::stop_rehearsal),
-    ]));
+    )
+    .attr("class", "join-tab");
+    rows.push(Box::new(
+        el(
+            "div",
+            (tab, el("div", details).attr("class", "join-detail")),
+        )
+        .attr("class", "join-bench"),
+    ));
     Box::new(el("div", rows).attr("class", "passage-editor"))
 }

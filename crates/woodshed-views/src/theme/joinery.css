@@ -1,0 +1,170 @@
+
+/* The small neck shares physical string order with the Stage leaf. */
+.mini-neck {{ position:relative; width:80px; height:52px; flex:0 0 auto; }}
+.mini-empty {{ width:80px; text-align:center; color:{dim}; }}
+.mini-wire,.mini-dot {{ position:absolute; background-color:{wire}; }}
+.mini-dot {{ background-color:{dim}; }}
+.mini-root {{ background-color:{accent}; }}
+.join-positions {{ background-color:{surface}; padding:5px 8px; min-width:0; }}
+.join-label {{ font-size: 11px; color:{dim}; margin-right:8px; }}
+.join-selected {{ font-size: 13px; color:{accent}; }}
+.box-strip {{ display:flex; flex-wrap:nowrap; overflow-x:auto; padding:3px 0; }}
+.box-strip .box-pick {{ display:flex; flex-direction:column; align-items:center; flex:0 0 94px; background-color:{ground}; color:{dim}; font-size: 12px; padding:4px; margin:0 6px 0 0; border:1px solid {raised}; border-radius:2px; }}
+.box-strip .box-on {{ border-color:{accent}; color:{accent}; }}
+.box-strip .box-pick:hover {{ background-color:{hover}; }}
+.cmp-grid {{ padding:4px; min-width:0; }}
+.cmp-line {{ padding:0; }}
+.cmp-name {{ width:158px; min-width:158px; flex-shrink:0; }}
+.cmp-note {{ box-sizing:border-box; display:flex; align-items:center; justify-content:center; gap:5px; flex:0 0 65px; min-width:65px; min-height:31px; color:{ink}; border:1px solid {wire}; background-color:{ground}; padding:4px; }}
+.cmp-tone {{ font-weight:600; }}
+.cmp-degree {{ font-size: 12px; }}
+.cmp-gap {{ border:1px dashed {wire}; color:{wire}; }}
+.cmp-shared,.cmp-lit {{ color:{ground}; background-color:{accent}; border-color:{accent}; }}
+.cmp-note:hover,.cmp-note:focus,.cmp-lit {{ border:2px solid {ink}; }}
+
+.set-cards {{ align-items:center; }}
+.set-cards .set-card {{ display:flex; align-items:center; gap:8px; width:235px; box-sizing:border-box; margin:0; border:1px solid {raised}; border-radius:2px; background-color:{surface}; padding:8px; }}
+.set-cards .set-card-active {{ border:1px solid {accent}; background-color:{raised}; }}
+.set-info {{ flex:1 1 0; min-width:0; }}
+.set-info .set-card-title {{ font-weight:600; margin:2px 0; }}
+.set-info .set-card-meta {{ margin-top:0; color:{dim}; font-size: 11px; }}
+.set-cards .join-link {{ flex-shrink:0; color:{accent}; font-size: 12px; margin:0; padding:5px 10px; background-color:{ground}; border-radius:1px; }}
+.set-cards .join-link-on {{ color:{ground}; background-color:{accent}; }}
+.set-cards .set-card:hover,.set-cards .join-link:hover {{ background-color:{hover}; color:{ink}; }}
+
+.passage-editor {{ border-radius:2px; background-color:{surface}; min-width:0; padding:8px; }}
+.passage-editor .cmp-tools {{ gap:5px; padding:3px 0; }}
+.passage-editor .t-btn,.join-positions .t-btn,.cmp-panel .t-btn {{ color:{ink}; background-color:{raised}; border-radius:2px; padding:5px 9px; margin:0; font-size: 13px; }}
+.passage-editor .t-btn:hover,.cmp-panel .t-btn:hover {{ background-color:{hover}; }}
+.passage-editor .join-chosen,.passage-editor .join-primary {{ color:{ground}; background-color:{accent}; font-weight:600; }}
+.passage-editor .join-chosen:hover,.passage-editor .join-primary:hover {{ color:{accent}; }}
+.join-step {{ display:flex; align-items:center; flex-wrap:nowrap; margin-right:6px; }}
+.step-label {{ margin-right:6px; font-size: 12px; color:{dim}; }}
+.step-value {{ font-size: 13px; min-width:25px; text-align:center; }}
+.passage-editor .step-key {{ width:26px; padding:5px 2px; text-align:center; }}
+.join-ends {{ display:flex; flex-wrap:wrap; gap:8px; }}
+.join-end {{ display:flex; flex:1 1 300px; align-items:center; gap:10px; background-color:{ground}; padding:8px; }}
+.join-title {{ color:{ink}; font-size: 14px; font-weight:600; }}
+
+.join-bar,.join-rail-head,.join-notes {{ display:flex; align-items:center; gap:8px; }}
+.join-bar {{ flex-wrap:wrap; gap:6px; padding:5px 0; }}
+.join-bar .header-row,.join-bar .transport,.join-bar .instance-binding {{ align-items:center; flex-wrap:wrap; margin:0; padding:0; }}
+.join-bar .header-gap {{ width:8px; }}
+.join-bar .t-btn,.join-bar .select-box {{ font-size: 13px; border-radius:2px; margin-bottom:0; }}
+.join-bar .staging-target-active {{ background-color:{raised}; color:{accent}; }}
+.join-body {{ display:flex; align-items:stretch; gap:6px; min-width:0; }}
+.join-center {{ flex:1 1 0; min-width:0; }}
+.join-catalog,.join-rail,.join-next {{ background-color:{surface}; overflow-y:auto; min-height:0; max-height:78vh; }}
+.join-catalog {{ flex:0 0 168px; }}
+.join-catalog .side {{ margin:0; width:auto; }}
+.join-catalog .lens-strip {{ flex-wrap:wrap; padding:5px; margin:0; }}
+.join-catalog .lens {{ font-size: 12px; padding:4px 5px; border-radius:1px; margin:0; }}
+.join-catalog .side-item {{ font-size: 13px; padding:5px 9px; border-radius:0; }}
+.join-catalog .side-active {{ background-color:{raised}; color:{accent}; border-right:4px solid {accent}; }}
+.join-body .board,.join-stack .board {{ padding:8px; border-radius:1px; }}
+.join-rail {{ flex:0 0 248px; }}
+.join-rail-head {{ justify-content:space-between; padding:7px 8px; }}
+.join-rail-head .t-btn {{ background-color:{accent}; color:{ground}; font-size: 13px; font-weight:600; border-radius:2px; margin:0; }}
+.join-rail .set-cards {{ flex-direction:column; flex-wrap:nowrap; padding:4px; }}
+.join-rail .set-card {{ width:100%; flex-shrink:0; background-color:{ground}; }}
+.join-rail .set-card-active {{ background-color:{raised}; }}
+.join-rail .set-empty {{ padding:12px; font-size: 13px; }}
+.join-rail .join-link {{ min-width:110px; padding:6px; text-align:center; }}
+.join-next {{ flex:0 0 280px; }}
+.join-next .related-panel {{ padding:8px; margin:0; min-width:0; width:100%; }}
+.join-next .cmp-panel {{ padding:8px; max-height:none; }}
+.join-next .cmp-tools {{ padding:6px 0; }}
+.join-next .t-btn {{ font-size: 12px; padding:5px 7px; }}
+.join-readout {{ background-color:{surface}; margin-top:4px; padding:8px; }}
+.join-readout .t-btn {{ margin:0; font-size: 13px; border-radius:2px; }}
+.join-stack,.join-notes {{ min-width:0; }}
+.join-stack .side-strip {{ max-height:160px; overflow-y:auto; }}
+
+.join-clock {{ width:220px; margin:0 auto; padding-top:6px; }}
+.join-next .related-row {{ flex-wrap:wrap; padding:7px 4px; }}
+.join-next .related-copy {{ flex:1 0 100%; margin-bottom:3px; }}
+.join-next .related-claims {{ font-size: 12px; }}
+.join-next .related-subtitle {{ margin-bottom:5px; }}
+.join-stack .set-cards {{ flex-wrap:nowrap; overflow-x:auto; padding:6px 0; }}
+.join-stack .set-card {{ flex-shrink:0; }}
+.join-stack .set-empty {{ padding:8px; font-size: 12px; }}
+.join-stack .lens-strip {{ flex-wrap:wrap; margin:4px 0; }}
+
+.join-pair {{ font-size: 17px; font-weight:600; padding:4px 6px; color:{accent}; }}
+.join-section {{ font-size: 12px; padding:9px 4px 3px; margin-top:4px; border-top:1px solid {wire}; color:{accent}; }}
+.beat-grid {{ padding:5px 0; }}
+.beat-scroll {{ overflow-x:auto; background-color:{ground}; padding:5px 0; }}
+.beat-row {{ display:flex; flex-wrap:nowrap; gap:2px; align-items:stretch; margin-bottom:2px; }}
+.lane-name,.beat-key {{ flex:0 0 78px; text-align:center; font-size: 12px; padding:5px 0; box-sizing:border-box; color:{dim}; }}
+.lane-name {{ flex-basis:91px; }}
+.lane-active {{ color:{accent}; font-weight:600; }}
+.beat-key {{ border-left:1px solid {raised}; }}
+.beat-cell {{ background-color:{surface}; min-height:27px; cursor:pointer; }}
+.beat-start {{ border-left:1px solid {wire}; }}
+.downbeat {{ border-left:3px solid {accent}; color:{accent}; }}
+.beat-written {{ background-color:{raised}; color:{ink}; font-weight:600; }}
+.beat-selected {{ background-color:{accent}; color:{ground}; }}
+.beat-cell:hover,.beat-cell:focus {{ border-bottom:2px solid {ink}; }}
+
+.mini-dot {{ background-color:{note}; }}
+.mini-root {{ background-color:{accent}; }}
+.fret-label.fret-root {{ color:{ground}; font-weight:600; }}
+.join-workbench .passage-editor {{ margin:0; padding:10px 14px; }}
+.join-workbench .join-heading {{ display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:8px; }}
+.join-heading .join-pair {{ flex:1 1 260px; font-size: 19px; }}
+.join-modes {{ display:flex; gap:4px; }}
+.join-workbench .join-mode {{ padding:7px 15px; font-size: 14px; }}
+.join-workbench .join-here {{ border-bottom:2px solid {accent}; color:{accent}; }}
+.join-workbench .join-tools {{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:6px 0; }}
+.join-workbench .join-listen {{ background-color:{raised}; padding:5px 8px; margin-bottom:5px; }}
+.join-listen .t-btn {{ background-color:{ground}; }}
+.join-workbench .join-listen .join-primary {{ background-color:{accent}; color:{ground}; }}
+.join-legend {{ font-size: 12px; color:{dim}; }}
+.join-neck {{ overflow-x:auto; padding:4px 0; }}
+.join-fret {{ flex:1 0 34px; min-width:34px; padding:3px 0; text-align:center; font-size: 12px; background-color:{ground}; color:{dim}; border-right:1px solid {wire}; }}
+.join-fret-a {{ background-color:{note}; color:{on_note}; }}
+.join-fret-b {{ background-color:{accent}; color:{ground}; }}
+.join-fret-both {{ background-color:{other}; color:{ground}; }}
+.join-fret-picked {{ border-bottom:3px solid {accent}; }}
+.join-fret:hover {{ color:{ink}; background-color:{hover}; }}
+.join-string {{ flex:0 0 68px; text-align:center; color:{dim}; font-size: 12px; padding:3px; }}
+.join-workbench .beat-key {{ flex:1 0 68px; }}
+.join-workbench .beat-edge {{ flex:0 0 78px; }}
+.join-workbench .beat-row .beat-before {{ color:{on_note}; background-color:{note}; }}
+.join-workbench .beat-row .beat-after {{ color:{accent}; background-color:{raised}; }}
+.join-workbench .beat-cell {{ border-bottom:1px solid {wire}; }}
+.join-workbench .beat-selected {{ border:2px solid {accent}; }}
+.join-workbench .beat-written {{ background-color:{note}; color:{on_note}; }}
+.join-workbench .beat-selected.beat-written {{ background-color:{accent}; color:{ground}; }}
+.join-workbench .beat-row .downbeat {{ border-left:3px solid {accent}; }}
+.join-workbench .join-detail {{ flex:1 1 0; min-width:0; }}
+.join-inspection {{ display:flex; flex-wrap:wrap; gap:16px; }}
+.join-inspection .cmp-grid {{ flex:1 1 500px; }}
+
+.join-sample,.join-key {{ padding:5px 10px; border-radius:2px; font-size: 12px; }}
+.join-neck-panel {{ background-color:{raised}; padding:4px 8px; margin-bottom:6px; }}
+.join-workbench .join-ends {{ margin:10px 0; }}
+.join-workbench .join-end {{ padding:12px; }}
+.join-workbench .join-title {{ color:{accent}; }}
+.join-workbench .cmp-tools {{ margin:2px 0; }}
+.join-workbench .join-neck-panel .t-btn {{ background-color:{ground}; }}
+.viewport-narrow .join-workbench .passage-editor {{ padding:6px; }}
+.viewport-narrow .join-workbench .join-heading {{ gap:5px; }}
+.viewport-narrow .join-workbench .beat-key {{ flex-basis:49px; }}
+.viewport-narrow .lane-name {{ flex-basis:67px; }}
+.viewport-narrow .join-workbench .t-btn {{ min-height:32px; }}
+
+.join-bench {{ display:flex; align-items:flex-start; flex-wrap:wrap; gap:12px; }}
+.join-bench .join-tab {{ flex:1.25 1 590px; min-width:0; }}
+.join-bench .join-detail {{ flex:1 1 555px; background-color:{ground}; padding:8px 12px; }}
+.join-bench .join-section {{ border-top:0; margin:0; color:{accent}; padding:6px 2px; font-weight:600; }}
+.join-bench .join-ends {{ margin:0; }}
+.join-bench .join-end {{ flex:1 1 340px; padding:6px 0; }}
+.join-bench .beat-cell,.join-bench .lane-name {{ padding:9px 1px; font-size: 14px; }}
+.join-bench .beat-key {{ text-align:center; }}
+.join-bench .beat-row .beat-edge {{ display:flex; justify-content:center; align-items:center; }}
+.join-bench .cmp-name {{ min-width:140px; width:140px; }}
+.join-bench .beat-row .beat-selected {{ font-weight:600; }}
+.join-bench .join-detail .cmp-tools {{ margin-bottom:3px; }}
+.viewport-narrow .join-bench .beat-cell {{ padding:8px 0; }}
+.viewport-narrow .join-bench .lane-name {{ font-size: 12px; }}

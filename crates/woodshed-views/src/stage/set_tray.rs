@@ -27,7 +27,7 @@ fn relation_toggle_label(ui: &UiState, kind: SetGraphEdgeKind) -> String {
     format!("{} edges: {state}", kind.label())
 }
 
-fn hold_label(hold: &Hold) -> String {
+pub(super) fn hold_label(hold: &Hold) -> String {
     match hold {
         Hold::Manual => "manual".into(),
         Hold::Bars(n) => format!("{n} bars"),
@@ -36,7 +36,7 @@ fn hold_label(hold: &Hold) -> String {
     }
 }
 
-fn touch_label(touch: &Touch) -> String {
+pub(super) fn touch_label(touch: &Touch) -> String {
     match touch {
         Touch::Block => "block".into(),
         Touch::Arpeggiate { direction, .. } => format!("arp {}", direction.label()),
@@ -179,74 +179,7 @@ pub(super) fn view(ui: &UiState) -> UiChild {
         LoopMode::All => "Loop set: all",
         LoopMode::Card => "Loop set: current Card",
     };
-    let mut cards: Vec<UiChild> = ui
-        .set
-        .cards
-        .iter()
-        .enumerate()
-        .map(|(index, card)| {
-            let class = if index == ui.set.cursor {
-                "set-card set-card-active"
-            } else {
-                "set-card"
-            };
-            let tuning = card.setting.tuning.as_deref().unwrap_or("default tuning");
-            Box::new(clickable(
-                el(
-                    "div",
-                    (
-                        el(
-                            "div",
-                            text(format!("{} · {}", index + 1, card.material.tag())),
-                        )
-                        .attr("class", "set-card-kind"),
-                        el("div", text(card.label.clone())).attr("class", "set-card-title"),
-                        el(
-                            "div",
-                            text(format!(
-                                "{} · {} · {}",
-                                touch_label(&card.touch),
-                                hold_label(&card.timing.hold),
-                                tuning,
-                            )),
-                        )
-                        .attr("class", "set-card-meta"),
-                        el("div", text(source_label(&card.from))).attr("class", "set-card-source"),
-                    ),
-                )
-                .attr("class", class),
-                move |ui: &mut UiState, _| {
-                    ui.set.cursor = index;
-                    ui.set_graph_card_expanded = true;
-                },
-            )) as UiChild
-        })
-        .collect();
-
-    for i in (1..ui.set.cards.len()).rev() {
-        let pair = woodshedding::passage::Pair {
-            from: ui.set.cards[i - 1].id,
-            to: ui.set.cards[i].id,
-        };
-        let name = ui
-            .set
-            .transition(pair)
-            .and_then(|t| t.active())
-            .map_or("Direct", |v| &v.name);
-        cards.insert(
-            i,
-            super::passages::button(format!("{i} → {} · {name}", i + 1), move |u| {
-                u.open_change(pair)
-            }),
-        );
-    }
-    let body: UiChild = if cards.is_empty() {
-        Box::new(
-            el("div", text("Stage catalog material to build this Set.")).attr("class", "set-empty"),
-        )
-    } else {
-        Box::new(el("div", cards).attr("class", "set-cards"))
-    };
+    let body = (ui.stage_page == super::StagePage::Templates).then(|| sequence(ui));
     let snapshot = set_graph_snapshot(ui);
     let swatch = set_graph_swatch_from_snapshot(&snapshot, ui, ui.set_tray_expanded);
     let graph_size = (swatch.width, swatch.height);
@@ -578,10 +511,13 @@ pub(super) fn view(ui: &UiState) -> UiChild {
                 )
                 .attr("class", "set-toolbar"),
                 super::suggestions::row(ui),
-                super::passages::panel(ui),
+                (ui.stage_page == super::StagePage::Templates).then(|| super::passages::panel(ui)),
                 content,
             ),
         )
         .attr("class", "set-tray"),
     )
 }
+
+mod sequence;
+pub(super) use sequence::sequence;

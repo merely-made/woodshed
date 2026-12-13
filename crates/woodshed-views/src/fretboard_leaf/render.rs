@@ -113,9 +113,9 @@ impl Leaf for FretboardLeaf {
             } else if d.excluded {
                 C_EXCLUDED
             } else if d.is_root {
-                C_ROOT
+                self.root_ink
             } else {
-                C_NOTE
+                self.note_ink
             };
             let (mx, my) = (x - mw / 2.0, y - mh / 2.0);
             match self.marker_style {

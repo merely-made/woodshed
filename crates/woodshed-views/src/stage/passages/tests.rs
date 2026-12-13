@@ -57,3 +57,49 @@ fn changed_endpoint_and_foreign_owner_refuse_commit() {
     assert!(ui.commit_change(true, true).is_err());
     assert!(ui.set.transitions.is_empty());
 }
+
+#[test]
+fn tab_focus_is_not_an_authored_rest_or_an_instruction_to_retarget() {
+    let (mut ui, pair) = pair();
+    assert!(ui.desk.page == Page::Inspect);
+    ui.desk.page = Page::Write;
+    let d = ui.desk.draft.as_mut().unwrap();
+    let old = d.updated();
+    d.select_part(Part::String(1));
+    assert_eq!(d.updated(), old);
+    d.select_part(Part::String(2));
+    d.step = 0;
+    d.enter(Note::Fret(3));
+    let v = d.updated();
+    assert_eq!(v.lines.len(), 2);
+    assert_eq!(v.lines[0], old.lines[0]);
+    assert_eq!(v.lines[1].part, Part::String(2));
+    assert_eq!(v.lines[1].events[0].note, Note::Fret(3));
+    assert!(ui.set.transition(pair).is_none());
+}
+
+#[test]
+fn practice_without_a_passage_uses_direct_and_does_not_fill_the_grid() {
+    let (mut ui, p) = pair();
+    ui.open_change(p);
+    ui.desk.page = Page::Practise;
+    ui.run_change(true, false).unwrap();
+    assert!(ui.desk.marks.iter().all(|m| m.version.is_none()));
+    assert!(ui.set.transitions.is_empty());
+}
+
+#[test]
+fn committing_from_write_keeps_the_workbench_on_write() {
+    let (mut ui, p) = pair();
+    ui.desk.page = Page::Write;
+    ui.commit_change(true, true).unwrap();
+    assert!(ui.desk.page == Page::Write);
+    ui.open_change(p);
+    assert!(ui.desk.page == Page::Inspect);
+    assert_eq!(
+        ui.desk.draft.as_ref().unwrap().version.lines[0]
+            .events
+            .len(),
+        1
+    );
+}

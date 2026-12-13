@@ -1,6 +1,12 @@
 # Appearance
 
-Moved from `README.md` on 2026-11-30. The text is unchanged apart from link paths.
+New profiles start in **Walnut**. Existing named themes, Tabard choices
+and authored copies keep their identity. The Practice palette uses primary
+for note markers and A, secondary for common contacts on the workbench,
+and tertiary for roots, B and selections. The swatches in Appearance
+show these roles. To change the three colors together, edit the theme
+seeds in Tabard. Authored CSS may override UI colors; painted instruments
+use the resolved typed palette.
 
 Open **Settings → Appearance** to select Woodshed's named themes, saved authored
 copies, and presentation mode. **Edit appearance…** opens the shared Tabard

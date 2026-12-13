@@ -143,8 +143,12 @@ a root followed by a space in search, for example `Bb Minor 7`.
   for a playable scale traversal. **Whole neck** clears that choice.
   Add the position to save its contacts with the Card. Browsing a different
   position afterward leaves the saved one alone.
-- Expand the Set and choose **1 → 2 · Direct** between two Cards. Inspect
-  the endpoints or hear them directly. **Fit** uses cells at the end of
+- Choose **1 → 2 · Direct** between two Cards in the Set rail (below
+  the neck on smaller screens). **Inspect** opens the workbench. The small
+  neck shows A, B and shared contacts. Tab reads from string 1 at the top,
+  with the original contacts at the edges. A cross means unused, a dot
+  means empty or unknown, and an ellipsis means multiple contacts.
+  Choose **Write** or select a tab cell. **Fit** uses cells at the end of
   the first Card and the beginning of the second. **Insert** adds cells
   between them. At two cells per beat, four cells are two beats.
 - Name the version. Select the line, target string or event and tone,
@@ -152,11 +156,12 @@ a root followed by a space in search, for example `Bb Minor 7`.
   **Degree A** and **Degree B** mean the outgoing and incoming Cards.
   **Key** uses the browsed root. Choose the attack and duration, then
   enter a fret from the tab row, use **Write on neck**, or enter the
-  displayed value. **Rest** reserves silence; **Erase** removes an event.
+  displayed value. **+ Voice** adds an event/tone lane below the strings.
+  **Rest** reserves silence; **Erase** removes an event.
   Unwritten cells in a replaced line are silent. Use whole replacement
   to displace all voices in the window.
 - **Hear draft** previews the edit. **New version** gives a variation
-  its own identity. **Save** retains it; **Save & use** also chooses it
+  its own identity. Save edits before leaving with **← Back**. **Save** retains it; **Save & use** also chooses it
   for the Set. **Use Direct** bypasses the saved music. Undo is available
   while that Set still contains the exact edited transitions.
 - For **Practise pair**, choose the versions to compare in order and set

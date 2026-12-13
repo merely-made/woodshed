@@ -38,7 +38,12 @@ pub fn appearance_stylesheet(ui: &UiState) -> String {
         )
     };
     apply_accessibility(
-        format!("{}\n{}\n{}", css, crate::stage::arrangement_editor::CSS, crate::stage::music_editor::CSS),
+        format!(
+            "{}\n{}\n{}",
+            css,
+            crate::stage::arrangement_editor::CSS,
+            crate::stage::music_editor::CSS
+        ),
         ui.app_settings.accessibility.reduce_motion,
         text_scale_factor(&ui.app_settings.accessibility.text_scale),
     )
@@ -112,6 +117,20 @@ pub fn appearance_page(ui: &UiState) -> UiChild {
             el("div", options)
                 .attr("class", "appearance-options")
                 .attr("aria-label", "Theme"),
+        ),
+        Box::new(
+            el(
+                "div",
+                (
+                    el("div", text("Primary · notes")).attr("class", "join-sample join-fret-a"),
+                    el("div", text("Secondary · common contacts"))
+                        .attr("class", "join-sample join-fret-both"),
+                    el("div", text("Tertiary · roots & selections"))
+                        .attr("class", "join-sample join-fret-b"),
+                ),
+            )
+            .attr("class", "appearance-options")
+            .attr("aria-label", "Practice palette"),
         ),
         Box::new(el("p", text("Presentation mode")).attr("class", "settings-line")),
         Box::new(

@@ -86,6 +86,7 @@ pub use overview::{
 pub use relationship::{RELATIONSHIP_GRAPH_LEAF_KEY, relationship_swatch};
 mod audio_status;
 mod comparison;
+mod diagrams;
 mod passages;
 mod pitch_motion;
 mod rehearsal;
@@ -3490,7 +3491,11 @@ pub(super) fn board(ui: &UiState) -> UiChild {
             }
             Box::new(clickable(
                 el("div", text(label_text))
-                    .attr("class", class)
+                    .attr("class", if d.is_root {
+                        format!("{class} fret-root")
+                    } else {
+                        class.to_owned()
+                    })
                     .attr("role", "button")
                     .attr("aria-label", a11y)
                     .attr(
@@ -3716,6 +3721,11 @@ fn card_context_view(ui: &UiState) -> Option<UiChild> {
 }
 
 fn stage_screen(ui: &UiState) -> UiChild {
+    if ui.editing_pair().is_some() {
+        return Box::new(
+            el("div", passages::panel(ui)).attr("class", "stage-screen join-workbench"),
+        );
+    }
     if ui.stage_page == StagePage::Templates {
         return Box::new(
             el(
@@ -3731,47 +3741,89 @@ fn stage_screen(ui: &UiState) -> UiChild {
             .attr("class", "stage-screen stage-screen-flow"),
         );
     }
-    // Every Stage path owns vertical scrolling. The wide body retains a usable
-    // minimum height with independent column scrolling; expanding the Set adds
-    // scrollable page content rather than consuming the board's last pixels.
-    let wide3 = matches!(
-        (ui.board_layout(), ui.viewport),
-        (BoardLayout::TwoPane, ViewportClass::Wide)
-    );
-    let body: UiChild = match (ui.board_layout(), ui.viewport) {
-        (BoardLayout::TwoPane, ViewportClass::Wide) => Box::new(
-            el("div", (sidebar(ui), stage_board(ui), related::panel(ui)))
-                .attr("class", "body stage-body"),
-        ),
-        (BoardLayout::FullCanvas, _) => stage_board(ui),
-        // Preserve the catalog on smaller surfaces without narrowing the neck.
-        _ => Box::new(el(
+    let controls = el(
+        "div",
+        (header(ui), transport(ui), instances::staging_targets(ui)),
+    )
+    .attr("class", "join-bar");
+    let body: UiChild = if rail_layout(ui) {
+        let catalog = el("div", (lens_strip(ui), sidebar(ui))).attr("class", "join-catalog");
+        let center = el(
             "div",
             (
                 stage_board(ui),
-                related::panel(ui),
-                el("div", (sidebar(ui),)).attr("class", "side-strip"),
+                comparison::positions(ui),
+                comparison::readout(ui),
+                passages::panel(ui),
             ),
-        )),
-    };
-    let screen = el(
-        "div",
-        (
-            header(ui),
-            card_context_view(ui),
-            instances::staging_targets(ui),
-            transport(ui),
-            lens_strip(ui),
-            body,
-            comparison::panel(ui),
-            set_tray::view(ui),
-        ),
-    );
-    Box::new(if wide3 {
-        screen.attr("class", "stage-screen")
+        )
+        .attr("class", "join-center");
+        let rail = el(
+            "div",
+            (
+                el(
+                    "div",
+                    (
+                        el("div", text(format!("Set  ·  {} cards", ui.set.cards.len())))
+                            .attr("class", "join-title"),
+                        passages::button("Rehearse", |u| {
+                            if !u.set.cards.is_empty() {
+                                u.select_app_section(AppSection::Rehearsal);
+                            }
+                        }),
+                    ),
+                )
+                .attr("class", "join-rail-head"),
+                set_tray::sequence(ui),
+            ),
+        )
+        .attr("class", "join-rail");
+        let clock = ui
+            .app_settings
+            .stage
+            .related
+            .show_neighborhood
+            .then(|| note_clock::note_clock_face(ui))
+            .flatten()
+            .map(|face| el("div", note_clock::view(&face)).attr("class", "join-clock"));
+        let next = el("div", (clock, comparison::panel(ui), related::panel(ui)))
+            .attr("class", "join-next");
+        Box::new(el("div", (catalog, center, rail, next)).attr("class", "join-body"))
     } else {
-        screen.attr("class", "stage-screen stage-screen-flow")
-    })
+        let extras = ui.board_layout() != BoardLayout::FullCanvas;
+        Box::new(
+            el(
+                "div",
+                (
+                    lens_strip(ui),
+                    stage_board(ui),
+                    comparison::positions(ui),
+                    comparison::readout(ui),
+                    set_tray::sequence(ui),
+                    passages::panel(ui),
+                    comparison::panel(ui),
+                    extras.then(|| el("div", sidebar(ui)).attr("class", "side-strip")),
+                    extras.then(|| related::panel(ui)),
+                ),
+            )
+            .attr("class", "join-stack"),
+        )
+    };
+    Box::new(
+        el(
+            "div",
+            (controls, card_context_view(ui), body, set_tray::view(ui)),
+        )
+        .attr("class", "stage-screen"),
+    )
+}
+
+fn rail_layout(ui: &UiState) -> bool {
+    ui.stage_page != StagePage::Templates
+        && matches!(
+            (ui.board_layout(), ui.viewport),
+            (BoardLayout::TwoPane, ViewportClass::Wide)
+        )
 }
 
 fn tab_content(ui: &UiState) -> UiChild {

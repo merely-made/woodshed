@@ -343,6 +343,10 @@ fn sync_fretboard(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<
     marker_style.hash(&mut h);
     matches!(orientation, Orientation::Vertical).hash(&mut h);
     distinguish_root.hash(&mut h);
+    let palette = ui.appearance.resolve(&ui.app_settings.appearance).palette;
+    for c in [palette.primary, palette.tertiary] {
+        [c.r, c.g, c.b].hash(&mut h);
+    }
     for d in &dots {
         d.string_index.hash(&mut h);
         d.fret.hash(&mut h);
@@ -355,15 +359,18 @@ fn sync_fretboard(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<
     cache.fretboard_sig = sig;
     leaves.insert(
         FRETBOARD_LEAF_KEY,
-        Box::new(FretboardLeaf::new(
-            st.string_count(),
-            st.fret_start,
-            st.fret_count,
-            orientation,
-            distinguish_root,
-            dots,
-            MarkerStyle::from_name(&marker_style),
-        )),
+        Box::new(
+            FretboardLeaf::new(
+                st.string_count(),
+                st.fret_start,
+                st.fret_count,
+                orientation,
+                distinguish_root,
+                dots,
+                MarkerStyle::from_name(&marker_style),
+            )
+            .themed(&palette),
+        ),
     );
 }
 
@@ -436,6 +443,10 @@ fn sync_rehearsal_fretboard(cache: &mut LeafSync, ui: &UiState, leaves: &mut Lea
     marker_style.hash(&mut h);
     matches!(orientation, Orientation::Vertical).hash(&mut h);
     distinguish_root.hash(&mut h);
+    let palette = ui.appearance.resolve(&ui.app_settings.appearance).palette;
+    for c in [palette.primary, palette.tertiary] {
+        [c.r, c.g, c.b].hash(&mut h);
+    }
     for d in &dots {
         d.string_index.hash(&mut h);
         d.fret.hash(&mut h);
@@ -451,15 +462,18 @@ fn sync_rehearsal_fretboard(cache: &mut LeafSync, ui: &UiState, leaves: &mut Lea
     cache.rehearsal_fretboard_sig = sig;
     leaves.insert(
         REHEARSAL_FRETBOARD_LEAF_KEY,
-        Box::new(FretboardLeaf::new(
-            geom.string_count,
-            geom.fret_start,
-            geom.fret_count,
-            orientation,
-            distinguish_root,
-            dots,
-            MarkerStyle::from_name(&marker_style),
-        )),
+        Box::new(
+            FretboardLeaf::new(
+                geom.string_count,
+                geom.fret_start,
+                geom.fret_count,
+                orientation,
+                distinguish_root,
+                dots,
+                MarkerStyle::from_name(&marker_style),
+            )
+            .themed(&palette),
+        ),
     );
     sync_rehearsal_active(ui, leaves);
 }

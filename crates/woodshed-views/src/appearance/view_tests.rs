@@ -477,8 +477,9 @@ fn authored_shared_roles_recolor_the_product_surface_and_reset_on_builtin_select
     let product = host.with_dom(|dom| taproot::matching_classes(dom, &Selector::class("board"))[0]);
     let restored = host.computed_value(product, "background-color").unwrap();
     assert_ne!(restored.to_ascii_lowercase().replace(' ', ""), background);
-    assert_eq!(
-        appearance_stylesheet(host.state()),
-        appearance_stylesheet(&UiState::new())
-    );
+    let mut slate = UiState::new();
+    assert_ne!(appearance_stylesheet(host.state()), appearance_stylesheet(&slate));
+    slate.app_settings.appearance.theme = "Slate".into();
+    slate.appearance.reset_active();
+    assert_eq!(appearance_stylesheet(host.state()), appearance_stylesheet(&slate));
 }

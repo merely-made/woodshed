@@ -1,7 +1,7 @@
 # Practice comparisons and playable transitions
 
 **Status (2026-12-13):** implementation in progress. See Progress for the
-current boundary and verification. The fifteen decisions below govern the work. Extends [Stage and Set](2026-11-03_stage_set_tools_plan.md)
+current boundary and verification. The nineteen decisions below govern the work. Extends [Stage and Set](2026-11-03_stage_set_tools_plan.md)
 and [musical projections](2026-11-03_musical_projections_plan.md).
 The supplied `joinery-narrow-neck.png` and `card-degrees-zoom.png` are concepts,
 not screenshots of current behavior.
@@ -57,11 +57,33 @@ Links: area rehearsal · refines practice_transitions D8 · summary Independent 
 **practice_transitions D15 (refines, 2026-12-13):** “Keep the music; flag the incompatible arrangement or take until explicitly realigned.”
 Links: area recording · refines practice_transitions D5 · summary Preserve placements and original takes
 
+**practice_transitions D16 (refines, 2026-12-13):** “Give the transition a full workbench with a smaller neck and a Back button.”
+Links: area Stage · refines practice_transitions D4 · summary A connector opens its own working surface
+
+**practice_transitions D17 (refines, 2026-12-13):** “1 lends itself to understandable exports to tab sites, and i like it a bunch. 1” Option 1: “Show all strings as tab with both chord shapes at the edges. Tap an empty string to write; keep extra voice lanes.” This is a reading and editing decision, not a file format.
+Links: area transition editor · refines practice_transitions D10 · summary String tab with extra voice lanes
+
+**practice_transitions D18 (refines, 2026-12-13):** “Open on Inspect with one click into Write or Practise.”
+Links: area transition editor · refines practice_transitions D4 · summary One pair and three tool choices
+
+**practice_transitions D19 (new, 2026-12-13):** “consider tabard! and general theme configurability.” “2 i guess?” Option 2: “Make a new warm Woodshed theme the default for new profiles. Preserve saved choices.” Use the shared Tabard palette and workshop, including the primary, secondary and tertiary colors, for the new surfaces.
+Links: area appearance · governs Practice · summary A warm built-in through Tabard
+
+## Workbench layout checks
+
+On a wide Practice screen keep the catalog, position strip, playable neck,
+degree comparison, Set sequence and Try Next in view. Narrow screens must
+retain the same controls without squeezing columns. Inspect a connector,
+check the endpoint contacts and string order, enter a line and audition it,
+compare versions in Practise and go Back. Editing an empty string should
+add music only when an event is entered. Ensure the grid downbeat moves
+for Fit and Insert and follows the selected time window. Check a fresh
+profile and explicit existing themes separately.
+
 ## What the player edits
 
 Between two Set Cards, the connector has a name even before anything is
-written: “2 Am7 to 3 Dm7, direct”. Enter or click opens the change in the
-space used by the Card inspector. The neck keeps its catalog reference.
+written: “2 Am7 to 3 Dm7, direct”. Enter or click opens the workbench on Inspect. Back returns to the unchanged catalog selection.
 The two endpoint diagrams show the actual saved shapes, including open and
 muted strings. Inspecting, listening and practising do not move the Set
 cursor or stamp an instruction into the Set.
@@ -381,3 +403,16 @@ contracts at design review. The right column describes the implementation brief.
   scenario: compared the wide and narrow layouts, opened the connector
   and used Insert and Save & use (57 frames, five captures, identity offline).
   The browser target passed a wasm32 check, not a browser interaction test.
+- Workbench verification, 2026-12-13: D16–D19 implemented in the shared
+  views. Practice shows playable position thumbnails, a Card sequence,
+  a role-colored degree grid and a separate connector workbench. Inspect,
+  Write and Practise share the neck, tab and draft. The practice and
+  rehearsal board leaves now take their note and root ink from the
+  [resolved palette](../docs/appearance.md). The desktop scenario selected
+  a position and candidate, opened Inspect, wrote an Insert on two strings,
+  chose Save & use, started and stopped pair practice, resized, auditioned
+  the draft and returned to the Set. Eight captures, 125 presented frames.
+  Identity was offline. Both library suites passed (372 core, 335 views),
+  including legacy Slate restoration, new Walnut profiles and empty-string
+  selection. The desktop build and wasm32 check passed. Browser interaction,
+  sealed reopening and physical listening remain separate checks.

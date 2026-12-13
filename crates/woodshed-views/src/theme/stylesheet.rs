@@ -21,6 +21,20 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
     let secondary = color("secondary", p.secondary);
     let tertiary = color("tertiary", p.tertiary);
     let danger = color("danger", p.danger);
+    let joinery = format!(
+        include_str!("joinery.css"),
+        note = color("primary", p.primary),
+        on_note = on_primary,
+        other = secondary,
+        surface = surface,
+        raised = surface_2,
+        hover = surface_hover,
+        ink = text,
+        dim = text_dim,
+        wire = text_disabled,
+        accent = tertiary,
+        ground = bg
+    );
     let themed = format!(
         r#"
 .root {{ width: 100%; height: 100%; box-sizing: border-box;
@@ -95,10 +109,6 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .stage-screen > * {{ flex-shrink: 0; }}
 .workspace-screen {{ flex: 1 1 0; min-height: 0; min-width: 0; overflow: auto; }}
 .stage-screen-flow {{ display: block; }}
-.stage-body {{ flex: 1 0 20em; min-height: 20em; }}
-.stage-body .side {{ flex: 0 0 220px; min-height: 0; overflow-y: auto; }}
-.stage-body .board {{ flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; }}
-.stage-body .related-panel {{ min-height: 0; overflow-y: auto; }}
 .side {{ width: 220px; margin-right: 16px; }}
 .side-item {{ padding: 5px 10px; color: {text_dim}; border-radius: 6px; }}
 .side-active {{ background-color: {surface_2}; color: {text}; }}
@@ -534,7 +544,7 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 "#
     );
     format!(
-        "{}\n{}\n{}\n{}\n{}\n{themed}\n.woodshed-recorder-mount {{ width:100%; min-width:0; }}\n.woodshed-recorder-mount .hocket-recorder {{ --ground:{bg}; --surface:{surface}; --surface-2:{surface_2}; --raised:{surface_hover}; --line:{text_disabled}; --line-soft:{surface_2}; --text:{text}; --text-dim:{text_dim}; --text-faint:{text_disabled}; --voice-amber:{secondary}; --record:{danger}; }}\n.guitar-screen {{ width:100%; min-width:0; }}\n.guitar-screen .ringdown {{ --rd-ground:{bg}; --rd-surface:{surface}; --rd-raised:{surface_hover}; --rd-line:{text_disabled}; --rd-text:{text}; --rd-dim:{text_dim}; --rd-connecting:{secondary}; --rd-risk:{danger}; }}",
+        "{}\n{}\n{}\n{}\n{}\n{themed}\n{joinery}\n.woodshed-recorder-mount {{ width:100%; min-width:0; }}\n.woodshed-recorder-mount .hocket-recorder {{ --ground:{bg}; --surface:{surface}; --surface-2:{surface_2}; --raised:{surface_hover}; --line:{text_disabled}; --line-soft:{surface_2}; --text:{text}; --text-dim:{text_dim}; --text-faint:{text_disabled}; --voice-amber:{secondary}; --record:{danger}; }}\n.guitar-screen {{ width:100%; min-width:0; }}\n.guitar-screen .ringdown {{ --rd-ground:{bg}; --rd-surface:{surface}; --rd-raised:{surface_hover}; --rd-line:{text_disabled}; --rd-text:{text}; --rd-dim:{text_dim}; --rd-connecting:{secondary}; --rd-risk:{danger}; }}",
         cambium::SHELL_CSS,
         cambium::GRAPH_CANVAS_SWATCH_CSS,
         cambium::RESIZE_HANDLE_CSS,

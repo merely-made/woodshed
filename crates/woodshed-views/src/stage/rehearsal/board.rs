@@ -30,6 +30,9 @@ pub(in super::super) fn card_board(ui: &UiState) -> UiChild {
             let lx = px - mw / 2.0;
             let ly = py - mh / 2.0;
             let mut class = String::from("fret-label");
+            if d.is_root {
+                class.push_str(" fret-root");
+            }
             if ui.card_marked(si, fret) {
                 class.push_str(" marked");
             }

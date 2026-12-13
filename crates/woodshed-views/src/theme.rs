@@ -1,10 +1,7 @@
 //! Theme CSS for the genet host, derived through `tinct`.
 //!
 //! A theme is a few seed colours; `tinct::derive_palette` produces the full
-//! semantic palette (surface ladder, text tiers, tonal triad, flags), and
-//! this module renders it as the CSS sheet the views class against. Same
-//! seeds as `audio-widgets::theme`'s Slate, so the genet host and the
-//! xilem app agree until the parity cut.
+//! semantic palette used for CSS, the painted neck and the comparison clock.
 
 use tinct::{Palette, Seeds, color_from_hex, color_to_hex, derive_palette};
 
@@ -17,6 +14,7 @@ fn hex(s: &str) -> tinct::Srgb {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum ThemeMode {
     #[default]
+    Walnut,
     Slate,
     Ember,
     Light,
@@ -26,7 +24,8 @@ pub enum ThemeMode {
 }
 
 impl ThemeMode {
-    pub const ALL: [ThemeMode; 6] = [
+    pub const ALL: [ThemeMode; 7] = [
+        ThemeMode::Walnut,
         ThemeMode::Slate,
         ThemeMode::Ember,
         ThemeMode::Light,
@@ -37,6 +36,7 @@ impl ThemeMode {
 
     pub fn label(self) -> &'static str {
         match self {
+            ThemeMode::Walnut => "Walnut",
             ThemeMode::Slate => "Slate",
             ThemeMode::Ember => "Ember",
             ThemeMode::Light => "Light",
@@ -54,6 +54,7 @@ impl ThemeMode {
     /// Stable identity for the shared Tabard appearance choice.
     pub fn theme_id(self) -> &'static str {
         match self {
+            Self::Walnut => "woodshed:walnut",
             Self::Slate => "woodshed:slate",
             Self::Ember => "woodshed:ember",
             Self::Light => "woodshed:light",
@@ -79,6 +80,17 @@ impl ThemeMode {
 
     pub fn seeds(self) -> Seeds {
         match self {
+            ThemeMode::Walnut => Seeds {
+                primary: hex("#52758f"),
+                secondary: hex("#78a499"),
+                tertiary: hex("#e9ad45"),
+                neutral: hex("#19130e"),
+                text_header: Some(hex("#f5ebda")),
+                text_body: Some(hex("#e1d6c3")),
+                success: hex("#83b077"),
+                danger: hex("#e67b54"),
+                dark: true,
+            },
             // Slate — faithful cool-dark: blue / teal / amber.
             ThemeMode::Slate => Seeds {
                 primary: hex("#3366c8"),
@@ -160,7 +172,7 @@ impl ThemeMode {
     }
 }
 
-/// The Slate seeds (kept for callers that want the default explicitly).
+/// The original Slate seeds.
 pub fn slate_seeds() -> Seeds {
     ThemeMode::Slate.seeds()
 }
@@ -176,7 +188,7 @@ pub fn stage_css_from_roles(fallback: &Palette) -> String {
     stage_css_with_roles(fallback, true)
 }
 
-/// The default sheet: Slate seeds through the derivation.
+/// The explicit Slate sheet: Slate seeds through the derivation.
 pub fn slate_stage_css() -> String {
     stage_css(&derive_palette(&slate_seeds()))
 }

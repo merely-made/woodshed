@@ -67,7 +67,7 @@ pub struct AppearanceSettings {
 impl Default for AppearanceSettings {
     fn default() -> Self {
         Self {
-            theme: "Slate".into(),
+            theme: "Walnut".into(),
             theme_choice: None,
         }
     }
@@ -466,7 +466,7 @@ mod tests {
 
     #[test]
     fn appearance_keeps_legacy_names_and_round_trips_shared_choices() {
-        for name in ["Slate", "Ember", "Light", "Dusk", "Meadow", "Parchment"] {
+        for name in ["Walnut", "Slate", "Ember", "Light", "Dusk", "Meadow", "Parchment"] {
             let settings: AppSettings =
                 serde_json::from_value(serde_json::json!({"theme": name})).unwrap();
             assert_eq!(settings.appearance.theme, name);
@@ -484,7 +484,7 @@ mod tests {
             Some(tabard::theme::registry::Mode::HcLight),
         ));
         let json = serde_json::to_value(&settings).unwrap();
-        assert_eq!(json["theme"], "Slate");
+        assert_eq!(json["theme"], "Walnut");
         assert_eq!(json["theme_choice"]["theme_mode"], "hc_light");
         assert_eq!(
             serde_json::from_value::<AppSettings>(json).unwrap(),

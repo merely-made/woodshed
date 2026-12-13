@@ -302,6 +302,8 @@ fn string_thickness(i: usize, n: usize) -> f32 {
 }
 
 pub struct FretboardLeaf {
+    note_ink: ColorF,
+    root_ink: ColorF,
     string_count: usize,
     /// The neck window: the board draws frets `fret_start..=fret_count`.
     fret_start: u8,
@@ -341,6 +343,8 @@ impl FretboardLeaf {
         }
         .size();
         Self {
+            note_ink: C_NOTE,
+            root_ink: C_ROOT,
             string_count,
             fret_start,
             fret_count,
@@ -359,6 +363,17 @@ impl FretboardLeaf {
         }
     }
 
+    pub(crate) fn themed(mut self, palette: &tinct::Palette) -> Self {
+        let ink = |c: tinct::Srgb| ColorF {
+            r: c.r as f32 / 255.,
+            g: c.g as f32 / 255.,
+            b: c.b as f32 / 255.,
+            a: 1.,
+        };
+        self.note_ink = ink(palette.primary);
+        self.root_ink = ink(palette.tertiary);
+        self
+    }
     fn geom(&self) -> BoardGeom {
         BoardGeom {
             string_count: self.string_count,

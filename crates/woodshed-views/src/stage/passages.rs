@@ -26,9 +26,17 @@ fn caption(t: impl Into<String>) -> UiChild {
     Box::new(el("div", text(t.into())).attr("class", "cmp-caption"))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+enum Page {
+    #[default]
+    Inspect,
+    Write,
+    Practise,
+}
 #[derive(Default)]
 pub(super) struct Desk {
     draft: Option<Draft>,
+    page: Page,
     neck: bool,
     undo: Option<(WorkingSetId, Vec<Transition>, Vec<Transition>)>,
     pub(super) epoch: Option<u64>,
@@ -92,7 +100,26 @@ impl Draft {
     fn updated(&self) -> Version {
         let mut v = self.version.clone();
         v.name = self.name.text().trim().into();
+        // A focused, unwritten lane is view state, not a command to silence a string.
+        v.lines.retain(|l| !l.events.is_empty());
         v
+    }
+    fn select_part(&mut self, part: Part) {
+        if let Some(index) = self.version.lines.iter().position(|l| l.part == part) {
+            self.line = index;
+        } else if self.line().events.is_empty() {
+            self.line().part = part;
+        } else {
+            let mut line = blank_line();
+            line.part = part;
+            self.line = self.version.lines.len();
+            self.version.lines.push(line);
+        }
+        self.value = match self.line().binding {
+            Binding::Contact => 0,
+            Binding::Degree(_) => 1,
+            Binding::Pitch => 60,
+        };
     }
     fn line(&mut self) -> &mut Line {
         &mut self.version.lines[self.line]
@@ -273,6 +300,13 @@ impl Draft {
     }
 }
 impl UiState {
+    pub(super) fn editing_pair(&self) -> Option<Pair> {
+        self.desk
+            .draft
+            .as_ref()
+            .filter(|d| d.owner == self.working_sets.active_id)
+            .map(|d| d.pair)
+    }
     pub(super) fn write_contact(&mut self, s: usize, f: u8) -> bool {
         if !self.desk.neck {
             return false;
@@ -288,11 +322,16 @@ impl UiState {
         if d.line().binding != Binding::Contact {
             return false;
         }
-        d.line().part = Part::String(s);
+        d.select_part(Part::String(s));
+        if d.line().binding != Binding::Contact {
+            self.desk.message = "Choose Contact to enter frets on this string.".into();
+            return true;
+        }
         d.enter(Note::Fret(f));
         true
     }
     pub(super) fn open_change(&mut self, pair: Pair) {
+        self.desk.page = Page::Inspect;
         let original = self.set.transition(pair).cloned();
         let mut version = original
             .as_ref()
@@ -357,7 +396,9 @@ impl UiState {
             old,
             self.set.transitions.clone(),
         ));
+        let page = self.desk.page;
         self.open_change(pair);
+        self.desk.page = page;
         if save {
             self.desk.draft.as_mut().unwrap().load(v)
         }
@@ -368,7 +409,11 @@ impl UiState {
             return Err("This host does not provide the practice audio clock".into());
         }
         let d = self.desk.draft.as_ref().ok_or("Choose a pair")?;
-        let choices = if direct {
+        let choices = if direct
+            || (drill
+                && d.compare.is_empty()
+                && d.version.lines.iter().all(|l| l.events.is_empty()))
+        {
             vec![None]
         } else if drill && !d.compare.is_empty() {
             d.compare

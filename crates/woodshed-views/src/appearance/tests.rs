@@ -196,3 +196,14 @@ fn product_builtin_collision_is_visible_at_load() {
         .unwrap();
     assert!(AppearanceState::load(dir.library()).is_err());
 }
+
+#[test]
+fn walnut_starts_new_profiles_only() {
+    let state = AppearanceState::in_memory();
+    assert_eq!(
+        state.resolve(&AppearanceSettings::default()).theme.id,
+        "woodshed:walnut"
+    );
+    let old: AppearanceSettings = serde_json::from_str(r#"{"theme":"Slate"}"#).unwrap();
+    assert_eq!(state.resolve(&old).theme.id, "woodshed:slate");
+}
