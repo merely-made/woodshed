@@ -523,7 +523,6 @@ fn riff(label: &str) -> woodshedding::rehearsal::Card {
         touch: Default::default(),
         timing: Default::default(),
         from: None,
-        guitar_setup: None,
     }
 }
 

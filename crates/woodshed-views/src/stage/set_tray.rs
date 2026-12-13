@@ -536,13 +536,7 @@ pub(super) fn view(ui: &UiState) -> UiChild {
                         ),
                         clickable(
                             el("div", text("Duplicate")).attr("class", "t-btn"),
-                            |ui: &mut UiState, _| {
-                                let cursor = ui.set.cursor;
-                                ui.set.duplicate(cursor);
-                                if !ui.set.cards.is_empty() {
-                                    ui.set.cursor = (cursor + 1).min(ui.set.cards.len() - 1);
-                                }
-                            },
+                            |ui: &mut UiState, _| ui.duplicate_selected_card(),
                         ),
                         clickable(
                             el("div", text("Remove")).attr("class", "t-btn"),

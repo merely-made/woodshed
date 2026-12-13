@@ -63,9 +63,9 @@ fn a_card_with_a_setup_link_loads_it_through_a_scripted_app_link() {
     session.poll();
 
     let mut ui = UiState::new();
-    let mut card = ui.stage.card_from_lens().unwrap();
-    card.guitar_setup = Some("lead".into());
-    ui.set.push(card);
+    ui.set.push(ui.stage.card_from_lens().unwrap());
+    let owner = woodshed_core::saved_arrangements::SessionSet::Working(ui.working_sets.active_id);
+    ui.guitar_links.set(owner, ui.set.cards[0].id, Some("lead".into()));
     ui.select_app_section(woodshed_core::storage::AppSection::Rehearsal);
     ui.guitar.session = true;
     ui.guitar.snapshot = session.snapshot();

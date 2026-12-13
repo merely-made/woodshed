@@ -264,7 +264,6 @@ mod tests {
             touch: Touch::Walk,
             timing: Timing::default(),
             from: None,
-            guitar_setup: None,
         }
     }
 

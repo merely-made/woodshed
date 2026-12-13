@@ -1184,6 +1184,7 @@ pub struct UiState {
     pub loop_captures: woodshed_core::loop_capture::LoopCaptureManifest,
     /// Links to the hosted Hocket takes; the host keeps this current.
     pub recorder_links: woodshed_core::loop_capture::TakeLinks,
+    pub guitar_links: woodshed_core::guitar_links::GuitarLinks,
     /// Takes Purge would drop, as the host last counted them.
     pub loop_purgeable: usize,
     /// The person pressed Purge and has not yet confirmed or cancelled.
@@ -1495,6 +1496,7 @@ impl UiState {
             recorder_observation: Default::default(),
             loop_captures: Default::default(),
             recorder_links: Default::default(),
+            guitar_links: Default::default(),
             loop_purgeable: 0,
             loop_purge_confirm: false,
             loop_hocket_export: false,
@@ -2578,6 +2580,8 @@ impl UiState {
         session.looper = self.looper.clone();
         session.loop_captures = self.loop_captures.clone();
         session.recorder_links = self.recorder_links.clone();
+        session.guitar_links = self.guitar_links.clone();
+        session.retain_guitar_links();
         session.musical_context = self.musical_context.normalized();
         session.relationship_reading_json = self.relationship_reading_json.clone();
         session.overview_presentation_json = self
@@ -2671,6 +2675,7 @@ impl UiState {
         self.looper = session.looper.clone();
         self.loop_captures = session.loop_captures.clone();
         self.recorder_links = session.recorder_links.clone();
+        self.guitar_links = session.guitar_links.clone();
         self.loop_purgeable = 0;
         self.loop_purge_confirm = false;
         self.loop_hocket_export = false;

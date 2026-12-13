@@ -125,9 +125,15 @@ them over. Retiring them from disk is Mark's call, later.
   one opens on the other after a fetch.
 - Needs: Mere M4 and M5; device pairing.
 
+## Set ownership across sync
+
+Mark ruled on 2026-12-12: “Keep working Sets and retained snapshots distinct,
+including when synced.” They keep their separate owners even when the same
+Card ID occurs in both. The [Card setup link plan](2026-12-12_card_setup_link_plan.md)
+applies this distinction to local authored setup links without changing the
+working or retained IDs. This does not implement W6.
+
 ## Open questions
 
-- Whether retained Sets and working Sets stay distinct once everything
-  follows the person.
 - Whether authored themes (`themes.json`, application-wide today) should
   follow the person too.

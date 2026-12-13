@@ -21,6 +21,7 @@ pub mod chord_approach;
 pub mod comparison_disclosure;
 pub mod connected_catalog;
 pub mod connected_scales;
+pub mod guitar_links;
 pub mod harmony;
 pub mod history;
 pub mod loop_capture;

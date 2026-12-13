@@ -13,6 +13,7 @@ use crate::loop_capture::{
 pub use crate::settings::RelatedSettings;
 use muniment::{Backend, StoreError, WriteOp};
 
+mod legacy_card_links;
 pub mod legacy_pedal;
 pub mod partition;
 mod replay;

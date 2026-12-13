@@ -2,6 +2,7 @@
 //! scene exporter and of the live Stage's navigation or graph presentation.
 use crate::{StageState, storage::PersistedSession};
 use music_domain::arrangement::validate_alignment;
+use serde::{Deserialize, Serialize};
 use woodshedding::{
     rehearsal::{
         Set,
@@ -10,7 +11,9 @@ use woodshedding::{
     tuning::Tuning,
 };
 
-#[derive(Clone, Copy, Debug)]
+/// A working Set and a retained snapshot own distinct occurrences.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SessionSet {
     Working(crate::working_sets::WorkingSetId),
     Retained(crate::retained_sets::SavedSetId),

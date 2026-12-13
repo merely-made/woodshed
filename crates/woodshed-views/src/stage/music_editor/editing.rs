@@ -472,7 +472,6 @@ impl UiState {
                 touch: Default::default(),
                 timing: Default::default(),
                 from: None,
-                guitar_setup: None,
             };
             let current = d.score.measures[d.selected.0].events[d.selected.1]
                 .notes

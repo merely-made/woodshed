@@ -25,7 +25,6 @@ fn pair() -> Set {
             touch: Touch::Block,
             timing: Timing::default(),
             from: None,
-            guitar_setup: None,
         });
     }
     set

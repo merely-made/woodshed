@@ -186,7 +186,6 @@ mod tests {
                 name: "Source recipe".into(),
                 key: PitchClass::new(2),
             }),
-            guitar_setup: None,
         }
     }
 

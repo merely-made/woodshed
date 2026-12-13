@@ -1679,7 +1679,6 @@ mod tests {
             touch: Touch::default(),
             timing: Timing::default(),
             from: None,
-            guitar_setup: None,
         }
     }
 

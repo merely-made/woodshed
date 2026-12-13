@@ -1,6 +1,7 @@
 //! Independently configured instances share one renderer and one explicit audio runner.
 use super::*;
 use woodshed_core::catalog_explorations::{CatalogExplorationId, CatalogExplorationState};
+use woodshed_core::saved_arrangements::SessionSet;
 use woodshed_core::working_sets::WorkingSetId;
 
 #[derive(Default)]
@@ -136,6 +137,19 @@ impl UiState {
         self.context_positions.clear();
         self.clear_occurrence_inspectors();
     }
+    pub(super) fn duplicate_selected_card(&mut self) {
+        let cursor = self.set.cursor;
+        if let Some(card) = self.set.id_at(cursor) {
+            let owner = SessionSet::Working(self.working_sets.active_id);
+            self.set.duplicate(cursor);
+            let copy = self.set.cards[cursor + 1].id;
+            self.guitar_links.copy((owner, card), (owner, copy));
+        }
+        if !self.set.cards.is_empty() {
+            self.set.cursor = (cursor + 1).min(self.set.cards.len() - 1);
+        }
+    }
+
     pub fn duplicate_working_set(&mut self) -> WorkingSetId {
         self.leave_music_owner();
         self.sync_card_rename();
@@ -146,6 +160,16 @@ impl UiState {
             .working_sets
             .duplicate(source, &mut self.set, name)
             .expect("active owner exists");
+        let original = self
+            .working_sets
+            .get(source, &self.set)
+            .expect("source owner still exists");
+        self.guitar_links.copy_cards(
+            SessionSet::Working(source),
+            &original.cards,
+            SessionSet::Working(id),
+            &self.set.cards,
+        );
         self.restore_set_presentation();
         self.activate_workspace_panel(WorkspacePanel::Set);
         id

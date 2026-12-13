@@ -10,6 +10,7 @@ use cambium::{
 use cartography::canvas::controls::CanvasCommand;
 use std::collections::BTreeMap;
 use woodshed_core::retained_sets::SavedSetId;
+use woodshed_core::saved_arrangements::SessionSet;
 use woodshed_core::session_overview::{
     ConfiguredSessionOverviewInput, OverviewNodeId, OverviewProcess, OverviewSnapshot,
     SessionActivity, SessionArtifactId, SessionOverviewInput, SessionView, SessionViewDomain,
@@ -458,6 +459,13 @@ impl UiState {
         let id =
             self.retained_sets
                 .save_snapshot_from(&self.set, name, self.working_sets.active_id);
+        let snapshot = self.retained_sets.get(id).expect("new retained Set exists");
+        self.guitar_links.copy_cards(
+            SessionSet::Working(self.working_sets.active_id),
+            &self.set.cards,
+            SessionSet::Retained(id),
+            &snapshot.set.cards,
+        );
         self.overview_focus = Some(OverviewNodeId::Artifact(SessionArtifactId::SavedSet(id)));
         self.overview_notice =
             Some("Set snapshot prepared in this session. Retention depends on the practice save status; later working edits leave this snapshot intact.".into());
@@ -474,7 +482,17 @@ impl UiState {
         if !self.retained_sets.restore_into(id, &mut copy) {
             return false;
         }
-        self.create_working_set();
+        let working = self.create_working_set();
+        let original = self
+            .retained_sets
+            .get(id)
+            .expect("retained Set remains loaded");
+        self.guitar_links.copy_cards(
+            SessionSet::Retained(id),
+            &original.set.cards,
+            SessionSet::Working(working),
+            &copy.cards,
+        );
         self.set = copy;
         self.working_sets.active_name = name;
         self.overview_notice = Some(

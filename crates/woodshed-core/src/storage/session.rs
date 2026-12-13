@@ -3,7 +3,9 @@
 use serde::{Deserialize, Serialize};
 
 use crate::arpeggio::ArpeggioDirection;
+use crate::guitar_links::GuitarLinks;
 use crate::loop_capture::LoopCaptureManifest;
+use crate::saved_arrangements::SessionSet;
 use crate::settings::AppSettings;
 use crate::{Lens, StageState};
 
@@ -97,6 +99,9 @@ pub struct PersistedSession {
     /// entries migrate here on open and that manifest shrinks to empty.
     #[serde(default, skip_serializing_if = "crate::loop_capture::TakeLinks::is_empty")]
     pub recorder_links: crate::loop_capture::TakeLinks,
+    /// Session-local links from Card occurrences to this machine's setups.
+    #[serde(default, skip_serializing_if = "GuitarLinks::is_empty")]
+    pub guitar_links: GuitarLinks,
     /// Typed catalog engagement used by Related ranking and future history
     /// views. Defaults empty for sessions written before the field existed.
     pub practice_history: crate::history::PracticeHistory,
@@ -173,6 +178,32 @@ impl PersistedSession {
         }
     }
 
+    /// Prune links to removed Cards from the save snapshot, not the live table.
+    pub fn retain_guitar_links(&mut self) {
+        if self.guitar_links.is_empty() {
+            return;
+        }
+        let active = (SessionSet::Working(self.working_sets.active_id), &self.set);
+        let inactive = self
+            .working_sets
+            .inactive
+            .iter()
+            .map(|entry| (SessionSet::Working(entry.id), &entry.set));
+        let retained = self
+            .retained_sets
+            .entries
+            .iter()
+            .map(|entry| (SessionSet::Retained(entry.id), &entry.set));
+        let live: std::collections::BTreeSet<_> = std::iter::once(active)
+            .chain(inactive)
+            .chain(retained)
+            .flat_map(|(owner, set)| set.cards.iter().map(move |card| (owner, card.id)))
+            .collect();
+        self.guitar_links = self
+            .guitar_links
+            .retained(|owner, id| live.contains(&(owner, id)));
+    }
+
     /// Snapshot the persistable subset of the app state.
     pub fn capture(
         stage: &StageState,
@@ -193,6 +224,7 @@ impl PersistedSession {
             looper: crate::loop_plan::LooperConfig::default(),
             loop_captures: LoopCaptureManifest::default(),
             recorder_links: Default::default(),
+            guitar_links: Default::default(),
             practice_history: practice_history.clone(),
             suggestions: Default::default(),
             workspace_json: None,
@@ -249,7 +281,7 @@ pub struct SessionLoad {
 /// Decode the current session format and detect the pre-C5 flattened settings
 /// payload without making those fields part of the new session type.
 pub fn decode_session(contents: &str) -> Result<SessionLoad, serde_json::Error> {
-    let value: serde_json::Value = serde_json::from_str(contents)?;
+    let mut value: serde_json::Value = serde_json::from_str(contents)?;
     if value.get("woodshed_checkpoint").is_some() {
         let session = super::partition::local_session(value)
             .map_err(<serde_json::Error as serde::de::Error>::custom)?;
@@ -258,6 +290,7 @@ pub fn decode_session(contents: &str) -> Result<SessionLoad, serde_json::Error> 
             legacy_settings: None,
         });
     }
+    super::legacy_card_links::import(&mut value)?;
     let mut session: PersistedSession = serde_json::from_value(value.clone())?;
     session.song.admit_bar_ids().map_err(<serde_json::Error as serde::de::Error>::custom)?;
     if let Some(pack) = &session.audio_pack {

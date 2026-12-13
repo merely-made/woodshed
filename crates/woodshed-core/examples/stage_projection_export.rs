@@ -104,7 +104,6 @@ fn card(label: &str, name: &str, root: PitchClass, bpm: f32, bars: u8) -> Card {
             hold: Hold::Bars(bars),
         },
         from: None,
-        guitar_setup: None,
     }
 }
 

@@ -13,6 +13,7 @@ use super::{UiChild, UiState};
 use cambium::{clickable, el, text};
 use ringdown_model::{ActionId, Command, Snapshot};
 use ringdown_views::ViewState;
+use woodshed_core::saved_arrangements::SessionSet;
 
 /// Transient: the projection, the surface's own view state and the queue of
 /// commands for the session. Never persisted.
@@ -74,15 +75,17 @@ fn loop_row(ui: &UiState) -> Option<UiChild> {
 pub(super) fn card_setup(ui: &UiState, cursor: usize) -> Option<UiChild> {
     let card = ui.set.cards.get(cursor)?;
     let setups = &ui.guitar.snapshot.setups;
-    let linked = card.guitar_setup.as_deref();
+    let working = ui.working_sets.active_id;
+    let owner = SessionSet::Working(working);
+    let linked = ui.guitar_links.get(owner, card.id);
     if !ui.guitar.session || (linked.is_none() && setups.is_empty()) {
         return None;
     }
     let card_id = card.id;
     let link = move |id: Option<String>| {
         move |ui: &mut UiState, _| {
-            if let Some(card) = ui.set.cards.get_mut(cursor).filter(|c| c.id == card_id) {
-                card.guitar_setup = id.clone();
+            if ui.working_sets.active_id == working && ui.set.id_at(cursor) == Some(card_id) {
+                ui.guitar_links.set(owner, card_id, id.clone());
             }
         }
     };
@@ -268,13 +271,72 @@ mod tests {
     }
     fn rehearsal_with_card(link: Option<&str>) -> UiState {
         let mut ui = UiState::new();
-        let mut card = ui.stage.card_from_lens().unwrap();
-        card.guitar_setup = link.map(str::to_owned);
-        ui.set.push(card);
+        ui.set.push(ui.stage.card_from_lens().unwrap());
+        let owner = SessionSet::Working(ui.working_sets.active_id);
+        ui.guitar_links.set(owner, ui.set.cards[0].id, link.map(str::to_owned));
         ui.select_app_section(AppSection::Rehearsal);
         ui.guitar.session = true;
         ui.guitar.snapshot.setups = vec![setup("clean", "Clean"), setup("lead", "Lead")];
         ui
+    }
+
+    #[test]
+    fn copying_a_card_or_a_working_set_copies_the_links_to_new_ids() {
+        let mut ui = rehearsal_with_card(Some("lead"));
+        let first = SessionSet::Working(ui.working_sets.active_id);
+        let original = ui.set.cards[0].id;
+        ui.duplicate_selected_card();
+        let card_copy = ui.set.cards[1].id;
+        assert_ne!(card_copy, original);
+        assert_eq!(ui.guitar_links.get(first, card_copy), Some("lead"));
+
+        ui.guitar_links.set(first, card_copy, Some("clean".into()));
+        let second = SessionSet::Working(ui.duplicate_working_set());
+        assert_ne!(first, second);
+        assert_eq!(ui.set.cards.len(), 2);
+        assert_ne!(ui.set.cards[0].id, original);
+        assert_ne!(ui.set.cards[1].id, card_copy);
+        assert_eq!(ui.guitar_links.get(second, ui.set.cards[0].id), Some("lead"));
+        assert_eq!(ui.guitar_links.get(second, ui.set.cards[1].id), Some("clean"));
+        assert_eq!(ui.guitar_links.get(first, original), Some("lead"));
+    }
+
+    #[test]
+    fn removed_links_are_omitted_from_a_save_but_survive_same_id_restore() {
+        let mut ui = rehearsal_with_card(Some("lead"));
+        let owner = SessionSet::Working(ui.working_sets.active_id);
+        let removed = ui.set.cards[0].clone();
+        ui.set.remove(0);
+        assert!(ui.to_persisted().guitar_links.is_empty());
+        assert_eq!(ui.guitar_links.get(owner, removed.id), Some("lead"));
+
+        // Restore the same occurrence, as a history restore would. Restaging
+        // it through Set::push would deliberately make a different Card.
+        let id = removed.id;
+        ui.set.cards.insert(0, removed);
+        assert_eq!(ui.to_persisted().guitar_links.get(owner, id), Some("lead"));
+    }
+
+    #[test]
+    fn a_retained_snapshot_keeps_its_own_link_and_opens_a_linked_copy() {
+        let mut ui = rehearsal_with_card(Some("lead"));
+        let working = SessionSet::Working(ui.working_sets.active_id);
+        let card = ui.set.cards[0].id;
+        let saved = ui.save_working_set().unwrap();
+        let retained = SessionSet::Retained(saved);
+        assert_eq!(ui.retained_sets.get(saved).unwrap().set.cards[0].id, card);
+        ui.guitar_links.set(working, card, Some("clean".into()));
+
+        let persisted = ui.to_persisted();
+        let mut reopened = UiState::new();
+        reopened.apply_persisted(&persisted, Default::default());
+        assert_eq!(reopened.guitar_links.get(working, card), Some("clean"));
+        assert_eq!(reopened.guitar_links.get(retained, card), Some("lead"));
+        assert!(reopened.open_retained_set(saved));
+        let copy = reopened.set.cards[0].id;
+        let copy_owner = SessionSet::Working(reopened.working_sets.active_id);
+        assert_ne!(copy, card);
+        assert_eq!(reopened.guitar_links.get(copy_owner, copy), Some("lead"));
     }
 
     #[test]
@@ -289,14 +351,16 @@ mod tests {
                 ringdown_model::SetupId::new("lead").unwrap()
             )]
         );
-        // Linking another setup edits the Card itself.
+        // Linking another setup changes only the working occurrence's link.
+        let owner = SessionSet::Working(host.state().working_sets.active_id);
+        let card = host.state().set.cards[0].id;
         assert!(host.click_on(&Selector::class("card-guitar-link").containing("Use Clean")));
         assert_eq!(
-            host.state().set.cards[0].guitar_setup.as_deref(),
+            host.state().guitar_links.get(owner, card),
             Some("clean")
         );
         assert!(host.click_on(&Selector::class("card-guitar-unlink")));
-        assert_eq!(host.state().set.cards[0].guitar_setup, None);
+        assert_eq!(host.state().guitar_links.get(owner, card), None);
 
         let mut dangling = rehearsal_with_card(Some("gone"));
         dangling.guitar.snapshot.setups.clear();
