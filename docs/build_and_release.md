@@ -1,6 +1,6 @@
 # Building, testing and packaging
 
-Moved from `README.md` on 2026-11-30. The text is unchanged apart from link paths.
+Updated 2026-12-13. Locks are untracked. Restore the recorded set for the validation script; see [build notes](../README.md#use).
 
 Run the local lockfile and scoped CPU checks independently for each workspace.
 `scripts/validate-workspace.sh <lockfile|test> <workspace>` runs from a temporary
@@ -14,7 +14,13 @@ or `ringdown`:
 | Woodshed | Theory, DSP, timed text, audio, core, graph, views, portable instrument state, and desktop application tests |
 | Hocket | Model, portable project/media operations, engine, desktop-host unit tests, and device-free manual CLI tests |
 | Redshank | Model, storage, cache, feeds, playback, surfaces, and desktop-host unit tests |
-| Ringdown | Protocol, client, BLE helpers, and probe unit tests |
+| Ringdown | All port members including the app and private research crates. This does not represent the default build. |
+
+The script selects packages, not every root library. From the root, run
+`cargo test -p wavicle` for the [codec](../crates/wavicle/README.md),
+and `cargo test -p midi-runtime -p ringdown-session -p ringdown-views`
+for shared control code. Check the standard dependency boundary separately
+with `python scripts/check-instrument-boundary.py --suite`.
 
 `scripts/package-windows.ps1`, `scripts/package-macos.sh`, and
 `scripts/package-linux.sh` produce checksummed platform archives. The macOS
@@ -25,7 +31,7 @@ owns the remaining release validation and catalog expansion.
 
 Release tags are product-qualified: `woodshed-v*`, `hocket-v*`, `redshank-v*`,
 and `ringdown-v*`. Packaging is an explicit local command with a version
-argument; a port's tag does not admit a Woodshed package or change a port's
-independently managed updater feed. This repository has no GitHub Actions
+argument; a port's tag does not admit a Woodshed package or publish an update.
+[Hocket](../ports/hocket/design_docs/RELEASING.md) has no active update transport. This repository has no GitHub Actions
 workflows. Qualified changes are committed and pushed directly to `main`;
 pull requests are used only when the maintainer asks for one.

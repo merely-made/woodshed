@@ -3,7 +3,29 @@
 Historical source: [Initial Plan](archive_docs/2026-11-03/2026-05-18_initial_plan.md).
 Related historical sources: [host refactor](archive_docs/2026-11-03/2026-07-08_genet_host_refactor_plan.md) and [waveforms and meter ballistics](archive_docs/2026-11-03/2026-07-11_real_waveforms_meter_ballistics_plan.md).
 
-Status (2026-11-03): **in progress; successor approved.**
+**Status (2026-12-13):** standalone recording, file exchange and hosted
+Woodshed takes implemented. Two-peer collaboration, performance controls
+and physical audio qualification remain open.
+
+## Findings and progress, 2026-12-13
+
+- [Hosted Hocket](../../../design_docs/2026-12-08_hosted_hocket_plan.md)
+  owns Woodshed takes through `hocket-project`. Export writes a separate
+  project. Verify standalone playback, cleared layers and the Card-less
+  guitar track; project decoding alone is insufficient.
+- `hocket-genet/src/state.rs` admits unavailable media on open, but
+  `project_io.rs` calls `ProjectStore::save` without that allowance.
+  Done when surviving edits can be saved and reopened without losing
+  unavailable references, and newly absent media still refuses the save.
+- [Stem separation](../../../design_docs/2026-12-04_hocket_stems_plan.md)
+  runs in the standalone worker. The source remains muted and the stems
+  take over together at the source position. Tiny-checkpoint and offline
+  coverage leave full-model quality and audible transitions open.
+- [File review](2026-07-18_handoff-ui_plan.md) and custody-backed signing
+  are implemented. The signed file is cleartext. The chosen two-peer design
+  below still needs per-turn operations and branch reconciliation.
+- [Releasing](RELEASING.md) governs distribution. The December removal of
+  Luggage and Velopack leaves policy and status, not a working updater.
 
 ## Product and authority
 Hocket is a configurable loop-first composition tool organized around asynchronous turn-taking. Tracks contain layers: `Sum` plays unmuted layers together; `SelectOne { active }` picks a variation. Profile defaults are starting points rather than fixed limits. Session/model and history own musical facts; Firewheel projects them into runtime audio. Keep peer-local transport distinct from shared session state. The recorded collaboration direction is one capture owner per track per turn and deliberate reconciliation of branches; neither a transport nor a merge law is supplied by a signed envelope alone. [Initial plan:38–117; signed handoff plan.]

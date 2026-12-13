@@ -6,8 +6,7 @@ README remains the public overview.
 
 ## Active plan
 
-- [WavPack codec](2026-07-15_wavpack_codec_plan.md): M0-M6 implementation,
-  remaining codec acceptance, and the bounded H7 conformance-source split.
+- [WavPack codec](2026-07-15_wavpack_codec_plan.md): 0.2.0 published, M0–M6 and H7 landed; single-feature test coverage, Wasm execution and reference checks remain.
   [Run receipt](archive_docs/receipts/2026-07-15_wavpack_codec_plan_receipts.md).
 
 ## Working principles

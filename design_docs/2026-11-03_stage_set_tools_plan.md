@@ -2,7 +2,25 @@
 
 Historical source: [Stage, Set, Tools, Rehearsal, and Looper Plan](archive_docs/2026-11-03/2026-07-11_stage_set_tools_plan.md).
 
-Status (2026-11-24): **in progress; successor approved.**
+**Status (2026-12-13):** in progress. Stage, working and retained Sets,
+Rehearsal, the Looper and the browser Stage are implemented. The release
+criterion is still a playable path from discovery through practice history
+to a useful next choice that survives reopening.
+
+## Findings and progress, 2026-12-13
+
+- `woodshed-views/src/stage/related.rs` offers the note clock by default
+  and the graph by choice. Comparing pitch classes is not a voice-leading
+  assignment. See [musical projections](2026-11-03_musical_projections_plan.md).
+- The [suggestion tray](2026-12-04_practice_suggestions_plan.md) admits
+  rules and optional model proposals through the same checks. Accept
+  revalidates the working Set and records the choice. A suggestion or
+  acceptance does not establish that a transition was played.
+- [Hocket owns takes](2026-12-08_hosted_hocket_plan.md). Woodshed owns
+  placement, timing and the active phrase per occurrence. [Guitar setup
+  links](2026-12-12_card_setup_link_plan.md) are separate from recordings
+  and from portable Cards. The two hosts share views, but the
+  [browser](2026-11-03_genet_host_cross_platform_plan.md) does not save or record.
 
 ## Boundaries and standing decisions
 One Set owns authored Card occurrences; the session Overview and tools project it. Exploration never silently edits the Set. Preserve catalog entry, configured material, playable realization and occurrence identities separately. Source: original Product model and connected exploration, lines 483–855. The 2026-10-11 release ruling says: “no GitHub workflows and no default pull-request review step.” Source: original lines 1089–1092. Explicit release instruction remains necessary.
@@ -12,10 +30,25 @@ One Set owns authored Card occurrences; the session Overview and tools project i
 **stage_set_tools D1: search results open on focus only (Mark, 2026-11-24).** "Open on focus only (Recommended)." The corpus search results list opens when the search field takes focus. Applying a hit closes it, and so does restoring a query with a session or a catalog exploration. A restored query stays in the field, because search still travels with its exploration (original line 611). Options not taken: reordering the test to click the staging targets before setting the query (a restored query would still cover the Stage); laying the results out in the page flow at narrow widths (shifts the layout, list still always open); reverting or flagging genet `cbca38fe` (undoes a CSS 2.1 Appendix E fix genet had recorded as a defect). Evidence: "Search results over staging targets, 2026-11-24" below.
 Links: area Stage search · draws on genet:cbca38fe · governs crates/woodshed-views/src/stage.rs search_view · summary search results open on focus, never on restore
 
+### Related list and inspection, 2026-12-13
+
+`merelyllc.com/assets/graph-panel.js` pairs a filterable project list
+with the selected project's incoming and outgoing links. That host panel
+is separate from the music app. In `woodshed-views/src/stage/related.rs`,
+`panel` requests up to six suggestions (`RELATED_LIMIT`), with reasons,
+comparison and a separate reading of assertions. The graph and clock are
+alternative readings of the same material.
+
+**Open design question:** keep the six rows alone, expand on demand into
+a searchable list, or replace the rows with list/detail navigation? A
+larger list would need the eligible set before truncation, retaining
+musical ranking, direction and reasons. Filtering or inspecting a result
+must not stage it. Any change belongs in the shared Stage, not site CSS.
+
 ## Open work and done conditions
 - P1–P3: separate shell and section coordination, complete one-owner settings and explicit staging/tray interactions. Done when sections can change independently, host contains no product composition, settings and routes resolve to owned state and saved session reopening works (1393–1450).
 - Connected practice: implement bounded cross-catalog relationships with explained reasons, explicit audition/stage/replace, shared realization for fretboard/audio/rehearsal, and durable event-time history. Done when chord→arpeggio→Set→rehearsal, chord/scale/progression, transition drill, exercise discovery, history-informed exploration and constrained passage paths meet original individual conditions (823–839), including duplicate material, tuning/capo, missing inputs, pause/edit, keyboard/list parity and reopen. Human musical usefulness, acoustic and native evidence are separate.
-- P4: complete P4f explanations, keyed-instance relations, fretboard/catalog context and semantic zoom without changing Set authority. P5/P6 bounded accomplishments do not settle remaining full articulation, keyboard and listening acceptance. P7: complete Set-derived Looper, saved backing and PCM persistence, physical capture, drift and explicit source ownership. P8: narrow and high-scale clipping, accessible names and targets, touch/reduced motion, cross-platform presentation and release acceptance (1451–2435).
+- P4: complete P4f explanations, keyed-instance relations, fretboard/catalog context and semantic zoom without changing Set authority. P5/P6 bounded accomplishments do not settle remaining full articulation, keyboard and listening acceptance. P7: verify saved backing and recorded takes together across restart, physical capture, drift, unavailable media and source changes. Exercise the exported project in standalone Hocket. P8: narrow and high-scale clipping, accessible names and targets, touch/reduced motion, cross-platform presentation and release acceptance (1451–2435).
 - Release: named revision, clean locked graph, platform archive/checksum, extracted launch, isolated save/reopen and known limits. 1.0 requires a persisted material→playable route→honest history→intelligible next-step flow, recovered after reopening (1081–1170).
 - Catalog expansion and musical syntax: previewed recipes lower to matching explicit Cards; support realizations before advertising audition; validated packs have stable identity and provenance. Musical syntax remains a design problem; Knot owns linguistic records (1114–1157).
 
@@ -43,9 +76,11 @@ P3 requires every catalog kind to stage valid Cards, previews exact multi-Card r
 
 Retain recipe-derived Card provenance and individual edits without implicit resynchronization; spatial setting is independent of sequence time. The historical generic-resolver convergence was expressly declined; rich lens rendering and touch remain with their current owners. Original 2026-11-03 prototype carry. **Review question:** where the chosen Form B surface conflicts with the newer Stage direction, which concrete behavior should govern? Preserve the dated choice pending an explicit ruling. Sample slots/import were alternatives, not approved requirements.
 
-## Coverage question for review
+## Acceptance boundary
 
-Which portions of P1–P4 and full P7 are already satisfied on current source, and which exact saved-backing/PCM and release acceptance criteria should the successor retain? Reconcile the original phase-specific criteria before choosing a narrower backlog.
+The [hands-on checklist](2026-12-07_hands_on_checks.md) covers the shared
+stream, guitar controls and exported takes. A project round trip in a test
+does not establish audible playback or presented-frame behavior.
 
 ## Capture custody and discovery contracts
 

@@ -5,7 +5,17 @@ That plan landed the signed envelope protocol and left four host-side gaps in
 its Progress log: recipient key exchange, a carrier, incoming staging and
 review, and the user-facing acceptance action. This plan closes them.
 
-**Current boundary (2026-10-11):** portable envelope/media/branch acceptance
+**Status (2026-12-13):** contact exchange, file send, incoming review
+and explicit acceptance are implemented. A native self-addressed exchange
+covers the local path. Separate peers, confidentiality and conflict
+reconciliation remain open; see the [frontier](2026-11-03_hocket_frontier_plan.md).
+
+**Findings and progress, 2026-12-13:** `hocket-genet/src/project_io.rs`
+reads and verifies the envelope before returning it for review. The
+[format and identity contract](2026-07-10_signed-handoff-envelope_plan.md)
+now uses format 3 and custody signing.
+
+**Earlier boundary (2026-10-11):** portable envelope/media/branch acceptance
 lives in `hocket-project`; the engine executes the selected model projection.
 Same-root acceptance now retains both peers' append-only captured phrases and
 media, including inactive incoming history, while selecting the incoming head.

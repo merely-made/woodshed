@@ -18,6 +18,10 @@ Links: area persistence · governs `crates/woodshed-core/src/guitar_links.rs` ·
 **card_setup_link D2:** “Keep working Sets and retained snapshots distinct, including when synced.” See [Woodshed's practice data in a Woodshed mere](2026-11-05_woodshed_mere_plan.md#set-ownership-across-sync).
 Links: area persistence · draws on card_setup_link D1 · plans Woodshed mere · summary Working Sets and retained snapshots own separate records
 
+For paired devices, [Woodshed mere D2](2026-11-05_woodshed_mere_plan.md#decisions)
+governs explicit matching on a new machine. Local setup-link qualification
+does not qualify cross-device matching.
+
 Made here, cheap to reverse:
 
 - Setups are per machine, so a link does not travel in Set exports or shared Set files. A Set opened elsewhere simply has no links.

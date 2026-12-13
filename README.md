@@ -17,7 +17,7 @@ environment. The theory model supports arbitrary string counts and tunings.
   <sub>Related: what connects to the current material, as a map and a list.</sub>
 </p>
 
-## Status (2026-11-04)
+## Status (2026-12-13)
 
 Desktop alpha. Source builds are the supported way to try it. Local packaging
 scripts produce checksummed macOS app, Linux portable, and Windows ZIP archives.
@@ -29,24 +29,34 @@ part of broader release preparation.
 - The desktop app runs on the shared Cambium desktop host (`cambium-desktop`,
   in [Graphshell](https://github.com/merely-made/graphshell)). Woodshed was
   the donor of that host and is its first consumer.
-- Practice sessions are sealed at rest under a persona-derived key
-  (2026-08-08). Since the 2026-10-22 persona-store cutover, Cards, settings
-  and captured PCM live in owner-specific persona stores, with no migration
-  from the earlier singleton files; window geometry is a device-local
-  `desktop.json`. Startup choice and live persona switching are landed;
-  creating a persona inside Woodshed remains open.
-- Root desktop audio uses one Firewheel graph and CPAL output stream for click,
-  preview, saved backing and Set loops. Prepared commands, bounded voices and
-  exclusive capture buffers replace the previous callback mixer locks. The
-  shared tuner/onset/capture input remains lazy; capture currently requires
-  equal nominal input/output rates. The
-  [runtime implementation record](design_docs/archive_docs/2026-11-03/2026-07-11_stage_set_tools_plan.md#october-11-follow-up-single-output-runtime)
-  keeps the source-specific checks; remaining capture work is P7 in the
-  [Stage plan](design_docs/2026-11-03_stage_set_tools_plan.md#open-work-and-done-conditions).
+- [Try Woodshed in a browser](https://mer3ly.net/woodshed/) with WebGPU.
+  Stage and playback use the same Rust views and audio backend as desktop.
+  The [deployed build](https://github.com/merely-made/mer3ly.net/blob/main/apps.toml)
+  can lag main. The December 12 sound release predates the note clock. Sound starts after a gesture. Each
+  visit starts fresh. Use desktop for saving, microphone input and MIDI.
+- On desktop, choose a persona at startup or switch in Settings. Its practice
+  session and recordings are sealed locally. Paired-device sync and creating
+  a persona inside Woodshed remain open.
+- On current main, pick a catalog item. In **Related**, compare the notes it shares with
+  a suggestion and the notes it adds. Choose **Settings → Stage → Related
+  reading** to switch between the clock and graph. Stage material into a Set,
+  then rehearse it or loop it. **Suggest** offers material to preview, accept
+  or decline. Rules work locally; the optional model is not needed.
+- The Looper records takes as Hocket layers. **Clear** deselects a take but
+  keeps its audio. **Purge unused takes** frees the space after confirmation.
+  **Export to Hocket…** writes an independent project, not a live link back
+  to the Set. The current shared budget for stored audio is about 6 min 20 s
+  at 44.1 kHz, including cleared and replaced takes.
+- **Guitar** mounts Ringdown's controls. A Card can refer to a local setup;
+  exporting a Set omits that link. A Host-targeted press can control the
+  Looper, and a guitar loop imported over USB gets its own Hocket track.
+  Woodshed does not open Ringdown's private app link. See the
+  [hands-on checks](design_docs/2026-12-07_hands_on_checks.md) for device
+  and standalone playback checks still owed.
 
 Current plans and completed records are indexed in
 [design_docs/](design_docs/DOC_README.md). The release baseline is a clean
-locked checkout, passing local CPU and intended-platform host checks, and a
+checkout with the recorded resolution, passing local CPU and intended-platform host checks, and a
 checksummed package validated after extraction.
 That baseline is not the 1.0 product proof. The 1.0 claim requires one
 persisted practice flow that connects musical material, a playable instrument
@@ -54,41 +64,30 @@ route, honest practice history, and an intelligible next step.
 
 ## Workspace
 
-- Twenty-two root workspace crates. Woodshed: `woodshedding` (pure theory and
-  practice model), `woodshed-notation` (chart, tab and staff leaves),
-  `woodshed-core` (portable state and host seams), `music-domain` (admission
-  of a complete practice candidate before it is saved), `woodshed-graph` (theory
-  catalog as a content graph), `woodshed-audio` (Firewheel output, tuner and
-  capture input), `woodshed-playback` (the audio backend the desktop and
-  browser share), `woodshed-views` (Cambium product views), `woodshed-genet`
-  (desktop application), `woodshed-web` (browser host, live at
-  [mer3ly.net/woodshed](https://mer3ly.net/woodshed/) without microphone, MIDI
-  or saving yet) and
-  `woodshed-instrument` (standard MIDI I/O and clock). Shared audio:
-  `audio-stems` (CPU stem separation using a supplied checkpoint),
-  `audio-runtime` (the one Firewheel context and device stream per process),
-  `audio-primitives` (pure-std DSP), `audio-pattern` (step patterns, sounds
-  and MIDI-file export), `audio-packs` (kit admission and immutable
-  snapshots) and `audio-pack-views` (Cambium kit controls). Shared recorder:
-  `hocket-model` (session and history model), `hocket-project` (media,
-  project storage, export and signed handoff), `hocket-recorder` (device-free
-  recorder controller) and `hocket-views` (embeddable recorder surface).
-  Also `timed-text` (bounded WebVTT transcript cues) and `wavicle` (a pure-Rust WavPack v5 codec). Smart-instrument control
-  is not yet connected to the product views.
-- `ports/` holds the Hocket, Redshank, and Ringdown products. Each is an
-  embeddable nested Cargo workspace with its own lockfile, package versions,
-  release tags, and validation commands. Hocket and Redshank take the shared
-  root crates by path, and those crates are unpublished, so both ports build
-  only inside this checkout. Shared audio code stays in the root `crates/`
-  directory.
+The root workspace has 28 packages in [crates/](crates/). The three
+[ports](ports/) are separate Cargo workspaces in this checkout. Run their
+commands from their own directories.
+
+| Responsibility | Root crates |
+| --- | --- |
+| Theory, notation and practice | `woodshedding`, `woodshed-notation`, `music-domain`, `woodshed-core`, `woodshed-graph`, `woodshed-suggest-model` |
+| Practice hosts | `woodshed-views`, `woodshed-genet`, `woodshed-web`, `woodshed-audio`, `woodshed-playback` |
+| Device, DSP and packs | `audio-runtime`, `audio-primitives`, `audio-pattern`, `audio-packs`, `audio-pack-views`, `audio-stems` |
+| [Hocket](ports/hocket/README.md): recording and project exchange | `hocket-model`, `hocket-project`, `hocket-recorder`, `hocket-views` |
+| [Ringdown](ports/ringdown/README.md): instrument control | `woodshed-instrument`, `midi-runtime`, `ringdown-model`, `ringdown-session`, `ringdown-views` |
+| Media | [`wavicle`](crates/wavicle/README.md) for WavPack; `timed-text` for WebVTT |
+
+[Redshank](ports/redshank/README.md) owns listening, annotations and its
+library in its own workspace. Sharing the audio runtime does not put its
+library inside Woodshed.
 
 ## Use
 
+Run from the Woodshed root:
+
 ```sh
-house resolved show HEAD --write  # restore the recorded lockfiles
 cargo run -p woodshed-genet       # the desktop app
-scripts/validate-workspace.sh lockfile woodshed
-scripts/validate-workspace.sh test woodshed
+cargo test -p woodshed-core -p woodshed-views
 ```
 
 The manifest takes Graphshell, Genet and the other family repositories from
@@ -97,8 +96,7 @@ is not tracked. What cargo resolved for each commit is kept as a git note
 under `refs/notes/resolved`, holding the root, port and fixture lockfiles.
 `house resolved show <commit> --write` (from `house` in
 [Eidetic](https://github.com/merely-made/eidetic)) fetches the note if it is
-missing and writes those lockfiles. The validation and packaging scripts run
-`--locked`, so restore the lockfiles before running them on a fresh clone.
+missing and writes those lockfiles. The validation script expects existing locks; restore the recorded set when reproducing a specific build.
 Without them, a build resolves every family repository at its current `main`.
 A gitignored `.cargo/config.toml` may redirect those sources to sibling paths
 for local development.
@@ -147,8 +145,3 @@ Enable the commit checks with `prek install --allow-missing-config`; run
 `prek run --all-files` alongside the existing local gates. Check definitions
 live in `.pre-commit-config.yaml`, with source-size exclusions and exceptions
 in `line-ceiling.toml`. Shared house style and rollout: `mere/design_docs/mere_docs/implementation_strategy/2026-10-30_house_style_plan.md`.
-
----
-
-*This README was generated by AI and will be edited by the author upon
-release.*

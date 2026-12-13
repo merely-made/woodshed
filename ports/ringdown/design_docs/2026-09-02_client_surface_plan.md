@@ -1,27 +1,25 @@
 # Client surface plan: desktop performance control, Beats, and scripting
 
 **Date:** 2026-09-02
-**Updated:** 2026-10-20.
-**Status (2026-10-20):** in progress; standards-based MIDI/Beats split passes bounded native/feature tests and a read-only live RPC check; bounded provenance/terms assessment complete, publication questions open. Shared data-defined audio packs and
-sequencer reuse are planned under the root audio consolidation plan. AP0's
-bounded embedding assessment and AP1 shared kit/export implementation are complete.
-AP2 adds `ringdown-probe --audio-pack` as an offline branch of the existing
-CLI, sharing authored-pattern/snapshot open and MIDI export with Woodshed and
-Hocket. The current build split below excludes private adapters by default and writes no guitar files.
-Woodshed now has a shared Effect Next/Previous pedal panel and same-owner JSONL
-scripting, with bounded native and owner-observed guitar acceptance. Independent Ringdown
-desktop UI and a shipping guitar export profile remain open. AP3 now
-has scoped custom-file discovery/playback, reboot and five-bar intro/loop
-evidence; that does not establish broad firmware or meter coverage.
-The desktop
-performance architecture assessment is complete and the first Mac
-software-pedal Effect Next trigger has an owner
-confirmation. P0 firmware/capability qualification and production performance
-implementation remain open. Phases A–C
-landed (77207ef, 3611c55, 86c266a); B/C have scripted-link evidence, not device
-qualification of the complete typed/profile path. Phase D closed on hardware
-2026-09-02: a client can create a playable bank (H47). Those older receipts
-do not establish behavior on the owner's recently updated firmware.
+**Status (2026-12-13):** desktop app, software pedal, USB pattern delivery
+and the Woodshed Guitar section implemented. The [GUI plan](2026-12-08_gui_plan.md)
+governs the current interface and supersedes the earlier panel and
+file-only descriptions below. The probe remains a separate default member.
+
+## Findings and progress, 2026-12-13
+
+- `apps/ringdown` and Woodshed use the shared model, session, views and
+  single MIDI writer. Connection and Inputs replace the old two-action
+  panel. Hardware bindings are machine-local. The private app link is
+  optional in Ringdown and absent from Woodshed.
+- Patterns now supports explicit writes to a mounted guitar volume.
+  AP3 demonstrated a custom 4/4 intro and four repeating bars on hardware.
+  It did not test the current desktop send, other meters or remote transport.
+- Earlier A–D typed client work, the H47 bank trial and pedal triggers
+  remain evidence for their original devices and firmware. Retain P0–P4
+  checks for firmware, timing, reconnect, scripts and cues. Exercise the
+  [current app](../../../design_docs/2026-12-07_hands_on_checks.md)
+  separately. Provenance and publication questions remain open.
 
 Findings that ground this live in `archive_docs/2026-11-03/2026-08-27_ringdown_founding.md` (H25–H38)
 and the session handoff `2026-09-01_effects_handoff.md`. This plan does not

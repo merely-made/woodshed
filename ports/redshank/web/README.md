@@ -22,7 +22,7 @@ command that is pure state is applied:
 | `SetRate`, `SetVolume` | compact fields and settings |
 | `Play`, `Pause`, `Replay` | `TransportState` only — see below |
 | `BeginTextNote`, `CancelTextNote`, `SaveTextNote`, `SaveSpanNote`, `BeginEditNote`, `EditNote`, `DeleteNote` | in-memory `NoteSummary` list and seek-track markers |
-| `SelectItem`, `OpenNote`, `PlaySpan` | reprojects now-playing / seeks to the anchor |
+| `SelectItem`, `PinItem`, `OpenNoteApproximately` | change the fixture selection, pin or approximate position |
 | `BeginVoiceNote`, `FinishVoiceNote`, `CancelVoiceNote` | shows and clears the recording row |
 
 `Layout` is set from the frame hook's `ctx.logical_size` with the desktop's
@@ -32,11 +32,12 @@ opening seed and mode (`seed=brand|wetland`, `mode=dark|light|hc-dark|hc-light`)
 
 ## What this host does not do
 
-The browser has no cpal, no file system, no microphone adapter, and no
-network fetcher in this stack yet. Those commands are refused with
+This Redshank host lacks an audio backend, durable storage, a microphone
+adapter and a network fetcher. Those commands are refused with
 `state.notice = "Not available in the browser host yet: <command>"`:
 `OpenLocalFile`, `CacheItem`, `RemoveCachedItem`, `RemoveLibraryItem`,
-`RetryItem`, `PinItem`, `Subscribe`, `RefreshSubscription`,
+`RetryItem`, `Subscribe`, `RefreshSubscription`, `SaveTranscript`,
+`OpenNote`, `PlaySpan`, `RealignNote`, `OpenAlignedNote`, `ExportNoteClip`,
 `ExportAnnotations`, and voice-note audition
 (`OpenVoiceNote` / `PlayVoiceNote` / `StopVoiceNote`).
 
@@ -52,22 +53,17 @@ Three further honesties, because a half-truth in a demo is worse than a gap:
 
 ## Building it
 
-Build from `C:/t` by manifest path so optional local repository Cargo
-configuration does not replace the qualified immutable Git sources:
+From `ports/redshank` with the Wasm target installed:
 
 ```bash
-cd /c/t
-export CARGO_TARGET_DIR=C:/t/cargo-targets/woodshed
-cargo build --manifest-path C:/Users/mark_/Code/repos/woodshed/ports/redshank/web/Cargo.toml \
-    --locked --target wasm32-unknown-unknown --release -j 1
+cargo build -p redshank-web --target wasm32-unknown-unknown --release
 ```
 
-Then bindgen into the page's `pkg/`:
+Then run bindgen against the workspace target directory:
 
 ```bash
-wasm-bindgen --target web --no-typescript \
-    --out-dir C:/Users/mark_/Code/repos/woodshed/ports/redshank/web/www/pkg \
-    C:/t/cargo-targets/woodshed/wasm32-unknown-unknown/release/redshank_web.wasm
+wasm-bindgen --target web --no-typescript --out-dir web/www/pkg \
+    "${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/redshank_web.wasm"
 ```
 
 The crate pins `wasm-bindgen = "=0.2.129"`, matching the current
@@ -79,7 +75,7 @@ Serve the page over HTTP — a module script will not load from `file:`, and
 WebGPU wants a secure context, which `localhost` is:
 
 ```bash
-cd C:/Users/mark_/Code/repos/woodshed/ports/redshank/web/www
+cd web/www
 python -m http.server 8080
 ```
 
@@ -88,14 +84,11 @@ recent Firefox). `www/pkg/` is build output and is not committed.
 
 ## Workspace wiring
 
-This crate is a member of the port workspace (`ports/redshank/Cargo.toml`), so
-it shares the workspace lockfile and builds with
-`--target wasm32-unknown-unknown` from the workspace manifest. `cambium`,
-`cambium-rootstock`, and `cambium-genet-web-host` are named at the workspace's
-Mere pin (`b232631f3e5ef30d24b19b3e832ddf225177c381`), aligned with Genet
-`01d3f528a8ff3f7c69201a736cdfdf296acccea3`. The nested workspace retains the
-same Genet revision for its in-process IPC patch. Woodshed root and Hocket
-keep their independently qualified dependency families.
+As of 2026-12-13, `ports/redshank/web/Cargo.toml` takes `cambium`,
+`cambium-rootstock` and `cambium-web` from Graphshell main. The crate
+uses the host's Rust name `cambium_genet_web_host`. The UI and sheet
+come from `redshank-surfaces`. Woodshed's browser playback work did not
+add a decoder or output backend to this target.
 
 ## Receipt
 

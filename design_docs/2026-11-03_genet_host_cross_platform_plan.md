@@ -2,23 +2,58 @@
 
 Historical source: [Genet host: one codebase for desktop + web (mobile downstream)](archive_docs/2026-11-03/2026-07-04_genet_host_cross_platform_plan.md).
 
-Status (2026-12-12): **in progress.** The browser host runs the real stage with sound; its microphone, MIDI, storage and accessibility remain open.
+**Status (2026-12-13):** shared desktop and browser Stage with playback,
+deployed at [mer3ly.net/woodshed](https://mer3ly.net/woodshed/). Desktop
+release qualification and browser input devices, storage and accessibility
+remain open.
 
 ## Scope and findings
-Desktop migration and S5 parity cut are recorded complete; browser host, platform-specific desktop acceptance and publishing remain separate. Current host imports `cambium_genet_winit_host` at `crates/woodshed-genet/src/main.rs:57`. Original lines 9–11, 61–116.
+
+Desktop migration and S5 parity cut are complete. The hosted page loads
+the app into a WebGPU canvas. The website's startup message and capability
+fallback belong to the page, not to the practice model.
 
 ## Work and done conditions
 - Desktop: address ancestor clipping/occlusion, shell construction and geometry together, responsive scroll/selector reachability and cross-platform runs. Done when measured layouts preserve usable board, scrolling reaches controls and graph paint aligns with hit targets, supplemented by presented native captures (580–605, 690–705).
-- Web: establish host input/resize/fonts/storage; OPFS or an explicitly chosen current storage contract; audio-clock output, live-mic worklet tuner, feature-detected MIDI and browser accessibility. Done when Stage interaction, click and tuner run in an actual supported browser, then deployment/PWA/license packaging are separately qualified (61–116). Recheck browser support instead of inheriting old compatibility statements.
+- Web: verify resize, keyboard, text editing, gesture-started output and
+  repaint under playback in a real browser. Supply durable storage, audio
+  input for tuner and recording, available MIDI and browser accessibility.
+  Done when a saved practice reopens, permitted devices work and unavailable
+  capabilities remain explicit. PWA and license packaging are separate.
+
 - Release and platform: platform archive and extracted launch with source-bound evidence; native manual assistive technology and audio quality are independent (708–737).
 
 ## Deferred
-Mobile shell is downstream of web deployment, not scheduled by this plan. Strophe owns stewardship of its own Xilem-derived components. Shared renderer defects belong to Genet, while app shell sizing stays Woodshed-owned.
+Mobile shell is downstream of web deployment, not scheduled by this plan. Shared renderer defects belong to Genet, while app shell sizing stays Woodshed-owned.
 
 
 ## Findings and progress
 
-No fresh build, test, headed, audio or hardware gate was run for this successor. Recheck open work against current source before implementation.
+### Shared UI, 2026-12-13
+
+`crates/woodshed-web/src/lib.rs` and `crates/woodshed-genet/src/main.rs`
+use `woodshed_views::stage::stage_root`. The web work moved custom-leaf
+synchronization, bundled font bytes, focused text and key policy into
+`woodshed-views` (`leaf_sync`, `fonts`, `text_fields`, `host_keys`).
+Changes to Related, including the note clock, belong there and in
+`woodshed-core`, not in a second web interface. A deployed bundle needs a
+rebuild to show later source changes.
+
+The tab maps CSS generic families to bundled faces, including IBM Plex
+Sans; desktop resolves system families. Do not equate that web substitution
+with fixing the Windows graph-label test in `woodshed-genet/src/fonts.rs`.
+The fixed-size assertion also fails on a build predating Card setup links.
+
+### Website and app builds, 2026-12-13
+
+`mer3ly.net/apps.toml` selects `woodshed-20261212-4bbdd603c`, before
+the default note clock (`4dd51c7f`). The Chrome checks recorded in
+`merelyllc.com/docs/2026-08-16_browser_delivery_plan.md` cover Stage,
+search, staging, previews, metronome, Rehearsal and backing output.
+That record also reports missing play triangles on Hear catalog and Run.
+Check the glyphs against the bundled fonts without a system fallback;
+done when the controls render legibly and retain accessible names.
+The company site shows a credited Stage screenshot, not another host.
 
 ### Browser output runs the desktop backend (2026-12-12)
 
@@ -47,8 +82,8 @@ Completed Cambium desktop-host migration does not close desktop matrix, accessib
 
 ## Prototype web and mobile intent
 
-Browser/mobile reach and accessible custom widgets remain product interests; keep audio I/O, OPFS/storage, time/scheduling, available Web MIDI and browser accessibility seams explicit. Touch-screen reorder and screen-reader behavior require their own acceptance. The October 11 web ruling calls for explicit local build and publication, hosting choice later; historical GitHub deployment, Iced/Xilem and output-only tuner restrictions do not become present mandates. Reconcile earlier store/installer ideas with the current release owner. Original 2026-11-03 prototype carry.
+Browser/mobile reach and accessible custom widgets remain product interests; keep audio I/O, OPFS/storage, time/scheduling, available Web MIDI and browser accessibility seams explicit. Touch-screen reorder and screen-reader behavior require their own acceptance. The October 11 web ruling called for explicit local builds. The current host is mer3ly.net; historical GitHub deployment, Iced/Xilem and output-only tuner restrictions do not become present mandates. Reconcile earlier store/installer ideas with the current release owner. Original 2026-11-03 prototype carry.
 
-## Coverage question for review
+## Platform boundary
 
-Which desktop, browser storage/audio/input and accessibility seams are implemented on the current supplier cohort? Browser and platform qualification remain distinct even if code is present.
+A reachable page, JavaScript module and Wasm binary establish delivery. They do not establish a rendered frame, audible audio or a usable keyboard or screen-reader path.

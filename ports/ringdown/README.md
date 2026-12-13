@@ -1,31 +1,25 @@
 # Ringdown
 
-An independent cross-platform desktop controller for the HyVibe smart guitar, with performance
-control and scripting as its next product target: prepare tones, trigger the
-guitar from a keyboard or MIDI controller, and recall song cues. The existing
-private client speaks the instrument's JSON-RPC-over-Bluetooth app protocol.
-The independent standard path now exports Beats MIDI files and advertises a
-software Bluetooth MIDI pedal through the shared MIDI writer.
-The performance target covers Windows, Linux and macOS through shared Rust
-logic and Cambium views, with native transport adapters. The Mac experiment
-below is one adapter receipt within that cross-platform target.
+Ringdown controls a HyVibe guitar from a desktop app or Woodshed's Guitar
+section. Play from a pad, key or MIDI controller, prepare setups and send
+drum patterns over USB. The standard build includes MIDI and BLE-MIDI.
+The separate `hyvibe-rpc` research build adds the private Bluetooth app
+link. The `ringdown-probe` CLI remains available for file export and MIDI.
 
 A *ringdown* is how a resonating system decays once it stops being driven — the
 tail of a struck string, or of a guitar body rung by the actuator inside it.
 Controlling how long the instrument keeps sounding is much of what this thing
 is for.
 
-> **Status (2026-10-20):** reusable protocol/client libraries and a research
-> probe exist. Earlier hardware sessions established status, metronome and
-> effect control, recording retrieval and playable preset creation. The
-> [desktop performance assessment and plan](design_docs/2026-09-02_client_surface_plan.md)
-> covers MIDI pedal emulation, Beats, a desktop surface and scripting. A
-> [Mac peripheral experiment](https://github.com/merely-made/woodshed/blob/445b7deca620f598b9ff3141d65c5549ba544d22/ports/ringdown/validation/midi-pedal_20261017/README.md) now has
-> one owner-confirmed Effect Next trigger. A [shared Rust BLE transport](design_docs/2026-09-02_client_surface_plan.md#ble-midi-peripheral-transport-2026-10-20)
-> now has another owner-confirmed trigger and Mac/Windows/Linux compiler evidence.
-> Native Windows/Linux execution, timing and live Beats control remain unqualified.
-> The [founding plan](design_docs/archive_docs/2026-11-03/2026-08-27_ringdown_founding.md)
-> preserves the protocol map and historical hardware findings.
+## Status (2026-12-13)
+
+The shared controls, desktop app and Woodshed integration are implemented.
+Earlier hardware sessions confirmed individual pedal triggers and playback
+of a custom five-bar file (one intro, four repeating). They did not exercise
+the December desktop app. The [hands-on checks](../../design_docs/2026-12-07_hands_on_checks.md)
+cover the window, independent MIDI capture, audition, USB, app link and
+Woodshed controls. Other meters, firmware combinations and simultaneous
+links still need instrument evidence.
 
 ## Desktop app
 
@@ -37,9 +31,9 @@ section. Run from `ports/ringdown`:
 
 ```sh
 cargo build --release -p ringdown-desktop
-target/release/ringdown
-target/release/ringdown --settings ./ringdown-settings.json
-target/release/ringdown --midi-pedal-stdio
+cargo run --release -p ringdown-desktop
+cargo run --release -p ringdown-desktop -- --settings ./ringdown-settings.json
+cargo run --release -p ringdown-desktop -- --midi-pedal-stdio
 ```
 
 Choose a MIDI output (an OS port or the BLE peripheral) and an input under
@@ -50,7 +44,8 @@ Woodshed also reads (`<config dir>/merely/ringdown/settings.json`), unless
 `status` and `trigger` commands as `woodshed-genet --midi-pedal-stdio`. The
 default build carries no private crate; check it with
 `python3 scripts/check-instrument-boundary.py --suite` from the repository root.
-`Cargo.lock` is untracked, so `--locked` needs a lockfile resolved first.
+The command-line flag opts into scripting. Disarming keys and controllers
+does **not** disable script triggers in this implementation.
 
 The research build adds the private app link:
 
@@ -91,10 +86,10 @@ link, so there a setup's parts report skipped and loops come over USB.
 Run from `ports/ringdown`:
 
 ```sh
-cargo build --locked --release -p ringdown-probe
+cargo build --release -p ringdown-probe
 ```
 
-This is the default workspace member and feature set: shared pack/MIDI-file
+The CLI is one of two default members alongside the desktop app. The default CLI supports shared pack/MIDI-file
 export, the existing OS MIDI ports and optional standard BLE peripheral output.
 It excludes private HyVibe RPC libraries, their btleplug central driver and the
 PacketLogger diagnostic.
@@ -135,10 +130,13 @@ File export creates new local files; guitar delivery remains explicit.
 `--no-default-features` builds file-only; add `--features midi` for OS ports
 without the peripheral supplier. The shared Woodshed desktop MIDI output
 picker exposes both BLE choices and its existing status line reports state.
-Woodshed's existing Audio and MIDI panel now adds shared configurable Effect
-Next/Previous bindings and triggers; `woodshed-genet --midi-pedal-stdio` accepts
-JSONL shell commands through that same desktop owner and writer. Both bindings
-start disabled. See the [binding, dispatch and scripting contract](design_docs/2026-09-02_client_surface_plan.md#software-pedal-controls-and-scripting-2026-10-20).
+In Woodshed, use **Guitar → Inputs** to configure the pedal actions.
+The former Effect Next/Previous controls have moved out of Audio and MIDI.
+The [October scripting record](design_docs/2026-09-02_client_surface_plan.md#software-pedal-controls-and-scripting-2026-10-20)
+covers the earlier two-action interface. Current JSONL status lists
+`actions`; triggers name an action ID and the observed output revision and
+generation. Refresh status after changing the output.
+
 [Bounded acceptance](https://github.com/merely-made/woodshed/blob/445b7deca620f598b9ff3141d65c5549ba544d22/ports/ringdown/validation/pedal-acceptance_20261020/README.md) adds 57
 focused software cases, actual macOS controls and fresh-process saved bindings,
 independent scripted byte capture and an incomplete press/release outcome.
@@ -157,8 +155,8 @@ qualification boundary.
 Private research commands require explicit build features:
 
 ```sh
-cargo run --locked -p ringdown-probe --no-default-features --features hyvibe-rpc -- --rpc --help
-cargo run --locked -p ringdown-probe --no-default-features --features packetlogger -- --decode-pklg capture.pklg
+cargo run -p ringdown-probe --no-default-features --features hyvibe-rpc -- --rpc --help
+cargo run -p ringdown-probe --no-default-features --features packetlogger -- --decode-pklg capture.pklg
 ```
 
 `--workspace` or `--all-features` also selects research code and is not a

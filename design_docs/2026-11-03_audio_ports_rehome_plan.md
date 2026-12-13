@@ -2,7 +2,7 @@
 
 Historical source: [Audio ports rehome plan](archive_docs/2026-11-03/2026-09-09_audio_ports_rehome_plan.md).
 
-Status (2026-11-03): **in progress; successor approved.**
+**Status (2026-12-13):** shared input and mounted output implemented. Physical audio, latency and the wider pack matrix remain open.
 
 ## Ownership
 Hocket and Ringdown remain independently named nested workspaces; product execution, scheduling and media ownership stay in their hosts. Opening the audio device moved to the shared `audio-runtime` crate on 2026-12-04 (below); each host still decides what a device failure means. Shared primitives return facts rather than replacing product transport or custody. Rehome itself landed; audio foundation and packs retain open work (original 1–51, 129–153).
@@ -32,7 +32,15 @@ Follow-up work and qualification:
 
 ## Findings and progress
 
-No fresh build, test, headed, audio or hardware gate was run for this successor. Recheck open work against current source before implementation.
+2026-12-13: `audio-runtime/src/host.rs` owns the output stream and graph
+output. A mount supplies a product bus in that process; separate desktop
+executables do not share a stream. Ringdown uses the runtime for pattern
+audition. `woodshed-playback` supplies the common desktop and browser
+backend. [Hosted takes](2026-12-08_hosted_hocket_plan.md) use Hocket's
+project model, not a second standalone engine in Woodshed. Wavicle encodes
+project media and earlier Woodshed captures. [Stem separation](2026-12-04_hocket_stems_plan.md)
+is a standalone Hocket worker with offline playback checks, not a shared
+real-time effect.
 
 ## Closure carry-forward check (2026-11-03)
 
@@ -40,19 +48,19 @@ Shared capture accumulator/seams extraction is complete only within its recorded
 
 ## Port ruling details
 
-Original ruling, lines 27–45: generic multi-product code belongs in root `crates/`, and a port must not depend on another solely because they share a repository. The independent workspaces retain their own locks, package versions, executable hosts, release tags, indexes and checks. Product-qualified tags are `woodshed-v*`, `hocket-v*`, `redshank-v*`, `ringdown-v*`; Hocket updater requires its own stable signed manifest URL rather than repository-wide latest-release shorthand. Preserve this ruling when proposing source placement or releases.
+Original ruling, lines 27–45: generic multi-product code belongs in root `crates/`, and a port must not depend on another solely because they share a repository. The independent workspaces retain their own locks, package versions, executable hosts, release tags, indexes and checks. Product-qualified tags are `woodshed-v*`, `hocket-v*`, `redshank-v*`, `ringdown-v*`; Hocket has [retired the updater transports](../ports/hocket/design_docs/RELEASING.md). Preserve this ruling when proposing source placement or releases.
 
 ## Portable seam acceptance details
 
-Original F5, lines 351–375: Hocket project/media/store/export/handoff work without device runtime; Redshank shares transitions for actual standalone and Turnstone hosts with explicit playback/microphone capability admission. Shared path crates need independent Git/package sourcing before extraction. Package renaming, updater retirement and browser-preview promotion require explicit product decisions. Project-worker session/generation correlation was historically flagged; recheck the subsequently completed correlation slice before reopening it. Browser fixtures do not prove real clocks, physical capture or durable storage.
+Original F5, lines 351–375: Hocket project/media/store/export/handoff work without device runtime; Redshank shares transitions for actual standalone and Turnstone hosts with explicit playback/microphone capability admission. Shared path crates need independent Git/package sourcing before extraction. Package renaming and browser-preview promotion require explicit product decisions. Project-worker session/generation correlation was historically flagged; recheck the subsequently completed correlation slice before reopening it. Browser fixtures do not prove real clocks, physical capture or durable storage.
 
 ## Guitar-specific export follow-up
 
-The observed five-bar 4/4 file supplied a first-bar lead-in followed by repeated bars 2–5. Ringdown's proposed guitar profile should explicitly distinguish lead-in and repeat body while preserving generic MIDI export. Other lengths, meters, firmware and phase/latency remain unqualified. This is planned adaptation, not shipped behavior (original 939–955).
-
-## Coverage question for review
-
-Which F3–F5 portable seam and AP0 supplier follow-ups have since landed, and which are owned by the nested port plans? Preserve remaining gates and explicit decision points before implementation or claiming closure.
+[Ringdown Patterns](../ports/ringdown/design_docs/2026-12-08_gui_plan.md)
+implements the guitar-specific export and explicit USB send alongside
+generic MIDI export. The earlier guitar trial established one lead-in bar
+and bars 2–5 repeating in 4/4. Check the new app on the device separately;
+other lengths, meters, firmware and timing remain unqualified.
 
 ## Shared recorder boundary and Hocket adoption
 

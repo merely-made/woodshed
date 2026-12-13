@@ -1,6 +1,11 @@
 # Hocket standalone Firewheel 0.14 adoption
 
-**Status (2026-10-11): consumer migration, offline gate and native regression accepted; physical audio gates open.** Migrate the device/runtime consumer from
+**Status (2026-12-13):** migration landed. The engine now mounts on
+the [shared host](../../../design_docs/2026-12-04_audio_host_mounts_plan.md).
+Device selection, permissions, hot-plug, mixed-rate capture and latency
+remain physical checks. The exact revision below is historical.
+
+**Original status (2026-10-11): consumer migration, offline gate and native regression accepted; physical audio gates open.** Migrate the device/runtime consumer from
 published Firewheel 0.10 to the pushed standalone fork at exact revision
 `2b03846d2e0dcc6ded2a85367bb8c5071ae99cdc`. The lane starts from integrated
 Woodshed commit `2c21326`, including the portable `hocket-project` extraction

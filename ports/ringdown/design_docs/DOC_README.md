@@ -16,8 +16,10 @@ research opt-ins (`hyvibe-rpc`, `packetlogger`). The client surface plan owns
 the software-pedal and Beats frontier. The private protocol was
 reverse-engineered for interoperability from the vendor's Android app; ringdown
 reimplements it independently from the recovered facts and interfaces.
-Dependencies run one way: Ringdown consumes Woodshed's shared root crates, and
-no Woodshed crate depends on Ringdown; private RPC stays under `ports/ringdown`.
+Both hosts consume the root `ringdown-model`, `ringdown-session`,
+`ringdown-views` and `midi-runtime` crates. Woodshed does not depend
+on the private crates or the Ringdown app under `ports/ringdown`.
+
 Structural template is retinue (sans-io core, thin I/O shell, receipt-driven
 validation).
 
@@ -72,8 +74,8 @@ validation).
 |---|---|
 | [`DOC_POLICY.md`](DOC_POLICY.md) | Documentation governance (canonical core + ringdown addendum). |
 | [`2026-09-01_effects_handoff.md`](2026-09-01_effects_handoff.md) | Historical H27–H38 session and experiment discipline; bank-creation limits were superseded by H47. |
-| [`2026-09-02_client_surface_plan.md`](2026-09-02_client_surface_plan.md) | **Live frontier** with the implementation: current phase ledger and remaining gates. Cross-platform performance plan: stack/ownership review, joint software stomp-box/Beats assessment, MIDI versus RPC paths, P0–P4 device/CLI/desktop/cue/scripting targets; independent default MIDI/Beats build with opt-in private RPC/PacketLogger, bounded runtime/release/MIDI-loopback and read-only guitar status acceptance; shared BLE-MIDI transport with Mac guitar trigger and three-platform compiler evidence; bounded actual desktop/endpoint-hotplug/guitar reconnect acceptance with 36 focused cases and 14 native captures; shared configurable Effect Next/Previous controls and same-owner desktop JSONL scripting with 57 focused cases, actual macOS save/reopen/independent partial-send capture and owner-confirmed guitar actions/reconnect; native Windows/Linux and timing remain open; bounded provenance/terms and standards assessment, A1–A7 evidence frontier and an unsent outreach draft; retains A–D typed/profile foundation. |
-| [`2026-12-08_gui_plan.md`](2026-12-08_gui_plan.md) | Ringdown GUI, handed to Codex: shared `ringdown-views` surface, one `ringdown-session` per process over a root `midi-runtime` owner, thin `apps/ringdown` host, Patterns over USB, Tones and the app link behind `hyvibe-rpc`. Phases R1 to R7, all landed (the `ringdown` app builds; Patterns writes the guitar file over USB; Tones, app pads and setups over the app link behind `hyvibe-rpc`; Woodshed Cards link setups, the guitar's newest loop lands in Hocket, host-targeted presses drive the Looper); implemented pending owner-run checks (window, native capture and every guitar check); hardware checks listed separately. |
+| [Client surface](2026-09-02_client_surface_plan.md) | Protocol history, earlier hardware evidence, provenance, firmware, performance and scripting obligations. |
+| [Desktop and embedded GUI](2026-12-08_gui_plan.md) | Current controls, USB patterns, optional app link, machine settings and Woodshed integration. R1–R7 implemented; hands-on checks remain. |
 | [Shared data-defined audio packs](../../../design_docs/archive_docs/2026-11-03/2026-09-09_audio_ports_rehome_plan.md#shared-data-defined-audio-packs-2026-10-19) | AP2 offline pack export plus AP3 approved custom-file trial: exact copy and unchanged factory hashes; owner confirms Beats discovery and repeated playback, including after a power cycle. The five-bar 4/4 intro/loop and stop/start rule is confirmed; broader lengths/meters and remote Beats control stay in P3. Shared controls/project acceptance and Mere/FunDSP direction are owned by the root plan. |
 
 Current production-transport slice: [shared BLE-MIDI implementation](2026-09-02_client_surface_plan.md#ble-midi-peripheral-transport-2026-10-20)

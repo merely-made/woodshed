@@ -1,18 +1,36 @@
 # Hocket owns Woodshed's Looper takes
 
 **Date:** 2026-12-08
-**Status:** ready for implementation (revised 2026-12-08 after code review).
+**Status (2026-12-13):** steps 1–7 implemented. Desktop crash atomicity
+falls short of the decision below; standalone playback and physical capture
+remain unqualified. The design below records the intended contract; see
+[implementation notes](#implementation-notes) for deviations.
 **Decided:** markik, 2026-12-08:
 - When Woodshed hosts Hocket, Hocket owns the takes and Woodshed links to them. One data model in every host.
 - Hocket bundle writes and Woodshed session replacement commit in one atomic `muniment::Backend::apply` batch.
 - `hocket-project` trusts existing content-addressed media keys on save (verifying on load) and splits WavPack encoding from backend writes so encoding stays on `codec_worker`.
 - `TakeLinks` keeps one `TakeLink` per phrase plus one active-phrase pointer per Card; Clear removes the active pointer while keeping the phrase and its timing in the bundle and exports.
 - Total bundle frames stay bounded by `MAX_CAPTURE_FRAMES`; past the budget, new takes are refused with a notice. Purge compacts outside history by rebuilding the bundle from only the active takes (dropping cleared and superseded takes along with earlier undo states).
-**Implementer:** handed to Codex. Claude reviews the result against this plan.
+## Findings and progress, 2026-12-13
 
-## Why
+`woodshed-genet/src/hosted_recorder.rs` owns the hosted bundle. Card takes
+are layers, guitar loops use a separate track, and legacy PCM companions
+are migration inputs. `music-domain/src/capture.rs` owns `TakeLinks`.
+[Setup links](2026-12-12_card_setup_link_plan.md) are independent.
 
-Woodshed's Looper already draws Hocket's surface (`hocket-views::projected_surface`) and uses Hocket's action rules (`hocket-recorder::host_policy`), but the takes are Woodshed data: `PersistedSession.loop_captures` (a `LoopCaptureManifest`) plus sealed PCM companions, handled by `woodshed-genet/src/capture_persistence.rs`. Standalone Hocket keeps a `Session` + `History` in a `.hock` project. The same widget therefore has two backing models. After this plan, a Woodshed take is a Hocket `Phrase` on a Hocket `Track` in a Hocket `ProjectBundle`, and Woodshed keeps only links and active-take pointers from each Card to it.
+- **Crash consistency:** one batch is submitted. Desktop writes Hocket
+  records, then the session, then deletions. A crash can leave an ahead
+  manifest or unreferenced data. In-memory rollback after a reported error
+  is not durable atomicity. Keep the original all-or-nothing criterion
+  open until interruption at each boundary reopens a consistent old or
+  new session with its corresponding media.
+- **Missing media:** hosted saves can preserve already-unavailable
+  references. Standalone [project save](../crates/hocket-project/src/project_store.rs)
+  still passes an empty allowance. Preserve existing missing references
+  without admitting newly missing recordings when closing this gap.
+- **Export:** the software round trip exercises project loading. The
+  [standalone check](2026-12-07_hands_on_checks.md#6-woodshed-takes-open-in-hocket-mac-first-any-os)
+  additionally requires audible playback and reopening Woodshed.
 
 ## The split
 

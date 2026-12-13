@@ -1,8 +1,18 @@
 # Redshank
 
 Redshank is the offline-first listening and timed-annotation port. This
-incubating workspace is intentionally separate from Woodshed's root product
-workspace, and every package is unpublished while public naming remains gated.
+workspace builds independently inside the Woodshed checkout. Its packages
+are unpublished.
+
+## Desktop and browser (2026-12-13)
+
+From `ports/redshank`, run `cargo run -p redshank-desktop`. Open a recording
+or subscribe to a feed, then use Listen to capture a note and Notes to
+revisit or export it. The [browser host](web/README.md) renders the same
+interface over a fixture. Its Play button changes the displayed state;
+there is no media clock, recording, persistent library or network fetch.
+
+## Packages
 
 Current packages:
 
@@ -57,7 +67,8 @@ Open a local recording using **Open local file**, `Ctrl+O`, or pass a file path
 or direct HTTP(S) audio URL as the executable's first argument. Remote servers
 must support byte ranges. Outside the editor, Space toggles playback,
 Left/Right skip by the configured interval, and N begins a text note.
-`Ctrl+Enter` saves the editor. Text capture supports Pause and Continue.
+`Ctrl+Enter` saves the editor. Text capture supports Pause, Continue and Duck. The reaction offset moves the
+anchor earlier while retaining the original press time.
 Hold the voice-note control while speaking and release it to save, or press R
 once to start and again to finish. The standalone host uses the system default
 microphone. A denied or lost device leaves playback and the rest of the
@@ -104,12 +115,18 @@ worker if no other library item refers to that content-addressed path. Failed
 model saves retain the object. The model exposes a deterministic least-recently
 used candidate order for a later configurable reclamation policy.
 
-The landed slices support local, bounded progressive HTTP(S), manual feed
-subscriptions, manually cached offline listening, text notes, local voice
-capture, and voice-note audition. Automatic refresh and download, automatic
-eviction, duck/reaction-offset capture settings, W3C annotation export,
-rate/volume controls, representation-drift warnings/remapping, and Turnstone
-embedding remain open.
+In **Listen**, adjust speed and volume or follow a downloaded WebVTT
+transcript. In **Notes**, export annotations or revisit a passage. If an
+episode changed, the old time may point into different audio. You can open
+that time approximately. For a note with an audio fingerprint, download
+the episode and choose **Realign** to search the local copy. An accepted
+match adds a second position, preserving the original note and span.
+
+Refresh and download preferences exist in Settings. Use manual refresh and
+download on desktop: a background scheduler, automatic downloads and automatic
+cache eviction are not established by those controls. Real-episode alignment,
+physical voice capture and host integrations still need separate checks.
+
 A local digest is computed before decode from the opened file; it does not make
 a concurrently modified file immutable. Remote receipts retain validators but
 do not claim a complete digest until every byte is durably cached.
@@ -123,14 +140,12 @@ itself from a scenario file: set `REDSHANK_SCENARIO`, `REDSHANK_CAPTURE_DIR`,
 [-Matrix]`. Captures are in-process readbacks of the presented frame. Scenarios,
 fixtures, and the `act` vocabulary are documented in `scenarios/README.md`.
 
-Run the isolated model and storage gates from outside the repository's parent
-Cargo configuration:
+From `ports/redshank`, check the model and storage or run the workspace:
 
-```powershell
-$env:CARGO_TARGET_DIR = 'C:\t\cargo-targets\woodshed'
-cargo test --locked --manifest-path C:\Users\mark_\Code\repos\woodshed\ports\redshank\Cargo.toml --workspace -j 1
-cargo clippy --locked --manifest-path C:\Users\mark_\Code\repos\woodshed\ports\redshank\Cargo.toml --workspace --all-targets -j 1 -- -D warnings
-cargo fmt --manifest-path C:\Users\mark_\Code\repos\woodshed\ports\redshank\Cargo.toml -p redshank-surfaces -p redshank-desktop -p redshank-model -p redshank-playback -p redshank-web -p redshank-feed -p redshank-cache -p redshank-storage
+```sh
+cargo test -p redshank-model -p redshank-storage
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 Format per package, never `cargo fmt --all`: `audio-primitives` is a path

@@ -1,10 +1,30 @@
 # Founding plan: a pure-Rust WavPack codec crate
 
-**Status (2026-10-31): round-trip codec implemented, M0-M6 landed; bounded malformed-input arithmetic repair landed for Woodshed capture storage (2026-10-12). Open gates are listed under Open work.**
+**Status (2026-12-13):** M0–M6 and H7 landed. [Wavicle 0.2.0](https://crates.io/crates/wavicle/0.2.0)
+is published under MPL-2.0. The maintained source is `woodshed/crates/wavicle`.
+The founding rationale and earlier release notes below are historical.
+
+## Findings and progress, 2026-12-13
+
+- `src/lib.rs` enables both codec directions by default. Each library
+  direction builds separately. `tests/conformance.rs` and its encoding
+  module still call `decode_stream` in an encode-only test build.
+  Separate tests requiring a decoder from encoder-only comparisons.
+  Done when both single-feature suites and the combined suite compile
+  and exercise the enabled API, retaining reference and float identity checks.
+- Use `wavpack` and `wvunpack` 5.9.0 on PATH for local comparisons. Tests
+  can skip reference legs if absent. Earlier standalone CI references
+  below do not describe a current Woodshed workflow.
+- `hocket-project/src/project_store.rs` stores lossless float phrases;
+  `woodshed-core/src/loop_capture.rs` also uses Wavicle for earlier
+  recordings. The codec does not define session identity or open a device.
+
+## Founding context
+
 Endorsed by Mark 2026-07-15; name decided the same day (his pick: Eddington's
 wave-particle portmanteau — a lossless codec makes audio both wave and bits,
 one identity in both observations; crates.io was free, `waver`/`wavelet` taken,
-`waveshaper` rejected as another technique's name). This repo is the crate; the
+`waveshaper` rejected as another technique's name). At founding the repository held only the crate; the
 0.0.1 name claim is published. This doc migrated here from Hocket's design_docs
 (where an archived copy remains). First consumer: Hocket's media codec, wired
 2026-07-18 (M6).
@@ -389,21 +409,20 @@ that step:
 
   Links: area build · plans wavpack_codec · summary Default features are decode and encode; either builds alone.
 
-## Open work (2026-10-31)
+## Open work (2026-12-13)
 
 Gates this plan specifies that were never built, collected from the sections
 above. None blocks the shipped codec.
 
 - Property tests (`proptest`) and a fixture WAV reader; dev-dependencies are
   `blake3` only.
-- A headless wasm decode-then-BLAKE3 test; CI only compiles for wasm.
+- A headless wasm decode-then-BLAKE3 test; a Wasm build alone does not exercise decoding.
 - `wvunpack -mv` and `-ss` header assertions (bit depth, channels, float,
   version 0x410) on encoder output in the test suite, and a direct assertion
   that `wvx` opens when the float scan asks; the encode tests use
   `wvunpack -r` only.
 - MD5 validation; `format.rs` defines the metadata IDs only.
-- `wvtest --default` and a pinned `wavpack` version in CI (the reference job
-  installs the unpinned distribution package).
+- `wvtest --default` and a reproducible local reference-version check.
 - Resynchronization over leading tags, deferred at M0 (`src/block.rs`).
 - A float-specials fuzz set; the fuzz target is decoder-only on arbitrary bytes.
 - Fixtures come from the reference encoder over deterministic PCM
@@ -411,7 +430,7 @@ above. None blocks the shipped codec.
 - Whether to offer the decoder to Symphonia (Open decisions).
 - `cargo clippy --all-targets -D warnings` fails on Rust 1.99.1
   (`chunks_exact_to_as_chunks`, ten sites in `decode.rs`, `decorr.rs`,
-  `encode.rs`), so CI's clippy step is red since the 2026-10-18 toolchain move.
+  `encode.rs`), a historical result to recheck on the current toolchain.
 
 ## Prior art and references
 

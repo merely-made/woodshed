@@ -21,6 +21,8 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
 - Port doc roots: [Hocket](../ports/hocket/design_docs/DOC_README.md) and
   [Ringdown](../ports/ringdown/design_docs/DOC_README.md) keep their own index
   and `DOC_POLICY.md`. Redshank's plans live in this index.
+- [Wavicle](../crates/wavicle/design_docs/DOC_README.md) is the root codec
+  library. Its imported plan tracks reference coverage and single-feature tests.
 
 ## Active Plans
 
@@ -30,7 +32,7 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
   keep independent links. Set exports carry no links.
 - [Hocket owns Woodshed's Looper takes](2026-12-08_hosted_hocket_plan.md)
   — Set takes become layers in a hosted Hocket session; Woodshed keeps links
-  from Cards plus timing. Migration, one-way `.hock` export. Implemented 2026-12-09; Mac `.hock` check owed.
+  from Cards plus timing. Migration, one-way `.hock` export. Implemented; desktop crash atomicity, missing-media saves and standalone listening remain open.
 - [Typed practice suggestions](2026-12-04_practice_suggestions_plan.md)
   — A suggestion is a pick from a rules-ranked menu or a 2 to 8 role
   progression, admitted like hand-staged material and accepted by the player.
@@ -39,7 +41,9 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
 - [Woodshed's practice data in a Woodshed mere](2026-11-05_woodshed_mere_plan.md)
   — W1–W3 cover pure music validation, globally minted occurrence and bar
   identities, and authored/device records in the local sealed checkpoint. W4–W6
-  track reservoir attachment, the fresh start, and a paired second device.
+  track reservoir attachment, the fresh start and paired devices. Physical
+  controls stay local; sync carries action meanings and setup references
+  requiring an explicit local match.
 
 - [Custody client receiving](2026-11-03_preservation_input_admission_plan.md#custody-client-receiving-2026-11-04) — Woodshed, Hocket and the maintained recipe fixture migrate to Ostiary and Castellan-client; owner-granted application declarations and independent receiving checks.
 
@@ -95,16 +99,15 @@ source keeps the original body, rulings and receipts.
 
 - [Stage, Set, Tools and practice](2026-11-03_stage_set_tools_plan.md) — **In
   progress; product authority.** One Set owns Card occurrences; the session
-  Overview and tools project it. Open: P1–P3 shell, settings and staging;
-  connected-practice paths; P4 relationships and semantic zoom; P7
-  Set-derived Looper, saved backing/PCM and physical capture; P8 polish;
-  release acceptance and catalog expansion. A 2026-11-04 finding (Overview
-  process-count test, 2 vs 3) is owned here. Historical source:
+  Overview and tools project it. Related defaults to the note clock.
+  The Overview count fixture now passes. Open: connected practice,
+  relationship explanations, backing and take recovery, capture,
+  accessibility, presentation and release acceptance. Historical source:
   [2026-07-11 plan](archive_docs/2026-11-03/2026-07-11_stage_set_tools_plan.md).
+
 - [Instrument and fretboard](2026-11-03_instruments_and_fretboard_rendering_plan.md)
-  — **In progress.** Spacing, extent, marker, fill and fretless-region
-  settings, instrument fret counts and a filtered tuning picker; recheck
-  against current source before assigning work. Course pairs and non-12-TET
+  — **In progress.** Fret counts, range, orientation and marker shape exist.
+  Check spacing, fill, fretless regions and tuning selection independently. Course pairs and non-12-TET
   need separate modeling. Historical source:
   [2026-07-14 plan](archive_docs/2026-11-03/2026-07-14_instruments_and_fretboard_rendering_plan.md).
 - [Musical projections](2026-11-03_musical_projections_plan.md) — **In
@@ -124,13 +127,13 @@ source keeps the original body, rulings and receipts.
 - [Genet host and platform acceptance](2026-11-03_genet_host_cross_platform_plan.md)
   — **In progress.** Desktop migration and S5 parity cut are complete. Open:
   desktop clipping and scroll reachability with cross-platform runs; the
-  browser host (storage, microphone, MIDI, accessibility) and its
-  deployment; platform archive acceptance. Mobile is downstream of web.
+  deployed browser host’s storage, microphone, MIDI, glyph coverage and
+  accessibility; platform archive acceptance. Mobile is downstream of web.
   Historical source: [2026-07-04 plan](archive_docs/2026-11-03/2026-07-04_genet_host_cross_platform_plan.md).
 - [Smart instrument integration](2026-11-03_smart_instrument_plan.md) — **In
   progress.** W1/W2 hardware evidence is historical. W3 exposes proven
   Ringdown actions through a Woodshed surface with explicit device/session
-  authority; which actions come first is an open review question. The
+  authority. The
   [Ringdown GUI plan](../ports/ringdown/design_docs/2026-12-08_gui_plan.md)
   builds it: Woodshed's Guitar section and the `ringdown` app share one
   session and screens; R1 to R7 landed (Card setup links, the guitar's
@@ -139,14 +142,14 @@ source keeps the original body, rulings and receipts.
   source: [2026-08-27 plan](archive_docs/2026-11-03/2026-08-27_smart_instrument_plan.md).
 - [Redshank listening and annotation](2026-11-03_listening_annotation_port_plan.md)
   — **In progress.** Redshank owns listening/annotation semantics and storage.
-  Open: Phase 6 representation identity and drift (refuse unsafe
-  realignment), real-episode and Turnstone host qualification, voice-capture
+  Identity checks and local realignment exist. Open: real-episode drift,
+  background policy, Turnstone host qualification, voice-capture
   custody, and native note readability after supplier repair. Historical
   source: [2026-09-01 plan](archive_docs/2026-11-03/2026-09-01_listening_annotation_port_plan.md).
 - [Redshank GUI](2026-11-03_redshank_gui_implementation_plan.md) — **In
   progress.** The endorsed Redshank surface under the listening plan's
-  authority. Recheck S2 panels and S3 feed projections against current code;
-  finish design completions and the native export chooser; qualify keyboard,
+  authority. S2 panels and S3 feed projections exist. Verify responsive behavior,
+  native export chooser interaction, keyboard access,
   human accessibility and a headed Turnstone receipt. Narrow note-row layout
   is covered on Genet `01d3f528`. Historical source:
   [2026-09-13 plan](archive_docs/2026-11-03/2026-09-13_redshank_gui_implementation_plan.md).
@@ -250,7 +253,6 @@ Entries below that link to `archive_docs/` refer to intact historical source sec
 
 - [Hocket native project/handoff acceptance](../ports/hocket/design_docs/archive_docs/2026-11-03/2026-10-16_native_project_handoff_plan.md) — Two native processes/seven reviewed captures qualify Save/Open/WAV export, self-addressed signed handoff review/accept/adopt and exact project/media reopening; physical audio and two-peer transport remain separate.
 
-
 - [2026-10-08_tabard_adoption_plan.md](archive_docs/2026-11-03/2026-10-08_tabard_adoption_plan.md) — Shared appearance authoring and native title-bar adoption in Woodshed; October 12 root font roles are qualified on the agreed Mere `8568f42` family with 556 combined CPU cases, three native font processes and 19 reviewed captures, preserving application requests, authored precedence, domain geometry and exact WAV bytes. Separate normal-output capture migration/reopen passes on the same build. Earlier qualification preserves named themes and persona settings; the October 10 coherent stack and repaired renderer pass 444 CPU tests and four native lanes with 20 reviewed captures. The October 11 Classic 0.11 family is integrated across the three independent UI workspaces: 1,454 active tests and eight native runs with 38 reviewed captures; Woodshed Set, preview/rehearsal and appearance reopening pass, and the later Hocket/Redshank appearance reopen follow-through passes with four additional reviewed captures.
   The October 19 repaired foundation supplier intake is recorded in [the stack-family validation receipt](https://github.com/merely-made/woodshed/blob/445b7deca620f598b9ff3141d65c5549ba544d22/validation/stack-family_20261011/README.md#foundation-supplier-intake--2026-10-19), including locked graph identities and focused check results.
   The [October 22 pool receiving record](https://github.com/merely-made/woodshed/blob/445b7deca620f598b9ff3141d65c5549ba544d22/validation/stack-family_20261011/pool-cohort-20261022.json) covers all four roots and the return of the synthesized-focus guard to Mere, retiring the temporary host snapshot.
@@ -349,7 +351,7 @@ adds no native, device or cross-platform acceptance.
   Superseded same-week: the maintainer chose a separate sibling repo
   (`repos/strophe/`), and the project scope pivoted from "general
   DAW" to a Deeler-inspired collaborative loop recorder. See
-  `repos/strophe/design_docs/` for the live plan.
+  [Hocket](../ports/hocket/design_docs/DOC_README.md) for the live plan.
 
 ## Working Principles for AI Assistants
 
@@ -387,11 +389,10 @@ section whenever a durable working insight emerges from a session.
   + math — no I/O, no UI, no audio. It may model the portable operations
   required for woodshedding, but app-specific rehearsal UI, persistence,
   and audio engines live in consuming crates.
-- **The committed lock is the release graph**: the gitignored
-  `.cargo/config.toml` is optional sibling-checkout plumbing and must not be
-  required to resolve `Cargo.lock`. Generate and verify the lock from outside
-  the repository config path; the local clean-checkout metadata preflight is the
-  gate that catches a lock accidentally written under local path patches.
+- **Resolution belongs to the revision**: locks are untracked. Use the
+  commit's resolved note for reproduction. A clean checkout must resolve
+  without local sibling-path overrides.
+
 - **Exploration and drilling are complementary**: lateral relationships across
   catalogs and deliberate Set rehearsal both help assemble material and act on
   it. Develop connected slices that carry discoveries into playable material

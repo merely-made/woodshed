@@ -11,7 +11,7 @@ before any other doc in this directory.
 
 ## Active Plans
 
-- [Hocket current frontier](2026-11-03_hocket_frontier_plan.md) — In progress; product, display, handoff, release and platform gates remain scoped to their owners.
+- [Hocket current frontier](2026-11-03_hocket_frontier_plan.md) — Standalone loops, hosted Woodshed takes, stem separation and signed file exchange; remaining media, collaboration and device checks.
 
 
 - [Shared data-defined audio packs](../../../design_docs/archive_docs/2026-11-03/2026-09-09_audio_ports_rehome_plan.md#shared-data-defined-audio-packs-2026-10-19)
@@ -26,8 +26,8 @@ before any other doc in this directory.
 
 
 - [2026-10-11_firewheel_adoption_plan.md](2026-10-11_firewheel_adoption_plan.md) —
-  **Consumer/native regression accepted; physical audio open.** Standalone
-  Firewheel 0.14 at the exact owned fork revision, with 166 CPU checks, twelve
+  **Consumer/native regression accepted; physical audio open.** The original
+  Firewheel 0.14 run at its recorded revision, with 166 CPU checks, twelve
   rendered graph capture/replay/lifecycle tests and 19 reviewed native captures.
   Physical devices and latency remain separate acceptance gates.
 
@@ -37,11 +37,11 @@ before any other doc in this directory.
 - [2026-07-08_genet_host_refactor_plan.md](archive_docs/2026-11-03/2026-07-08_genet_host_refactor_plan.md) **(historical record)**
   — **Original host rebuild landed; shared extraction and Woodshed surface adoption implemented.**
   Shared model/project, device-free recorder controller and scoped Cambium
-  surface are root libraries. Woodshed mounts the surface through borrowed
+  surface are root libraries. At that point Woodshed mounted the surface through borrowed
   accepted-backing observations and guarded controls over its existing single
   output runtime. The separate adoption receipt records 591 focused cases,
   seven inspected captures, compact reopening and exact media/WAV retention.
-  Shared DSP, default startup and physical audio remain open.
+  The [hosted recorder](../../../design_docs/2026-12-08_hosted_hocket_plan.md) now owns the takes too. Physical audio remains open.
   UI rebuilt fresh on Cambium (then `xilem_serval`) (the one-screen loop-recorder
   design, not a Masonry port) with `chisel` leaf waveforms/meters and the
   `hocket_engine` spine wired in. The Masonry app + the `mark-ik/xilem` fork

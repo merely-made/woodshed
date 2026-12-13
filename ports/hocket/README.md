@@ -13,33 +13,32 @@ model, project, recorder-controller and Cambium-view libraries live under root
 services. The [recorder extraction plan](design_docs/archive_docs/2026-11-03/2026-07-08_genet_host_refactor_plan.md#embeddable-recorder-follow-through-2026-10-13)
 records the current embedding boundary and its scoped acceptance.
 
-## Status (2026-08-12)
+## Status (2026-12-13)
 
-Pre-alpha. The desktop app works for local solo looping; the pass-the-mic
-side is deliberately local until the hand-off UI and a carrier exist.
+The standalone desktop recorder supports local recording, overdubs,
+mute/solo, waveforms, meters, a click, history, kit patterns and WAV mix
+export. Device selection, monitoring, hot-plug recovery and latency still
+need [physical checks](design_docs/2026-11-03_hocket_frontier_plan.md).
 
-- Working desktop host (Genet/winit, Windows-first): record, playback,
-  per-track mute/solo, tempo, click, master-clock capture, history-backed
-  track creation, native Open/Save, per-launch audio device selection, real
-  cached waveforms, configurable meter ballistics.
-- Open project format: a `.hock` file is an ordinary zip of `manifest.cbor`
-  plus one `media/<hash>.wv` per captured phrase (lossless WavPack via the
-  sibling [wavicle](../../crates/wavicle) codec, switched
-  from WAV 2026-07-18). It opens in any zip tool without Hocket.
-- Loop-first WAV mix export through the project worker, including explicit
-  musical-bar export for unequal loops.
-- Windows auto-update proven end to end (signed feed; an installed 0.1.0
-  updated itself to 0.2.0; a tampered artifact was refused). Update policy is
-  a persisted device setting.
-- Engine-side hand-off groundwork: a signed, recipient-addressed envelope
-  with durable-sender attestation and same-root branch acceptance. The host
-  cannot send, receive, review, or accept one yet, and envelope bytes are not
-  encrypted. Durable identity works on Windows (DPAPI-sealed); other
-  platforms report identity unavailable.
+- **Projects.** A `.hock` is a ZIP containing `manifest.cbor` and lossless
+  `media/<hash>.wv` phrases encoded by [Wavicle](../../crates/wavicle/README.md).
+  A missing or unreadable recording opens silent. Keep the original project:
+  standalone Save refuses a project that still references unavailable media.
+- **From Woodshed.** The Looper uses the same project model. Exporting
+  writes a copy with a track for each recorded Card and a separate track for
+  any guitar loops. Continued edits in Hocket do not update the Set.
+  [Export and reopen](../../design_docs/2026-12-08_hosted_hocket_plan.md)
+  have software coverage; listening in the standalone app is still owed.
+- **Pass the mic.** Exchange contact tokens, write a signed file for the
+  recipient, and review the incoming project before accepting it. A shared
+  history can retain both branches and select the incoming head. The file
+  is **not encrypted**. Use a private channel for private recordings. The
+  native check used a self-addressed file; two-peer delivery, a network
+  carrier and merging divergent edits remain open.
+- **Updates.** There is currently no in-app updater. The old Windows update
+  demonstration used transports since removed. See [Releasing](design_docs/RELEASING.md).
 
-Current plans live in [design_docs/](design_docs/DOC_README.md): the hand-off
-UI over a file carrier (2026-07-18 plan, scoped, not started), then the
-macOS/Linux auto-update legs.
+[Plans and evidence](design_docs/DOC_README.md)
 
 ## Use
 
@@ -54,8 +53,9 @@ cargo run -p hocket-headless -- --run # manual microphone/output demo
 ../../scripts/validate-workspace.sh test hocket
 ```
 
-The committed manifests and lockfile resolve the family from Git; no sibling
-Genet checkout is required. Optional local Cargo overrides are development
+The manifests resolve family dependencies from Git. Locks are untracked;
+restore the recorded set for the validation script (see [root build notes](../../README.md#use)).
+A sibling Genet checkout is optional. Optional local Cargo overrides are development
 plumbing and are excluded from the clean-checkout validation commands above.
 The local validation command runs model, portable project/media, shared
 recorder/controller and view, engine,
@@ -71,15 +71,14 @@ completes produce a nonzero exit. A successful run reports completed capture
 and queued replay, while audibility and musical timing still need a person's
 review. It is a manual demonstration, not an automated hardware acceptance gate.
 
-Release cutting is documented in `design_docs/RELEASING.md`. Hocket's tags use
-`hocket-v*`; its signed updater manifest must stay on a Hocket-only URL because
-the shared repository has one global latest release.
+[Releasing](design_docs/RELEASING.md) covers the `hocket-v*` tags and
+installer tooling.
 
 ## Separate stems
 
 Arm a track and choose **Separate stems** to split its newest layer. Hocket runs BS-RoFormer on the CPU. While it runs, the command shows progress and lets you cancel. Each result becomes a track with one layer at the model’s sample rate. The source stays in the project, muted.
 
-During live playback, the stems take over together at the next bar, at the position the source loop has reached. If the source has not started playing, the stems start at the beginning. Separation quality depends on the checkpoint. WAV mix export currently requires all audible layers to share a sample rate.
+During live playback, the stems take over together at the next bar, at the position the source loop has reached. If the source has not started playing, the stems start at the beginning. The [offline checks](../../design_docs/2026-12-04_hocket_stems_plan.md) used a tiny CPU checkpoint. Full-model listening quality is unverified. WAV mix export currently requires all audible layers to share a sample rate.
 
 Put `stems.json` beside Hocket’s update settings, or set `HOCKET_STEMS_SETTINGS` to its location. Point it at your checkpoint and matching YAML. Relative paths resolve from the settings file’s directory.
 
@@ -97,8 +96,3 @@ Precision defaults to `full` and also accepts `half`.
 
 MPL-2.0 (see [`LICENSE`](LICENSE)). Provenance is recorded in
 [`LICENSES.md`](LICENSES.md); Hocket vendors no third-party source.
-
----
-
-*This README was generated by AI and will be edited by the author upon
-release.*

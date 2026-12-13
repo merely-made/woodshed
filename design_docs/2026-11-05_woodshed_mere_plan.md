@@ -1,6 +1,6 @@
 # Woodshed's practice data in a Woodshed mere
 
-**Status (2026-11-30):** W1–W3 implement the local preparation for the
+**Status (2026-12-13):** W1–W3 implement the local preparation for the
 `music` domain shared with Hocket. The desktop still opens its sealed
 persona store. W4 requires Mere's application-domain sealing. W6 requires
 paired-device synchronization and on-demand take blobs. W5 remains a fresh
@@ -14,16 +14,18 @@ like for even my working state to be replicated to my phone ... the chords and
 whatnot that I'm working with, the progression I'm working with."
 
 **Not here:** Hocket's and Redshank's own moves (their rows are in Mere's
-adoption plan; Hocket shares the `music` domain); Ringdown, which stores nothing of its own (its pedal bindings
-are Woodshed settings); the mobile shell, which follows the web host.
+adoption plan; Hocket shares the `music` domain); Ringdown's per-machine settings; the mobile shell, which follows the web host.
 
 ## Today
 
 The desktop keeps two sealed muniment slots under
 `<root>/personas/v1/<owner>/` (`crates/woodshed-genet/src/storage.rs`):
 `session` and `settings` each hold a local checkpoint with distinct authored and device records.
-Loop takes are content-addressed PCM blobs beside them, up to about 64 MiB each
-and 256 takes. The key comes from custody; no practice bytes leave the app.
+[Hosted Hocket](2026-12-08_hosted_hocket_plan.md) stores takes under
+`hocket/<session>/` as a manifest and content-addressed WavPack media.
+Woodshed holds placement, timing and active selections in `TakeLinks`.
+Older PCM companions are migration inputs. The budget is 16,777,216
+unique frames across the hosted media, not per recording. The key comes from custody. Export is explicit; the store does not yet replicate.
 Window geometry (`desktop.json`) and authored themes (`themes.json`) are
 outside the persona store.
 
@@ -36,7 +38,23 @@ outside the persona store.
 | Practice history | Workspace layout, scope navigation, Overview presentation |
 | Personal relations | Catalog cursor indices (`root_idx`, `scale_idx` and the rest) |
 | Loop takes, as blobs fetched on demand | Cached take bodies past the device budget |
-| Settings that follow the person: theme choice, accessibility, tuning, pedal bindings (Mere adoption plan D7, ruled) | Settings tied to the machine |
+| Theme choice, accessibility, tuning and the meaning of Host actions | Physical pedal bindings, device ports and Ringdown setup definitions |
+| Owner-qualified Card setup references | Explicit matches to this machine's setups |
+
+## Decisions
+
+**woodshed_mere D1 (2026-12-13, refines):** “Keep physical bindings per machine; sync Woodshed’s action meanings.” This refines the earlier pedal-binding reading of Mere adoption D7. The local input-to-action profile belongs to Ringdown. The Host action-to-Looper command table belongs to the person's Woodshed settings.
+Links: area persistence · draws on Ringdown GUI G5 · governs Woodshed W6 · summary Sync action meanings separately from physical controls
+
+**woodshed_mere D2 (2026-12-13, new):** “Carry the reference, require explicit local matching on a new machine.” A Card carries a reference, not a setup definition. A matching text ID alone is insufficient. This applies to paired-device sync; ordinary Set exports still omit the link.
+Links: area persistence · draws on card_setup_link D1 and D2 · governs Woodshed W6 · summary Match synced setup references explicitly on each new machine
+
+## Findings and progress, 2026-12-13
+
+`woodshed-core/src/storage/partition.rs` keeps `guitar_links` and
+`recorder_links` in authored session state. `ringdown-session/src/file.rs`
+owns the machine settings. The current local table maps Set owner and
+Card ID to an ID string. It does not implement remote matching.
 
 ## Phases
 
@@ -123,6 +141,13 @@ them over. Retiring them from disk is Mark's call, later.
 - Done when: a Set and a progression edited on one paired device appear on a
   second; concurrent edits merge or surface as a branch; a take recorded on
   one opens on the other after a fetch.
+- Carry the Host action meanings without changing either device's physical
+  bindings. Check with two different controllers mapped to the same action.
+- For each incoming setup reference, keep the original owner and Card
+  identity. Show the unmatched state and prevent loading until the player
+  explicitly associates a local setup. Test two different setups with the
+  same ID, independent retained snapshots, restart after matching and
+  deletion of the local target. A missing target must not silently rebind.
 - Needs: Mere M4 and M5; device pairing.
 
 ## Set ownership across sync

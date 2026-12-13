@@ -1,5 +1,18 @@
 # Signed Hand-Off Envelope Plan
 
+**Status (2026-12-13):** signed file handoff implemented; network
+exchange and divergent-edit reconciliation remain open.
+
+## Findings and progress, 2026-12-13
+
+`crates/hocket-project/src/handoff.rs` in the root workspace uses format 3
+and canonical CBOR for the signed bytes. The desktop identity path in
+`crates/hocket-genet/src/identity.rs` uses Djinn custody and refuses a
+mismatched identity. Earlier Windows-only identity and carrier notes below
+describe their original implementations. The [host](2026-07-18_handoff-ui_plan.md)
+now stages files for review. The two-peer decision in the
+[frontier](2026-11-03_hocket_frontier_plan.md) supersedes earlier transport candidates.
+
 ## Goal
 
 Define the complete, authentic payload that one Hocket peer hands to another,
