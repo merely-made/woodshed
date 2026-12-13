@@ -133,6 +133,18 @@ impl StageState {
     /// The scale-run path: the current board dots sorted ascending by pitch, each
     /// as `(string, fret, frequency)`. A run climbs the neck through them.
     pub fn scale_run_path(&self) -> Vec<(usize, u8, f32)> {
+        if self.chosen_position().is_some() {
+            return self
+                .card_from_lens()
+                .and_then(|c| self.scale_card_realization(&c).ok())
+                .map(|r| {
+                    r.notes
+                        .into_iter()
+                        .map(|n| (n.string_index, n.physical_fret, n.pitch.frequency() as f32))
+                        .collect()
+                })
+                .unwrap_or_default();
+        }
         let mut dots: Vec<(usize, u8, f32)> = self
             .dots()
             .into_iter()

@@ -19,6 +19,7 @@ pub mod captured_arpeggio;
 pub mod catalog_explorations;
 pub mod chord_approach;
 pub mod comparison_disclosure;
+pub mod comparisons;
 pub mod connected_catalog;
 pub mod connected_scales;
 pub mod guitar_links;
@@ -240,6 +241,7 @@ pub fn marker_a11y_label(dot: &FretDot, string_count: usize) -> String {
 
 /// The Stage state: what the fretboard is showing right now.
 pub struct StageState {
+    pub box_choice: Option<comparisons::Choice>,
     pub lens: Lens,
     /// Index into [`tunings`].
     pub tuning_idx: usize,
@@ -416,6 +418,7 @@ impl StageState {
             lens: Lens::Scales,
             tuning_idx: 0,
             root_idx: 0,
+            box_choice: None,
             scale_idx,
             chord_idx: 0,
             // Overwritten by apply_neck from the settings + instrument; the

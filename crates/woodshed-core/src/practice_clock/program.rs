@@ -5,13 +5,46 @@ impl StageState {
     /// setup and authored timing, with `fallback_bpm` used only when the Card
     /// has no BPM of its own.
     pub fn practice_program(&self, set: &Set, fallback_bpm: f32) -> PracticeProgram {
-        PracticeProgram {
+        let mut program = PracticeProgram {
             cards: set
                 .cards
                 .iter()
                 .map(|card| self.lower_card(card, fallback_bpm))
                 .collect(),
+        };
+        if set.loop_mode != woodshedding::rehearsal::LoopMode::Card {
+            let mut edges = set
+                .cards
+                .windows(2)
+                .enumerate()
+                .filter_map(|(i, pair)| {
+                    set.transition(woodshedding::passage::Pair {
+                        from: pair[0].id,
+                        to: pair[1].id,
+                    })?
+                    .active()
+                    .map(|v| (i, i + 1, v))
+                })
+                .collect::<Vec<_>>();
+            if set.loop_mode == woodshedding::rehearsal::LoopMode::All && set.cards.len() > 1 {
+                let i = set.cards.len() - 1;
+                if let Some(v) = set
+                    .transition(woodshedding::passage::Pair {
+                        from: set.cards[i].id,
+                        to: set.cards[0].id,
+                    })
+                    .and_then(|t| t.active())
+                {
+                    edges.push((i, 0, v))
+                }
+            }
+            if let Err(e) = self.resolve_edges(&mut program, &edges) {
+                for &(i, _, _) in &edges {
+                    program.cards[i].unavailable = Some(e.clone())
+                }
+            }
         }
+        program
     }
 
     /// Lower one transient Stage clock to its ordered contacts. `bpm` is
@@ -113,6 +146,7 @@ impl StageState {
         let mut events = Vec::with_capacity(groups.len());
         for (ordinal, group) in groups.into_iter().enumerate() {
             events.push(PracticeEvent {
+                envelope: None,
                 ordinal: ordinal as u32,
                 at: 0.0,
                 strum_seconds: if sequential {
@@ -130,6 +164,7 @@ impl StageState {
                 set_even_onsets(&mut events, total);
                 PracticeHold::Beats(total)
             },
+            PracticeHold::Cued { .. } => unreachable!("Only the boundary resolver creates cues"),
             PracticeHold::Seconds(total) => {
                 set_even_onsets(&mut events, total);
                 PracticeHold::Seconds(total)
@@ -498,6 +533,7 @@ impl StageState {
             .into_iter()
             .enumerate()
             .map(|(ordinal, (string, fret, pitch))| PracticeEvent {
+                envelope: None,
                 ordinal: ordinal as u32,
                 at: ordinal as f64,
                 strum_seconds: 0.0,

@@ -184,6 +184,7 @@ mod tests {
                 root: PitchClass::new(root),
             },
             setting: Setting {
+                position: None,
                 instrument: "Ukulele".into(),
                 tuning: Some("Standard".into()),
                 capo: Some(2),

@@ -9,6 +9,9 @@ impl StageState {
         fn to_hz(ps: Vec<Pitch>) -> Vec<f32> {
             ps.iter().map(|p| p.frequency() as f32).collect()
         }
+        if self.chosen_position().is_some() {
+            return self.scale_run_path().into_iter().map(|n| n.2).collect();
+        }
         match self.lens {
             Lens::Scales => self
                 .scale()

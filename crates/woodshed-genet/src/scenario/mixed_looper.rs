@@ -218,6 +218,7 @@ fn report(ui: &UiState, shared: &mut Shared) -> Result<Value, String> {
                     .events
                     .iter()
                     .map(|e| woodshed_audio::BackingEvent {
+                        envelope: e.envelope,
                         time: e.time,
                         pitches_hz: e.pitches_hz.clone(),
                         strum_seconds: e.strum_seconds,

@@ -20,11 +20,13 @@ fn absolute_seconds_and_bars_mix_with_exact_wav_live_parity_at_both_rates() {
             backing_phrase: Some(BackingPhrase {
                 events: vec![
                     BackingEvent {
+                        envelope: None,
                         time: EventTime::Seconds(0.0137),
                         pitches_hz: vec![173.3, 261.6],
                         strum_seconds: 0.018,
                     },
                     BackingEvent {
+                        envelope: None,
                         time: EventTime::Seconds(0.40361),
                         pitches_hz: vec![349.2],
                         strum_seconds: 0.0,
@@ -99,6 +101,7 @@ fn absolute_clock_and_phrase_failures_never_touch_the_export_writer() {
         song.bars[0].duration_seconds = Some(0.537);
         song.bars[0].backing_phrase = Some(BackingPhrase {
             events: vec![BackingEvent {
+                envelope: None,
                 time: EventTime::Seconds(0.0),
                 pitches_hz: vec![220.0],
                 strum_seconds: 0.0,
@@ -137,6 +140,7 @@ fn absolute_clock_and_phrase_failures_never_touch_the_export_writer() {
                 song.bars[0].backing_phrase = Some(BackingPhrase {
                     events: (0..256)
                         .map(|i| BackingEvent {
+                            envelope: None,
                             time: EventTime::Seconds((300 + i) as f64 / 10.0),
                             pitches_hz: vec![220.0; 4],
                             strum_seconds: 0.0,

@@ -79,7 +79,8 @@ impl Processor {
                     ProgramDuration::BeatTicks(length) => {
                         ((self.program_tick_phase_q32 >> 32) as u64).saturating_add(length)
                     },
-                    ProgramDuration::DeviceFrames(length) => {
+                    ProgramDuration::DeviceFrames(length)
+                    | ProgramDuration::Line { frames: length, .. } => {
                         self.program_card_frames.saturating_add(length)
                     },
                     ProgramDuration::UntilCardEnd => gate_end,
@@ -102,7 +103,40 @@ impl Processor {
         if self.program_advance {
             self.program_advance = false;
             let was_paused = self.program_status == ProgramStatus::Paused;
-            if self.program_card_started {
+            let cue = self
+                .program
+                .as_ref()
+                .and_then(|p| p.cards.get(self.program_card_index))
+                .and_then(|c| match c.end {
+                    ProgramEnd::Cued { cue, frames } if cue < frames => Some(cue),
+                    _ => None,
+                });
+            if let Some(cue) = cue.filter(|_| self.program_card_started) {
+                if !self.program_tail_started {
+                    self.program_tail_started = true;
+                    self.program_status = ProgramStatus::Playing;
+                    self.program_card_frames = cue;
+                    self.program_tick_phase_q32 =
+                        u128::from(self.program_tick_step_q32) * u128::from(cue);
+                    for voice in self.program_voices.iter_mut().flatten() {
+                        if voice.card_index == self.program_card_index {
+                            voice.age = voice
+                                .age
+                                .saturating_add(cue.saturating_sub(self.program_active_frames))
+                        }
+                    }
+                    if let Some(c) = self
+                        .program
+                        .as_ref()
+                        .and_then(|p| p.cards.get(self.program_card_index))
+                    {
+                        self.program_event_index = c.events.partition_point(
+                            |e| matches!(e.onset,ProgramPosition::DeviceFrames(f) if f<cue),
+                        );
+                    }
+                    self.program_event_group_base = None;
+                }
+            } else if self.program_card_started {
                 let _ = self.program_transition(
                     ProgramTransitionKind::Ended(ProgramEndReason::Completed),
                     ProgramPendingAction::AdvanceCard,
@@ -179,10 +213,41 @@ impl Processor {
             let Some(voice) = slot else {
                 continue;
             };
+            if let ProgramDuration::Line {
+                frames,
+                from_bits,
+                to_bits,
+                phase_bits,
+                continued,
+                continues,
+            } = voice.gate
+            {
+                if voice.released
+                    || voice.age >= frames
+                    || voice.card_index != self.program_card_index
+                {
+                    *slot = None;
+                    continue;
+                }
+                let rate = self.rate as f64;
+                let envelope = audio_primitives::timing::Envelope {
+                    duration: frames as f64 / rate,
+                    from_hz: f64::from_bits(from_bits),
+                    end_hz: f64::from_bits(to_bits),
+                    phase: f64::from_bits(phase_bits),
+                    continued,
+                    continues,
+                };
+                sum += voice.amplitude * envelope.sample(voice.age as f64 / rate);
+                voice.age += 1;
+                continue;
+            }
             let expired = voice.card_index != self.program_card_index
                 || match voice.gate {
                     ProgramDuration::BeatTicks(_) => beat_ticks >= voice.gate_end,
-                    ProgramDuration::DeviceFrames(_) => self.program_card_frames >= voice.gate_end,
+                    ProgramDuration::DeviceFrames(_) | ProgramDuration::Line { .. } => {
+                        self.program_card_frames >= voice.gate_end
+                    },
                     ProgramDuration::UntilCardEnd => match current_card_end {
                         Some(ProgramEnd::BeatTicks(end)) => {
                             let release_ticks = (current_card_bpm
@@ -267,6 +332,14 @@ impl Processor {
         let completed = match end {
             ProgramEnd::BeatTicks(ticks) => {
                 (self.program_tick_phase_q32 >> 32) >= u128::from(ticks)
+            },
+            ProgramEnd::Cued { cue, frames } => {
+                if !self.program_tail_started && self.program_card_frames >= cue {
+                    self.program_status = ProgramStatus::WaitingManual;
+                    false
+                } else {
+                    self.program_card_frames >= frames
+                }
             },
             ProgramEnd::DeviceFrames(frames) => self.program_card_frames >= frames,
             ProgramEnd::Manual {

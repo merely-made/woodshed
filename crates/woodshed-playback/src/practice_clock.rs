@@ -198,6 +198,10 @@ fn lower_card(
     } else {
         match card.hold {
             PracticeHold::Beats(beats) => ProgramEnd::BeatTicks(units(beats, ticks, true)?),
+            PracticeHold::Cued { preview, seconds } => ProgramEnd::Cued {
+                cue: units(preview, rate, true)?,
+                frames: units(seconds, rate, true)?,
+            },
             PracticeHold::Seconds(seconds) => ProgramEnd::DeviceFrames(units(seconds, rate, true)?),
             PracticeHold::Manual {
                 phrase_beats,
@@ -218,10 +222,14 @@ fn lower_card(
     } else {
         card.events.iter().map(|event| event.pitches.len()).sum()
     };
-    let amplitude = 0.45 / (voice_count.max(1) as f32).sqrt();
+    let amplitude = if card.events.iter().any(|e| e.envelope.is_some()) {
+        0.1
+    } else {
+        0.45 / (voice_count.max(1) as f32).sqrt()
+    };
     for event in &card.events {
         let onset = match card.hold {
-            PracticeHold::Seconds(_) if !live => {
+            PracticeHold::Seconds(_) | PracticeHold::Cued { .. } if !live => {
                 ProgramPosition::DeviceFrames(units(event.at, rate, false)?)
             },
             _ => ProgramPosition::BeatTicks(units(event.at, ticks, false)?),
@@ -231,7 +239,20 @@ fn lower_card(
                 token: u64::from(event.ordinal) + 1,
                 onset,
                 onset_offset_frames: units(event.strum_seconds * voice as f64, rate, false)?,
-                gate: if live {
+                gate: if let Some(line) = event.envelope {
+                    let frames = units(event.at + line.duration, rate, true)?
+                        .checked_sub(units(event.at, rate, false)?)
+                        .filter(|n| *n > 0)
+                        .ok_or("Line is shorter than one sample")?;
+                    ProgramDuration::Line {
+                        frames,
+                        from_bits: line.from_hz.to_bits(),
+                        to_bits: line.end_hz.to_bits(),
+                        phase_bits: line.phase.to_bits(),
+                        continued: line.continued,
+                        continues: line.continues,
+                    }
+                } else if live {
                     ProgramDuration::BeatTicks(units(0.85, ticks, true)?)
                 } else {
                     ProgramDuration::UntilCardEnd

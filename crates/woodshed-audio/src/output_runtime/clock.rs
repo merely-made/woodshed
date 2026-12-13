@@ -49,6 +49,8 @@ pub enum ProgramEnd {
     BeatTicks(u64),
     /// End after this many output frames. Events in this card use frames.
     DeviceFrames(u64),
+    /// Play to cue, wait, then run the remainder once on Advance.
+    Cued { cue: u64, frames: u64 },
     /// Play for the specified duration, then wait for an explicit advance.
     Manual {
         preview_ticks: u64,
@@ -62,6 +64,15 @@ pub enum ProgramEnd {
 pub enum ProgramDuration {
     BeatTicks(u64),
     DeviceFrames(u64),
+    /// Analytic oscillator segment; common phase across attached spans.
+    Line {
+        frames: u64,
+        from_bits: u64,
+        to_bits: u64,
+        phase_bits: u64,
+        continued: bool,
+        continues: bool,
+    },
     UntilCardEnd,
 }
 
@@ -231,6 +242,12 @@ impl PreparedProgram {
             }
             let (domain, length) = match card.end {
                 ProgramEnd::BeatTicks(ticks) => (0u8, ticks),
+                ProgramEnd::Cued { cue, frames } => {
+                    if cue == 0 || cue > frames {
+                        return Err(err("invalid manual cue"));
+                    }
+                    (1u8, frames)
+                },
                 ProgramEnd::DeviceFrames(frames) => (1u8, frames),
                 ProgramEnd::Manual { preview_ticks, .. } => (0u8, preview_ticks),
                 ProgramEnd::Refusal(_) => (2u8, 0),
@@ -278,6 +295,23 @@ impl PreparedProgram {
                 };
                 let (gate_domain, gate) = match event.gate {
                     ProgramDuration::BeatTicks(ticks) => (0u8, ticks),
+                    ProgramDuration::Line {
+                        frames,
+                        from_bits,
+                        to_bits,
+                        phase_bits,
+                        ..
+                    } => {
+                        for hz in [f64::from_bits(from_bits), f64::from_bits(to_bits)] {
+                            if !(hz > 0. && hz < f64::from(rate) * 0.5) {
+                                return Err(err("Invalid line pitch"));
+                            }
+                        }
+                        if !(0.0..1.0).contains(&f64::from_bits(phase_bits)) {
+                            return Err(err("Invalid line phase"));
+                        }
+                        (1u8, frames)
+                    },
                     ProgramDuration::DeviceFrames(frames) => (1u8, frames),
                     ProgramDuration::UntilCardEnd => (domain, 0),
                 };
@@ -438,7 +472,10 @@ fn validate_polyphony(events: &[PreparedEvent], bpm: f64, rate: u32) -> Result<(
                         .ceil() as u64;
                 (start.saturating_add(offset), u64::MAX, 0u8)
             },
-            (ProgramPosition::DeviceFrames(start), ProgramDuration::DeviceFrames(gate)) => {
+            (
+                ProgramPosition::DeviceFrames(start),
+                ProgramDuration::DeviceFrames(gate) | ProgramDuration::Line { frames: gate, .. },
+            ) => {
                 let start = start.saturating_add(event.onset_offset_frames);
                 (start, start.saturating_add(gate), 1u8)
             },
@@ -512,8 +549,7 @@ fn prepare_fractional_tone(frequency: f64, rate: u32) -> Result<PreparedTone, Ou
     // output rate. A rounded Q64 step has much finer resolution than the
     // existing 1 ppm admission limit; keep that limit as an explicit guard.
     let phase_step_q64 = (frequency / rate as f64 * 18_446_744_073_709_551_616.0).round() as u64;
-    let actual_frequency_hz = phase_step_q64 as f64 / 18_446_744_073_709_551_616.0
-        * rate as f64;
+    let actual_frequency_hz = phase_step_q64 as f64 / 18_446_744_073_709_551_616.0 * rate as f64;
     if phase_step_q64 == 0
         || !actual_frequency_hz.is_finite()
         || (actual_frequency_hz - frequency).abs() / frequency > 1.0e-6

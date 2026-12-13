@@ -91,6 +91,9 @@ impl UiState {
     }
 
     pub fn practice_clock_loop_mode(&self) -> woodshedding::rehearsal::LoopMode {
+        if self.pair_running() {
+            return woodshedding::rehearsal::LoopMode::Off;
+        }
         self.rehearsal_set().loop_mode
     }
 
@@ -109,6 +112,9 @@ impl UiState {
             .as_ref()
             .expect("validated frozen program")
             .clone();
+        if self.pair_running() {
+            return Ok(live);
+        }
         for (lowered, card) in live.cards.iter_mut().zip(&set.cards) {
             lowered.card = card.clone();
             lowered.bpm = card.timing.bpm.unwrap_or(self.transport.bpm);
@@ -135,6 +141,30 @@ impl UiState {
             return Err(
                 "The frozen rehearsal setup is unavailable; stop and start Run again.".into(),
             );
+        }
+        if self.pair_running() {
+            if self.desk.snapshot != serde_json::to_string(&(&set.cards, &set.transitions)).ok() {
+                return Err("Pair source changed".into());
+            }
+            return Ok(());
+        }
+        if let Some(snapshot) = &self.desk.snapshot {
+            if Some(snapshot)
+                != serde_json::to_string(&(&set.transitions, set.loop_mode))
+                    .ok()
+                    .as_ref()
+            {
+                return Err("Transitions or loop changed. Restart to hear the new timing.".into());
+            }
+            for (lowered, card) in frozen.cards.iter().zip(&set.cards) {
+                if lowered.bpm != card.timing.bpm.unwrap_or(self.transport.bpm) {
+                    return Err(
+                        "Tempo changed. Restart to resolve the passage at the new tempo.".into(),
+                    );
+                }
+            }
+        } else if !set.transitions.is_empty() {
+            return Err("Transitions changed. Restart to hear them.".into());
         }
         if frozen.cards.len() != set.cards.len() {
             return Err("The rehearsed Set contents changed; stop and start Run again.".into());
@@ -190,7 +220,11 @@ impl UiState {
         else {
             return false;
         };
-        self.rehearsal_set_mut().cursor = source_index;
+        if !self.pair_running() {
+            self.rehearsal_set_mut().cursor = source_index;
+        } else {
+            self.track_landing(observation.card_index, 0.)
+        }
         self.rehearsal_pending = false;
         self.rehearsal_active_frames = observation.active_frames;
         self.rehearsal_sample_rate = Some(observation.sample_rate);
@@ -199,7 +233,9 @@ impl UiState {
         self.rehearsal_observed_card = Some(card.clone());
         self.practice_clock_projection = Some(self.projection_for(&observation, card.id));
         self.card_timing_notice = None;
-        self.open_practice_history(&card, observation.owner);
+        if !self.pair_running() {
+            self.open_practice_history(&card, observation.owner);
+        }
         true
     }
 
@@ -227,6 +263,10 @@ impl UiState {
         }
         self.rehearsal_active_frames = observation.active_frames;
         self.rehearsal_sample_rate = Some(observation.sample_rate);
+        self.track_landing(
+            observation.card_index,
+            observation.card_frames as f64 / observation.sample_rate as f64,
+        );
         self.practice_clock_projection = Some(self.projection_for(&observation, card_id));
         true
     }
@@ -262,7 +302,14 @@ impl UiState {
         } else {
             EngagementKind::Rehearsed
         };
-        self.finish_rehearsal_observation(kind);
+        if self.pair_running() {
+            if reason == PracticeCardEndReason::Completed {
+                self.track_landing(card_index, f64::INFINITY)
+            }
+            self.rehearsal_observed_card = None;
+        } else {
+            self.finish_rehearsal_observation(kind);
+        }
         self.practice_clock_projection = None;
         self.rehearsal_pending = reason != PracticeCardEndReason::Stop;
         if reason == PracticeCardEndReason::Stop {
@@ -310,7 +357,7 @@ impl UiState {
         else {
             return false;
         };
-        if card_index < self.rehearsal_set().cards.len() {
+        if !self.pair_running() && card_index < self.rehearsal_set().cards.len() {
             self.rehearsal_set_mut().cursor = card_index;
         }
         // Only previously Started cards have an open span to close. The refused
@@ -372,19 +419,37 @@ impl UiState {
         observation: &PracticeClockObservation,
         card_id: CardId,
     ) -> PracticeClockProjection {
-        let contacts = observation
-            .event_ordinal
-            .and_then(|ordinal| {
-                self.rehearsal_clock_program
-                    .as_ref()?
-                    .cards
-                    .get(observation.card_index)?
-                    .events
-                    .iter()
-                    .find(|event| event.ordinal == ordinal)
-                    .map(|event| event.contacts.clone())
-            })
-            .unwrap_or_default();
+        let position = observation.card_frames as f64 / observation.sample_rate as f64;
+        let envelopes = self
+            .rehearsal_clock_program
+            .as_ref()
+            .and_then(|p| p.cards.get(observation.card_index))
+            .filter(|c| c.events.iter().any(|e| e.envelope.is_some()));
+        let contacts = if let Some(card) = envelopes {
+            card.events
+                .iter()
+                .filter(|e| {
+                    e.at <= position
+                        && e.envelope
+                            .is_some_and(|line| position < e.at + line.duration)
+                })
+                .flat_map(|e| e.contacts.iter().copied())
+                .collect()
+        } else {
+            observation
+                .event_ordinal
+                .and_then(|ordinal| {
+                    self.rehearsal_clock_program
+                        .as_ref()?
+                        .cards
+                        .get(observation.card_index)?
+                        .events
+                        .iter()
+                        .find(|event| event.ordinal == ordinal)
+                        .map(|event| event.contacts.clone())
+                })
+                .unwrap_or_default()
+        };
         PracticeClockProjection {
             epoch: observation.epoch,
             owner: observation.owner,
@@ -424,11 +489,16 @@ impl UiState {
 }
 
 impl UiState {
-    fn begin_managed_rehearsal(&mut self) {
+    pub(super) fn begin_managed_rehearsal(&mut self) {
         self.rehearsal_epoch = self.rehearsal_epoch.wrapping_add(1);
         self.rehearsal_owner = Some(self.working_sets.active_id);
         self.capture_runner_stage();
         let set = self.rehearsal_set().clone();
+        self.desk.snapshot = if set.transitions.is_empty() {
+            None
+        } else {
+            serde_json::to_string(&(&set.transitions, set.loop_mode)).ok()
+        };
         let ids = set.cards.iter().map(|card| card.id).collect::<Vec<_>>();
         let cursor = set.cursor.min(set.cards.len().saturating_sub(1));
         let stage = self

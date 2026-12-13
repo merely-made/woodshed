@@ -26,6 +26,7 @@ pub mod fretboard;
 pub mod identity;
 pub mod interval;
 pub mod notation;
+pub mod passage;
 pub mod pitch;
 pub mod pitch_class_set;
 pub mod practice;

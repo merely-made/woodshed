@@ -27,7 +27,7 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
 ## Active Plans
 
 - [Practice comparisons and playable transitions](2026-12-13_practice_transitions_plan.md)
-  — **Design, not implemented.** Catalog-led neck, degree grid, playable
+  — **Implementation in progress.** Catalog-led neck, degree grid, playable
   positions and authored changes between exact Card occurrences. Fit or
   insert time, edit individual lines, compare variants and rehearse a pair.
 

@@ -95,7 +95,7 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .stage-screen > * {{ flex-shrink: 0; }}
 .workspace-screen {{ flex: 1 1 0; min-height: 0; min-width: 0; overflow: auto; }}
 .stage-screen-flow {{ display: block; }}
-.stage-body {{ flex: 1 0 16em; min-height: 16em; }}
+.stage-body {{ flex: 1 0 20em; min-height: 20em; }}
 .stage-body .side {{ flex: 0 0 220px; min-height: 0; overflow-y: auto; }}
 .stage-body .board {{ flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; }}
 .stage-body .related-panel {{ min-height: 0; overflow-y: auto; }}
@@ -342,6 +342,21 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .suggestion-row {{ display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }}
 .set-toolbar {{ display: flex; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }}
 .set-heading {{ color: {text}; font-size: 15px; font-weight: 700; margin-right: auto; padding-right: 10px; }}
+.passage-editor {{ display: flex; flex-direction: column; background-color: {surface_2}; border-radius: 7px; padding: 10px; margin: 6px 0; }}
+.passage-editor .cmp-tools {{ padding: 3px; }}
+.passage-editor .cmp-caption {{ color: {text_dim}; }}
+.passage-editor .t-btn {{ font-size: 13px; background-color: {surface}; padding: 5px 9px; border-radius: 4px; }}
+.cmp-panel {{ flex: 0 0 auto; padding: 6px; background-color: {surface}; max-height: 330px; overflow-y: auto; }}
+.cmp-tools, .cmp-line, .cmp-cells {{ display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 2px; }}
+.cmp-line, .cmp-cells {{ flex-wrap: nowrap; }}
+.cmp-grid {{ overflow-x: auto; }}
+.cmp-name {{ min-width: 185px; font-size: 13px; }}
+.cmp-note {{ min-width: 62px; background-color: {surface_2}; padding: 5px; cursor: pointer; }}
+.cmp-caption {{ font-size: 13px; padding: 4px; }}
+.fret-label.cmp-card {{ border: 2px solid {tertiary}; border-radius: 3px; }}
+.fret-label.cmp-next {{ border: 2px dashed {text_dim}; border-radius: 14px; }}
+.fret-label.cmp-both, .fret-label.cmp-lit {{ border: 3px solid {tertiary}; border-radius: 14px; }}
+.fret-label.cmp-dim {{ opacity: 0.4; }}
 .set-cards {{ display: flex; flex-wrap: wrap; }}
 .set-card {{ width: 190px; background-color: {surface_2}; border-radius: 8px; padding: 9px; margin-right: 7px; margin-bottom: 7px; cursor: pointer; }}
 .set-card-active {{ background-color: {surface_hover}; outline-width: 1px; outline-color: {tertiary}; }}

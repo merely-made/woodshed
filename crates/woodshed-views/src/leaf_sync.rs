@@ -8,11 +8,11 @@
 
 use std::hash::{Hash, Hasher};
 
-use sprigging::{LeafRegistry, Size};
 use crate::fretboard_leaf::{
     Dot, FRETBOARD_LEAF_KEY, FretboardLeaf, MarkerStyle, Orientation, REHEARSAL_FRETBOARD_LEAF_KEY,
 };
 use crate::stage::{NEIGHBORHOOD_LEAF_KEY, SET_GRAPH_LEAF_KEY, UiState};
+use sprigging::{LeafRegistry, Size};
 
 /// What the leaf sync remembers between frames: one rebuild signature per
 /// custom-paint leaf, the recorder's leaves, and the camera each graph leaf was
@@ -70,10 +70,7 @@ pub fn sync_all(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u6
         );
         if cache.music_leaf_sig.as_ref() != Some(&signature) {
             if let Some(leaf) = crate::stage::music_editor::notation_leaf(ui) {
-                leaves.insert(
-                    crate::notation_leaf::NOTATION_LEAF_KEY,
-                    Box::new(leaf),
-                );
+                leaves.insert(crate::notation_leaf::NOTATION_LEAF_KEY, Box::new(leaf));
                 cache.music_leaf_sig = Some(signature);
             }
         }
@@ -102,10 +99,7 @@ pub fn sync_all(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u6
                 a: 1.0,
             });
             cache.painted_cameras[2] = painted_camera(leaf.viewport());
-            leaves.insert(
-                crate::stage::RELATIONSHIP_GRAPH_LEAF_KEY,
-                Box::new(leaf),
-            );
+            leaves.insert(crate::stage::RELATIONSHIP_GRAPH_LEAF_KEY, Box::new(leaf));
         }
     }
     sync_related_swatch(cache, ui, leaves);
@@ -315,8 +309,8 @@ fn sync_fretboard(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<
     // LensMarkers. Either way the leaf needs only the position and whether it is
     // the root — the sounding step rides `set_active`.
     let dots: Vec<Dot> = match st.lens {
-        woodshed_core::Lens::Scales | woodshed_core::Lens::Chords => st
-            .dots()
+        woodshed_core::Lens::Scales | woodshed_core::Lens::Chords => ui
+            .comparison_dots()
             .into_iter()
             .map(|d| Dot {
                 string_index: d.string_index,

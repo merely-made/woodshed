@@ -179,7 +179,7 @@ pub(super) fn view(ui: &UiState) -> UiChild {
         LoopMode::All => "Loop set: all",
         LoopMode::Card => "Loop set: current Card",
     };
-    let cards: Vec<UiChild> = ui
+    let mut cards: Vec<UiChild> = ui
         .set
         .cards
         .iter()
@@ -223,6 +223,23 @@ pub(super) fn view(ui: &UiState) -> UiChild {
         })
         .collect();
 
+    for i in (1..ui.set.cards.len()).rev() {
+        let pair = woodshedding::passage::Pair {
+            from: ui.set.cards[i - 1].id,
+            to: ui.set.cards[i].id,
+        };
+        let name = ui
+            .set
+            .transition(pair)
+            .and_then(|t| t.active())
+            .map_or("Direct", |v| &v.name);
+        cards.insert(
+            i,
+            super::passages::button(format!("{i} → {} · {name}", i + 1), move |u| {
+                u.open_change(pair)
+            }),
+        );
+    }
     let body: UiChild = if cards.is_empty() {
         Box::new(
             el("div", text("Stage catalog material to build this Set.")).attr("class", "set-empty"),
@@ -561,6 +578,7 @@ pub(super) fn view(ui: &UiState) -> UiChild {
                 )
                 .attr("class", "set-toolbar"),
                 super::suggestions::row(ui),
+                super::passages::panel(ui),
                 content,
             ),
         )

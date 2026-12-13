@@ -178,9 +178,22 @@ pub struct PracticeTransition {
 
 #[derive(Clone, Debug, Default)]
 pub struct PracticeHistory {
+    pub passages: Vec<PassageObservation>,
     lineage: Lineage,
 }
 
+/// Evidence that a runner reached a boundary. This is not a judgement of the player.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PassageObservation {
+    pub owner: crate::working_sets::WorkingSetId,
+    pub pair: woodshedding::passage::Pair,
+    pub version: Option<woodshedding::identity::VersionId>,
+    pub at_ms: Option<u64>,
+    pub pass: usize,
+    pub landed: bool,
+    pub bpm: f32,
+    pub contacts: Vec<(usize, u8)>,
+}
 impl PracticeHistory {
     /// Record an engagement at `at_ms` (Unix epoch milliseconds from the host;
     /// `None` where no clock is available), with `practiced_ms` where the

@@ -18,6 +18,8 @@ pub enum PracticeHold {
     Beats(f64),
     /// Authored seconds remain absolute across tempo edits.
     Seconds(f64),
+    /// Stop at the departure cue. Next releases the measured tail.
+    Cued { preview: f64, seconds: f64 },
     /// One phrase is played; the Set waits for explicit advancement.
     Manual {
         phrase_beats: f64,
@@ -29,6 +31,7 @@ pub enum PracticeHold {
 /// repeated pitches and repeated physical contacts remain distinct events.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PracticeEvent {
+    pub envelope: Option<Envelope>,
     pub ordinal: u32,
     /// Relative onset, in beats for Beats/Manual or seconds for Seconds.
     pub at: f64,
@@ -116,6 +119,10 @@ fn same_pitches(actual: &[f32], expected: &[f32]) -> bool {
 }
 
 #[cfg(test)]
+mod passages_tests;
+#[cfg(test)]
 mod tests;
 
 mod program;
+mod resolve;
+pub use resolve::{Envelope, extend_silence, trim_to_change};

@@ -48,6 +48,29 @@ fn score(name: &str, needle: &str) -> Option<u8> {
     }
 }
 
+/// Explicit note-name prefix. Bare catalog names still search unchanged.
+pub fn keyed_query(query: &str) -> (Option<usize>, &str) {
+    let Some((first, rest)) = query.trim().split_once(char::is_whitespace) else {
+        return (None, query);
+    };
+    let name = first.replace('♯', "#").replace('♭', "b");
+    let sharp = match name.to_ascii_lowercase().as_str() {
+        "bb" => "A#",
+        "db" => "C#",
+        "eb" => "D#",
+        "gb" => "F#",
+        "ab" => "G#",
+        _ => &name,
+    };
+    if let Some(index) = crate::ROOT_NAMES
+        .iter()
+        .position(|n| n.eq_ignore_ascii_case(sharp))
+    {
+        return (Some(index), rest.trim());
+    }
+    (None, query)
+}
+
 /// Search every catalog for `query`, returning up to `limit` results
 /// ranked by match quality then kind order. Empty/blank query → empty.
 pub fn search_corpus(query: &str, limit: usize) -> Vec<SearchResult> {
@@ -119,12 +142,16 @@ mod tests {
 
     #[test]
     fn matches_recipe_and_tuning() {
-        assert!(search_corpus("caged", 20)
-            .iter()
-            .any(|x| x.kind == "recipe"));
-        assert!(search_corpus("standard", 20)
-            .iter()
-            .any(|x| x.kind == "tuning"));
+        assert!(
+            search_corpus("caged", 20)
+                .iter()
+                .any(|x| x.kind == "recipe")
+        );
+        assert!(
+            search_corpus("standard", 20)
+                .iter()
+                .any(|x| x.kind == "tuning")
+        );
     }
 
     #[test]

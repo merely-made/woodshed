@@ -139,7 +139,11 @@ fn branched_current_history_preserves_retained_visits_and_owner_cursors() {
         .unwrap();
     // The spawned owner's binding on the parent is not an owned visit.
     let before = lineage.to_snapshot();
-    let wire = serde_json::to_string(&PracticeHistory { lineage }).unwrap();
+    let wire = serde_json::to_string(&PracticeHistory {
+        lineage,
+        ..Default::default()
+    })
+    .unwrap();
     let back: PracticeHistory = serde_json::from_str(&wire).unwrap();
     // Independently reconstructed lineage maps may enumerate their members
     // differently. Identical branches and event order still have identical bytes.

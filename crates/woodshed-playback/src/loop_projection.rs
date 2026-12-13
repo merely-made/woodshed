@@ -274,6 +274,7 @@ impl LoopCaptures {
                         .events
                         .iter()
                         .map(|event| BackingEvent {
+                            envelope: event.envelope,
                             time: event.time,
                             pitches_hz: event.pitches_hz.clone(),
                             strum_seconds: event.strum_seconds,

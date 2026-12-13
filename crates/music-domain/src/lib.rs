@@ -35,6 +35,7 @@ enum Admission {
 }
 
 fn validate_set(set: &Set, admission: Admission) -> Result<(), String> {
+    set.validate_passages()?;
     match (admission, &set.progression_arrangement) {
         (Admission::Shared, Some(saved)) => arrangement::validate_retained_alignment(set, saved),
         _ => set.validate_card_ids(),

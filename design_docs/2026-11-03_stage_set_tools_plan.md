@@ -15,8 +15,8 @@ the neck reference; Card and candidate overlays do not change that selection.
 Choosing a position changes what is played and staged. The Set still derives
 `Next` from order; a directed pair can additionally own named musical
 instructions. Inspecting a change, editing it and practising it have
-different effects. The instructions, time resolver and pair transport are
-planned, not present in current playback.
+different effects. The Set stores versions; the practice clock resolves their
+timing for full and pair playback. See D12–D15 for Manual cues and placement conflicts.
 
 ## Findings and progress, 2026-12-13
 

@@ -320,11 +320,13 @@ fn phrase_export_matches_live_pcm_at_48k_and_441k_with_variable_meters_and_lengt
                 bar.backing_phrase = Some(BackingPhrase {
                     events: vec![
                         BackingEvent {
+                            envelope: None,
                             time: audio_primitives::timing::EventTime::Beats(0.25),
                             pitches_hz: vec![220.0, 277.18],
                             strum_seconds: 0.018,
                         },
                         BackingEvent {
+                            envelope: None,
                             time: audio_primitives::timing::EventTime::Beats(beats as f64 * 0.55),
                             pitches_hz: vec![329.63],
                             strum_seconds: 0.0,
@@ -371,11 +373,13 @@ fn phrase_rejections_leave_export_writer_untouched() {
     song.bars[0].backing_phrase = Some(BackingPhrase {
         events: vec![
             BackingEvent {
+                envelope: None,
                 time: audio_primitives::timing::EventTime::Beats(0.0),
                 pitches_hz: vec![220.0],
                 strum_seconds: 0.0,
             },
             BackingEvent {
+                envelope: None,
                 time: audio_primitives::timing::EventTime::Beats(0.0001),
                 pitches_hz: vec![330.0],
                 strum_seconds: 0.0,

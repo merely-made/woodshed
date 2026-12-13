@@ -85,6 +85,8 @@ pub use overview::{
 };
 pub use relationship::{RELATIONSHIP_GRAPH_LEAF_KEY, relationship_swatch};
 mod audio_status;
+mod comparison;
+mod passages;
 mod pitch_motion;
 mod rehearsal;
 mod related;
@@ -1070,6 +1072,8 @@ pub enum PersonalRelationIntent {
 
 /// Runner state: the portable core slice plus view-layer widget state.
 pub struct UiState {
+    comparison: comparison::Comparison,
+    desk: passages::Desk,
     /// Active subject packs, available to additional views and projections.
     pub ontology: Result<mere_ontology::Profile, String>,
     /// Selected progression and quality; only filters the board’s visible positions.
@@ -1415,6 +1419,8 @@ impl UiState {
                     .as_deref()
                     .map(std::path::Path::new),
             ),
+            comparison: Default::default(),
+            desk: Default::default(),
             set: Set::default(),
             working_sets: Default::default(),
             catalog_explorations: Default::default(),
@@ -2146,6 +2152,9 @@ impl UiState {
     /// to the hand-drawn path; otherwise it pins the detail card (the prior
     /// behaviour). Resolved at click time so toggling Draw needs no rebuild.
     pub fn board_marker_click(&mut self, string_index: usize, fret: u8) {
+        if self.write_contact(string_index, fret) {
+            return;
+        }
         if self.stage.draw_mode {
             self.stage.append_to_path(string_index, fret);
         } else {
@@ -2392,12 +2401,7 @@ impl UiState {
 
     /// Both mounts consume the same retained Card projector and paint leaf.
     pub fn selected_card_board_visible(&self) -> bool {
-        !self.set.cards.is_empty()
-            && (self.section == AppSection::Rehearsal
-                || (self.section == AppSection::Stage
-                    && self.workspace.active_panel() == Some(WorkspacePanel::Practice)
-                    && self.set_tray_expanded
-                    && self.set_graph_card_expanded))
+        !self.set.cards.is_empty() && self.section == AppSection::Rehearsal
     }
 
     /// Ask the audio host to do one thing. Requests are kept in order and
@@ -2471,6 +2475,10 @@ impl UiState {
     }
 
     fn finish_rehearsal_observation(&mut self, kind: EngagementKind) {
+        if self.pair_running() {
+            self.rehearsal_observed_card = None;
+            return;
+        }
         self.refresh_event_time();
         let Some(card) = self.rehearsal_observed_card.take() else {
             return;
@@ -3409,7 +3417,8 @@ pub(super) fn board(ui: &UiState) -> UiChild {
     if state.lens == Lens::Exercises {
         return exercise_board_view(ui);
     }
-    let dot_list = state.dots();
+    let dot_list = ui.comparison_dots();
+    let [card, candidate] = ui.layers();
     let string_count = state.string_count();
     // The board is painted by a Sprigging leaf (crisp strings/wires/nut/inlays
     // and coloured markers). Over it sit two CSS layers: the note labels (each a
@@ -3449,6 +3458,21 @@ pub(super) fn board(ui: &UiState) -> UiChild {
             };
             let class = if numbered {
                 "fret-label step"
+            } else if ui.comparison.highlight
+                == Some(woodshed_core::comparisons::pitch_class(d.frequency))
+            {
+                "fret-label cmp-lit"
+            } else if candidate.contains(&(si, fret)) && card.contains(&(si, fret)) {
+                "fret-label cmp-both"
+            } else if candidate.contains(&(si, fret)) {
+                "fret-label cmp-next"
+            } else if card.contains(&(si, fret)) {
+                "fret-label cmp-card"
+            } else if state
+                .chosen_position()
+                .is_some_and(|p| !p.contacts.contains(&(si, fret)))
+            {
+                "fret-label cmp-dim"
             } else if ui.is_pinned(si, fret) {
                 "fret-label pinned"
             } else {
@@ -3457,7 +3481,13 @@ pub(super) fn board(ui: &UiState) -> UiChild {
             // A marker is a real, named button in the accessibility tree: the
             // paint gives no semantics, so the spoken note/role/place rides here
             // as an aria-label (also what a semantic driver resolves it by).
-            let a11y = woodshed_core::marker_a11y_label(d, string_count);
+            let mut a11y = woodshed_core::marker_a11y_label(d, string_count);
+            if card.contains(&(si, fret)) {
+                a11y.push_str(", selected Card")
+            }
+            if candidate.contains(&(si, fret)) {
+                a11y.push_str(", candidate")
+            }
             Box::new(clickable(
                 el("div", text(label_text))
                     .attr("class", class)
@@ -3733,6 +3763,7 @@ fn stage_screen(ui: &UiState) -> UiChild {
             transport(ui),
             lens_strip(ui),
             body,
+            comparison::panel(ui),
             set_tray::view(ui),
         ),
     );
@@ -3782,22 +3813,40 @@ fn search_view(ui: &UiState) -> UiChild {
         |ui: &mut UiState| &mut ui.search,
     );
     let query = ui.search.text().to_string();
-    let results = search_corpus(&query, 8);
+    let (root, needle) = woodshed_core::search::keyed_query(&query);
+    let results = search_corpus(needle, 8);
     let list = (ui.search_open.get() && !results.is_empty()).then(|| {
         let items: Vec<UiChild> = results
             .into_iter()
             .map(|r| {
                 let hit = r.hit;
+                let root = root.filter(|_| {
+                    matches!(
+                        hit,
+                        SearchHit::Scale(_) | SearchHit::Chord(_) | SearchHit::Arpeggio(_)
+                    )
+                });
+                let label = if let Some(i) = root {
+                    format!("{} {}", ROOT_NAMES[i], r.label)
+                } else {
+                    r.label
+                };
                 Box::new(clickable(
                     el(
                         "div",
                         (
-                            el("span", text(r.label)).attr("class", "search-label"),
+                            el("span", text(label)).attr("class", "search-label"),
                             el("span", text(r.kind)).attr("class", "search-kind"),
                         ),
                     )
                     .attr("class", "search-item"),
-                    move |ui: &mut UiState, _| ui.apply_search_hit(hit),
+                    move |ui: &mut UiState, _| {
+                        if let Some(i) = root {
+                            ui.root_dd.selected = i;
+                            ui.stage.set_root(i)
+                        }
+                        ui.apply_search_hit(hit)
+                    },
                 )) as UiChild
             })
             .collect();
@@ -3936,7 +3985,7 @@ mod evidence_tests {
     }
 
     #[test]
-    fn expanded_stage_board_mounts_retained_shape_and_collapse_returns_to_catalog() {
+    fn expanded_stage_board_keeps_catalog_and_marks_selected_shape() {
         let mut ui = UiState::new();
         ui.stage.set_lens(Lens::Chords);
         ui.stage_current(None);
@@ -3954,7 +4003,8 @@ mod evidence_tests {
             cambium_genet_winit_host::Harness::new("", ui, stage_board as fn(&UiState) -> UiChild);
         host.layout_at(1000.0, 700.0);
         let selector = taproot::Selector::class("fretboard-stack").with_attr("aria-label", &label);
-        assert!(host.resolve(&selector).is_some());
+        assert!(host.resolve(&selector).is_none());
+        assert_eq!(host.state().layers()[0].len(), count);
         host.update(|ui| ui.set_graph_card_expanded = false);
         assert!(host.resolve(&selector).is_none());
         assert_eq!(host.state().stage.catalog_id(), catalog);

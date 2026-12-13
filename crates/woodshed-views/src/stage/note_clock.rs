@@ -51,7 +51,9 @@ pub fn note_clock_face(ui: &UiState) -> Option<NoteClockFace> {
         comparison: None,
         unplaced: None,
     };
-    if let Some(id) = picked_suggestion(ui, &current) {
+    if let Some(key) = ui.candidate_key() {
+        face.compare(&key, true)
+    } else if let Some(id) = picked_suggestion(ui, &current) {
         match ui.stage.keyed_at_root(id.clone()) {
             Some(keyed) => face.compare(&keyed, true),
             None => {

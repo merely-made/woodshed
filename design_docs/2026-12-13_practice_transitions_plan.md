@@ -1,7 +1,7 @@
 # Practice comparisons and playable transitions
 
-**Status (2026-12-13):** design agreed for the decisions below; implementation
-and acceptance open. Extends [Stage and Set](2026-11-03_stage_set_tools_plan.md)
+**Status (2026-12-13):** implementation in progress. See Progress for the
+current boundary and verification. The fifteen decisions below govern the work. Extends [Stage and Set](2026-11-03_stage_set_tools_plan.md)
 and [musical projections](2026-11-03_musical_projections_plan.md).
 The supplied `joinery-narrow-neck.png` and `card-degrees-zoom.png` are concepts,
 not screenshots of current behavior.
@@ -44,6 +44,18 @@ Links: area performance · draws on practice_transitions D4 · summary Preserve 
 
 **practice_transitions D11 (new):** “Let each line bind to degrees, sounding pitches or physical contacts; flag impossible moves.”
 Links: area performance · draws on practice_transitions D10 · summary Preserve the player's chosen invariant for each line
+
+**practice_transitions D12 (refines, 2026-12-13):** “Next starts the tail; land one second later. Show a separate immediate skip.” The second is for a two-beat Fit tail at 120 BPM. Insert also waits for the departure cue.
+Links: area timing · refines practice_transitions D9 · summary Cue a Manual exit or skip immediately
+
+**practice_transitions D13 (refines, 2026-12-13):** “Play every selected contact in pitch order, retaining unisons on different strings.”
+Links: area position · refines practice_transitions D3 · summary Run a box by contact
+
+**practice_transitions D14 (refines, 2026-12-13):** “Give each Manual Card an adjustable practice length in beats, without editing the Set.”
+Links: area rehearsal · refines practice_transitions D8 · summary Independent practice holds
+
+**practice_transitions D15 (refines, 2026-12-13):** “Keep the music; flag the incompatible arrangement or take until explicitly realigned.”
+Links: area recording · refines practice_transitions D5 · summary Preserve placements and original takes
 
 ## What the player edits
 
@@ -287,10 +299,10 @@ changes. A continuous pair recording needs its own placement covering the
 pair, version and timing map before it can be claimed as supported. Do not
 fabricate a Card ID to fit the existing `LoopSegmentId` contract.
 
-## Findings and implementation boundaries, 2026-12-13
+## Source map at design review, 2026-12-13
 
 Paths below are relative to `crates/`. The left column names existing
-contracts. The right column is proposed work.
+contracts at design review. The right column describes the implementation brief.
 
 | Existing source | Change required |
 | --- | --- |
@@ -336,5 +348,36 @@ contracts. The right column is proposed work.
 ## Progress
 
 - 2026-12-13: captured the eleven decisions and checked the Set, clock,
-  comparison, notation, capture and history boundaries. This is a design
-  record. The editor, resolver and new playback behavior are not implemented.
+  comparison, notation, capture and history boundaries. The original design preceded the implementation below.
+
+- 2026-12-13: D12–D15 added. `woodshedding::passage` holds named versions,
+  directed occurrence pairs, grid-relative events, line bindings and ordered
+  position contacts. Both music-domain admissions check the structure.
+  The Stage comparison panel and connector editor live in
+  `woodshed-views/src/stage/{comparison,passages}.rs`. The
+  [player guide](../README.md#comparing-music-and-writing-a-change) describes
+  the controls.
+- `woodshed-core/src/practice_clock/resolve.rs` resolves the two clocks,
+  strum offsets, line replacement and conflicts. The renderer and Looper
+  backing share oscillator envelopes. The separate Manual preview and
+  departure cue keep the player's wait out of the measured walk. Pair
+  bounds and Manual lengths affect the temporary run. Pair observations
+  preserve the direction, version, pass, tempo and contacts. The
+  inspection and comparison state stays out of the authored Set.
+- `Next` in a Set remains generated. A version is never attached to an
+  inferred catalog edge. Saving an Insert preserves the Set, take and
+  fixed alignment independently. Affected clocks and missing score space
+  are diagnosed. Adjust the stored placement or take timing explicitly.
+- Scope of the evidence: the scenario uses an isolated profile. When its
+  identity service is unavailable the UI says **Not saving**. Capturing an
+  edited Set in that state demonstrates in-window behavior only. Test
+  serialization separately from a real sealed session and browser storage.
+  Continuous pair recording and conversion of authored lines to MusicXML
+  do not follow automatically from backing playback.
+- Verification, 2026-12-13: 1,191 library tests passed across woodshedding,
+  music-domain, woodshed-core, woodshed-audio, woodshed-playback and
+  woodshed-views. Includes directed copy/reorder, rejected edits, tied C4
+  and delayed F4, phase-continuous audio and the Manual tail cue. Native
+  scenario: compared the wide and narrow layouts, opened the connector
+  and used Insert and Save & use (57 frames, five captures, identity offline).
+  The browser target passed a wasm32 check, not a browser interaction test.

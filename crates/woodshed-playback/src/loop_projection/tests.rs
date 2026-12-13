@@ -35,6 +35,7 @@ fn seconds_plan(take: &CaptureSnapshot) -> LoopPlan {
     segment.pitches_hz.clear();
     segment.phrase = Some(woodshed_core::loop_plan::LoopPhrase {
         events: vec![woodshed_core::loop_plan::LoopEvent {
+            envelope: None,
             time: woodshed_core::loop_plan::EventTime::Seconds(0.125),
             pitches_hz: vec![261.625],
             strum_seconds: 0.0,

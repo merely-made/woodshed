@@ -119,6 +119,20 @@ fn progress_text(ui: &UiState, card: &woodshedding::rehearsal::Card) -> Option<(
                 (beat / total).clamp(0.0, 1.0) as f32,
             ))
         },
+        PracticeHold::Cued { preview, seconds } => {
+            let elapsed = projection.card_frames as f64 / f64::from(projection.sample_rate);
+            Some((
+                if elapsed > preview {
+                    format!("Landing in {:.2}s", (seconds - elapsed).max(0.))
+                } else {
+                    format!(
+                        "Next cues {:.2}s to the change · Skip jumps now",
+                        seconds - preview
+                    )
+                },
+                (elapsed / seconds).clamp(0., 1.) as f32,
+            ))
+        },
         PracticeHold::Seconds(total) => {
             let elapsed = projection.card_frames as f64 / projection.sample_rate as f64;
             let fraction = elapsed / total;
@@ -261,6 +275,22 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
                         .attr("aria-label", "Next Card"),
                     |ui: &mut UiState, _| ui.next_rehearsal_card(),
                 ),
+                (ui.rehearsal_running
+                    && ui.is_current_set_rehearsing()
+                    && !ui.rehearsal_set().transitions.is_empty())
+                .then(|| {
+                    super::passages::button("Skip", |ui| {
+                        let set = ui.rehearsal_set();
+                        let next = set.cursor + 1;
+                        if next < set.cards.len() {
+                            ui.select_rehearsal_card(next)
+                        } else if set.loop_mode == LoopMode::All {
+                            ui.select_rehearsal_card(0)
+                        } else {
+                            ui.stop_rehearsal()
+                        }
+                    })
+                }),
                 (ui.rehearsal_running && ui.is_current_set_rehearsing()).then(|| {
                     clickable(
                         el("button", text("Stop"))

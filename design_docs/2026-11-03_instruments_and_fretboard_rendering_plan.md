@@ -9,8 +9,8 @@ Historical source: [Stringed Instrument Variety and Fretboard Rendering Plan](ar
 [Practice transitions D1–D3](2026-12-13_practice_transitions_plan.md#decisions)
 distinguish the visible neck from a playable position. A chosen position
 constrains audition, Run and the staged occurrence. A viewport change alone
-does not change saved contacts. The current window and marker settings do
-not by themselves implement this contract.
+does not change saved contacts. The position now stores its own ordered contacts. D13
+retains equal pitches played on different strings.
 
 ## Design and open decisions
 Realistic logarithmic and schematic equal-cell spacing are independent of full-neck and windowed extent. Fretted notes occupy cells, fretless notes semitone bands, open strings a nut marker; settings for spacing, extent, markers and fill remain user configurable. Original decisions lines 53–107. Confirm context-aware defaults, whether scale length is needed now, and course representation; non-12-TET is a prerequisite to faithful microtonal instruments (109–120, 214–224).

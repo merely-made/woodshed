@@ -12,7 +12,7 @@ impl StageState {
             tuning: Some(self.tuning().name.clone()),
             ..Setting::default()
         };
-        let card = match self.lens {
+        let mut card = match self.lens {
             Lens::Scales => Card {
                 id: CardId::UNASSIGNED,
                 label: format!("{} {}", self.root_name(), self.scale().name),
@@ -89,6 +89,17 @@ impl StageState {
                 }),
             },
         };
+        if let Some(p) = self.chosen_position() {
+            card.setting.position = Some(p.clone());
+            let min = p.contacts.iter().map(|x| x.1).min()?;
+            let max = p.contacts.iter().map(|x| x.1).max()?;
+            card.setting.fret_window = Some(FretWindow {
+                start: min,
+                span: max - min,
+            });
+            card.label.push_str(&format!(" · {}", p.pattern));
+            card.touch = Touch::Walk;
+        }
         Some(card)
     }
 

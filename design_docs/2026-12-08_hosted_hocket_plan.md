@@ -35,7 +35,8 @@ are migration inputs. `music-domain/src/capture.rs` owns `TakeLinks`.
 ## Relationship to authored transitions, 2026-12-13
 
 [Pair rehearsal and recording](2026-12-13_practice_transitions_plan.md#pair-rehearsal-history-and-recordings)
-is proposed Woodshed placement work. Neither fitted edits nor inserted
+is Woodshed placement work. D15 keeps the insertion and flags affected
+takes and arrangements for realignment. Neither fitted edits nor inserted
 time change an existing take's media or clock. Existing Card and guitar
 links do not identify a recording across a pair of Cards.
 

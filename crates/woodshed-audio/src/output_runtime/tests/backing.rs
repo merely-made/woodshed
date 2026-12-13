@@ -100,11 +100,13 @@ fn phrase_mixes_with_capture_and_click_across_loop_boundaries_without_callback_a
     s.bars[0].backing_phrase = Some(BackingPhrase {
         events: vec![
             BackingEvent {
+                envelope: None,
                 time: audio_primitives::timing::EventTime::Beats(0.0),
                 pitches_hz: vec![173.3, 261.6],
                 strum_seconds: 0.002,
             },
             BackingEvent {
+                envelope: None,
                 time: audio_primitives::timing::EventTime::Beats(0.5),
                 pitches_hz: vec![349.2],
                 strum_seconds: 0.0,
@@ -135,6 +137,7 @@ fn invalid_phrase_replacement_preserves_the_accepted_runtime() {
     accepted.playing = true;
     accepted.bars[0].backing_phrase = Some(BackingPhrase {
         events: vec![BackingEvent {
+            envelope: None,
             time: audio_primitives::timing::EventTime::Beats(0.0),
             pitches_hz: vec![220.0],
             strum_seconds: 0.0,
@@ -173,6 +176,7 @@ fn backing_phrase_render_work_is_bounded_across_the_whole_snapshot() {
     let phrase = || BackingPhrase {
         events: (0..256)
             .map(|index| BackingEvent {
+                envelope: None,
                 time: audio_primitives::timing::EventTime::Beats((300 + index) as f64),
                 pitches_hz: vec![220.0; 4],
                 strum_seconds: 0.0,
@@ -202,6 +206,7 @@ fn absolute_backing_duration_and_phrase_are_block_size_invariant_without_callbac
     s.bars[0].duration_seconds = Some(0.537);
     s.bars[0].backing_phrase = Some(BackingPhrase {
         events: vec![BackingEvent {
+            envelope: None,
             time: EventTime::Seconds(0.031),
             pitches_hz: vec![173.3, 261.6],
             strum_seconds: 0.002,
@@ -241,6 +246,7 @@ fn invalid_absolute_timing_preserves_admitted_backing_and_capture_refuses_it() {
     accepted.bars[0].duration_seconds = Some(0.537);
     accepted.bars[0].backing_phrase = Some(BackingPhrase {
         events: vec![BackingEvent {
+            envelope: None,
             time: EventTime::Seconds(0.0),
             pitches_hz: vec![220.0],
             strum_seconds: 0.0,
@@ -302,6 +308,7 @@ fn seconds_phrase_work_is_bounded_across_segments() {
             backing_phrase: Some(BackingPhrase {
                 events: (0..256)
                     .map(|index| BackingEvent {
+                        envelope: None,
                         time: EventTime::Seconds((300 + index) as f64 / 10.0),
                         pitches_hz: vec![220.0; 4],
                         strum_seconds: 0.0,

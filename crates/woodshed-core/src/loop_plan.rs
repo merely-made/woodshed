@@ -77,6 +77,7 @@ pub struct LoopPhrase {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LoopEvent {
+    pub envelope: Option<crate::practice_clock::Envelope>,
     /// Relative onset in the segment's explicit clock unit.
     pub time: EventTime,
     pub pitches_hz: Vec<f32>,
@@ -283,6 +284,7 @@ impl LoopPlan {
                     .events
                     .into_iter()
                     .map(|event| LoopEvent {
+                        envelope: None,
                         // Scale only P5's four-quarter Bars grid to the explicit
                         // Looper meter. Seconds retain P5's absolute positions.
                         time: if seconds.is_some() {
@@ -331,6 +333,12 @@ impl LoopPlan {
         if !issues.is_empty() {
             return Err(issues);
         }
+        if let Err(reason) = apply_passages(stage, set, clock, &mut segments) {
+            return Err(vec![LoopReadiness {
+                segment: None,
+                reason,
+            }]);
+        }
         Ok(Self {
             owner,
             name: name.into(),
@@ -347,3 +355,80 @@ impl LoopPlan {
 
 #[cfg(test)]
 mod tests;
+
+fn apply_passages(
+    stage: &StageState,
+    set: &Set,
+    clock: &LooperConfig,
+    segments: &mut [LoopSegment],
+) -> Result<(), String> {
+    let mut edges = set
+        .cards
+        .windows(2)
+        .enumerate()
+        .filter_map(|(i, p)| {
+            set.transition(woodshedding::passage::Pair {
+                from: p[0].id,
+                to: p[1].id,
+            })?
+            .active()
+            .map(|v| (i, i + 1, v))
+        })
+        .collect::<Vec<_>>();
+    if !clock.one_shot && set.cards.len() > 1 {
+        let i = set.cards.len() - 1;
+        if let Some(v) = set
+            .transition(woodshedding::passage::Pair {
+                from: set.cards[i].id,
+                to: set.cards[0].id,
+            })
+            .and_then(|t| t.active())
+        {
+            edges.push((i, 0, v))
+        }
+    }
+    if edges.is_empty() {
+        return Ok(());
+    }
+    let mut plain = set.clone();
+    plain.transitions.clear();
+    let mut program = stage.practice_program(&plain, clock.inherited_bpm);
+    for card in &mut program.cards {
+        if let crate::PracticeHold::Beats(n) = &mut card.hold {
+            let factor = f64::from(clock.beats) / 4.;
+            *n *= factor;
+            for e in &mut card.events {
+                e.at *= factor
+            }
+        }
+    }
+    stage.resolve_edges(&mut program, &edges)?;
+    for (i, (card, seg)) in program.cards.into_iter().zip(segments).enumerate() {
+        if !edges.iter().any(|(a, b, _)| *a == i || *b == i) {
+            continue;
+        }
+        let crate::PracticeHold::Seconds(seconds) = card.hold else {
+            return Err("Passage needs a finite backing length".into());
+        };
+        if edges.iter().any(|(a, _, v)| {
+            *a == i && matches!(v.span, woodshedding::passage::Span::Insert { .. })
+        }) {
+            seg.seconds = Some(seconds);
+            seg.bars = 0;
+        }
+        seg.pitches_hz.clear();
+        seg.phrase = Some(LoopPhrase {
+            events: card
+                .events
+                .into_iter()
+                .map(|e| LoopEvent {
+                    time: EventTime::Seconds(e.at),
+                    pitches_hz: e.pitches,
+                    strum_seconds: 0.,
+                    envelope: e.envelope,
+                })
+                .collect(),
+        });
+    }
+    Ok(())
+}

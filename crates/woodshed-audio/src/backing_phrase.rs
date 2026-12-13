@@ -5,6 +5,7 @@ use crate::{ChordRender, SampleBuffer, chord_audio::render_chord};
 /// One grouped chord event with an explicit beat or absolute-seconds position.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BackingEvent {
+    pub envelope: Option<audio_primitives::timing::Envelope>,
     pub time: audio_primitives::timing::EventTime,
     pub pitches_hz: Vec<f32>,
     pub strum_seconds: f64,
@@ -49,10 +50,26 @@ pub(crate) fn preflight(
         }
         let onset = usize::try_from(event.time.to_frames(beat_frames, rate)?)
             .map_err(|_| "backing phrase onset frame is not representable")?;
-        if onset >= duration_frames || prior_frame.is_some_and(|prior| onset <= prior) {
+        if onset >= duration_frames
+            || prior_frame
+                .is_some_and(|prior| onset < prior || (onset == prior && event.envelope.is_none()))
+        {
             return Err(
                 "backing phrase onset frames must be distinct, ordered, and inside the bar",
             );
+        }
+        if let Some(line) = event.envelope {
+            let valid = |f: f64| f > 0. && f < f64::from(rate) * 0.5;
+            if !(line.duration > 0.
+                && line.duration * f64::from(rate) <= (duration_frames - onset) as f64 + 1.)
+                || !valid(line.from_hz)
+                || !valid(line.end_hz)
+                || !(0.0..1.0).contains(&line.phase)
+                || event.pitches_hz.len() != 1
+                || event.strum_seconds != 0.
+            {
+                return Err("Invalid backing line");
+            }
         }
         prior_frame = Some(onset);
         if event.pitches_hz.is_empty() || event.pitches_hz.len() > MAX_GROUP_PITCHES {
@@ -121,6 +138,13 @@ pub(crate) fn render(
     let mut output = vec![0.0f32; duration_frames];
     let voice_amplitude = 0.45 / (total_pitches.max(1) as f32).sqrt();
     for (event, (onset, strum_frames)) in phrase.events.iter().zip(positions) {
+        if let Some(line) = event.envelope {
+            let count = (line.duration * f64::from(rate)).round() as usize;
+            for (j, dst) in output[onset..].iter_mut().take(count).enumerate() {
+                *dst = (*dst + 0.1 * line.sample(j as f64 / f64::from(rate))).clamp(-1., 1.);
+            }
+            continue;
+        }
         for (voice_index, &pitch) in event.pitches_hz.iter().enumerate() {
             let voice_onset = onset + voice_index * strum_frames;
             let remaining = duration_frames - voice_onset;
@@ -158,11 +182,13 @@ mod tests {
         let phrase = BackingPhrase {
             events: vec![
                 BackingEvent {
+                    envelope: None,
                     time: EventTime::Seconds(0.0137),
                     pitches_hz: vec![220.0],
                     strum_seconds: 0.0,
                 },
                 BackingEvent {
+                    envelope: None,
                     time: EventTime::Seconds(0.1031),
                     pitches_hz: vec![330.0],
                     strum_seconds: 0.0,
@@ -193,6 +219,7 @@ mod tests {
         use audio_primitives::timing::EventTime;
         let mut phrase = BackingPhrase {
             events: vec![BackingEvent {
+                envelope: None,
                 time: EventTime::Seconds(0.09),
                 pitches_hz: vec![220.0, 330.0],
                 strum_seconds: 0.01,
@@ -211,11 +238,13 @@ mod tests {
         let phrase = BackingPhrase {
             events: vec![
                 BackingEvent {
+                    envelope: None,
                     time: audio_primitives::timing::EventTime::Beats(0.5),
                     pitches_hz: vec![220.0],
                     strum_seconds: 0.0,
                 },
                 BackingEvent {
+                    envelope: None,
                     time: audio_primitives::timing::EventTime::Beats(2.0),
                     pitches_hz: vec![330.0],
                     strum_seconds: 0.0,
@@ -236,11 +265,13 @@ mod tests {
         let collision = BackingPhrase {
             events: vec![
                 BackingEvent {
+                    envelope: None,
                     time: audio_primitives::timing::EventTime::Beats(0.0),
                     pitches_hz: vec![220.0],
                     strum_seconds: 0.0,
                 },
                 BackingEvent {
+                    envelope: None,
                     time: audio_primitives::timing::EventTime::Beats(0.00001),
                     pitches_hz: vec![330.0],
                     strum_seconds: 0.0,
@@ -254,6 +285,7 @@ mod tests {
     fn phrase_rejects_unbounded_and_nonfinite_inputs_before_render() {
         let invalid = BackingPhrase {
             events: vec![BackingEvent {
+                envelope: None,
                 time: audio_primitives::timing::EventTime::Beats(f64::NAN),
                 pitches_hz: vec![440.0],
                 strum_seconds: 0.0,
@@ -263,6 +295,7 @@ mod tests {
         let too_many = BackingPhrase {
             events: (0..MAX_EVENTS + 1)
                 .map(|i| BackingEvent {
+                    envelope: None,
                     time: audio_primitives::timing::EventTime::Beats(i as f64 / 5000.0),
                     pitches_hz: vec![440.0],
                     strum_seconds: 0.0,
@@ -277,6 +310,7 @@ mod tests {
         let phrase = BackingPhrase {
             events: (0..256)
                 .map(|index| BackingEvent {
+                    envelope: None,
                     time: audio_primitives::timing::EventTime::Beats((300 + index) as f64),
                     pitches_hz: vec![220.0; 4],
                     strum_seconds: 0.0,
@@ -291,6 +325,7 @@ mod tests {
                 .events
                 .iter()
                 .map(|event| BackingEvent {
+                    envelope: None,
                     pitches_hz: vec![220.0; 16],
                     ..event.clone()
                 })
@@ -306,6 +341,7 @@ mod tests {
             let plain = render(
                 &BackingPhrase {
                     events: vec![BackingEvent {
+                        envelope: None,
                         time: audio_primitives::timing::EventTime::Beats(0.0),
                         pitches_hz: vec![173.3],
                         strum_seconds: 0.0,
@@ -320,6 +356,7 @@ mod tests {
             let strummed = render(
                 &BackingPhrase {
                     events: vec![BackingEvent {
+                        envelope: None,
                         time: audio_primitives::timing::EventTime::Beats(0.0),
                         pitches_hz: vec![173.3, 261.6],
                         strum_seconds: 0.018,

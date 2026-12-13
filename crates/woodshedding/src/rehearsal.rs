@@ -272,6 +272,8 @@ impl MarkMode {
 /// where / which shape on the neck.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Setting {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<crate::passage::Position>,
     /// Instrument family (string adapter); drives tuning lookup.
     pub instrument: String,
     /// Specific tuning name, or `None` for the instrument default.
@@ -420,6 +422,8 @@ pub struct WavPhrase {
 /// restart.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Set {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub transitions: Vec<crate::passage::Transition>,
     pub cards: Vec<Card>,
     /// Musical expectations and authored spans, independent of graph layout.
     /// Missing Cards or changed catalogs remain retained for explicit repair.
@@ -442,7 +446,6 @@ pub struct Set {
     pub cursor: usize,
     #[serde(default)]
     pub loop_mode: LoopMode,
-
 }
 
 /// One staged Card as a graph node. `id` is the occurrence's stable identity;

@@ -18,14 +18,20 @@ impl Serialize for PracticeHistory {
         for visit in &mut snapshot.visits {
             visit.bindings.sort_unstable_by_key(|binding| binding.owner);
         }
-        snapshot.serialize(serializer)
+        if self.passages.is_empty() {
+            return snapshot.serialize(serializer);
+        }
+        let mut value = serde_json::to_value(snapshot).map_err(serde::ser::Error::custom)?;
+        value["passages"] =
+            serde_json::to_value(&self.passages).map_err(serde::ser::Error::custom)?;
+        value.serialize(serializer)
     }
 }
 
 impl<'de> Deserialize<'de> for PracticeHistory {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         use serde::de::Error;
-        let value = serde_json::Value::deserialize(deserializer)?;
+        let mut value = serde_json::Value::deserialize(deserializer)?;
         let object = value
             .as_object()
             .ok_or_else(|| D::Error::custom("Expected practice history object"))?;
@@ -35,11 +41,29 @@ impl<'de> Deserialize<'de> for PracticeHistory {
             .iter()
             .any(|key| object.contains_key(*key))
         {
+            let passages: Vec<PassageObservation> = value
+                .as_object_mut()
+                .and_then(|m| m.remove("passages"))
+                .map(serde_json::from_value)
+                .transpose()
+                .map_err(D::Error::custom)?
+                .unwrap_or_default();
+            if passages.iter().any(|x| {
+                !x.pair.from.is_assigned()
+                    || !x.pair.to.is_assigned()
+                    || x.pair.from == x.pair.to
+                    || !x.owner.is_assigned()
+                    || !x.bpm.is_finite()
+                    || x.bpm <= 0.
+            }) {
+                return Err(D::Error::custom("Invalid passage history"));
+            }
             let snapshot: HistorySnapshot =
                 serde_json::from_value(value).map_err(D::Error::custom)?;
             validate_history_snapshot(&snapshot).map_err(D::Error::custom)?;
             Ok(Self {
                 lineage: Lineage::from_snapshot(snapshot),
+                passages,
             })
         } else {
             let flat: FlatLog = serde_json::from_value(value).map_err(D::Error::custom)?;

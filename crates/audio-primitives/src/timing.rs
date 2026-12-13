@@ -89,3 +89,32 @@ mod tests {
         assert!(EventTime::Seconds(u64::MAX as f64).to_frames(1, 1).is_err());
     }
 }
+
+/// Constant pitch or a linear pitch trajectory, phase in cycles.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Envelope {
+    pub duration: f64,
+    pub from_hz: f64,
+    pub end_hz: f64,
+    pub phase: f64,
+    pub continued: bool,
+    pub continues: bool,
+}
+
+impl Envelope {
+    pub fn sample(&self, x: f64) -> f32 {
+        let cycles = self.phase
+            + x * (self.from_hz + (self.end_hz - self.from_hz) * 0.5 * x / self.duration);
+        let fade_in = if self.continued {
+            1.
+        } else {
+            (x / 0.004).min(1.)
+        };
+        let fade_out = if self.continues {
+            1.
+        } else {
+            ((self.duration - x) / 0.004).clamp(0., 1.)
+        };
+        ((cycles * std::f64::consts::TAU).sin() * fade_in * fade_out) as f32
+    }
+}

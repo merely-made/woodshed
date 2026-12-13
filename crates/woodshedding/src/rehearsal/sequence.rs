@@ -19,6 +19,7 @@ impl Set {
     }
 
     fn check_card_ids(&self, allow_missing: bool) -> Result<(), String> {
+        self.validate_passages()?;
         let mut seen = std::collections::HashSet::with_capacity(self.cards.len());
         for card in &self.cards {
             if !card.id.is_assigned() {
@@ -65,6 +66,12 @@ impl Set {
             mapping.insert(card.id, next);
             card.id = next;
             copy.cards.push(card);
+        }
+        copy.transitions = source.transitions;
+        for t in &mut copy.transitions {
+            for id in [&mut t.pair.from, &mut t.pair.to] {
+                *id = *mapping.entry(*id).or_insert_with(CardId::fresh);
+            }
         }
         let mut arrangement = source.progression_arrangement;
         if let Some(saved) = &mut arrangement {

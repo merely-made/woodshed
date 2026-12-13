@@ -70,7 +70,7 @@ impl PracticeClockHost {
                     return false;
                 };
                 stop_live(ui);
-                let loop_mode = match ui.rehearsal_set().loop_mode {
+                let loop_mode = match ui.practice_clock_loop_mode() {
                     woodshedding::rehearsal::LoopMode::Off => ProgramLoop::Once,
                     woodshedding::rehearsal::LoopMode::All => ProgramLoop::Set,
                     woodshedding::rehearsal::LoopMode::Card => ProgramLoop::Card,
@@ -183,7 +183,7 @@ impl PracticeClockHost {
         let desired_loop = if bound.live.is_some() {
             ProgramLoop::Card
         } else {
-            match ui.rehearsal_set().loop_mode {
+            match ui.practice_clock_loop_mode() {
                 woodshedding::rehearsal::LoopMode::Off => ProgramLoop::Once,
                 woodshedding::rehearsal::LoopMode::All => ProgramLoop::Set,
                 woodshedding::rehearsal::LoopMode::Card => ProgramLoop::Card,
@@ -303,6 +303,7 @@ impl PracticeClockHost {
         if let Some(owner) = bound.owner {
             if ui.rehearsal_owner == Some(owner)
                 && ui.rehearsal_epoch == bound.view_epoch
+                && !ui.pair_running()
                 && snapshot.card_index < ui.rehearsal_set().cards.len()
             {
                 // Cursor projection is independent of admission. A paused seek

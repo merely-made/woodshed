@@ -115,6 +115,8 @@ and device requirements.
 
 ## Guides
 
+- [Practice comparisons, positions and playable transitions](#comparing-music-and-writing-a-change)
+
 - [Appearance](docs/appearance.md): themes, the Tabard workshop, and where the
   theme library lives.
 - [Building, testing and packaging](docs/build_and_release.md): per-workspace
@@ -123,6 +125,54 @@ and device requirements.
   progressions and saved Set arrangements as shared scene documents.
 - [Chord ontology](docs/chord_ontology.md): the Roman Chord vocabulary and
   local lenses.
+
+### Comparing music and writing a change
+
+On **Practice**, choose a scale, chord or arpeggio. The neck keeps the
+catalog selection when you select a Card. Compare it with the selected
+Card or point to a suggestion. A square outline marks a Card contact and
+a round outline marks a candidate. Select a suggestion to keep comparing
+it, then use **Hear** or **Add candidate**. The candidate carries its own
+root: try C major pentatonic over A minor pentatonic. You can also type
+a root followed by a space in search, for example `Bb Minor 7`.
+
+- **Align: note** puts the same sounding pitch classes in the same columns.
+  Switch to degree to line up functions relative to each root. Select a
+  cell to locate the note on the neck.
+- **Width** changes the fret span of the positions offered. Pick a range
+  for a playable scale traversal. **Whole neck** clears that choice.
+  Add the position to save its contacts with the Card. Browsing a different
+  position afterward leaves the saved one alone.
+- Expand the Set and choose **1 → 2 · Direct** between two Cards. Inspect
+  the endpoints or hear them directly. **Fit** uses cells at the end of
+  the first Card and the beginning of the second. **Insert** adds cells
+  between them. At two cells per beat, four cells are two beats.
+- Name the version. Select the line, target string or event and tone,
+  and what to preserve: fret contact, MIDI pitch or degree. A and B in
+  **Degree A** and **Degree B** mean the outgoing and incoming Cards.
+  **Key** uses the browsed root. Choose the attack and duration, then
+  enter a fret from the tab row, use **Write on neck**, or enter the
+  displayed value. **Rest** reserves silence; **Erase** removes an event.
+  Unwritten cells in a replaced line are silent. Use whole replacement
+  to displace all voices in the window.
+- **Hear draft** previews the edit. **New version** gives a variation
+  its own identity. **Save** retains it; **Save & use** also chooses it
+  for the Set. **Use Direct** bypasses the saved music. Undo is available
+  while that Set still contains the exact edited transitions.
+- For **Practise pair**, choose the versions to compare in order and set
+  the pass count and tempo. A lead or landing of zero uses the whole Card.
+  Reset restarts directly. A rest adds silent beats. To hear a composed
+  return, use **Reverse** to write and select that direction too.
+  Adjust **Manual A beats** and **Manual B beats** independently for the
+  drill. In normal rehearsal, **Next** cues the Manual tail and **Skip**
+  goes straight to the next Card.
+  Practice counts reflect playback, not an assessment of your playing.
+  Moving another Card between the pair parks the saved change. Restore
+  adjacency or explicitly move the passage and save it.
+
+The editor does not edit audio in recorded takes. If an inserted span
+conflicts with a captured loop's length, the original clock and audio
+remain intact. Score placements are not automatically rewritten.
 
 ## History
 

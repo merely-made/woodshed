@@ -122,12 +122,28 @@ impl StageState {
             Spelling::Sharps,
         );
         let board = Fretboard::new(tuning, end);
-        let positions = board
+        let mut positions = board
             .positions_for_scale(formula, root_pitch)
             .map_err(|reason| ScaleRealizationUnavailable::InvalidFormula(reason.to_string()))?
             .into_iter()
             .filter(|position| position.fret >= start)
             .collect::<Vec<_>>();
+        if let Some(saved) = &card.setting.position {
+            let available = positions
+                .into_iter()
+                .map(|p| ((p.string_index, p.fret), p))
+                .collect::<std::collections::BTreeMap<_, _>>();
+            positions = saved
+                .contacts
+                .iter()
+                .map(|c| {
+                    available
+                        .get(c)
+                        .cloned()
+                        .ok_or(ScaleRealizationUnavailable::NoNotes)
+                })
+                .collect::<Result<_, _>>()?;
+        }
         if positions.is_empty() {
             return Err(ScaleRealizationUnavailable::NoNotes);
         }
@@ -139,8 +155,10 @@ impl StageState {
                 physical_fret: position.fret,
             })
             .collect::<Vec<_>>();
-        notes.sort_by_key(|note| (note.pitch.midi(), note.physical_fret, note.string_index));
-        notes.dedup_by_key(|note| note.pitch.midi());
+        if card.setting.position.is_none() {
+            notes.sort_by_key(|note| (note.pitch.midi(), note.physical_fret, note.string_index));
+            notes.dedup_by_key(|note| note.pitch.midi());
+        }
         if let Some(pattern) = pattern {
             let pairs = woodshedding::scale_pattern::available_pairs(
                 pattern,

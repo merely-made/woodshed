@@ -513,3 +513,57 @@ fn clear_session_stops_an_audible_program_at_the_next_callback_boundary() {
             && transition.kind == ProgramTransitionKind::Ended(ProgramEndReason::Stop)
     }));
 }
+
+#[test]
+fn line_phase_is_continuous_across_cards_and_slide_is_not_a_step() {
+    let mut r = runtime();
+    let mut plan = program_with_card_count(2, ProgramEnd::DeviceFrames(100), 60.);
+    let mut event = plan.cards[0].events[0].clone();
+    for (i, card) in plan.cards.iter_mut().enumerate() {
+        let start = if i == 0 { 100f64 } else { 125f64 };
+        event.gate = ProgramDuration::Line {
+            frames: 100,
+            from_bits: start.to_bits(),
+            to_bits: 125f64.to_bits(),
+            phase_bits: if i == 0 { 0 } else { 0.25f64.to_bits() },
+            continued: i == 1,
+            continues: i == 0,
+        };
+        event.frequency_hz = 125.;
+        card.events = vec![event.clone()];
+    }
+    let p = r.prepare_program(plan).unwrap();
+    r.start_program(p).unwrap();
+    r.service().unwrap();
+    let pcm = render(&mut r, 200);
+    assert!(
+        pcm[200].abs() > 0.5,
+        "tie did not carry phase: {:?}",
+        &pcm[194..208]
+    );
+    assert!(pcm[100].abs() > 0.5, "pitch snapped instead of sliding");
+}
+
+#[test]
+fn next_plays_the_entire_cued_tail_then_arrives() {
+    let mut r = runtime();
+    let mut plan = program_with_card_count(2, ProgramEnd::DeviceFrames(1100), 120.);
+    plan.cards[0].end = ProgramEnd::Cued {
+        cue: 100,
+        frames: 1100,
+    };
+    plan.cards[0].events[0].onset = ProgramPosition::DeviceFrames(100);
+    plan.cards[0].events[0].gate = ProgramDuration::DeviceFrames(1000);
+    let p = r.prepare_program(plan).unwrap();
+    let epoch = r.start_program(p).unwrap();
+    r.service().unwrap();
+    render(&mut r, 200);
+    assert_eq!(r.snapshot().program.status, ProgramStatus::WaitingManual);
+    r.advance_program(epoch).unwrap();
+    r.service().unwrap();
+    let pcm = render(&mut r, 999);
+    assert!(pcm.iter().any(|x| x.abs() > 0.05));
+    assert_eq!(r.snapshot().program.card_index, 0);
+    render(&mut r, 2);
+    assert_eq!(r.snapshot().program.card_index, 1);
+}
