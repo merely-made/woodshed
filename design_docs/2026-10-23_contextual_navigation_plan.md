@@ -2,6 +2,8 @@
 
 Status: P1–P3 qualified on the portable Windows dependency graph, 2026-10-24.
 
+**Status (2026-12-13):** Workspace compass placement updated.
+
 ## Scope
 
 Prototype explicit contextual navigation on the existing Woodshed Stage and
@@ -21,6 +23,10 @@ Back/Forward cursor unchanged. Back/Forward move through temporal visits;
 Up/Down move through the session Overview → owner → occurrence hierarchy.
 
 ## Phases and done-conditions
+
+### Compass placement (2026-12-13)
+
+Applies `graphshell/design_docs/cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md` D2. The compass leads the workspace strip, ahead of the panel tabs. Done when it remains visible at the left edge in both compact and wide layouts, with the existing trail and actions intact.
 
 ### P1 — Native Woodshed controls and route resolution
 
@@ -57,7 +63,11 @@ Up/Down move through the session Overview → owner → occurrence hierarchy.
 - Cover save/reopen, malformed and stale payloads, and legacy sessions; retain
   Back/Forward owner-qualified returns after reopening.
 
-## Findings (2026-10-23)
+## Findings
+
+- 2026-12-13: `workspace_strip` in `crates/woodshed-views/src/stage.rs` owns the Stage compass. It previously followed every panel tab.
+
+### 2026-10-23
 
 - `crates/woodshed-views/src/stage/overview.rs::open_overview_node` checks
   membership in the current session Overview snapshot before routing, but does not
@@ -73,6 +83,8 @@ Up/Down move through the session Overview → owner → occurrence hierarchy.
   Scope history must not snapshot or restore those authorities.
 
 ## Progress
+
+- 2026-12-13: Moved the compass before the panel list in render order; the workspace layout test compares both edges.
 
 - 2026-10-23: Added Cambium controls and a location-only trail inside the
   existing workspace strip. Back/Forward validate and restore saved visits;

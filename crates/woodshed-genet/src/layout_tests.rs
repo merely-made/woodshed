@@ -48,6 +48,18 @@ fn class_count(h: &Harness<UiState, crate::sync::Logic, UiChild>, class: &str) -
 }
 
 #[test]
+fn compass_leads_the_workspace_strip_at_both_densities() {
+    for width in [640., 1280.] {
+        let h = harness(width, 720.);
+        let (x, _, w, _) = rect(&h, "cambium-scope-controls");
+        let start = rect(&h, "workspace-strip").0;
+        assert_eq!(class_count(&h, "cambium-scope-controls"), 1);
+        assert!((x - start).abs() < 1.0 && w >= 88., "{width}: {x}, {start}, {w}");
+        assert!(x + w <= rect(&h, "workspace-panel").0);
+    }
+}
+
+#[test]
 fn session_overview_inspects_retains_and_opens_real_work_without_navigation_side_effects() {
     use woodshed_core::session_overview::{OverviewNodeId, OverviewProcess};
     use woodshed_views::workspace::WorkspacePanel;

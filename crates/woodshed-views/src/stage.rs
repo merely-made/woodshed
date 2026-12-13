@@ -2832,8 +2832,8 @@ fn workspace_strip(ui: &UiState) -> UiChild {
         el(
             "div",
             (
-                panels,
                 ui.scope_navigation_widget(),
+                panels,
                 ui.scope_trail_widget(),
                 ui.scope_navigation_notice.as_ref().map(|notice| {
                     el("span", text(notice.clone()))
