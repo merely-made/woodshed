@@ -28,6 +28,8 @@ Up/Down move through the session Overview → owner → occurrence hierarchy.
 
 Applies `graphshell/design_docs/cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md` D2. The compass leads the workspace strip, ahead of the panel tabs. Done when it remains visible at the left edge in both compact and wide layouts, with the existing trail and actions intact.
 
+Applies D3 and D4 of the same plan. Stage puts the current scope after the compass, then panel icons. Workspace panels opens a labeled list of the remaining panels. At 320 px the compass and panel chooser must fit and the chooser must still open Settings. Hocket and Redshank keep Mere and Appearance together as named title actions.
+
 ### P1 — Native Woodshed controls and route resolution
 
 - Show Cambium Back, Forward, Up, and Down controls and a scope trail in the

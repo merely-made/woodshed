@@ -48,7 +48,7 @@ pub fn chrome(state: &AppState) -> Child {
         Box::new(el("span", text("Hocket"))),
         Box::new(el("div", (
             cambium_genet_winit_host::mere_button(|_| None),
-            button("Appearance", |state: &mut AppState, _: PointerClick| {
+            cambium::icon_button("◐", "Appearance", |state: &mut AppState, _: PointerClick| {
                 state.appearance.open = !state.appearance.open;
             })
             .attr("class", "hocket-appearance-toggle")

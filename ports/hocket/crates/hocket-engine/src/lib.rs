@@ -249,6 +249,7 @@ impl Engine {
             graph: graph_config(),
             selection: selection.clone(),
             with_input: true,
+            output_block_frames: None,
         }
     }
 

@@ -49,14 +49,26 @@ fn class_count(h: &Harness<UiState, crate::sync::Logic, UiChild>, class: &str) -
 
 #[test]
 fn compass_leads_the_workspace_strip_at_both_densities() {
-    for width in [640., 1280.] {
+    for width in [320., 420., 640., 1280.] {
         let h = harness(width, 720.);
         let (x, _, w, _) = rect(&h, "cambium-scope-controls");
         let start = rect(&h, "workspace-strip").0;
         assert_eq!(class_count(&h, "cambium-scope-controls"), 1);
         assert!((x - start).abs() < 1.0 && w >= 88., "{width}: {x}, {start}, {w}");
         assert!(x + w <= rect(&h, "workspace-panel").0);
+        if width < 480. {
+            let (left, _, size, _) = rect(&h, "workspace-overflow");
+            assert!(left + size <= width, "{width}: {left} + {size}");
+        }
     }
+}
+
+#[test]
+fn narrow_workspace_offers_labeled_panel_choices() {
+    let mut h = harness(320., 680.);
+    assert!(h.click_on(&Selector::class("workspace-overflow")));
+    assert!(h.click_on(&Selector::role("button").containing("Settings")));
+    assert_eq!(h.state().workspace.active_panel(), Some(woodshed_views::workspace::WorkspacePanel::Settings));
 }
 
 #[test]

@@ -42,7 +42,7 @@ pub fn chrome(state: &DesktopState) -> Child {
         Box::new(el("span", text("Redshank"))),
         Box::new(el("div", (
             cambium_genet_winit_host::mere_button(|_| None),
-            button("Appearance", |state: &mut DesktopState, _: PointerClick| {
+            cambium::icon_button("◐", "Appearance", |state: &mut DesktopState, _: PointerClick| {
                 state.appearance.open = !state.appearance.open;
             })
             .attr("class", "redshank-appearance-toggle")

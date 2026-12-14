@@ -1116,6 +1116,7 @@ pub struct UiState {
     /// In-memory scope visits name existing owners and Card occurrences only.
     pub(super) scope_navigation: contextual_navigation::Navigation,
     pub(crate) scope_navigation_hint: Option<cambium::scope_navigation::ScopeDirection>,
+    panel_overflow: cambium::PopoverState,
     pub(crate) scope_navigation_notice: Option<String>,
     pub(super) scope_navigation_rejected_json: Option<String>,
     /// Visual Card anchors are separate from the runner's Set cursor.
@@ -1447,6 +1448,7 @@ impl UiState {
             overview_notice: None,
             scope_navigation: Default::default(),
             scope_navigation_hint: None,
+            panel_overflow: Default::default(),
             scope_navigation_notice: None,
             scope_navigation_rejected_json: None,
             scope_card_anchors: Default::default(),
@@ -2317,6 +2319,7 @@ impl UiState {
         let resized = (self.viewport_width - width).abs() >= 16.0;
         if resized {
             self.viewport_width = width;
+            self.panel_overflow.close();
         }
         if self.viewport == next && !resized {
             false
@@ -2814,36 +2817,55 @@ fn pill(section: AppSection, active: bool) -> UiChild {
 /// tab events without replacing Stage, Rehearsal, or Settings themselves.
 fn workspace_strip(ui: &UiState) -> UiChild {
     let active = ui.workspace.active_panel();
-    let panels: Vec<UiChild> = WorkspacePanel::ALL
-        .into_iter()
-        .map(|panel| {
-            let class = if active == Some(panel) {
-                "workspace-panel workspace-panel-active"
-            } else {
-                "workspace-panel"
-            };
-            Box::new(clickable(
-                el("span", text(panel.label())).attr("class", class),
-                move |ui: &mut UiState, _| ui.activate_workspace_panel(panel),
-            )) as UiChild
-        })
-        .collect();
-    Box::new(
-        el(
-            "div",
-            (
-                ui.scope_navigation_widget(),
-                panels,
-                ui.scope_trail_widget(),
-                ui.scope_navigation_notice.as_ref().map(|notice| {
-                    el("span", text(notice.clone()))
-                        .attr("class", "scope-navigation-notice")
-                        .attr("role", "alert")
-                }),
-            ),
-        )
-        .attr("class", "workspace-strip"),
-    )
+    // Reserve the compass, current scope, row padding and overflow trigger.
+    // Buttons are 30px plus a 4px gap. Leave room for the resize deadband.
+    let panels = WorkspacePanel::ALL;
+    let count = if ui.viewport_width <= 0.0 {
+        panels.len()
+    } else {
+        (((ui.viewport_width - 280.) / 34.).floor() as usize).min(panels.len())
+    };
+    let (shown, hidden) = panels.split_at(count);
+    let buttons: Vec<UiChild> = shown.iter().copied().map(|panel| {
+        let mark = match panel {
+            WorkspacePanel::Overview => "⊞",
+            WorkspacePanel::Practice => "♫",
+            WorkspacePanel::Set => "☷",
+            WorkspacePanel::Related => "◇",
+            WorkspacePanel::Arrangement => "▥",
+            WorkspacePanel::Settings => "⚙",
+        };
+        let selected = active == Some(panel);
+        Box::new(cambium::icon_button(mark, panel.label(), move |ui: &mut UiState, _| {
+            ui.activate_workspace_panel(panel);
+        }).attr("class", if selected { "workspace-panel workspace-panel-active" } else { "workspace-panel" })
+            .attr("aria-pressed", selected.to_string())) as UiChild
+    }).collect();
+    let overflow = (!hidden.is_empty()).then(|| cambium::popover_with_icon(
+        cambium::Popover::new("Workspace panels", &ui.panel_overflow)
+            .with_placement(cambium::PopoverPlacement::BelowEnd)
+            .with_trigger_attr("class", "workspace-overflow"),
+        Some("⋯"),
+        |ui: &mut UiState, event| ui.panel_overflow.apply(event),
+        || {
+            let choices = hidden.iter().copied().map(|panel| {
+                cambium::button(panel.label(), move |ui: &mut UiState, _| {
+                    ui.panel_overflow.close();
+                    ui.activate_workspace_panel(panel);
+                }).attr("aria-pressed", (active == Some(panel)).to_string())
+            }).collect::<Vec<_>>();
+            Some(Box::new(el("div", choices).attr("class", "workspace-choices")))
+        },
+    ));
+    Box::new(el("div", (
+        el("div", (ui.scope_navigation_widget(), ui.scope_trail_widget(), buttons, overflow))
+            .attr("class", "workspace-strip"),
+        ui.scope_navigation_notice.as_ref().map(|notice| {
+            el("span", text(notice.clone()))
+                .attr("class", "scope-navigation-notice")
+                .attr("role", "alert")
+        }),
+    )))
 }
 
 fn header(ui: &UiState) -> UiChild {

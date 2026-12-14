@@ -74,7 +74,11 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .workspace-strip .cambium-scope-location {{ flex: 1 1 auto; min-width: 0; }}
 .workspace-strip .cambium-scope-trail {{ min-width: 0; overflow: hidden; }}
 .scope-navigation-notice {{ font-size: 11px; color: {text_dim}; }}
-.workspace-panel {{ padding: 3px 9px; border-radius: 7px; color: {text_dim}; font-size: 12px; }}
+.workspace-strip .cambium-scope-trail {{ flex:1 1 0; }}
+.workspace-strip .popover-anchor {{ flex:none; }}
+.workspace-choices {{ display:flex; flex-direction:column; background:{surface}; padding:6px; min-width:130px; }}
+.workspace-choices button {{ text-align:left; }}
+.workspace-panel {{ padding: 0; border-radius: 7px; color: {text_dim}; font-size: 12px; }}
 .workspace-panel-active {{ background-color: {surface_2}; color: {tertiary}; font-weight: 600; }}
 .nav-spacer {{ flex-grow: 1; }}
 .search-wrap {{ width: 240px; margin-right: 8px; box-sizing: border-box; }}
@@ -545,7 +549,7 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
     );
     format!(
         "{}\n{}\n{}\n{}\n{}\n{themed}\n{joinery}\n.woodshed-recorder-mount {{ width:100%; min-width:0; }}\n.woodshed-recorder-mount .hocket-recorder {{ --ground:{bg}; --surface:{surface}; --surface-2:{surface_2}; --raised:{surface_hover}; --line:{text_disabled}; --line-soft:{surface_2}; --text:{text}; --text-dim:{text_dim}; --text-faint:{text_disabled}; --voice-amber:{secondary}; --record:{danger}; }}\n.guitar-screen {{ width:100%; min-width:0; }}\n.guitar-screen .ringdown {{ --rd-ground:{bg}; --rd-surface:{surface}; --rd-raised:{surface_hover}; --rd-line:{text_disabled}; --rd-text:{text}; --rd-dim:{text_dim}; --rd-connecting:{secondary}; --rd-risk:{danger}; }}",
-        cambium::SHELL_CSS,
+        format!("{} {} {}", cambium::SHELL_CSS, cambium::TITLE_BAR_CSS, cambium::POPOVER_CSS),
         cambium::GRAPH_CANVAS_SWATCH_CSS,
         cambium::RESIZE_HANDLE_CSS,
         hocket_views::theme::sheet(),
