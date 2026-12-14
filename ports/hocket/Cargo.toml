@@ -72,28 +72,13 @@ firewheel = { git = "https://github.com/mark-ik/firewheel.git", branch = "main",
 
 winit = ">=0.31.0-beta.4"
 
-# **The Cambium family moved from genet to mere on 2026-09-03** (the platform
-# boundary pass). `cambium`, `sprigging`, `cambium-genet-winit-host`,
-# `workbench` and `tinct` are mere workspace members under `crates/cambium/`
-# now, and `genet-host-api`'s application half is mere's `mere-surface-api`;
-# genet keeps the raw engine seams below. Both sources are pinned by exact
-# revision, and the genet revision is the one mere itself pins, so the graph
-# carries one `LayoutDom` and one Cambium.
-#
+# The toolkit and surface API come from Cambium. Tinct remains a Graphshell contract.
 # UI — Genet host. `cambium-genet-winit-host` owns the retained
 # Livery/Buckram layout, paint, input, and accessibility assembly; Hocket
 # supplies its state, views, leaves, workers, and update policy through hooks.
 # Git deps on the owned repos. Build hocket-genet from the hocket cwd so this
 # workspace's root Cargo patches apply.
-# From genet's git, NOT crates.io. The published pair depends on the
-# crates.io `paint_list_api`, while we (and the rest of the genet stack)
-# git-dep netrender's — two `paint_list_api` crates in one graph, so a
-# `sprigging::PaintCmd` is not a `paint_list_api::PaintCmd` and `leaves.rs`
-# fails to compile. `[patch.crates-io]` does NOT resolve this; taking them
-# from the same source everything else uses does. Found 2026-07-24 on a
-# clean checkout (the Linux box), which is the only place it shows: a dev
-# machine's gitignored patch file redirects these to local checkouts that
-# git-dep netrender, unifying the graph by accident.
+# Use the same Git sources as the desktop adapter so PaintCmd has a single identity.
 cambium = { git = "https://github.com/merely-made/cambium.git", branch = "main", version = ">=0.6.0" }
 sprigging = { git = "https://github.com/merely-made/cambium.git", branch = "main", version = ">=0.3.0" }
 layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.1" }
@@ -181,30 +166,3 @@ missing_panics_doc = "warn"
 missing_safety_doc = "warn"
 undocumented_unsafe_blocks = "warn"
 too_many_lines = "warn"
-
-# During the repository split, transitive Graphshell imports must resolve
-# to the same toolkit as the direct Cambium dependencies above.
-[patch."https://github.com/merely-made/graphshell.git"]
-backstep = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-cambium = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-cambium-web = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-cambium-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-cambium-rootstock = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-cambium-winit = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-cambium-a11y = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-mandrake = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-meristem = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-scenograph = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-scenomise = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-sprigging = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-uxtree = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-mere-surface-api = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-surface-api = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-tabard = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-pelt-core = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-pelt-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-tabard-workshop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-cambium-dialog = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-cambium-embed = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
