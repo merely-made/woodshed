@@ -16,7 +16,10 @@ Other family consumers own adoption; Hocket project/media/custody and physical d
 
 ## Findings and progress
 
-No fresh build, test, headed, audio or hardware gate was run for this successor. Recheck open work against current source before implementation.
+2026-12-13: Hocket's built-in theme resolves the person's measure overrides
+over the theme defaults in `ports/hocket/crates/hocket-genet/src/appearance.rs`.
+The resolved choice retains the selected fonts and overrides; the presentation
+uses the effective measures. This does not qualify native window presentation.
 
 ## Font-role authority
 

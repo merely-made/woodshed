@@ -110,6 +110,10 @@ migration is separately reportable from release publication or main merge.
 
 ## Progress
 
+- **2026-12-13:** Standalone Hocket keeps the audio backend's default
+  output block size in `Engine::runtime_config`, including on restart.
+  Its selected devices and input request remain explicit.
+
 - **2026-10-11:** Created isolated branch/worktree from `2c21326`; inspected the
   new APIs and prepared production-graph offline tests while the provider's
   final EOF/allocation fixes were under review.

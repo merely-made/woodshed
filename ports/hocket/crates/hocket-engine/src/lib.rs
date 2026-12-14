@@ -1229,6 +1229,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn standalone_capture_keeps_the_device_block_size() {
+        let config = Engine::runtime_config(&AudioDeviceSelection::default());
+        assert!(config.with_input);
+        assert_eq!(config.output_block_frames, None);
+    }
+
+    #[test]
     fn playback_speed_preserves_source_duration_across_device_rates() {
         assert!((playback_speed(44_100, 48_000) - 0.918_75).abs() < f64::EPSILON);
         assert!((playback_speed(48_000, 44_100) - 1.088_435_374).abs() < 1e-9);

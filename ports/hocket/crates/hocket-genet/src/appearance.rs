@@ -403,13 +403,19 @@ fn same_destination(left: &std::path::Path, right: &std::path::Path) -> bool {
 fn product_resolution(choice: &ThemeChoice) -> Result<ResolvedThemeChoice, String> {
     let theme = crate::theme::builtin();
     let mode = choice.theme_mode.clone().unwrap_or(Mode::Dark);
+    let measures = choice.measures.over(theme.measures);
     let presentation = theme
-        .presentation_for_mode(&mode)
+        .presentation_with_measures(&mode, measures)
         .map_err(|error| error.to_string())?;
     Ok(ResolvedThemeChoice {
         requested: choice.clone(),
-        resolved: ThemeChoice::new(PRODUCT_DEFAULT, Some(mode)),
+        resolved: ThemeChoice {
+            fonts: choice.fonts.clone(),
+            measures: choice.measures,
+            ..ThemeChoice::new(PRODUCT_DEFAULT, Some(mode))
+        },
         theme,
+        measures,
         presentation,
         diagnostics: vec![],
     })
@@ -447,6 +453,19 @@ mod tests {
             dir.path().join("themes.json"),
             vec![],
         )
+    }
+
+    #[test]
+    fn builtin_resolution_carries_the_chosen_measures_into_the_palette() {
+        let mut choice = ThemeChoice::new(PRODUCT_DEFAULT, Some(Mode::Light));
+        choice.measures.density = Some(tabard::Density::Compact);
+        let resolved = product_resolution(&choice).unwrap();
+        assert_eq!(resolved.resolved.measures, choice.measures);
+        assert_eq!(resolved.measures.density, tabard::Density::Compact);
+        let tabard::ThemePresentation::Derived(palette) = resolved.presentation else {
+            panic!("Hocket derives the light palette from its warm theme");
+        };
+        assert!(palette.css_custom_properties().contains("--tabard-control-2: 24px;"));
     }
 
     #[test]
