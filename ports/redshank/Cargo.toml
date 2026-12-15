@@ -18,7 +18,7 @@ cambium = { git = "https://github.com/merely-made/cambium.git", branch = "main" 
 cambium-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 tinct = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 # Redshank and its embedding host share the surface contract from Cambium.
-mere-surface-api = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+surface-api = { version = ">=0.3.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 genet-scripted-dom = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 # Named genet-probe until genet 7baa554c (2026-09-14); same crate, new name.
 taproot = { git = "https://github.com/merely-made/genet.git", branch = "main" }

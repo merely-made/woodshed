@@ -13,7 +13,7 @@ Rehearsal and Looper consuming that Set, plus a fretboard, tuner, metronome,
 and MIDI clock. The theory model generalizes across string counts and
 tunings. Built in Rust on the Genet engine; since 2026-08-09 the desktop
 assembly (event loop, surface, layout, paint, input, a11y) lives in the
-shared Cambium desktop host, the `cambium-desktop` package from mere.git
+shared Cambium desktop host, the `cambium-desktop` package from cambium.git
 (imported as `cambium_genet_winit_host`). Woodshed was that host's donor and
 is its first consumer. The earlier Xilem + Masonry and Iced stacks are retired.
 

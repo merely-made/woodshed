@@ -65,7 +65,7 @@ sprigging = { workspace = true }
 cambium-desktop = { workspace = true }
 genet-clipboard = { workspace = true }
 taproot = { workspace = true }
-mere-surface-api = { workspace = true }
+surface-api = { workspace = true }
 workbench = { workspace = true }
 paint_list_api = { workspace = true }
 muniment = { workspace = true, features = ["zip"] }

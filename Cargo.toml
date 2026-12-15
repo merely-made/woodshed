@@ -92,7 +92,7 @@ woodshed-playback = { path = "crates/woodshed-playback", version = "0.1.0" }
 # `Instant` from the standard library natively and the browser clock on Wasm.
 web-time = "1"
 woodshed-graph = { path = "crates/woodshed-graph", version = "0.1.0" }
-mere-surface-api = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+surface-api = { version = ">=0.3.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 # Shared pure-DSP primitives (click synth, onset/tempo, latency) — the
 # `audio-primitives` extraction. Pure std; consumed by woodshed-audio

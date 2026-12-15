@@ -13,7 +13,7 @@ cambium.workspace = true
 # The retained-surface seam a second host admits this crate through: the
 # descriptor vocabulary and the NodeId the erased session speaks in.
 genet-scripted-dom.workspace = true
-mere-surface-api.workspace = true
+surface-api.workspace = true
 redshank-model.workspace = true
 tinct.workspace = true
 time = { version = "=0.3.55", features = ["parsing", "macros"] }

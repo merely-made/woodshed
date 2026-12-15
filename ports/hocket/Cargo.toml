@@ -88,7 +88,7 @@ genet-clipboard = { git = "https://github.com/merely-made/genet.git", branch = "
 # genet renamed genet-probe to taproot (7baa554c); the scenario driver follows
 # it at the revision Woodshed's own taproot row names.
 taproot = { git = "https://github.com/merely-made/genet.git", branch = "main" }
-mere-surface-api = { git = "https://github.com/merely-made/cambium.git", branch = "main", version = ">=0.1.0" }
+surface-api = { git = "https://github.com/merely-made/cambium.git", branch = "main", version = ">=0.3.0" }
 workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main", version = ">=0.1.0" }
 image = { version = "0.25", default-features = false, features = ["png"] }
 # Match Genet's immutable Netrender source identity. A branch reference here
