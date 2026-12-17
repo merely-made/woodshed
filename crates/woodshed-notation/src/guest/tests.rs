@@ -5,9 +5,10 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The guest's behaviour through its WIT-shaped entry points, on the native rlib.
 use super::exports::mere::script::block_adapter::{
-    Attr, Block, CommandKind, Field, Guest, RunResult, ViewAsk,
+    Attr, Block, CommandKind, Field, Guest, RunResult, ViewAsk, ViewResult,
 };
 use super::{Component, list};
+use graphshell_endpoint::values::{Convert, Cross, scenes, sheets};
 use sceno::{Footprint, Scene};
 use sceno_backdrops::{SceneFacts, SceneInput};
 use std::collections::BTreeMap;
@@ -49,10 +50,11 @@ fn ask(mode: &str, selected: Option<(u32, u32)>) -> ViewAsk {
         selected,
     }
 }
-fn decode_scene(bytes: &[u8]) -> Scene {
-    assert_eq!(bytes[0], 1, "version byte");
-    // Strict: the guest writes canonical CBOR::Core.
-    cbor_core::DecodeOptions::new().decode(&bytes[1..]).unwrap().deserialized().unwrap()
+/// The view's scene and sheet as a host reads them.
+fn read(view: ViewResult) -> (Scene, VectorSheet) {
+    let scene: scenes::Scene = view.scene.cross();
+    let sheet: sheets::Sheet = view.sheet.cross();
+    (scene.convert().unwrap(), sheet.convert().unwrap())
 }
 fn events_in(b: &Block) -> usize {
     let attrs: BTreeMap<_, _> = b
@@ -127,14 +129,13 @@ fn describe_claims_progression_blocks() {
 }
 
 #[test]
-fn views_return_decodable_scene_and_sheet_for_each_reading() {
+fn views_return_a_scene_and_a_sheet_for_each_reading() {
     let b = written();
     for mode in ["chart", "tab", "score"] {
         let result = Component::view(b.clone(), ask(mode, None)).unwrap();
-        let sheet = VectorSheet::decode(&result.sheet).unwrap();
+        let (scene, sheet) = read(result.clone());
         assert_eq!((sheet.width, sheet.height), (result.width, result.height));
         assert!(!sheet.ops.is_empty());
-        let scene = decode_scene(&result.scene);
         assert_eq!(scene.items.len(), events_in(&b));
         let label = ["Chart", "Tab", "Score"][["chart", "tab", "score"]
             .iter()
@@ -151,7 +152,7 @@ fn views_return_decodable_scene_and_sheet_for_each_reading() {
 #[test]
 fn score_sheet_keeps_counters_as_subpaths_of_one_fill() {
     let result = Component::view(written(), ask("score", None)).unwrap();
-    let sheet = VectorSheet::decode(&result.sheet).unwrap();
+    let (_, sheet) = read(result);
     let most = sheet
         .ops
         .iter()
@@ -182,7 +183,7 @@ fn event_regions_match_authored_events_and_lie_inside_the_view() {
     let total = events_in(&b);
     for mode in ["chart", "tab", "score"] {
         let result = Component::view(b.clone(), ask(mode, None)).unwrap();
-        let scene = decode_scene(&result.scene);
+        let (scene, _) = read(result.clone());
         assert_eq!(scene.regions.len(), total);
         assert_eq!(scene.items.len(), total);
         for (region, item) in scene.regions.iter().zip(&scene.items) {
@@ -204,7 +205,7 @@ fn event_regions_match_authored_events_and_lie_inside_the_view() {
         assert!(first.starts_with("Bar 1, event 1 · "), "{first}");
     }
     // A rest reads as one, a sounding event as its strings and frets.
-    let scene = decode_scene(&Component::view(b, ask("chart", None)).unwrap().scene);
+    let (scene, _) = read(Component::view(b, ask("chart", None)).unwrap());
     let labels: Vec<_> = scene
         .regions
         .iter()
@@ -223,8 +224,8 @@ fn the_selected_event_paints_in_the_accent_role() {
     let b = written();
     let accents = |selected| {
         let r = Component::view(b.clone(), ask("tab", selected)).unwrap();
-        VectorSheet::decode(&r.sheet)
-            .unwrap()
+        read(r)
+            .1
             .ops
             .iter()
             .filter(|op| matches!(op, Op::Fill { paint, .. } if paint.role == Role::Accent))

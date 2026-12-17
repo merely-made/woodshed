@@ -8,16 +8,13 @@ use super::exports::mere::script::block_adapter::{Block, ViewAsk, ViewResult};
 use super::map;
 use super::sheet::{ACCENT, INK, from_paint};
 use crate::{NotationLeaf, NotationView};
+use graphshell_endpoint::values::{Convert, Cross, scenes, sheets};
 use sceno::{
     InstanceId, ProjectedItem, Rect, Region, Representation, Scene, Size2, SourceIx, SourceRef,
     Transform2, Vec2,
 };
 use sprigging::{Leaf, PaintCx};
 use woodshedding::{blocks, notation::Score};
-
-/// A cap on the encoded scene, as the interface's payloads: one MiB.
-const MAX_PAYLOAD_BYTES: usize = 1024 * 1024;
-const SCENE_VERSION: u8 = 1;
 
 fn reading(mode: &str) -> Result<NotationView, String> {
     match mode {
@@ -89,17 +86,6 @@ fn scene(leaf: &NotationLeaf, score: &Score, width: f32, height: f32) -> Scene {
     scene
 }
 
-/// Version byte, then canonical CBOR::Core (Mere engine split D209).
-fn encode_scene(scene: &Scene) -> Result<Vec<u8>, String> {
-    let body = cbor_core::Value::serialized(scene).map_err(|e| e.to_string())?;
-    let mut bytes = vec![SCENE_VERSION];
-    bytes.extend(body.encode());
-    if bytes.len() > MAX_PAYLOAD_BYTES {
-        return Err("Notation scene exceeds one MiB".into());
-    }
-    Ok(bytes)
-}
-
 pub(super) fn view(b: &Block, ask: &ViewAsk) -> Result<ViewResult, String> {
     let attrs = map(&b.attrs);
     let score = blocks::music(&attrs)?
@@ -115,10 +101,11 @@ pub(super) fn view(b: &Block, ask: &ViewAsk) -> Result<ViewResult, String> {
     let mut cmds = Vec::new();
     leaf.paint(&mut PaintCx::new(&mut cmds, size));
     let sheet = from_paint(&cmds, &leaf.labels(), size.width, size.height);
-    let sheet = sheet.encode().map_err(|e| format!("{e:?}"))?;
+    let sheet: sheets::Sheet = sheet.convert()?;
+    let scene: scenes::Scene = scene(&leaf, &score, size.width, size.height).convert()?;
     Ok(ViewResult {
-        scene: encode_scene(&scene(&leaf, &score, size.width, size.height))?,
-        sheet,
+        scene: scene.cross(),
+        sheet: sheet.cross(),
         width: size.width,
         height: size.height,
         description: format!("{} notation · {}", mode.label(), score.title),

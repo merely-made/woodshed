@@ -20,7 +20,15 @@ mod view;
 mod tests;
 
 // The WIT world is copied to `wit/world.wit` by the build script.
-wit_bindgen::generate!({ path: "wit", world: "block-guest" });
+wit_bindgen::generate!({
+    path: "wit",
+    world: "block-guest",
+    // The conversions cover every value, also those this world never names.
+    generate_unused_types: true,
+});
+
+graphshell_endpoint::cross_scenes!(mere::script::scenes);
+graphshell_endpoint::cross_sheets!(mere::script::sheets);
 
 use exports::mere::script::block_adapter::{
     Attr, Block, Change, Claim, Guest, Row, RunResult, ViewAsk, ViewResult,

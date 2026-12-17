@@ -24,7 +24,7 @@ fn component() -> &'static Vec<u8> {
         let target = root.join("target/conformance-wasm");
         let mut cmd = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
         cmd.current_dir(&root).args([
-            "build", "--locked", "-p", "woodshed-notation", "--target", "wasm32-wasip2",
+            "build", "-p", "woodshed-notation", "--target", "wasm32-wasip2",
             "--profile", "block-guest", "--features", "block-guest", "--target-dir",
         ]).arg(&target);
         for (key, _) in std::env::vars() {
