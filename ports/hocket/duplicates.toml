@@ -134,7 +134,6 @@ holders = [
   { holds = "2.0.119", holder = "enumn 0.1.14", class = "latest" },
   { holds = "2.0.119", holder = "enumset_derive 0.15.1", class = "latest" },
   { holds = "2.0.119", holder = "firewheel-macros 0.14.0", class = "still needs it", newer = "0.15.1" },
-  { holds = "2.0.119", holder = "jni-macros 0.22.4", class = "latest" },
   { holds = "2.0.119", holder = "jni-sys-macros 0.4.1", class = "latest" },
   { holds = "2.0.119", holder = "munge_macro 0.4.7", class = "latest" },
   { holds = "2.0.119", holder = "num-derive 0.4.2", class = "drops it", newer = "0.5.1" },
@@ -173,18 +172,18 @@ holders = [
 
 [[duplicate]]
 crate = "toml_edit"
-copies = ["0.23.10+spec-1.0.0 from crates.io", "0.25.21+spec-1.1.0 from crates.io"]
+copies = ["0.23.10+spec-1.0.0 from crates.io", "0.25.22+spec-1.1.0 from crates.io"]
 holders = [
   { holds = "0.23.10+spec-1.0.0", holder = "firewheel-macros 0.14.0", class = "still needs it", newer = "0.15.1" },
 ]
 
 [[duplicate]]
 crate = "windows-link"
-copies = ["0.101.0 from crates.io", "0.2.1 from crates.io"]
+copies = ["0.100.0 from crates.io", "0.101.0 from crates.io", "0.2.1 from crates.io"]
 holders = [
+  { holds = "0.100.0", holder = "jni 0.22.5", class = "latest" },
   { holds = "0.2.1", holder = "backtrace 0.3.77", class = "latest" },
   { holds = "0.2.1", holder = "gethostname 1.1.0", class = "latest" },
-  { holds = "0.2.1", holder = "jni 0.22.4", class = "latest" },
   { holds = "0.2.1", holder = "libloading 0.8.9", class = "goes with it" },
   { holds = "0.2.1", holder = "libloading 0.9.1", class = "latest" },
   { holds = "0.2.1", holder = "parking_lot_core 0.9.12", class = "still needs it", newer = "0.10.0" },
@@ -202,7 +201,6 @@ crate = "windows-sys"
 copies = ["0.101.0 from crates.io", "0.61.2 from crates.io"]
 holders = [
   { holds = "0.61.2", holder = "arboard 3.7.0", class = "latest" },
-  { holds = "0.61.2", holder = "async-io 2.6.0", class = "latest" },
   { holds = "0.61.2", holder = "cambium-desktop 0.1.0", class = "family" },
   { holds = "0.61.2", holder = "cambium-dialog 3.21.3", class = "family" },
   { holds = "0.61.2", holder = "colored 3.1.1", class = "latest" },
@@ -218,8 +216,7 @@ holders = [
   { holds = "0.61.2", holder = "uds_windows 1.2.1", class = "latest" },
   { holds = "0.61.2", holder = "winapi-util 0.1.11", class = "latest" },
   { holds = "0.61.2", holder = "winit-win32 0.31.0-beta.5", class = "latest" },
-  { holds = "0.61.2", holder = "zbus 5.19.0", class = "still needs it", newer = "6.6.0" },
-  { holds = "0.61.2", holder = "zip 9.9.0", class = "latest" },
+  { holds = "0.61.2", holder = "zbus 5.19.0", class = "drops it", newer = "6.8.0" },
 ]
 
 [[duplicate]]
@@ -245,7 +242,7 @@ holders = [
 
 [[duplicate]]
 crate = "zip"
-copies = ["2.6.1 from crates.io", "9.9.0 from crates.io"]
+copies = ["2.6.1 from crates.io", "9.10.0 from crates.io"]
 holders = [
   { holds = "2.6.1", holder = "muniment 0.3.0", class = "family" },
 ]
