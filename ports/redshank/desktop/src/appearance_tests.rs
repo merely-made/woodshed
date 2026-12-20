@@ -1,4 +1,3 @@
-//! Mounted appearance acceptance with no playback or capture authority.
 use super::*;
 use appearance::{AppearanceState, DesktopState};
 use cambium_genet_winit_host::{Harness, inert_hooks};
@@ -224,7 +223,6 @@ fn saving_same_identity_keeps_applied_snapshot_until_explicit_apply() {
     state.begin_edit(&RedshankSurfaceState::default()).unwrap();
     *state.workshop.text_field_mut("seed-hex").unwrap() = cambium::TextInput::new("#e42b65");
     state.workshop.sync_controls();
-    // The shared editor's hex command validates and stages the seed edit.
     state.workshop.apply_hex();
     state.workshop.save();
     assert_ne!(

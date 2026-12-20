@@ -1,64 +1,19 @@
-//! The version banner read at connection time.
-//!
-//! Before any JSON-RPC happens, the client *reads* the response characteristic
-//! once and gets back a short plain-text banner naming the firmware versions of
-//! both processors. This is separate from the `GetVersion` RPC method and comes
-//! earlier: it arrives during connection setup, over a GATT read rather than a
-//! notification.
-//!
-//! Two formats exist, because the older one could only report one processor:
-//!
-//! ```text
-//! S1.2.3_E2.7.0\n     both versions: STM (audio DSP), then ESP (connectivity)
-//! @version 2.7.0\n    older firmware: ESP only; STM is implicitly 1.2.2
-//! ```
-//!
-//! # Provenance
-//!
-//! Recovered by static analysis; unconfirmed against hardware until the Phase 1
-//! control run. See `design_docs/2026-08-27_ringdown_founding.md`, Findings F9
-//! and F10.
-
 use core::fmt;
 
-/// The implied STM version when a device reports only its ESP version.
-///
-/// Firmware old enough to use the `@version` form predates the STM being
-/// reported at all, and the vendor's client assumes this value. Adopted here so
-/// both banner forms yield a complete pair, but treat it as an assumption
-/// inherited from the vendor rather than something the device said.
 pub const IMPLIED_STM_VERSION: Version = Version {
     major: 1,
     minor: 2,
     patch: 2,
 };
 
-/// A three-part firmware version.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version {
-    /// Major version.
     pub major: u16,
-    /// Minor version.
     pub minor: u16,
-    /// Patch version; zero when the device reported only two components.
     pub patch: u16,
 }
 
 impl Version {
-    /// Parse a dotted version the way the vendor's client does.
-    ///
-    /// Deliberately permissive, because the reference implementation is: it
-    /// splits on `.`, then **discards every non-digit character** within each
-    /// component before parsing it. So `"V1.2.3"` and `"1.2.3"` are the same
-    /// version, which matters — the instrument's own System Menu displays these
-    /// with a leading `V`, and a stricter parser would reject a banner that the
-    /// vendor's client accepts happily.
-    ///
-    /// Components containing no digits are dropped rather than treated as zero,
-    /// and any beyond the third are ignored. Both match the reference
-    /// behaviour. Being liberal here is the right trade: this parses a banner
-    /// whose exact spelling is not yet confirmed against hardware, and the cost
-    /// of over-accepting is far lower than the cost of rejecting a real device.
     pub fn parse(text: &str) -> Option<Version> {
         let mut parts = text.split('.').filter_map(|part| {
             let digits: heapless_digits::Digits =
@@ -78,10 +33,7 @@ impl Version {
     }
 }
 
-/// Digit accumulation without an allocation per component.
 mod heapless_digits {
-    /// A component's digits, capped at a length beyond which a version number
-    /// is not a version number.
     pub struct Digits {
         buf: [u8; 8],
         len: usize,
@@ -108,8 +60,6 @@ mod heapless_digits {
     }
 
     impl Digits {
-        /// The accumulated digits as a number, or `None` if there were none (or
-        /// too many to be meaningful).
         pub fn parse(&self) -> Option<u16> {
             if self.len == 0 || self.overflowed {
                 return None;
@@ -132,24 +82,14 @@ impl fmt::Display for Version {
     }
 }
 
-/// The firmware versions of the guitar's two processors.
-///
-/// The instrument runs two: one handles connectivity and speaks this protocol,
-/// the other runs the audio DSP. They are flashed independently and version
-/// independently, which is why both are reported.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Banner {
-    /// The audio DSP processor's firmware version.
     pub stm: Version,
-    /// The connectivity processor's firmware version.
     pub esp: Version,
-    /// Whether `stm` was actually reported, or assumed because the device used
-    /// the older single-version banner.
     pub stm_was_implied: bool,
 }
 
 impl Banner {
-    /// Parse a banner read from the response characteristic.
     pub fn parse(text: &str) -> Option<Banner> {
         let text = text.trim_end_matches(['\n', '\r']);
 
@@ -247,7 +187,6 @@ mod tests {
 
     #[test]
     fn rejects_things_that_are_not_banners() {
-        // A JSON-RPC reply must not be mistaken for a banner.
         assert!(Banner::parse(r#"{"jsonrpc":"2.0","id":1}"#).is_none());
         assert!(Banner::parse("").is_none());
         assert!(
@@ -258,9 +197,6 @@ mod tests {
         assert!(Banner::parse("@version ").is_none());
     }
 
-    /// The instrument's System Menu shows versions with a leading `V`, and the
-    /// vendor's parser strips non-digits rather than rejecting them. A stricter
-    /// parser would fail on a banner the vendor's client reads fine.
     #[test]
     fn a_leading_v_is_ignored_the_way_the_vendor_ignores_it() {
         let expected = Version {
@@ -274,8 +210,6 @@ mod tests {
         assert_eq!(Banner::parse("SV1.2.3_EV1.3.0").unwrap().stm, expected);
     }
 
-    /// The exact readout from the System Menu of the instrument this was first
-    /// built against, in both spellings the banner might use.
     #[test]
     fn the_reference_instruments_versions_parse() {
         let stm = Version {
@@ -296,7 +230,6 @@ mod tests {
         }
     }
 
-    /// Matching the reference implementation's quirks, not just its happy path.
     #[test]
     fn extra_components_are_ignored_and_digitless_ones_dropped() {
         assert_eq!(
@@ -313,10 +246,6 @@ mod tests {
             "a component with no digits yields nothing to parse"
         );
         assert!(Version::parse("").is_none());
-        // A component too large to be one is dropped, exactly as a digitless
-        // component is — so the remaining components shift left rather than the
-        // whole parse failing. Asserted because it is surprising, not because it
-        // is desirable: it only arises on input no real device sends.
         assert_eq!(
             Version::parse("999999.1.2"),
             Some(Version {

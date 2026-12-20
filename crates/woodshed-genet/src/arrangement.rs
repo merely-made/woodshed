@@ -1,4 +1,3 @@
-//! Native binding of the shared portable scene surface to the host renderer.
 use crate::sync::Ctx;
 use cambium_genet_winit_host::SceneProducer;
 use cambium_rootstock::{ProducerRole, ProducerSemantics};
@@ -112,8 +111,6 @@ impl Bindings {
     }
 }
 
-/// Scenario fixture uses real catalog and saved-shape APIs; arrangement edits
-/// remain ordinary visible controls in the native qualification.
 pub(crate) fn seed_example(ui: &mut UiState) {
     ui.stop_rehearsal();
     ui.set = Default::default();
@@ -147,9 +144,6 @@ pub(crate) fn seed_example(ui: &mut UiState) {
         .unwrap();
     ui.activate_workspace_panel(WorkspacePanel::Practice);
 }
-/// Explicit synthetic 4/4 Set fixture shared with the Graphshell block study.
-/// Only the scenario lane invokes it; starting an ordinary arrangement still
-/// authors no meter. Subsequent grouping must use the native form controls.
 pub(crate) fn seed_bar_example(ui: &mut UiState) {
     seed_example(ui);
     let value: serde_json::Value = serde_json::from_str(include_str!(
@@ -196,8 +190,6 @@ mod tests {
                 .text()
                 .contains("Native proof")
         );
-        // Native text injection and IME can change a field before the ordinary
-        // dispatch tail. A prepared frame must never retain a stale scene.
         h.update(|ui| {
             *ui.arrangement_editor.field_mut(owner, "extent").unwrap() =
                 cambium::TextInput::new("-1");
@@ -259,7 +251,6 @@ mod tests {
             let mut h = Harness::new(crate::appearance::stylesheet(&ui), ui, logic);
             h.layout_at(width, 1100.0);
             let selector = Selector::class("arrangement-scene");
-            // Scrolling to the actual custom leaf uses the same path as native clicks.
             assert!(h.click_on(&selector));
             let node = h.with_dom(|dom| taproot::matching_classes(dom, &selector)[0]);
             let (x, y, w, height) = h.painted_rect(node).unwrap();
@@ -300,13 +291,10 @@ mod tests {
                     .text(),
                 "0"
             );
-            // Escape must reach the focused scene while capture is still active.
             h.key_named(NamedKey::Escape);
             h.release_at(at.0 + beat, at.1);
             h.relayout();
             assert!(!h.state().arrangement_editor.dirty());
-            // A status line or linked reading can change scroll/layout after
-            // cancellation. Resolve the painted coordinates for each gesture.
             let (next_x, next_y, _, _) = h.painted_rect(node).unwrap();
             let at = (at.0 + next_x - x, at.1 + next_y - y);
             h.press_at(at.0, at.1);
@@ -400,7 +388,6 @@ mod tests {
                     .map(str::to_owned),
                 h.state().arrangement_editor.notice
             );
-            // Save is still explicit and leaves the original Card instructions alone.
             assert_eq!(
                 h.state()
                     .set

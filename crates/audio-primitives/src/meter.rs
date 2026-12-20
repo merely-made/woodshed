@@ -1,15 +1,8 @@
-//! Frame-rate-independent display ballistics for normalized audio meters.
-
-/// User-configurable meter timing, in seconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MeterBallistics {
-    /// Time constant while the displayed level rises.
     pub attack_seconds: f32,
-    /// Time constant while the displayed level falls.
     pub release_seconds: f32,
-    /// Duration the peak marker remains fixed after a new peak.
     pub peak_hold_seconds: f32,
-    /// Time constant for peak-marker decay after the hold expires.
     pub peak_release_seconds: f32,
 }
 
@@ -24,15 +17,12 @@ impl Default for MeterBallistics {
     }
 }
 
-/// Smoothed level and held peak, both normalized to `0..=1`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MeterReading {
     pub level: f32,
     pub peak: f32,
 }
 
-/// Stateful meter display smoother. Audio measurement remains the engine's job;
-/// this type controls only how normalized readings move on screen.
 #[derive(Clone, Debug)]
 pub struct PeakMeterSmoother {
     ballistics: MeterBallistics,
@@ -66,7 +56,6 @@ impl PeakMeterSmoother {
         self.hold_remaining = 0.0;
     }
 
-    /// Advance toward `input` by `delta_seconds` and return the new reading.
     pub fn update(&mut self, input: f32, delta_seconds: f32) -> MeterReading {
         let input = if input.is_finite() {
             input.clamp(0.0, 1.0)

@@ -1,16 +1,10 @@
-//! Waveform overview extraction from plain mono sample slices.
-
-/// One waveform column's signed amplitude extent.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct WaveformPeak {
-    /// Lowest finite sample in the column.
     pub min: f32,
-    /// Highest finite sample in the column.
     pub max: f32,
 }
 
 impl WaveformPeak {
-    /// Scale this column by a linear gain, preserving min/max ordering.
     pub fn scaled(self, gain: f32) -> Self {
         let a = self.min * gain;
         let b = self.max * gain;
@@ -21,11 +15,6 @@ impl WaveformPeak {
     }
 }
 
-/// Reduce `samples` into at most `columns` signed min/max columns.
-///
-/// Every input sample belongs to exactly one column. Empty input or a zero
-/// column request returns an empty vector. Non-finite samples are treated as
-/// silence so corrupt analysis data cannot poison a retained UI path.
 pub fn min_max_peaks(samples: &[f32], columns: usize) -> Vec<WaveformPeak> {
     if samples.is_empty() || columns == 0 {
         return Vec::new();

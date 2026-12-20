@@ -1,63 +1,31 @@
-//! WSOLA time-stretching: change a stream's duration without moving its pitch.
-//!
-//! Interleaved `f32` in, interleaved `f32` out, same sample rate and channel
-//! count. Each step overlap-adds a ~25 ms window at a fixed synthesis hop; the
-//! analysis hop is the synthesis hop divided by the ratio, so the input is read
-//! faster or slower than it is written. Before every cross-fade the kernel
-//! searches ±8 ms around the analysis anchor for the segment whose head best
-//! matches the tail already committed to the output, which is what keeps the
-//! seam in phase and the pitch where it was.
-//!
-//! Ratio 1.0 is a bit-exact passthrough: no windows, no correlation, the input
-//! samples are the output samples.
-
 use std::f32::consts::PI;
 
-/// Analysis/synthesis window, in milliseconds. Long enough to hold a low
-/// voice's period, short enough to keep transients local.
 const WINDOW_MS: f32 = 25.0;
-/// Half-width of the waveform-similarity search around the analysis anchor.
 const SEARCH_MS: f32 = 8.0;
-/// Frames compared per candidate offset. A prefix is enough to pick phase, and
-/// capping it keeps the search cost independent of the window length.
 const CORRELATION_FRAMES: usize = 256;
-/// Coarse search stride; the winner's neighbourhood is then searched by one.
 const COARSE_STRIDE: i64 = 4;
 
-/// Slowest supported retiming (output four times as long as the input).
 pub const MAX_RATIO: f32 = 4.0;
-/// Fastest supported retiming (output a quarter as long as the input).
 pub const MIN_RATIO: f32 = 0.25;
 
-/// Streaming WSOLA time-stretcher over interleaved frames.
 pub struct Stretcher {
     channels: usize,
-    /// Synthesis hop in frames; the window is twice this.
     hop: usize,
-    /// Half-width of the similarity search, in frames.
     search: usize,
-    /// Output duration over input duration. 1.0 is passthrough.
     ratio: f32,
-    /// Rising half-Hann cross-fade, `hop` frames long.
     fade: Vec<f32>,
-    /// Interleaved input backlog; its first frame is absolute frame `origin`.
     input: Vec<f32>,
     origin: u64,
-    /// Absolute analysis anchor, fractional so the ratio never quantizes.
     anchor: f64,
-    /// Second half of the last synthesized window, `hop` frames.
     tail: Vec<f32>,
-    /// A window tail stranded by a ratio change, emitted before anything else.
     carry: Vec<f32>,
     consumed: u64,
     produced: u64,
-    /// Absolute source frame reached by the last emitted output frame.
     front: u64,
     started: bool,
 }
 
 impl Stretcher {
-    /// A passthrough stretcher for `channels` interleaved channels.
     pub fn new(sample_rate: u32, channels: usize) -> Self {
         let channels = channels.max(1);
         let hop = ((sample_rate as f32 * WINDOW_MS / 2000.0).round() as usize).max(1);
@@ -83,8 +51,6 @@ impl Stretcher {
         }
     }
 
-    /// Output duration over input duration: 0.8 shortens, 1.25 lengthens.
-    /// Clamped to [`MIN_RATIO`, `MAX_RATIO`]. Applies from the next frame.
     pub fn set_ratio(&mut self, ratio: f32) {
         let ratio = if ratio.is_finite() {
             ratio.clamp(MIN_RATIO, MAX_RATIO)
@@ -97,8 +63,6 @@ impl Stretcher {
         let was_passthrough = self.ratio == 1.0;
         self.ratio = ratio;
         if ratio == 1.0 {
-            // Passthrough copies the backlog through, so the backlog has to
-            // start where the emitted output ends: strand the window tail.
             if self.started {
                 self.carry.extend_from_slice(&self.tail);
                 let resume = self.front + self.hop as u64;
@@ -119,35 +83,26 @@ impl Stretcher {
         self.channels
     }
 
-    /// Synthesis hop in frames: the granularity of every counter below.
     pub fn hop_frames(&self) -> usize {
         self.hop
     }
 
-    /// Every input frame handed to [`Stretcher::process`] so far.
     pub fn input_frames_consumed(&self) -> u64 {
         self.consumed
     }
 
-    /// Every output frame written so far.
     pub fn output_frames_produced(&self) -> u64 {
         self.produced
     }
 
-    /// The source frame the last emitted output frame came from: consumed
-    /// input minus what is still held in the analysis window.
     pub fn source_frames_emitted(&self) -> u64 {
         self.front
     }
 
-    /// Input frames read but not yet represented in the output.
     pub fn held_frames(&self) -> u64 {
         self.consumed.saturating_sub(self.front)
     }
 
-    /// Retime `input`, appending output frames to `output`. All of `input` is
-    /// taken; how much comes back out depends on the ratio and on how much of
-    /// the analysis window is already filled.
     pub fn process(&mut self, input: &[f32], output: &mut Vec<f32>) {
         debug_assert_eq!(input.len() % self.channels, 0);
         let frames = input.len() / self.channels;
@@ -170,17 +125,12 @@ impl Stretcher {
         self.trim_to(keep.min(self.front));
     }
 
-    /// Emit what is still held and end the stream. The stretcher stays usable;
-    /// the next [`Stretcher::process`] starts a fresh analysis window.
     pub fn flush(&mut self, output: &mut Vec<f32>) {
         self.emit_carry(output);
         if self.ratio == 1.0 || !self.started {
-            // Nothing is under analysis: a short residue is its own best copy.
             self.produced += (self.input.len() / self.channels) as u64;
             output.extend_from_slice(&self.input);
         } else {
-            // Pad past the end so the last windows can still be formed; the
-            // final cross-fade then decays into the padding instead of cutting.
             let end = self.origin + (self.input.len() / self.channels) as u64;
             self.input.resize(
                 self.input.len() + (2 * self.hop + self.search) * self.channels,
@@ -197,7 +147,6 @@ impl Stretcher {
         self.started = false;
     }
 
-    /// Drop all state, counters included.
     pub fn reset(&mut self) {
         self.input.clear();
         self.carry.clear();
@@ -234,7 +183,6 @@ impl Stretcher {
         self.origin += (drop / self.channels) as u64;
     }
 
-    /// One overlap-add step. Returns false when the backlog is too short.
     fn step(&mut self, output: &mut Vec<f32>) -> bool {
         let window = self.window();
         let anchor = self.anchor.round() as u64;
@@ -264,15 +212,12 @@ impl Stretcher {
         }
         self.tail
             .copy_from_slice(&self.input[split..at + window * self.channels]);
-        // Monotone: a similarity offset may point behind the last one, and a
-        // position that walks backwards is a lie to the listener.
         self.front = self.front.max(base + self.hop as u64);
         self.produced += self.hop as u64;
         self.anchor += self.hop as f64 / self.ratio as f64;
         true
     }
 
-    /// The offset near `anchor` whose segment head best continues the tail.
     fn best_offset(&self, anchor: u64) -> i64 {
         let low = -((anchor - self.origin).min(self.search as u64) as i64);
         let high = self.search as i64;
@@ -298,8 +243,6 @@ impl Stretcher {
         best
     }
 
-    /// Cross-correlation of the candidate head against the tail, normalized by
-    /// the candidate's energy so a loud passage cannot win on volume alone.
     fn similarity(&self, anchor: u64, offset: i64, compared: usize) -> f32 {
         let at = ((anchor as i64 + offset - self.origin as i64) as usize) * self.channels;
         let mut dot = 0.0;
@@ -330,7 +273,6 @@ mod tests {
         samples
     }
 
-    /// Fundamental from interpolated upward zero crossings of one channel.
     fn fundamental(samples: &[f32], channels: usize, channel: usize) -> f32 {
         let mut first = None;
         let mut last = 0.0;
@@ -394,7 +336,6 @@ mod tests {
                 "ratio {ratio}: {} frames, expected {expected}",
                 output.len()
             );
-            // Skip the final windows, which decay into the flush padding.
             let measured = fundamental(&output[..output.len() - 4 * stretcher.hop_frames()], 1, 0);
             assert!(
                 (measured - 440.0).abs() / 440.0 < 0.01,
@@ -496,7 +437,6 @@ mod tests {
         let tail = sine(440.0, 4_800, 1);
         let before = output.len();
         stretcher.process(&tail, &mut output);
-        // The stranded window tail plus every new frame, nothing dropped.
         assert!(output.len() - before >= tail.len());
         stretcher.set_ratio(0.8);
         stretcher.process(&sine(440.0, 9_600, 1), &mut output);

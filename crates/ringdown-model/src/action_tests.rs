@@ -103,7 +103,6 @@ fn duplicate_mapping_detection_spans_the_whole_list() {
         shift: false,
         alt: false,
     };
-    // N actions with distinct mappings: no conflict.
     let mut actions: Vec<ActionDef> = (0..40)
         .map(|n| {
             let mut action = ActionDef::pedal(&format!("a-{n}"), "A");
@@ -116,7 +115,6 @@ fn duplicate_mapping_detection_spans_the_whole_list() {
         .collect();
     assert_eq!(duplicate_mapping(&actions), None);
     assert_eq!(validate_actions(&actions), Ok(()));
-    // First and last share a controller.
     actions[39].mapping.controller = actions[0].mapping.controller;
     assert_eq!(
         duplicate_mapping(&actions),
@@ -130,7 +128,6 @@ fn duplicate_mapping_detection_spans_the_whole_list() {
     assert_eq!(error.action, Some(id("a-39")));
     assert!(error.to_string().contains("a-0 and a-39"));
     actions[39].mapping.controller = None;
-    // Two in the middle share a key; host-targeted mappings count too.
     actions[17].mapping.keyboard = Some(key.clone());
     actions[23].mapping.keyboard = Some(key.clone());
     actions[23].mapping_target = MappingTarget::Host;
@@ -142,7 +139,6 @@ fn duplicate_mapping_detection_spans_the_whole_list() {
     assert!(keyboard_action(&actions, &key).is_err());
     actions[17].mapping.keyboard = None;
     assert_eq!(duplicate_mapping(&actions), None);
-    // A host-targeted key is not a Ringdown dispatch.
     assert!(keyboard_action(&actions, &key).unwrap().is_none());
 }
 
@@ -207,8 +203,6 @@ fn a_saved_app_action_may_share_an_input_only_across_hosts() {
         .unwrap();
     actions[4].mapping.keyboard = Some(key.clone());
     actions[slot].mapping.keyboard = Some(key.clone());
-    // A host without the link cannot see the app action, so the saved list
-    // allows the clash; the linked host's whole list still finds it.
     assert_eq!(validate_actions(&actions), Ok(()));
     assert!(duplicate_mapping(&actions).is_some());
     let live = live_actions(&actions, false);
@@ -217,7 +211,6 @@ fn a_saved_app_action_may_share_an_input_only_across_hosts() {
     let found = keyboard_action(&live, &key).unwrap().unwrap();
     assert_eq!(found.id, actions[4].id);
     assert_eq!(live_actions(&actions, true), actions);
-    // Two app actions on one key clash in every host.
     actions[slot + 1].mapping.keyboard = Some(key);
     assert!(validate_actions(&actions).is_err());
 }

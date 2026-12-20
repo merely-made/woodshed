@@ -1,18 +1,4 @@
 #!/usr/bin/env python3
-"""Regenerate the Redshank scenario fixtures.
-
-Each fixture is a complete ``REDSHANK_DATA_DIR``: one ``redshank-storage``
-generation file plus whatever blobs the model points at. The driver script
-copies one into a fresh directory per run, so a scenario starts from a known
-model without the desktop having to seed itself.
-
-The shapes here are ``redshank_model``'s serde shapes (``model/src/lib.rs``).
-Nothing in the model uses ``deny_unknown_fields`` and every field added since
-the 2026-09-13 GUI work carries ``#[serde(default)]``, so a fixture stays
-loadable as the model grows.
-
-    python make_fixtures.py
-"""
 
 from __future__ import annotations
 
@@ -23,36 +9,22 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-# The phase-4 codec fixture. Local audio fixtures point at it rather than
-# copying bytes, so one file backs every local scenario.
 STEREO_M4A = r"C:\Users\mark_\Code\testing\woodshed\redshank-phase4-20260906\stereo.m4a"
 
-# A local range server started by the driver script serves this.
 RANGE_BASE = "http://127.0.0.1:8765"
 
-# Deliberately unroutable: the discard port refuses fast, so the unavailable
-# fixture reaches its message without a long timeout.
 DEAD_URL = "http://127.0.0.1:9/missing.m4a"
 
-# `desktop/src/voice.rs` accepts a blob id of exactly 64 hex digits and reads
-# `<data dir>/voice/<digest>.wav`. It does not verify the digest, so a fixture
-# uses a readable constant rather than a real blake3 of the bytes.
 VOICE_BLOB = "fixture" + "0" * 57
 VOICE_ID = f"voice:{VOICE_BLOB}"
 
 GENERATION = "state-{:020d}.json".format(1)
 
-# A real publisher episode that advertises a text/vtt transcript: Podnews
-# Daily, 2026-09-25 (301 s, 4 838 864 bytes, 90 cues). The enclosure goes
-# through the publisher's op3.dev prefix exactly as the feed serves it.
 PODNEWS_FEED = "https://podnews.net/rss"
 PODNEWS_MP3 = ("https://op3.dev/e,pg=9b024349-ccf0-5f69-a609-6b82873eab3c/"
                "podnews.net/audio/podnews260925.mp3")
 PODNEWS_VTT = "https://podnews.net/audio/podnews260925.mp3.vtt"
 
-# The same episode served from this machine, so a receipt can stop the origin:
-# the mp3 through the byte-range server on 8765, the transcript through a
-# plain directory server on 8766 (the driver starts neither for the verify run).
 TRANSCRIPT_BASE = "http://127.0.0.1:8766"
 
 
@@ -199,8 +171,6 @@ def write_fixture(name: str, document: dict, *, with_voice: bool = False) -> Non
 
 
 def write_silent_wav(path: Path, seconds: float, rate: int = 48_000) -> None:
-    """A tiny mono 16-bit WAV. Silence is enough: the fixture exercises the
-    voice-note *row*, not the decoder."""
     frames = int(rate * seconds)
     with wave.open(str(path), "wb") as handle:
         handle.setnchannels(1)
@@ -209,7 +179,6 @@ def write_silent_wav(path: Path, seconds: float, rate: int = 48_000) -> None:
         handle.writeframes(struct.pack("<h", 0) * frames)
 
 
-# Long enough that every 120-character slice below is a real 120 characters.
 LONG = (
     "A Very Long Episode Title That Has To Truncate Somewhere Because The Dock "
     "Row Will Not Grow For It Ever, And Neither Will The Roster Row Beside It, "
@@ -218,7 +187,6 @@ LONG = (
 
 
 def main() -> None:
-    # (a) local-playing: a local file mid-item with two text notes and a voice.
     write_fixture(
         "local-playing",
         model(
@@ -235,8 +203,6 @@ def main() -> None:
         with_voice=True,
     )
 
-    # (b) remote-buffering: a subscription with three episodes off the local
-    # range server, the first selected so the dock opens on a remote item.
     feed_url = f"{RANGE_BASE}/feed.xml"
     write_fixture(
         "remote-buffering",
@@ -264,7 +230,6 @@ def main() -> None:
         ),
     )
 
-    # (c) unavailable: an enclosure nothing answers for.
     write_fixture(
         "unavailable",
         model(
@@ -278,7 +243,6 @@ def main() -> None:
         ),
     )
 
-    # (d) completed: the replay state.
     write_fixture(
         "completed",
         model(
@@ -290,7 +254,6 @@ def main() -> None:
         ),
     )
 
-    # (e) cluster: ten notes inside one second, plus one span.
     cluster_notes = [
         text_note(f"cluster-{index:02d}", "local-cluster", 250 + index,
                   f"Clustered thought {index + 1}")
@@ -310,10 +273,8 @@ def main() -> None:
         ),
     )
 
-    # (f) empty: the default model, for the empty-state artboards.
     write_fixture("empty", model([]))
 
-    # (g) longnames: exactly 120 characters of title, everywhere it shows.
     long_feed = f"{RANGE_BASE}/long.xml"
     write_fixture(
         "longnames",
@@ -340,8 +301,6 @@ def main() -> None:
         ),
     )
 
-    # (h) podnews-transcript: one real episode with an advertised text/vtt
-    # transcript, selected, nothing saved yet. Needs the network.
     write_fixture(
         "podnews-transcript",
         model(
@@ -366,8 +325,6 @@ def main() -> None:
         ),
     )
 
-    # (i) local-transcript: the same episode off local servers, so the
-    # origin-stopped restart receipt can actually stop the origin.
     local_feed = f"{RANGE_BASE}/podnews.xml"
     write_fixture(
         "local-transcript",

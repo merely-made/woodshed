@@ -1,5 +1,3 @@
-//! Explicit scale-degree recipes discovered from an ordinary scale occurrence.
-
 use crate::{StageState, harmony::KeyedCatalogRef, scale_realization::ScaleRealizationUnavailable};
 use woodshedding::rehearsal::{Card, CardId, MarkMode, Material, Recipe, ScalePattern, Set, Touch};
 
@@ -272,7 +270,6 @@ mod tests {
         source.setting.tuning = Some("Ostrich".into());
         source.setting.capo = None;
         source.setting.fret_window = Some(FretWindow { start: 0, span: 0 });
-        // All open strings share E, so no genuine third/fourth partner exists.
         assert!(
             state
                 .scale_pattern_discovery(&source, ScalePattern::Thirds)

@@ -1,5 +1,3 @@
-//! The listen tab body: Up next beside Notes. Lane S2 owns this file.
-
 use super::{controls, rows};
 use crate::{
     CompactCommand, FullView, ItemRow, ListenPane, MenuTarget, NoteSummary, RedshankSurfaceState,
@@ -8,7 +6,6 @@ use crate::{
 use cambium::{TextInput, button, el, lens, text, textarea};
 use redshank_model::ItemId;
 
-/// Time left in the queue, for the `3 · 1h 42m` summary.
 fn remaining_ms(state: &RedshankSurfaceState) -> u64 {
     state
         .queue
@@ -135,7 +132,6 @@ fn queue_row(state: &RedshankSurfaceState, index: usize, id: &ItemId) -> FullVie
     )
 }
 
-/// `Note for {title} at m:ss`, or `m:ss → m:ss` for a span.
 fn capture_label(state: &RedshankSurfaceState, capture: &crate::TextCapture) -> String {
     let title = state
         .item(&capture.anchor.item_id)
@@ -154,7 +150,6 @@ fn capture_label(state: &RedshankSurfaceState, capture: &crate::TextCapture) -> 
     }
 }
 
-/// The text editor card, shown only while a capture is open.
 fn editor(state: &RedshankSurfaceState) -> Option<FullView> {
     let capture = state.text_capture.as_ref()?;
     let anchor = capture.anchor.clone();
@@ -223,8 +218,6 @@ fn notes_for_item(state: &RedshankSurfaceState) -> Vec<&NoteSummary> {
     }
 }
 
-/// `Up next · 3 | Notes · 3`. The sheet shows it only under 900px, where
-/// one section is on screen at a time; both render at every width.
 fn pane_segment(state: &RedshankSurfaceState, queued: usize, notes: usize) -> FullView {
     let options = [
         (format!("Up next · {queued}"), ListenPane::Queue),
@@ -242,7 +235,6 @@ fn pane_segment(state: &RedshankSurfaceState, queued: usize, notes: usize) -> Fu
     Box::new(el("div", controls::segment("Listen pane", options)).attr("class", "rs-listen-pane"))
 }
 
-/// The class a section carries when the phone segment has the other one.
 fn pane_class(state: &RedshankSurfaceState, pane: ListenPane, base: &str) -> String {
     if state.listen_pane == pane {
         base.to_owned()
@@ -680,7 +672,6 @@ mod tests {
         ));
     }
 
-    /// One menu at a time, and a second trigger takes it from the first.
     #[test]
     fn the_overflow_menu_opens_one_row_at_a_time() {
         let mut runner = runner(queued(), panel);
@@ -774,7 +765,6 @@ mod tests {
         assert!(lines.height > 30.0, "long note must wrap: {lines:?}");
     }
 
-    /// A private note's menu offers to make it shareable, and the reverse.
     #[test]
     fn the_note_menu_flips_privacy_per_note() {
         let mut runner = runner(with_notes(), panel);

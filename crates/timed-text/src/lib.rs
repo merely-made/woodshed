@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Transcript subset of WebVTT CRD 2026-05-20. Preserves cue payload/settings;
-//! no CSS, regions, HTML track DOM, or video subtitle layout implementation.
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Cue {
@@ -24,8 +22,6 @@ pub struct Transcript {
     pub skipped_blocks: usize,
 }
 
-/// Parse finite WebVTT input. Callers own input-size limits and fetching.
-/// Malformed cue blocks are skipped; invalid file signatures fail.
 pub fn parse(source: &str) -> Result<Transcript, &'static str> {
     let normalized = source
         .trim_start_matches('\u{feff}')
@@ -39,7 +35,6 @@ pub fn parse(source: &str) -> Result<Transcript, &'static str> {
     {
         return Err("Invalid WEBVTT signature");
     }
-    // Header metadata terminates at the first empty line.
     while lines.peek().is_some_and(|line| !line.is_empty()) {
         lines.next();
     }
@@ -120,8 +115,6 @@ fn timestamp(value: &str) -> Option<u64> {
         .checked_add(fraction.parse().ok()?)
 }
 
-// Transcript text projection only. Payload remains available for a future cue
-// tree implementation. Never insert source markup into a host document.
 fn plain_text(payload: &str) -> String {
     let mut output = String::new();
     let mut tag = false;
@@ -133,7 +126,6 @@ fn plain_text(payload: &str) -> String {
             _ => {},
         }
     }
-    // Decode amp last so an escaped entity is not decoded twice.
     output
         .replace("&lt;", "<")
         .replace("&gt;", ">")

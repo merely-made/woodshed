@@ -1,22 +1,15 @@
-//! Retained Overview presentation, separate from owner facts and musical instructions.
 use super::{UiState, overview_atmosphere::OverviewAtmosphere};
 use cambium::GraphViewport;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use woodshed_core::session_overview::OverviewNodeId;
 
-/// Version 3 retains native fold records; older readers preserve it opaquely.
-/// Version 2 admits Looper take identities. Version 1 payloads are a subset
-/// and still load; a version-1 reader keeps version 2 opaque instead of
-/// failing on an unknown identity and resetting the whole arrangement.
 const VERSION: u32 = 3;
 const READABLE_VERSIONS: [u32; 3] = [1, 2, VERSION];
 const MAX_ENTRIES: usize = 512;
 const MAX_JSON_BYTES: usize = 512 * 1024;
 const MAX_COORDINATE: f32 = 100_000.0;
 
-/// Versioned view-owned state. Tuple entries keep structured identities valid in
-/// JSON; identity is never flattened into a display label or a JSON map key.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct OverviewPresentation {
@@ -71,8 +64,6 @@ impl OverviewPresentation {
             .map(|node| node.id)
             .collect();
         let mut positions = ui.overview_positions.clone();
-        // Only a reconciled runtime reports positions; its latest arrangement
-        // overlays manual seeds without feeding each animation frame back in.
         positions.extend(ui.overview_dynamics.positions());
         positions.retain(|id, _| current.contains(id));
         Self {
@@ -102,7 +93,6 @@ impl OverviewPresentation {
         .expect("capture uses the current version")
     }
 
-    /// Reject a future schema rather than interpreting its fields as current.
     pub fn sanitized(mut self) -> Option<Self> {
         if !READABLE_VERSIONS.contains(&self.version) {
             return None;
@@ -133,7 +123,6 @@ impl OverviewPresentation {
         Some(self)
     }
 
-    /// Also preserve a known outer version whose nested fold schema is unreadable.
     pub fn is_unknown_version(json: &str) -> bool {
         json.len() <= MAX_JSON_BYTES
             && serde_json::from_str::<serde_json::Value>(json)
@@ -338,8 +327,6 @@ mod tests {
             ..Default::default()
         };
         let json = value.to_json().unwrap();
-        // A version-1 reader rejects later versions and keeps them opaque,
-        // rather than resetting on an identity it cannot decode.
         let wire: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert_eq!(wire["version"], 3);
         let decoded = OverviewPresentation::from_json(Some(&json)).unwrap();

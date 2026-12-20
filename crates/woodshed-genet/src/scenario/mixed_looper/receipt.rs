@@ -1,7 +1,5 @@
 use super::*;
 
-/// Actual microphone PCM is unpredictable: report() verifies exact sealed and
-/// backend bits, and these receipts retain only its digest for fresh reopening.
 pub(super) fn physical_receipt(ui: &UiState, shared: &mut Shared, reopen: bool) -> bool {
     let result = (|| -> Result<(), String> {
         let mut actual = report(ui, shared)?;
@@ -62,8 +60,6 @@ pub(super) fn physical_receipt(ui: &UiState, shared: &mut Shared, reopen: bool) 
         }
         actual["worker_wav_exact"] = json!(true);
         if reopen {
-            // Parent copies this immutable expectation into the fresh process's
-            // receipt directory. Missing expectation is a failure, never reseed.
             let expected: Value = serde_json::from_slice(
                 &std::fs::read(path("physical-final")?).map_err(|e| e.to_string())?,
             )

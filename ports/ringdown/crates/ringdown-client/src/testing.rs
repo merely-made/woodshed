@@ -1,14 +1,3 @@
-//! A scripted [`Link`]: every write is recorded as the text it was, and the
-//! next scripted answer is queued as a reply under the id that request
-//! carried. Unsplit LLT is the bare JSON message, so the id is there to read.
-//!
-//! An answer of `None` is silence: nothing is queued, so the driver's wait
-//! for that reply ends in [`crate::TransportError::Timeout`] at once rather
-//! than after the real deadline. So is an exhausted script.
-//!
-//! The record and the script are shared handles, so a test can keep a
-//! [`ScriptLog`] while the link itself moves into a worker thread.
-
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -16,18 +5,12 @@ use std::time::Duration;
 use ringdown::link::Link;
 use serde_json::Value;
 
-/// What a [`ScriptedLink`] wrote, readable after the link has moved.
 #[derive(Clone, Default)]
 pub struct ScriptLog(Arc<Mutex<Vec<String>>>);
 impl ScriptLog {
-    /// Every request written so far, as JSON text.
-    ///
-    /// # Panics
-    /// When a test panicked while the link held the record.
     pub fn written(&self) -> Vec<String> {
         self.0.lock().expect("script log").clone()
     }
-    /// The `method` of every request written so far.
     pub fn methods(&self) -> Vec<String> {
         self.written()
             .iter()
@@ -37,7 +20,6 @@ impl ScriptLog {
     }
 }
 
-/// A link that answers from a script instead of a radio.
 pub struct ScriptedLink {
     log: ScriptLog,
     results: Mutex<VecDeque<Option<Value>>>,
@@ -45,12 +27,10 @@ pub struct ScriptedLink {
 }
 
 impl ScriptedLink {
-    /// Answer each request, in order, with the next result.
     pub fn answering(results: impl IntoIterator<Item = Value>) -> Self {
         Self::script(results.into_iter().map(Some))
     }
 
-    /// Answer each request with the next entry; `None` answers nothing.
     pub fn script(results: impl IntoIterator<Item = Option<Value>>) -> Self {
         ScriptedLink {
             log: ScriptLog::default(),
@@ -59,12 +39,10 @@ impl ScriptedLink {
         }
     }
 
-    /// A handle on the record of writes.
     pub fn log(&self) -> ScriptLog {
         self.log.clone()
     }
 
-    /// Every request written so far, as JSON text.
     pub fn written(&self) -> Vec<String> {
         self.log.written()
     }

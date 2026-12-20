@@ -1,10 +1,8 @@
-//! One admission gate shared by pads, keys, controllers and opt-in scripts.
 use super::*;
 use ringdown_model::{ActionId, Phase, Press, Route, RouteState};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::time::{Duration, Instant};
 
-/// A momentary press the OS may have accepted, awaiting its release.
 pub(crate) struct Held {
     action: ActionId,
     label: String,
@@ -12,12 +10,9 @@ pub(crate) struct Held {
     release: Vec<u8>,
     revision: u64,
     generation: Option<u64>,
-    /// A release that found the one slot busy: its report id and action. It
-    /// is admitted once, when the slot frees, unless the hold ends first.
     pending: Option<(u64, ActionDef)>,
 }
 
-/// Why an admission queued nothing.
 enum Refusal {
     Busy,
     Other(String),
@@ -25,11 +20,8 @@ enum Refusal {
 const BUSY: &str = "A pedal action is still pending; nothing queued";
 
 enum Gesture {
-    /// Press, then the binding's release after its `release_ms`.
     Tap,
-    /// Press only; the release waits for [`Dispatcher::release`].
     Press,
-    /// The release bytes frozen when the press was admitted.
     Release(Vec<u8>),
 }
 
@@ -41,7 +33,6 @@ pub(crate) struct Dispatcher {
     pub busy: Arc<AtomicBool>,
     pub sequence: Arc<AtomicU64>,
     pub last: Arc<Mutex<Option<Report>>>,
-    /// The action list scripts may name; the host keeps it current.
     pub actions: Arc<Mutex<Vec<ActionDef>>>,
     pub held: Arc<Mutex<Option<Held>>>,
 }
@@ -94,7 +85,6 @@ impl Dispatcher {
                 .unwrap_or_default(),
         }
     }
-    /// One status projection for scripting and desktop diagnostic exports.
     pub fn status(&self, armed: bool) -> serde_json::Value {
         serde_json::json!({
             "output": self.state.lock().unwrap().clone(),
@@ -109,8 +99,6 @@ impl Dispatcher {
     pub fn submit(&self, action: &ActionDef) -> (Report, Option<Receiver<Report>>) {
         self.submit_expected(action, None)
     }
-    /// A tap: press, then the release after `release_ms`, whatever the
-    /// action's press mode. Scripts and pad clicks use this.
     pub fn submit_expected(
         &self,
         action: &ActionDef,
@@ -118,7 +106,6 @@ impl Dispatcher {
     ) -> (Report, Option<Receiver<Report>>) {
         self.admit(action, expected, Gesture::Tap)
     }
-    /// Key or pad down. A tap for `Press::Tap`; press only for momentary.
     pub fn press(
         &self,
         action: &ActionDef,
@@ -129,12 +116,6 @@ impl Dispatcher {
             Press::Momentary => self.admit(action, expected, Gesture::Press),
         }
     }
-    /// Key or pad up: the second admission of a momentary action. `None` when
-    /// nothing is held for it: a tap, a press without a release message, a
-    /// refused press, a hold that ended when the output changed, or a release
-    /// already waiting. A release that finds the slot busy (its own press
-    /// still in flight, or another tap) keeps the hold and is admitted once
-    /// when the slot frees; it is reported `Queued` meanwhile.
     pub fn release(
         &self,
         action: &ActionDef,
@@ -190,8 +171,6 @@ impl Dispatcher {
             },
         }
     }
-    /// Admit a release that waited for the slot. Called after any request
-    /// frees the slot; a hold that ended meanwhile sends nothing.
     fn send_pending_release(&self) {
         self.drop_stale_hold();
         let mut held = self.held.lock().unwrap();
@@ -207,7 +186,6 @@ impl Dispatcher {
                 drop(held);
                 self.queue(request);
             },
-            // Another admission took the slot first; its completion retries.
             Err(Refusal::Busy) => {},
             Err(Refusal::Other(detail)) => {
                 *held = None;
@@ -223,8 +201,6 @@ impl Dispatcher {
             .as_ref()
             .is_some_and(|held| held.action == action.id)
     }
-    /// End a hold whose receiver is gone. Its release is never sent to a
-    /// replacement and its press is never repeated. True when one ended.
     pub fn drop_stale_hold(&self) -> bool {
         let current = self.target();
         let mut held = self.held.lock().unwrap();
@@ -290,9 +266,6 @@ impl Dispatcher {
             Err(Refusal::Other(detail)) => self.refuse(id, action, detail),
         }
     }
-    /// Admission without the refusal report or the send, so a release can
-    /// tell a busy slot from an ended hold and send after dropping the hold
-    /// lock. Never takes the hold lock for a release.
     fn try_admit(
         &self,
         id: u64,
@@ -395,9 +368,6 @@ impl Dispatcher {
         };
         Ok((report, rx, request))
     }
-    /// Send outside every gate lock: dropping an unreceived Request records a
-    /// terminal refusal and frees the gate, so no action is left waiting for
-    /// another output lifetime.
     fn queue(&self, request: Request) {
         if let Err(error) = self.tx.send(ClockCmd::Pedal(request)) {
             drop(error);
@@ -410,14 +380,10 @@ pub(crate) struct Request {
     pub messages: Vec<Vec<u8>>,
     pub revision: u64,
     pub generation: Option<u64>,
-    /// Gap between consecutive messages of one admission (the binding's
-    /// `release_ms`). Scheduled in the worker so the gap does not block clock.
     pub release_delay: Duration,
     pub due: Instant,
     pub expires: Instant,
     reply: Option<SyncSender<Report>>,
-    /// The gate that admitted it: its slot, last report, output readout and
-    /// hold, and the release that may be waiting for the slot.
     gate: Dispatcher,
 }
 impl Request {
@@ -439,7 +405,6 @@ impl Request {
                 state.failure(self.report.summary());
             }
             if outcome == Outcome::Refused {
-                // A refused press holds nothing; its release is dropped.
                 let mut hold = self.gate.held.lock().unwrap();
                 if hold.as_ref().is_some_and(|h| h.press_id == self.report.id) {
                     *hold = None;
@@ -487,7 +452,6 @@ pub(crate) fn fixture() -> (Dispatcher, std::sync::mpsc::Receiver<ClockCmd>) {
     );
     (dispatcher, rx)
 }
-/// A seed action with an enabled binding, for admission fixtures.
 #[cfg(test)]
 pub(crate) fn action(id: &str, binding: ringdown_model::Binding) -> ActionDef {
     let mut def = ringdown_model::Profile::seed()

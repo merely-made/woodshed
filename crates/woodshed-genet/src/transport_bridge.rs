@@ -1,8 +1,3 @@
-//! Opt-in desktop transport mailbox for the Turnstone integration proof.
-//! The controller publishes one complete command at a time and waits for its
-//! acknowledgement before publishing the next. Only the desktop event loop
-//! changes Woodshed transport or window state.
-
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -72,7 +67,6 @@ impl Bridge {
         })
     }
 
-    /// Return true once the acknowledged release ends mailbox ownership.
     pub(crate) fn poll(&mut self, shared: &mut Shared, ctx: &mut Ctx<'_>) -> bool {
         let now = Instant::now();
         if now < self.next_poll {
@@ -319,7 +313,6 @@ fn native_backend(shared: &mut Shared) -> Result<&mut CpalBackend, String> {
 
 fn set_playing(shared: &mut Shared, ctx: &mut Ctx<'_>, playing: bool) -> Result<(), String> {
     ctx.runner.update(|ui| {
-        // An empty isolated practice starts with two real Backing bars.
         if playing && ui.song.is_empty() {
             let first = SongBar::default();
             let mut second = SongBar {

@@ -49,7 +49,7 @@ fn plan(owner: u64) -> LoopPlan {
 }
 fn trial(rate: u32) -> Trial {
     let mut audio = CpalBackend::offline_for_test();
-    audio.input_factory = None; // Exercise the real worker, never legacy synchronous injection.
+    audio.input_factory = None;
     let (entered, began) = mpsc::channel();
     let (release, gate) = mpsc::channel();
     let (retired, dropped) = mpsc::channel();
@@ -160,8 +160,6 @@ fn completion_revalidates_source_backing_revision_and_output_identity() {
         let mut t = trial(48_000);
         t.audio.loop_arm_record(plan(1).segments[1].id).unwrap();
         t.entered.recv_timeout(Duration::from_secs(2)).unwrap();
-        // Public replacement is guarded; inject changes to prove the completion
-        // seam independently refuses stale identity rather than relying on it.
         match changed {
             0 => t.audio.captures.plan = Some(plan(2)),
             1 => t.audio.backing_revision += 1,
@@ -181,7 +179,7 @@ fn timeout_is_visible_bounded_and_late_success_never_arms_or_spawns_a_second_wor
     t.audio.loop_arm_record(plan(1).segments[1].id).unwrap();
     t.entered.recv_timeout(Duration::from_secs(2)).unwrap();
     t.audio.calibration_start();
-    t.audio.service(); // Consume the actual hardware Opening(start) phase first.
+    t.audio.service();
     t.audio.input_admission.deadline = Some(Instant::now());
     t.audio.service();
     assert!(!t.audio.loop_capture_busy());
@@ -197,7 +195,6 @@ fn timeout_is_visible_bounded_and_late_success_never_arms_or_spawns_a_second_wor
     );
     assert!(!t.audio.loop_capture_busy());
     assert!(!t.audio.output_snapshot().unwrap().click_playing);
-    // Explicit retry retrieves the worker's retained session, without reopening.
     t.audio.loop_arm_record(plan(1).segments[2].id).unwrap();
     settle_worker(&mut t.audio);
     assert_eq!(t.audio.recorder_observation(None).capture_target, Some(2));
@@ -234,8 +231,6 @@ fn late_ready_rechecks_native_output_without_treating_historical_error_as_device
         t.audio.initial_error = Some("audio output: historical diagnostic".into());
         t.audio.loop_arm_record(plan(1).segments[1].id).unwrap();
         t.entered.recv_timeout(Duration::from_secs(2)).unwrap();
-        // Offline runtime has zero native streams. Marking the backend native
-        // models device loss during opening without changing runtime identity.
         t.audio.native_output = lost_output;
         assert_eq!(t.audio.output_stream_count(), 0);
         t.release.send(()).unwrap();
@@ -279,8 +274,6 @@ fn worker_completion_rechecks_capture_quota_before_enabling_input() {
     let mut t = trial(48_000);
     t.audio.loop_arm_record(plan(1).segments[1].id).unwrap();
     t.entered.recv_timeout(Duration::from_secs(2)).unwrap();
-    // The normal restore seam refuses busy replacement. Inject a full inactive
-    // bank to exercise completion's quota check independently of dispatch guards.
     t.audio
         .captures
         .restore(
@@ -350,7 +343,6 @@ fn legacy_saved_clear_refuses_pending_input_without_mutating_pcm_or_reservation(
     );
     let error = t.audio.error().unwrap();
     assert!(error.contains("retained diagnostic") && error.contains("before clearing a saved bar"));
-    // The clear refusal did not cancel or retarget the accepted Record.
     t.release.send(()).unwrap();
     settle_worker(&mut t.audio);
     let admitted = t.audio.recorder_observation(Some(&doc));
@@ -421,7 +413,7 @@ fn native_owner_constructs_and_drops_only_on_worker_without_send_or_ui_join() {
     let ui_thread = std::thread::current().id();
     t.audio.set_tuner_enabled(true);
     t.entered.recv_timeout(Duration::from_secs(2)).unwrap();
-    drop(t.audio); // Must return while the opener remains blocked.
+    drop(t.audio);
     t.release.send(()).unwrap();
     let (constructed, dropped) = t.dropped.recv_timeout(Duration::from_secs(2)).unwrap();
     assert_ne!(constructed, ui_thread);
@@ -438,12 +430,9 @@ fn admitted_handles_wake_service_without_another_user_command() {
     t.audio.set_tuner_enabled(true);
     t.entered.recv_timeout(Duration::from_secs(2)).unwrap();
     assert!(t.audio.needs_service());
-    // Discard the hardware-start wake; the next wake must be completion.
     while woke.try_recv().is_ok() {}
     t.release.send(()).unwrap();
     woke.recv_timeout(Duration::from_secs(2)).unwrap();
-    // The worker's publication wakes the host; that service call admits the
-    // latest tuner desire without requiring a second enable/Record action.
     t.audio.service();
     assert!(t.audio.input.as_ref().unwrap().tuner.is_enabled());
     assert!(!t.audio.input_admission_pending());

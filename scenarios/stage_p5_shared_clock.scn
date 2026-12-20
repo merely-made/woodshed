@@ -1,5 +1,3 @@
-# Isolated sealed native run. Every wait and receipt below reads the actual
-# device-owned program snapshot; no scenario action fabricates a clock result.
 settle 90
 ui-zoom 1
 assert snap practice-saved == true
@@ -25,10 +23,6 @@ assert snap p5clock-status == paused
 act p5clock-save-paused
 capture 01_paused_device_position
 
-# Pause holds the exact device-frame/beat position while the output frame
-# counter itself continues. The tempo edit is made through the visible Card
-# control while paused and must update the applied BPM without changing that
-# position or run epoch.
 act p5clock-await-paused-hold
 wait 2000
 act p5clock-check-paused
@@ -52,9 +46,6 @@ assert snap p5clock-card-index == 1
 assert snap p5clock-bpm == 20
 act p5clock-save-seconds-point
 
-# The visible BPM edit on this Seconds Card changes the clock tempo while its
-# target duration remains the authored two seconds. Its accepted history row
-# is checked against measured device frames at the end of the run.
 click .t-btn +
 settle 1
 assert snap p5a-card-bpm == 30
@@ -71,7 +62,6 @@ act p5clock-check-manual-wait
 assert snap p5clock-status == waiting_manual
 capture 03_manual_waits_for_next
 
-# Manual has no automatic dwell. The actual visible Next control completes it.
 click .t-btn Next
 act p5clock-await-complete
 wait 2000

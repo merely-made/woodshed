@@ -1,4 +1,3 @@
-//! The one struct the surface reads. Built on demand; views never reach past it.
 use super::*;
 use ringdown_model::{DiagnosticsView, PadView, Phase, Route, RouteState};
 
@@ -7,8 +6,6 @@ impl Inner {
         let pedal_route = self.pedal.route();
         let linked = self.app.link.is_some();
         let app_route = self.app.route.clone();
-        // App-link actions exist as data in every profile once a link was
-        // installed; a build without one shows none of them.
         let shown = |action: &&ActionDef| action.live(linked);
         let usb_route = self.usb_state();
         let pads = self

@@ -123,8 +123,6 @@ fn seconds_clock_requires_version_four_and_complete_matching_metadata() {
 
 #[test]
 fn seconds_frame_validation_rounds_once_and_refuses_mismatch_or_overflow() {
-    // Exactly representable binary fractions exercise both sides of a
-    // half-frame boundary without depending on decimal float rounding.
     for (seconds, frames) in [(0.5, 512), (0.500244140625, 512), (0.50048828125, 513)] {
         let take = seconds_reference(&[], 1024, frames, seconds);
         take.validate().unwrap();
@@ -224,8 +222,6 @@ fn seconds_unknown_clock_and_codec_are_retained_without_admission() {
         if unknown_clock {
             assert!(retained.validate().is_err());
         } else {
-            // Existing codec policy retains unknown names in a valid
-            // manifest, but the decoder refuses them before reading PCM.
             retained.validate().unwrap();
         }
         assert!(decode_capture(&[], &retained).is_err());

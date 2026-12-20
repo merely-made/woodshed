@@ -20,7 +20,6 @@ fn close(a: (f32, f32), b: (f32, f32)) -> bool {
     (a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3
 }
 
-/// A camera that owns a viewport, for exercising the conversion alone.
 struct Owned(GraphViewport);
 
 impl CameraHost for Owned {

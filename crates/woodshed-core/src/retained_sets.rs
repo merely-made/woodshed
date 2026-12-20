@@ -1,4 +1,3 @@
-//! Independent retained Set snapshots.
 pub use music_domain::retained_sets::*;
 
 #[cfg(test)]

@@ -1,4 +1,3 @@
-//! Explicit owner actions for musical material kept in the session Overview.
 use super::{UiState, WorkspacePanel};
 use woodshed_core::captured_arpeggio::CapturedRecipe;
 use woodshed_core::harmony::KeyedCatalogRef;
@@ -17,12 +16,10 @@ fn node_id(id: ContextItemId) -> OverviewNodeId {
 }
 
 impl UiState {
-    /// Capture an authored arpeggio occurrence with its resolved playable setup.
     pub fn keep_current_arpeggio_nearby(&mut self) -> bool {
         self.keep_current_recipe_nearby(false)
     }
 
-    /// Capture an authored scale-pattern occurrence without changing discovery state.
     pub fn keep_current_scale_pattern_nearby(&mut self) -> bool {
         self.keep_current_recipe_nearby(true)
     }

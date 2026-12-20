@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! A reproducible study built through the actual Set and saved-shape APIs.
 use std::io::Write;
 use woodshed_core::{
     Lens, ROOT_NAMES, StageState,

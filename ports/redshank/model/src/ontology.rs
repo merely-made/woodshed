@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::{ItemId, NotePrivacy, RedshankModel};
 pub use mere_ontology::Profile;
 use mere_ontology::TermKind;
@@ -10,7 +7,6 @@ use std::{collections::BTreeSet, path::Path};
 const SPECIFIC_RESOURCE: &str = "http://www.w3.org/ns/oa#SpecificResource";
 const AUDIO_FILE: &str = "http://purl.org/ontology/mo/AudioFile";
 
-/// Load the local export lens and its selected subject packs.
 pub fn load(directory: Option<&Path>) -> Result<Profile, String> {
     mere_ontology::load(
         include_str!("../ontology/lens.toml"),
@@ -23,8 +19,6 @@ pub fn load(directory: Option<&Path>) -> Result<Profile, String> {
 }
 
 impl RedshankModel {
-    /// Add the active lens's explicit types to the standard Web Annotation export.
-    /// Only already disclosed, source-qualified targets contribute descriptions.
     pub fn export_annotations_with_profile(&self, item: &ItemId, profile: &Profile) -> Value {
         self.annotation_page(item, Some(profile))
     }

@@ -1,8 +1,3 @@
-//! Woodshed's appearance adapter over Tabard definitions and its shared editor.
-//!
-//! Definitions live in the authored library; the application's durable choice
-//! lives in `AppearanceSettings`. Workshop previews never select app appearance.
-
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::{collections::BTreeSet, io};
@@ -38,11 +33,7 @@ pub struct AppearanceResolution {
     pub mode: Mode,
     pub palette: Palette,
     pub stylesheet: String,
-    /// Applied theme snapshot without application-owned family variables.
-    /// A font-only Apply must not activate a same-ID library edit.
     base_stylesheet: String,
-    /// Missing definitions or modes remain visible without damaging the saved
-    /// request, so reinstalling the library can recover the user's selection.
     pub fallback_reason: Option<String>,
 }
 
@@ -80,8 +71,6 @@ impl AppearanceState {
 
     pub fn load(path: impl Into<PathBuf>) -> io::Result<Self> {
         let workshop = WorkshopState::load(path)?;
-        // Woodshed's named built-ins are additional to Tabard's shared ones.
-        // A portable library cannot override these identities in this host.
         for theme in workshop.registry().list() {
             if theme.source == ThemeSource::User && ThemeMode::from_theme_id(&theme.id).is_some() {
                 return Err(io::Error::new(
@@ -159,8 +148,6 @@ impl AppearanceState {
         presentation
     }
 
-    /// A restored persona/settings context deliberately reopens its selected
-    /// definition. Saving library edits alone never invalidates active paint.
     pub fn reset_active(&mut self) {
         *self.active.get_mut() = None;
         self.pending = None;
@@ -238,8 +225,6 @@ impl AppearanceState {
         }
     }
 
-    /// Select only registered, admissible definitions. No editor preview or
-    /// failed selection mutates the application setting.
     pub fn select(
         &self,
         settings: &mut AppearanceSettings,
@@ -261,8 +246,6 @@ impl AppearanceState {
         Ok(())
     }
 
-    /// Open the chosen definition in the existing editor. Product built-ins
-    /// import through Tabard's protected copy boundary, keeping their seeds.
     pub fn begin_edit(&mut self, settings: &AppearanceSettings) -> Result<(), String> {
         if self.workshop.has_changes() || self.workshop.has_pending_fields() {
             self.workshop_open = true;
@@ -287,8 +270,6 @@ impl AppearanceState {
         Ok(())
     }
 
-    /// Apply the saved definition and selected preview mode explicitly. The
-    /// editor owns library transactions; this adapter owns only app selection.
     pub fn apply_workshop(&self, settings: &mut AppearanceSettings) -> Result<(), String> {
         let choice = self.workshop.saved_choice()?;
         self.select(settings, &choice.theme_id, choice.theme_mode)
@@ -319,8 +300,6 @@ impl AppearanceState {
         self.request_selection(settings, &choice.theme_id, choice.theme_mode)
     }
 
-    /// Additional attached modes remain available alongside all four canonical
-    /// profiles. Empty entries do not create a mode users cannot render.
     pub fn modes(&self, id: &str) -> Vec<Mode> {
         let mut modes = CANONICAL_MODES.to_vec();
         let active = self.active.borrow();
@@ -343,9 +322,6 @@ impl AppearanceState {
     }
 }
 
-/// Drain the shared UI request through the composing host's settings policy.
-/// No preference or applied presentation changes until persistence succeeds.
-/// Returns whether a request was handled, so hosts avoid saving it twice.
 pub fn commit_selection(
     ui: &mut crate::stage::UiState,
     persist: impl FnOnce(&woodshed_core::settings::AppSettings) -> Result<(), String>,
@@ -409,10 +385,6 @@ fn render(theme: &Theme, mode: &Mode) -> Result<(Palette, String, Option<&'stati
             None,
         )),
         ThemePresentation::AuthoredStylesheet(rules) => {
-            // Existing typed paint leaves need explicit defaults. These seeds
-            // supply fallback colors only; they are not the authored CSS's
-            // computed palette. The product CSS consumes shared role variables
-            // and then the exact sheet takes cascade authority.
             let mut fallback = theme.clone();
             fallback.mode_sheets.clear();
             let profile = if matches!(mode, Mode::Custom(_)) {

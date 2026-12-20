@@ -25,11 +25,6 @@ fn page_nav(ui: &UiState) -> UiChild {
     Box::new(el("nav", items).attr("class", "side settings-nav settings-page-nav"))
 }
 
-/// The persona line: who is practising, and what protects the session.
-///
-/// Three real states, none of them guessed. A declined gate is checked first
-/// because it outranks the seal: the store never opened, so a seal left on the
-/// state would be from before the decline.
 fn persona_line(ui: &UiState) -> String {
     if let Some(notice) = &ui.practice_save_notice {
         return notice.clone();
@@ -39,8 +34,6 @@ fn persona_line(ui: &UiState) -> String {
     }
     match &ui.seal {
         Some(seal) => seal.summary(),
-        // Only before a store opens, which the gate covers. Said rather than
-        // left blank, so a state nobody predicted does not read as an answer.
         None => "The practice store has not reported a persona yet.".to_string(),
     }
 }
@@ -65,10 +58,6 @@ fn general_page(ui: &UiState) -> UiChild {
                 )
                 .attr("class", "settings-line"),
                 el("div", text("Persona")).attr("class", "settings-heading settings-gap"),
-                // Who is practising, as the store reported it opening. A page
-                // offering to switch personas has to be able to name the one in
-                // force; before this it described sealing in general and left the
-                // actual answer only in the boot log.
                 el("div", text(persona_line(ui))).attr("class", "settings-line"),
                 el(
                     "div",
@@ -77,8 +66,6 @@ fn general_page(ui: &UiState) -> UiChild {
                 .attr("class", "settings-line"),
                 clickable(
                     el("div", text("Switch persona…")).attr("class", "t-btn"),
-                    // The host answers this: reading the roster means opening
-                    // the vault, which a view does not do.
                     |ui: &mut UiState, _| ui.persona_switch_requested = true,
                 ),
             ),
@@ -172,10 +159,6 @@ fn fretboard_page(ui: &UiState) -> UiChild {
             )) as UiChild
         })
         .collect();
-    // Neck window: an adjustable fret range, not a preset list. From and To each
-    // step by one to any value; Full lets the end auto-track the instrument's
-    // whole neck. A wide range scrolls (the board fits its pane), so any range is
-    // reachable.
     fn stepper(label: &'static str, delta: i32, start: bool) -> UiChild {
         Box::new(clickable(
             el("div", text(label)).attr("class", "neck-step"),
@@ -213,8 +196,6 @@ fn fretboard_page(ui: &UiState) -> UiChild {
         )
         .attr("class", "neck-control"),
     );
-    // Orientation: lay the neck out horizontally (frets left-to-right) or stand
-    // it up vertically (nut at the top, low E on the left) like a chord diagram.
     let orient_chips: Vec<UiChild> = ["Horizontal", "Vertical"]
         .iter()
         .map(|&name| {
@@ -371,8 +352,6 @@ fn audio_midi_page(ui: &UiState) -> UiChild {
 }
 
 fn accessibility_page(ui: &UiState) -> UiChild {
-    // Two-way toggle rendered as a pair of chips, so the active choice is always
-    // visible rather than inferred from a checkbox state.
     fn toggle(on_now: bool, set_on: fn(&mut UiState, bool)) -> Vec<UiChild> {
         [("Off", false), ("On", true)]
             .into_iter()

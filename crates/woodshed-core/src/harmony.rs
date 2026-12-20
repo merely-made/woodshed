@@ -1,9 +1,3 @@
-//! Keyed musical facts used by comparison and contextual Stage projections.
-//!
-//! Catalog graph identities name formulas only. A sounded chord or scale also
-//! needs its tonic, so this module carries that second, stable identity without
-//! assigning spatial meaning or changing catalog relations.
-
 use std::collections::BTreeSet;
 
 use woodshedding::chord::catalog as chord_catalog;
@@ -15,11 +9,6 @@ use woodshedding::scale::catalog as scale_catalog;
 
 pub use woodshedding::pitch_class_set::{PitchClassMotion, PitchClassMove, PitchSetComparison};
 
-/// A catalog chord or scale formula at one tonic.
-///
-/// `formula_id` is the existing stable catalog id (`chord:Major`,
-/// `scale:Dorian`); [`Self::wire_key`] adds the tonic without turning a
-/// keyed realization into a new catalog formula.
 #[derive(
     Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
 )]
@@ -29,7 +18,6 @@ pub struct KeyedCatalogRef {
 }
 
 impl KeyedCatalogRef {
-    /// Preserve the sequential catalog identity carried by chord + touch.
     pub fn from_card(card: &Card) -> Option<Self> {
         let mut keyed = Self::from_material(&card.material)?;
         if matches!(card.material, Material::Chord { .. })
@@ -40,7 +28,6 @@ impl KeyedCatalogRef {
         Some(keyed)
     }
 
-    /// Catalog preview with the correct articulation; occurrence assigned by Set.
     pub fn to_card(&self) -> Option<Card> {
         Some(Card {
             id: CardId::UNASSIGNED,
@@ -64,8 +51,6 @@ impl KeyedCatalogRef {
         })
     }
 
-    /// Name a keyed chord or scale material, rejecting paths, riffs, and
-    /// materials whose formula no longer exists in the catalog.
     pub fn from_material(material: &Material) -> Option<Self> {
         match material {
             Material::ChordApproach {
@@ -104,8 +89,6 @@ impl KeyedCatalogRef {
         }
     }
 
-    /// Reconstruct the catalog-backed material, rejecting malformed or stale
-    /// formula identifiers rather than silently substituting another formula.
     pub fn to_material(&self) -> Option<Material> {
         let (kind, name) = self.formula_id.split_once(':')?;
         if kind == "chord-approach" {
@@ -149,12 +132,10 @@ impl KeyedCatalogRef {
         }
     }
 
-    /// A stable key for scene, view, and wire boundaries.
     pub fn wire_key(&self) -> String {
         format!("{}@pc:{}", self.formula_id, self.root.value())
     }
 
-    /// A compact player-facing label using the deterministic sharp spelling.
     pub fn label(&self) -> Option<String> {
         let material = self.to_material()?;
         let name = match material {
@@ -176,16 +157,11 @@ impl KeyedCatalogRef {
         Some(format!("{}{} {}{suffix}", root.name, root.accidental, name))
     }
 
-    /// Unique sounding pitch classes for this keyed formula.
     pub fn pitch_classes(&self) -> Option<BTreeSet<PitchClass>> {
         keyed_pitch_classes(&self.to_material()?)
     }
 }
 
-/// Unique sounding pitch classes for a catalog-backed chord or scale.
-///
-/// The formula is deliberately resolved by name each time. A stale saved name
-/// yields `None`, never the first catalog formula.
 pub fn keyed_pitch_classes(material: &Material) -> Option<BTreeSet<PitchClass>> {
     if let Material::ChordApproach {
         name,
@@ -230,8 +206,6 @@ fn root_pitch(root: PitchClass) -> Pitch {
     Pitch::from_midi(60 + i32::from(root.value()), Spelling::Sharps)
 }
 
-/// Compare two keyed catalog realizations. Unknown or unsupported material is
-/// inapplicable and returns `None`.
 pub fn compare_pitch_sets(
     left: &KeyedCatalogRef,
     right: &KeyedCatalogRef,
@@ -243,10 +217,6 @@ pub fn compare_pitch_sets(
     ))
 }
 
-/// Minimum octave-free pitch-class assignment for two keyed materials.
-///
-/// This does not assign registered voices or fingers; it is applicable only
-/// when the concrete pitch-class sets have equal, nonzero cardinality.
 pub fn compare_pitch_motion(
     left: &KeyedCatalogRef,
     right: &KeyedCatalogRef,

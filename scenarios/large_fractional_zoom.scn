@@ -1,5 +1,3 @@
-# Replay the recorded large Practice surface failure with the current host.
-# Launch at 1500x1200; macOS may constrain the actual window to its work area.
 settle 90
 ui-zoom 0.75
 act mere-example

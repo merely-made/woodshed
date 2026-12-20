@@ -20,26 +20,16 @@ members = [
     "crates/woodshed-core",
     "crates/woodshed-suggest-model",
     "crates/woodshed-views",
-    # The audio backend the desktop and browser hosts share.
     "crates/woodshed-playback",
     "crates/woodshed-genet",
     "crates/woodshed-web",
-    # The chartulary substrate's first real consumer (G3): woodshed's theory
-    # catalog as a content graph. Folded in from its own repo 2026-07-08.
     "crates/woodshed-graph",
-    # Shared standard MIDI instrument I/O; private RPC stays under ports/ringdown.
-    # See
-    # design_docs/2026-08-27_smart_instrument_plan.md
     "crates/woodshed-instrument",
-    # Ringdown's portable model, the process's one MIDI owner, the session and
-    # the shared screens; see ports/ringdown/design_docs/2026-12-08_gui_plan.md.
     "crates/ringdown-model",
     "crates/midi-runtime",
     "crates/ringdown-session",
     "crates/ringdown-views",
 ]
-# Keep ordinary workspace builds on the pre-existing products and libraries.
-# Exercise the model adapter explicitly or through the desktop feature.
 default-members = [
     "crates/audio-*", "crates/hocket-*", "crates/music-domain", "crates/timed-text",
     "crates/wavicle", "crates/woodshedding", "crates/woodshed-audio", "crates/woodshed-core",
@@ -71,13 +61,11 @@ sceno = { git = "https://github.com/merely-made/graphshell.git", branch = "main"
 sceno-backdrops = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 scenograph = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 scenomise = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-# The guest-block contract (`block-guest` world) and the sheet a guest's view returns.
 graphshell-endpoint = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false }
 vector-sheet = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 blake3 = "1"
 esp = { git = "https://github.com/merely-made/distillery.git", branch = "main", default-features = false }
 woodshed-suggest-model = { path = "crates/woodshed-suggest-model", version = "0.1.0" }
-# Internal crates
 woodshed-notation = { path = "crates/woodshed-notation", version = "0.1.0" }
 hocket-model = { path = "crates/hocket-model", version = "0.1.0" }
 music-domain = { path = "crates/music-domain", version = "0.1.0" }
@@ -85,21 +73,14 @@ hocket-project = { path = "crates/hocket-project", version = "0.1.0" }
 hocket-recorder = { path = "crates/hocket-recorder", version = "0.1.0" }
 hocket-views = { path = "crates/hocket-views", version = "0.1.0" }
 woodshedding = { path = "crates/woodshedding", version = "0.1.0" }
-# Portable state/logic core for the genet-host stack (W1.1 split).
 woodshed-core = { path = "crates/woodshed-core", version = "0.1.0" }
 woodshed-audio = { path = "crates/woodshed-audio", version = "0.1.0", default-features = false }
 woodshed-playback = { path = "crates/woodshed-playback", version = "0.1.0" }
-# `Instant` from the standard library natively and the browser clock on Wasm.
 web-time = "1"
 woodshed-graph = { path = "crates/woodshed-graph", version = "0.1.0" }
 surface-api = { version = ">=0.3.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-# Shared pure-DSP primitives (click synth, onset/tempo, latency) — the
-# `audio-primitives` extraction. Pure std; consumed by woodshed-audio
-# here and cross-repo by strophe-engine via path-dep.
 audio-primitives = { path = "crates/audio-primitives", version = "0.1.0" }
-# The one Firewheel context and CPAL stream per process, shared by Woodshed,
-# Hocket and Redshank (2026-12-04).
 audio-runtime = { path = "crates/audio-runtime", version = "0.1.0" }
 audio-stems = { path = "crates/audio-stems", version = "0.1.0" }
 audio-pattern = { path = "crates/audio-pattern", version = "0.1.0" }
@@ -111,89 +92,33 @@ ringdown-session = { path = "crates/ringdown-session", version = "0.1.0" }
 ringdown-views = { path = "crates/ringdown-views", version = "0.1.0" }
 midly = { version = "=0.5.3", default-features = false, features = ["std", "strict"] }
 toml = "1"
-# (pitch-detection is declared further down under "Audio".)
 
-# The mark-ik/xilem Masonry fork is fully retired (2026-07-08): its last
-# consumers — the shared xilem-components + audio-widgets crates, used by
-# Strophe's Masonry app — are gone now Strophe runs on Cambium with
-# Sprigging leaves. Woodshed itself has been Genet-only since the S5 cut.
 winit = ">=0.31.0-beta.4"
 
-# UI — Genet host (2026-07-04 genet-host plan). The woodshed app now
-# rides this stack exclusively. Git deps on the owned repos so any machine
-# resolves;
-# local checkouts are picked up via the gitignored .cargo/config.toml
-# source-specific [patch] overrides (the Mere pattern). Cambium supplies
-# the view toolkit and Sprigging leaves; Genet supplies the engine and host.
-# From genet's git, NOT crates.io — the same rule hocket landed on 2026-07-24
-# after a clean Linux checkout caught it. Two reasons, and both only show up
-# away from a dev machine whose gitignored [patch] file hides them:
-#
-#   1. ~~`cambium-winit` can never be published.~~ **Fixed 2026-07-26 by
-#      splitting it.** The consolidation had rewired it onto genet-layout and
-#      genet-winit-host, which inherit genet's `publish = false`. Those two are
-#      needed by the a11y host alone, which now lives in `cambium-winit-a11y`;
-#      the thin `cambium-winit` depends on `cambium` + `winit` only and
-#      dry-run-publishes clean. Reason 2 still stands on its own, and Mark ruled
-#      git-first for the whole family on 2026-07-26 regardless, so nothing here
-#      moves to the registry.
-#   2. The published cambium/sprigging depend on the crates.io `paint_list_api`
-#      while we (and the rest of the genet stack) git-dep netrender's, so a
-#      `sprigging::PaintCmd` is not a `paint_list_api::PaintCmd`.
-#      `[patch.crates-io]` does not redirect a published crate's own registry
-#      dependency; taking all three from the source everything else uses does.
 cambium = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 cambium-rootstock = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 cambium-web = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 woodshed-web = { path = "crates/woodshed-web" }
-# The single-root Cambium desktop host (genet G1, 2026-08-09). Woodshed was its
-# donor and is now its first consumer: the whole ApplicationHandler / SurfaceHost
-# / layout / paint / input / A11yHost assembly that used to live in
-# woodshed-genet's main.rs is this package. Never publishable (it rides
-# genet-layout and genet-winit).
-#
-# Cambium Desktop shares its Genet types with the application.
 cambium-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 sprigging = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.1" }
 genet-scripted-dom = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.2" }
 mandrake = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 taproot = { git = "https://github.com/merely-made/genet.git", branch = "main" }
-# genet-layout, genet-winit-host, netrender, paint_list_api, paint_list_render,
-# cambium-winit and cambium-winit-a11y are deliberately NOT declared here any
-# more. They were the pieces woodshed needed to assemble a native host itself;
-# `cambium-genet-winit-host` is that assembly, and reaching around it would put
-# the duplication straight back. They still arrive transitively, so nothing in
-# the resolved graph changed — only what this workspace is allowed to name.
-#
-# wgpu stays: the scenario lane still touches a `wgpu::TextureView` in the
-# capture the host hands it. Backend features come from netrender's own
-# per-target manifest split, transitively. The genet stack is wgpu 30.
 wgpu = { version = "30.0.2", default-features = false, features = ["std"] }
 
-# Theming: pure OKLCH seed-to-palette derivation from Graphshell's contract
-# root (engine split D19), beside the toolkit and shared appearance authoring.
 tinct = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-# Shared theme authority and its reusable appearance-authoring surface.
 tabard = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 tabard-workshop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 
-# Audio
 firewheel = { git = "https://github.com/mark-ik/firewheel.git", branch = "main", default-features = false, features = ["std", "cpal"] }
 rtrb = "0.3"
 audioadapter-buffers = "5.2"
 pitch-detector = { version = "0.3", features = ["hinted"] }
-# `pitch-detection` (separate crate from `pitch-detector` above)
-# ships the time-domain detectors — Autocorrelation, McLeod (NSDF),
-# YIN — that pitch-detector left commented-out. We use the
-# `McLeodDetector` for octave-confusion-resistant tuning on guitar
-# low strings. Conversion from raw frequency to note/cents is done
-# locally; this crate just supplies the frequency estimate.
 pitch-detection = "0.3"
 hound = "3.5"
 midir = "0.11"
 
-# Persistence: cbor-core is the family's one CBOR codec (Mere engine split D209).
 cbor-core = { version = "0.10", features = ["serde"] }
 uuid = { version = "1.10", features = ["v4", "serde"] }
 muniment = { version = ">=0.1.0", default-features = false, git = "https://github.com/merely-made/eidetic.git", branch = "main" }
@@ -202,76 +127,28 @@ wavicle = { path = "crates/wavicle", version = ">=0.1.0", default-features = fal
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
-# Identity. Woodshed calls Djinn through Ostiary's application door and
-# Castellan-client's native custody client over the custody
-# route (dramatis DR-C, D5) for the roster, a persona switch and the one
-# sealing key it needs. `personae` lends key types and sealing, `dramatis` the
-# roster's plain types, and cambium's `persona_picker` the shared view over the
-# roster: the same question every Merely application asks, drawn the same way
-# everywhere. Declared here because woodshed-views draws the roster and
-# woodshed-genet acts on it. personae and dramatis live in merely-made/dramatis
-# since DR-D. Cargo.lock receives the client extraction with the existing
-# Dramatis 0.0.3 contract cohort, so one personae reaches every graph.
 dramatis = { git = "https://github.com/merely-made/dramatis.git", branch = "main" }
 ostiary = { git = "https://github.com/merely-made/armillary.git", branch = "main", version = ">=0.0.1", default-features = false }
 castellan-client = { version = ">=0.0.2", git = "https://github.com/merely-made/dramatis.git", branch = "main", default-features = false, features = ["client"] }
 personae = { git = "https://github.com/merely-made/dramatis.git", branch = "main" }
 
-# Future:
-#   fundsp          — AP0-assessed supplier for later data-defined synth/effect packs;
-#                     the first AP1 kit reuses the existing sample runtime.
-#   symphonia       — FLAC / OGG / MP3 sample loading (deferred — WAV via hound is enough for now)
 
-# PDB symbol-length limit on Windows MSVC is handled by the
-# /DEBUG:LongSymbolTruncate linker flag set in .cargo/config.toml.
-# Xilem's deeply-nested generic view types would otherwise overflow
-# the per-symbol PDB budget (LNK4319) on dev builds; the truncate
-# mode keeps debug info usable while bumping the limit.
-
-# Mirror of genet's [patch.crates-io] entries this workspace's genet
-# graph needs — patches are per-workspace-root and do NOT inherit through
-# a git dep (the mere root carries the same mirror). No local paths here:
-# the DOM seams and Taffy are reached through the same Git
-# revision as the Genet family above. Parley needs no row: genet's fork is
-# `genet-parley` now, which genet-livery reaches inside genet.
 [patch.crates-io]
 ostiary = { version = ">=0.0.1", git = "https://github.com/merely-made/armillary.git", branch = "main" }
-# Mirror the document-session supplier; workspace patches are not inherited
-# from Mere or Genet Git dependencies.
 document-session-api = { git = "https://github.com/merely-made/genet.git", branch = "main" }
-# Promoted sources shared with immutable older Mere suppliers.
-# Canonical promoted families; keep registry and Git consumers type-identical.
 fieldbook = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 hodograph = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 periplus = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 quadstore = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 eidetic = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 muniment = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
-# Mirror the agreed Mere renderer source; git dependencies do not inherit patches.
 netrender_device = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
 layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.1" }
 genet-scripted-dom = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.2" }
-# NO stylo/stylo_atoms patch (2026-07-12, mirroring genet's ring-3 rename):
-# the fork is now the RENAMED `genet-stylo` family, and a `[patch]` cannot
-# rename its target. Genet's crates git-dep genet-stylo by package rename, so
-# no crates.io `stylo` is left to patch — and keeping the old entries pulled the
-# pre-rename fork in beside genet-stylo, which `links = "servo_style_crate"`
-# (one Stylo per graph) makes a hard resolution error.
-#
-# The stylo_taffy patch that stood here was removed 2026-08-27: genet dropped
-# Stylo, so genet.git no longer provides that package and the patch could not
-# resolve, which failed the whole workspace rather than just the Stylo lane.
-# Nothing here depends on stylo_taffy; the entry outlived its subject.
-# Livery/Buckram select published genet-taffy 0.16 directly (as in Mere): no
-# Git patch is needed; the registry source stays independent of the Genet checkout.
-# The maintained renderer uses checked native shader compilation, initialized
-# workgroup memory, and validated fine command/segment spans. Cargo patches are
-# workspace-root authority: Mere's patch is not inherited by this application.
 netrender-vello = { git = "https://github.com/mark-ik/vello", branch = "mark-ik/all-vellos" }
 netrender-vello-encoding = { git = "https://github.com/mark-ik/vello", branch = "mark-ik/all-vellos" }
 netrender-vello-shaders = { git = "https://github.com/mark-ik/vello", branch = "mark-ik/all-vellos" }
 # house patches --from https://github.com/merely-made/mere.git
-# Written by `house patches` (eidetic, crates/house) from the upstream's [patch.crates-io]; `house patches --check` fails when they drift.
 oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxrdfio = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
@@ -279,12 +156,6 @@ oxrdfxml = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5"
 oxttl = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 # end house patches
 
-# The app remains an ordinary debuggable dev build, but the retained UI and
-# renderer beneath it are runtime infrastructure. At opt-level 0 a headed
-# 2464x1504 drag receipt spends tens of milliseconds per presented frame in
-# this stack after Woodshed's own work has fallen below one millisecond. Keep
-# the application crates quick to rebuild while compiling the hot layout,
-# paint, and GPU submission path as the code it is meant to exercise.
 [profile.dev.package.cambium]
 opt-level = 2
 [profile.dev.package.cambium-rootstock]
@@ -293,8 +164,6 @@ opt-level = 2
 opt-level = 2
 [profile.dev.package.genet-scripted-dom]
 opt-level = 2
-# Current Genet package names own the hot layout/text path. The legacy
-# netrender overrides below cover packages still present elsewhere in the stack.
 [profile.dev.package.genet-render]
 opt-level = 2
 [profile.dev.package.genet-livery]
@@ -324,9 +193,6 @@ opt-level = 2
 [profile.dev.package.wgpu-hal]
 opt-level = 2
 
-# The size-tuned build of the wasm block guest:
-# `cargo build -p woodshed-notation --target wasm32-wasip2 --profile block-guest --features block-guest`.
-# A custom profile, so no other crate's build changes.
 [profile.block-guest]
 inherits = "release"
 opt-level = "s"
@@ -335,12 +201,8 @@ codegen-units = 1
 strip = true
 panic = "abort"
 
-# Woodshed's browser build (`scripts/build-web.sh`): thin LTO and stripped
-# symbols keep the download down.
 [profile.web-release]
 inherits = "release"
-# Sound renders on the page's own thread, so a slow repaint is heard. Speed is
-# worth about 1.3 MB more download than "s".
 opt-level = 3
 lto = "thin"
 codegen-units = 1
@@ -352,6 +214,3 @@ missing_panics_doc = "warn"
 missing_safety_doc = "warn"
 undocumented_unsafe_blocks = "warn"
 too_many_lines = "warn"
-
-# Mirrors Mere's patch tables so the Genet-reached netrender and Seiche-reached
-# armillary resolve to the same source as the direct dependencies (one type each).

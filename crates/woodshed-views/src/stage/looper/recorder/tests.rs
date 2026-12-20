@@ -322,8 +322,6 @@ fn mounted_component_routes_real_select_record_and_clear_controls() {
     );
 }
 
-/// GUI plan R7: a host-targeted guitar press drives the transport action the
-/// Looper settings name, through the button's own target and policy.
 #[test]
 fn guitar_presses_reach_the_looper_transport_the_settings_name() {
     use ringdown_model::ActionId;
@@ -344,7 +342,6 @@ fn guitar_presses_reach_the_looper_transport_the_settings_name() {
             if request.command == woodshed_core::audio::RecorderCommand::RecordCard(selected)
     ));
 
-    // The player repoints the press; the next one follows the table.
     ui.app_settings
         .looper
         .guitar_events

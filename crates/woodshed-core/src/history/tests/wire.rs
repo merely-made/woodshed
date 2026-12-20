@@ -53,8 +53,6 @@ fn two_visit_history_wire() -> serde_json::Value {
 
 #[test]
 fn invalid_snapshot_references_and_consistency_are_decode_errors() {
-    // Exercise every index consumed by the locked reconstruction, plus
-    // ambiguous keys, repeated vector identities, and reciprocal links.
     for (pointer, replacement) in [
         ("/visits/0/entry", serde_json::json!(99)),
         ("/visits/1/parent", serde_json::json!(99)),
@@ -99,7 +97,6 @@ fn invalid_snapshot_references_and_consistency_are_decode_errors() {
 
 #[test]
 fn cyclic_snapshot_ancestry_is_a_decode_error() {
-    // Reciprocal links alone cannot detect a disconnected cycle.
     let mut wire = two_visit_history_wire();
     wire["visits"][0]["parent"] = serde_json::json!(1);
     wire["visits"][1]["children"] = serde_json::json!([0]);
@@ -137,7 +134,6 @@ fn branched_current_history_preserves_retained_visits_and_owner_cursors() {
     lineage
         .visit_entry(child_owner, entry, context, TransitionKind::Unknown, 5)
         .unwrap();
-    // The spawned owner's binding on the parent is not an owned visit.
     let before = lineage.to_snapshot();
     let wire = serde_json::to_string(&PracticeHistory {
         lineage,
@@ -145,8 +141,6 @@ fn branched_current_history_preserves_retained_visits_and_owner_cursors() {
     })
     .unwrap();
     let back: PracticeHistory = serde_json::from_str(&wire).unwrap();
-    // Independently reconstructed lineage maps may enumerate their members
-    // differently. Identical branches and event order still have identical bytes.
     assert_eq!(serde_json::to_string(&back).unwrap(), wire);
     let mut reordered: serde_json::Value = serde_json::from_str(&wire).unwrap();
     for owner in reordered["owners"].as_array_mut().unwrap() {
@@ -158,7 +152,6 @@ fn branched_current_history_preserves_retained_visits_and_owner_cursors() {
     let restored: PracticeHistory = serde_json::from_value(reordered).unwrap();
     assert_eq!(serde_json::to_string(&restored).unwrap(), wire);
     let after = back.lineage.to_snapshot();
-    // Hash-backed collections have no wire order contract.
     assert_eq!(after.entries, before.entries);
     assert_eq!(after.visits.len(), 4);
     for (old, new) in before.visits.iter().zip(&after.visits) {
@@ -219,9 +212,6 @@ fn a_lineage_round_trips_through_the_session_wire() {
 
 #[test]
 fn the_flat_log_woodshed_used_to_persist_replays_into_the_lineage() {
-    // A session written by the previous store, including the pre-clock
-    // shape: no `at_ms`, no `practiced_ms`, and a `next_sequence` field the
-    // lineage has no use for.
     let flat = r#"{"events":[
             {"subject_id":"scale:Major","kind":"Rehearsed","from_id":null,"sequence":0},
             {"subject_id":"chord:Minor 7","kind":"Staged","from_id":"scale:Major","sequence":1,
@@ -246,7 +236,6 @@ fn the_flat_log_woodshed_used_to_persist_replays_into_the_lineage() {
         0,
         "historical staging remains interest after migration"
     );
-    // The undated one stays unknown rather than becoming 1970.
     assert_eq!(history.last_seen_ms("scale:Major"), None);
     assert_eq!(history.last_seen_ms("chord:Minor 7"), Some(9_000));
     assert!(
@@ -254,7 +243,6 @@ fn the_flat_log_woodshed_used_to_persist_replays_into_the_lineage() {
         "one dated engagement is enough to rank by age"
     );
 
-    // And it persists as a lineage from here on: no flat log is written back.
     let json = serde_json::to_string(&history).unwrap();
     assert!(!json.contains("next_sequence"));
     assert!(json.contains("visits"));

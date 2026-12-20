@@ -1,5 +1,3 @@
-//! Set-owned MusicXML editing. The score is a working reading of the saved XML;
-//! musical views and selection never create another persistent document.
 use super::{UiChild, UiState};
 use crate::notation_leaf::{NotationLeaf, NotationView};
 use crate::workspace::WorkspacePanel;

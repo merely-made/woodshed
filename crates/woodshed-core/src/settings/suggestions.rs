@@ -23,18 +23,14 @@ pub struct SuggestionSettings {
     pub suggestion_menu_size: usize,
     pub suggestion_compose: bool,
     pub suggestion_context_subjects: usize,
-    /// Days since material was last seen before the rules offer it as stale.
     pub suggestion_stale_after_days: usize,
     pub suggestion_model_dir: Option<std::path::PathBuf>,
     pub suggestion_model_placement: SuggestionPlacement,
-    /// Let the model run on a confirmed integrated GPU when there is no
-    /// discrete one. Off by default; an unconfirmed adapter is always refused.
     pub suggestion_allow_integrated_gpu: bool,
     pub suggestion_max_tokens: usize,
     pub suggestion_keep_replay: bool,
 }
 
-/// Material seen within this many days is recent, not stale.
 pub fn default_stale_after_days() -> usize {
     7
 }
@@ -89,7 +85,6 @@ mod tests {
             true
         );
         assert_eq!(decode_settings(&wire.to_string()).unwrap(), settings);
-        // A device checkpoint written before the integrated-GPU setting reads as off.
         let mut older = wire.clone();
         older["device"]["suggestions"]
             .as_object_mut()

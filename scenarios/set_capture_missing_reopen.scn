@@ -1,4 +1,3 @@
-# Reopen a copy of the sealed seed fixture with one companion held aside.
 settle 5
 ui-zoom 0.8
 assert snap loop-capture-references == 1

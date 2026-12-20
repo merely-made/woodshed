@@ -5,8 +5,6 @@ impl WavExport {
         self.job.is_some()
     }
 
-    /// Serialize revocation with the worker's final link/rename. A commit
-    /// already holding the gate completes before the host changes session.
     pub(crate) fn revoke_session(&mut self) {
         self.pending = None;
         if let Some(job) = &self.job {

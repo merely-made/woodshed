@@ -1,28 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Feature Target 2 validation tests (updated for layered model).
-//!
-//! Exercises the plan's "done conditions" for the model crate:
-//! 100-commit history scrub timing, and the divergent-shape merge
-//! test that demonstrates CRDT-readiness without requiring a full
-//! merge implementation.
-
 use std::time::Instant;
 
 use hocket_model::{
     Edit, History, Layer, MediaRef, NodeId, Phrase, Session,
 };
 
-/// FT2 validation: scrubbing across 100 commits completes in <16ms.
-///
-/// Builds a 100-commit history (alternating BPM / layer / track-state
-/// edits) then performs 100 round-trip scrubs (head → root → head)
-/// and asserts the total elapsed time stays under one 60 fps frame
-/// budget.
 #[test]
 fn one_hundred_commit_scrub_under_sixteen_ms() {
     let mut session = Session::new_default();
@@ -75,7 +56,6 @@ fn one_hundred_commit_scrub_under_sixteen_ms() {
     let head = *nodes.last().unwrap();
     let root = history.root;
 
-    // Time 100 round-trip scrubs: head → root → head, fifty times.
     let start = Instant::now();
     for _ in 0..50 {
         history.checkout(root, &mut session).unwrap();
@@ -89,16 +69,8 @@ fn one_hundred_commit_scrub_under_sixteen_ms() {
     );
 }
 
-/// FT2 validation: divergent histories from a common ancestor can be
-/// unioned deterministically — the node-set union is order-independent
-/// because every NodeId is globally unique (UUID v4).
-///
-/// This does NOT implement merge semantics. It demonstrates that the
-/// data shape supports CRDT-style merge: no id collisions between
-/// branches, parent pointers preserved, encoding stays deterministic.
 #[test]
 fn divergent_histories_union_deterministically() {
-    // Start with a shared baseline.
     let mut shared_session = Session::new_default();
     let mut shared_history = History::new();
     let n_shared = shared_history.commit(
@@ -110,7 +82,6 @@ fn divergent_histories_union_deterministically() {
         100,
     );
 
-    // Peer A diverges.
     let mut session_a = shared_session.clone();
     let mut history_a = shared_history.clone();
     let track_a = session_a.tracks[0].id;
@@ -124,7 +95,6 @@ fn divergent_histories_union_deterministically() {
         200,
     );
 
-    // Peer B diverges differently.
     let mut session_b = shared_session.clone();
     let mut history_b = shared_history.clone();
     let track_b = session_b.tracks[1].id;
@@ -138,8 +108,6 @@ fn divergent_histories_union_deterministically() {
         300,
     );
 
-    // Property 1: NodeId sets share the common ancestors and root,
-    // but the divergent leaves don't collide.
     assert!(history_a.nodes.contains_key(&n_shared));
     assert!(history_b.nodes.contains_key(&n_shared));
     assert!(history_a.nodes.contains_key(&n_a));
@@ -147,7 +115,6 @@ fn divergent_histories_union_deterministically() {
     assert!(!history_a.nodes.contains_key(&n_b));
     assert!(!history_b.nodes.contains_key(&n_a));
 
-    // Property 2: union of the two node maps is order-independent.
     let union_a_then_b: std::collections::BTreeMap<_, _> = history_a
         .nodes
         .iter()
@@ -162,8 +129,6 @@ fn divergent_histories_union_deterministically() {
         .collect();
     assert_eq!(union_a_then_b, union_b_then_a);
 
-    // Property 3: parent pointers in each branch trace back to the
-    // shared ancestor.
     let a_chain = ancestor_chain(&history_a, n_a);
     let b_chain = ancestor_chain(&history_b, n_b);
     assert!(a_chain.contains(&n_shared));

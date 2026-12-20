@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A mono sampler resource whose loop can start at a retiring layer's position.
-//! Resolve the offset on the first audio read: the device may still render the
-//! old graph after the owner queues its replacement.
-
 use crate::layer_clock::LayerClock;
 use firewheel::core::sample_resource::{SampleResource, SampleResourceInfo};
 use std::num::NonZeroUsize;
@@ -12,7 +5,6 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 
-/// Actual output-clock start and starting PCM frame of one particular playback.
 pub(super) struct LayerCursor {
     first_block: AtomicI64,
     offset: AtomicUsize,
@@ -26,8 +18,6 @@ impl LayerCursor {
         if start == i64::MIN || self.frames == 0 {
             return 0;
         }
-        // Keep fractions through the source wrap, and round only once, to the
-        // nearest frame of the destination PCM.
         let elapsed = now.saturating_sub(start).max(0) as u128;
         let device = u128::from(device_rate);
         let source = u128::from(self.rate);
@@ -77,8 +67,6 @@ impl LayerSample {
         if self.cursor.first_block.load(Ordering::Relaxed) != i64::MIN {
             return self.cursor.offset.load(Ordering::Relaxed);
         }
-        // Only this node's render processor reads this resource. Publish the
-        // start after the offset so a later handoff can follow this stem too.
         let now = self.clock.frame();
         let offset = self.source.as_ref().map_or(0, |s| {
             (s.at_rate(now, self.device_rate, self.cursor.rate) % self.pcm.len() as u128) as usize

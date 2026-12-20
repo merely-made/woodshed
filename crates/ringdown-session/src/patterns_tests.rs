@@ -1,5 +1,3 @@
-//! Patterns over USB with a temporary directory standing in for the volume,
-//! and the guitar export read back with `midly`.
 use super::*;
 use midi_runtime::testing::Bench;
 use midly::{MetaMessage, Smf, Timing, TrackEventKind};
@@ -14,8 +12,6 @@ struct Fixture {
     _bench: Bench,
 }
 
-/// A fake `HYVIBE/Drums` with a factory file, a file Ringdown wrote (its
-/// hash in the manifest), and one Ringdown wrote that has since changed.
 fn fixture() -> Fixture {
     let dir = tempfile::tempdir().unwrap();
     let volume = dir.path().join("HYVIBE");
@@ -102,7 +98,6 @@ fn a_name_matching_a_locked_file_takes_the_next_number() {
         std::fs::read(f.drums.join("01-Factory.mid")).unwrap(),
         b"factory"
     );
-    // Ringdown wrote 03-Changed.mid, but it changed since: locked too.
     send(&f.session, "changed");
     assert!(f.drums.join("05-changed.mid").exists());
     assert_eq!(
@@ -110,8 +105,6 @@ fn a_name_matching_a_locked_file_takes_the_next_number() {
         b"changed later"
     );
     assert_eq!(manifest(&f.settings).len(), 4);
-    // Only the exact target clashing with a locked file is refused: here
-    // the file to replace changed on the guitar after the question.
     send(&f.session, "Mine");
     std::fs::write(f.drums.join("02-Mine.mid"), b"edited elsewhere").unwrap();
     f.session.send(Command::ConfirmReplace);
@@ -135,13 +128,11 @@ fn new_files_take_the_next_number_and_enter_the_manifest() {
     assert_eq!(bytes, f.session.guitar_file().unwrap().bytes);
     assert!(manifest(&f.settings).contains(&"04-Groove_Two.mid".to_string()));
     assert!(files(&f.session).contains(&("04-Groove_Two.mid".to_string(), false)));
-    // No temporary file is left behind; nothing else changed.
     let names: Vec<_> = std::fs::read_dir(&f.drums)
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     assert_eq!(names.len(), 5, "{names:?}");
-    // An empty name falls back to the pattern's id.
     send(&f.session, "");
     assert!(f.drums.join("05-backbeat.mid").exists());
 }
@@ -184,7 +175,6 @@ fn replacing_an_unlocked_file_asks_first() {
     );
 }
 
-/// A disk whose read-back returns other bytes than were written.
 struct Corrupt;
 impl usb::Disk for Corrupt {
     fn read(&self, path: &Path) -> std::io::Result<Vec<u8>> {
@@ -206,7 +196,6 @@ impl usb::Disk for Corrupt {
     }
 }
 
-/// The real disk, logging each step by file name.
 struct Logged(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
 impl Logged {
     fn log(&self, step: &str, path: &Path) {
@@ -240,8 +229,6 @@ impl usb::Disk for Logged {
 #[test]
 fn a_send_syncs_before_it_reports_and_leftovers_never_block_or_list() {
     let f = fixture();
-    // Leftovers of failed renames (this scheme's and the earlier one) and a
-    // macOS resource fork: never deleted, listed or counted.
     let pid = std::process::id();
     let mut leftovers = vec![
         ".ringdown-04-Groove.mid.tmp".to_string(),
@@ -258,8 +245,6 @@ fn a_send_syncs_before_it_reports_and_leftovers_never_block_or_list() {
     let bytes = std::fs::read(f.drums.join("04-Groove.mid"));
     assert!(bytes.is_ok(), "{}", notice(&f.session));
     assert_eq!(bytes.unwrap(), f.session.guitar_file().unwrap().bytes);
-    // The file and its folder are synced after the rename, before the
-    // read-back and the report.
     let log = log.borrow();
     let steps: Vec<&str> = log
         .iter()
@@ -308,7 +293,6 @@ fn a_read_back_mismatch_is_reported_and_not_recorded() {
         notice(&f.session)
     );
     assert_eq!(manifest(&f.settings), ["02-Mine.mid", "03-Changed.mid"]);
-    // The file stays where it is, locked: Ringdown cannot vouch for it.
     assert!(files(&f.session).contains(&("04-Groove.mid".to_string(), true)));
 }
 
@@ -334,7 +318,6 @@ fn without_a_volume_send_refuses_and_export_writes_the_same_bytes() {
     );
 }
 
-/// Absolute-tick events of the one track, without EndOfTrack, and its length.
 fn events(bytes: &[u8]) -> (u16, Vec<(u32, String)>, u32) {
     let smf = Smf::parse(bytes).unwrap();
     assert_eq!(smf.tracks.len(), 1, "format 0: one track");
@@ -396,7 +379,6 @@ fn lead_in_variants_differ_only_in_the_first_bar() {
         let bar = file.bar_ticks;
         let (_, events, end) = events(&file.bytes);
         assert_eq!(end, 5 * bar);
-        // A first-bar note-off on the barline still belongs to the first bar.
         let (lead, body): (Vec<_>, Vec<_>) = events
             .into_iter()
             .partition(|(tick, e)| *tick < bar || (*tick == bar && e.contains("NoteOff")));

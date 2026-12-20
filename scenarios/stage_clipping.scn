@@ -1,4 +1,3 @@
-# Presented wide Stage keeps board space when the Set becomes tall.
 settle 3
 act stage-context-example
 settle 3

@@ -1,7 +1,6 @@
 use super::*;
 use woodshed_core::{Lens, RelatedTarget};
 
-/// C major triad on the Chord lens.
 fn c_major() -> UiState {
     let mut ui = UiState::new();
     ui.stage.root_idx = 3;
@@ -60,7 +59,6 @@ fn an_opened_relation_outlines_its_other_end_until_a_row_is_hovered() {
     let face = note_clock_face(&ui).unwrap();
     assert_eq!(face.comparison.unwrap().title, "C Major");
 
-    // A pair between two other materials says nothing about this one.
     ui.related_hover = None;
     ui.personal_link_pair = Some(("chord:Minor".into(), "scale:Minor".into()));
     assert!(!note_clock_face(&ui).unwrap().comparison.unwrap().picked);

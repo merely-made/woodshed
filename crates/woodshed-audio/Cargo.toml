@@ -17,13 +17,9 @@ default = ["ble-midi"]
 ble-midi = ["woodshed-instrument/ble-midi"]
 
 [dependencies]
-# Shared pure-DSP primitives — onset/tempo cores, latency estimation,
-# click synthesis. The driver layers (OnsetAnalyzer, CalibrationSession,
-# Sound::Click voice) in this crate are built on top of these.
 audio-primitives = { workspace = true }
 audio-pattern.workspace = true
 audio-packs.workspace = true
-# The process's one Firewheel context and device stream.
 audio-runtime = { workspace = true }
 firewheel = { workspace = true }
 rtrb = { workspace = true }
@@ -36,7 +32,6 @@ serde = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
-# The second audible surface in examples/shared_host_native.rs.
 firewheel = { workspace = true, features = ["beep_test_node"] }
 
 [lints]

@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Standalone native adapter. The reusable recorder never constructs an Engine.
 use hocket_engine::{AudioDeviceSelection, AudioHost, Engine};
 use hocket_recorder::{
     AudioAvailability, AudioObservation, CaptureCompletion, CaptureMode, CapturePhase,
@@ -150,8 +143,6 @@ impl RecorderAudio for DesktopRecorderAudio {
                 ..Default::default()
             };
         };
-        // Check the device before the reader can turn its last buffered input
-        // into a take. Media completed in a previous frame remains drainable.
         let host = engine.host().clone();
         let mut tick_error = None;
         let service = host.service_with(|health| {
@@ -160,7 +151,6 @@ impl RecorderAudio for DesktopRecorderAudio {
                 None => engine
                     .tick()
                     .and_then(|()| {
-                        // Start the stems and retire the source in the same graph update.
                         let mut i = 0;
                         while i < self.stem_handoffs.len() {
                             if self.stem_handoffs[i]
@@ -187,8 +177,6 @@ impl RecorderAudio for DesktopRecorderAudio {
                     .pop()
                     .unwrap_or_else(|| "audio device stream stopped".into()),
             ),
-            // A reentrant frame cannot service the graph, but the host remains
-            // open. Leave its mount and capture ticket for the next frame.
             Err(error) if host.sample_rate().is_some() => {
                 tick_error = Some(error.to_string());
                 None
@@ -292,8 +280,6 @@ impl RecorderAudio for DesktopRecorderAudio {
         aligned: bool,
     ) -> Result<(), String> {
         if aligned {
-            // A tempo replay before the boundary updates this member of the
-            // admitted group and keeps the group's common start.
             if let Some(voice) = self
                 .stem_handoffs
                 .iter_mut()
@@ -321,7 +307,6 @@ impl RecorderAudio for DesktopRecorderAudio {
         .map_err(|error| error.to_string())?;
         for handoff in &mut self.stem_handoffs {
             if handoff.source == Some(layer) {
-                // A new unmute supersedes the requested source retirement.
                 handoff.source = None;
             }
         }
@@ -369,9 +354,6 @@ impl StemPlayback for DesktopRecorderAudio {
             return Err("wait for the source stem to start before separating it again".into());
         }
         let engine = self.engine()?;
-        // Each silent next-bar start reserves a real engine slot. Any one of
-        // them becoming due triggers every member in the same graph update,
-        // even when the device crossed a bar between two reservations.
         for (i, voice) in voices.iter().enumerate() {
             if let Err(error) = engine.play_layer_at_next_bar_at_sample_rate(
                 key(voice.key),

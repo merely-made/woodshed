@@ -1,6 +1,3 @@
-# The Related swatch's note clock at rest, with a suggestion's row hovered, and
-# the Graph reading still one setting away. Run with WOODSHED_SCENARIO set to
-# this file, a fresh WOODSHED_DATA_DIR and WOODSHED_CAPTURE_DIR.
 settle 90
 ui-zoom 1
 resize 1280 752

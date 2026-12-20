@@ -20,8 +20,6 @@ impl PracticeContext {
         self.facts.join("\n")
     }
 
-    /// Keep older declines which apply to this specific ask. Both the recent
-    /// context and the set of matched labels stay bounded by one menu each.
     pub fn for_menu(mut self, menu: &[super::Candidate], declined: &[String]) -> Self {
         let labels: BTreeSet<_> = menu
             .iter()
@@ -42,7 +40,6 @@ impl PracticeContext {
     }
 }
 
-/// Keep each fact on its own line even when an authored Card label has newlines.
 fn label(text: &str) -> String {
     text.chars()
         .take(MAX_LABEL_CHARS)
@@ -120,7 +117,6 @@ pub fn context(
         ));
         out.evidence.insert(row.id);
     }
-    // The source can skip every entry in one offered menu, including duplicate labels.
     for item in declined.iter().rev().take(MAX_MENU).rev() {
         out.facts.push(format!("Declined: {}", label(item)));
         out.declined.push(item.clone());

@@ -1,8 +1,5 @@
-//! Transient ordered phrase backing, prepared before audio reaches the callback.
-
 use crate::{ChordRender, SampleBuffer, chord_audio::render_chord};
 
-/// One grouped chord event with an explicit beat or absolute-seconds position.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BackingEvent {
     pub envelope: Option<audio_primitives::timing::Envelope>,
@@ -11,7 +8,6 @@ pub struct BackingEvent {
     pub strum_seconds: f64,
 }
 
-/// Ordered backing events projected into one bar.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BackingPhrase {
     pub events: Vec<BackingEvent>,
@@ -20,7 +16,6 @@ pub struct BackingPhrase {
 const MAX_EVENTS: usize = 4096;
 const MAX_TOTAL_PITCHES: usize = 4096;
 const MAX_GROUP_PITCHES: usize = 256;
-/// Caps the sum of rendered pitch/frame iterations independently of PCM size.
 pub(crate) const MAX_RENDER_WORK: u64 = 67_108_864;
 
 pub(crate) struct PhrasePreflight {

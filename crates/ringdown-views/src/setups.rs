@@ -1,6 +1,3 @@
-//! Setups under Play: the list with Load, Edit and Delete, Add, and the
-//! editor. Loading applies the tone slot and metronome over the app link
-//! where one exists; the pattern is a reminder only.
 use crate::{Child, Ctx, ViewState, line, live};
 use cambium::{TextInput, el};
 use ringdown_model::{Command, Setup, Snapshot};
@@ -26,7 +23,6 @@ fn summary(setup: &Setup) -> String {
     }
 }
 
-/// Seed every draft from the setup being edited.
 fn open(view: &mut ViewState, setup: &Setup) {
     let text = |value: Option<String>| TextInput::new(value.unwrap_or_default());
     let f = &mut view.fields;
@@ -40,7 +36,6 @@ fn open(view: &mut ViewState, setup: &Setup) {
     view.editing_setup = Some(setup.id.clone());
 }
 
-/// The edited setup from the drafts; empty optional fields mean "none".
 fn draft(base: &Setup, view: &ViewState) -> Result<Setup, String> {
     let f = &view.fields;
     let optional = |input: &TextInput| {

@@ -1,35 +1,3 @@
-//! The scenario lane: woodshed drives itself.
-//!
-//! Woodshed had no self-drive hook, so every headed receipt was SendKeys plus a
-//! desktop grab: synthetic input that loses the foreground race whenever the
-//! machine is in use, and captures that can silently photograph the wrong
-//! window. This lane replaces both. The generic half (parsing, the verb loop,
-//! selector resolution, assertions) is [`taproot`]; what lives here is only
-//! what is woodshed's: which surfaces it has, what it can be asked to observe,
-//! its named commands, and its acceptance diagnostics. Mesquite owns captures and completion.
-//!
-//! Since the host extraction it no longer owns *routing*. A delivered point is
-//! queued as a [`HostPointer`] and the host runs it through the same hit test,
-//! capture, and dispatch a real mouse takes — so a receipt exercises the
-//! shipping path rather than an app-local imitation of it.
-//!
-//! Two env vars turn it on:
-//!
-//! - `WOODSHED_SCENARIO` — path to a `.scn` file (grammar in `taproot`).
-//! - `WOODSHED_CAPTURE_DIR` — where `capture <name>` writes `<name>.png` and,
-//!   at the end, `scenario.done` whose first line is `RESULT ok` or
-//!   `RESULT fail`.
-//! - `WOODSHED_PRESENTATION_TIMEOUT_SECS` — optional acceptance-only startup
-//!   allowance, bounded to 10–60 seconds, for bringing a background window
-//!   forward. The default remains ten seconds; progress still requires frames.
-//!
-//! Captures are in-process readbacks of the same rasterized view the frame
-//! presented, so they need no compositor, no foreground, and no ffmpeg, and
-//! they cannot photograph another window by mistake.
-//!
-//! `WOODSHED_DATA_DIR` isolates the complete application root. A scenario run
-//! supplies an explicit scratch root, including persona stores and preferences.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -55,9 +23,6 @@ mod mixed_looper;
 mod pedal_inputs;
 mod physical_audio;
 
-/// Explicit synthetic acceptance PCM, unrelated to the historical quiet seeds.
-/// Every value is an exact multiple of 1/64: no gain normalization, noise,
-/// transcendental calculation, or device input participates in this fixture.
 const ENVELOPE_FIXTURE: &str = "stepped-triangle-v1";
 const ENVELOPE_LEVELS: [i16; 8] = [0, 1, 4, 7, 2, 5, 1, 0];
 const ENVELOPE_CARRIER: [i16; 16] = [0, 2, 4, 6, 8, 6, 4, 2, 0, -2, -4, -6, -8, -6, -4, -2];
@@ -79,8 +44,6 @@ fn envelope_mismatch(samples: &[f32]) -> Option<usize> {
     })
 }
 
-/// Verify restored custody AND the actual output-backed recorder waveform
-/// source. This observation cannot seed, restore, save, or repair anything.
 fn verify_selected_envelope(ui: &UiState, shared: &Shared) -> Result<String, String> {
     let id = ui.loop_selected.ok_or("select the envelope Card")?;
     let plan = ui.loop_admitted.as_ref().ok_or("no admitted Set backing")?;
@@ -209,8 +172,6 @@ mod envelope_fixture_tests {
                     .iter()
                     .all(|sample| sample.is_finite() && sample.abs() <= 0.875)
             );
-            // Inspect the middle 128-column bin of each eighth, away from
-            // fractional band boundaries. Every bin includes a whole carrier.
             let extrema: Vec<_> = (0..8)
                 .map(|band| {
                     let column = band * 16 + 8;
@@ -251,7 +212,6 @@ mod envelope_fixture_tests {
     }
 }
 
-/// Product commands and observations; Mesquite owns the frame pump and captures.
 pub struct Product {
     shared: Rc<RefCell<Shared>>,
     sheet: String,
@@ -274,8 +234,6 @@ struct ScenarioCursorWait {
     started: std::time::Instant,
 }
 
-/// Fixed identities for isolated, named scenario fixtures whose scripts address
-/// exact relationship or arrangement keys. Interactive staging always mints IDs.
 pub(crate) fn number_fixture_cards(ui: &mut UiState) {
     ui.working_sets.active_id = woodshed_core::working_sets::WorkingSetId(1);
     for (i, card) in ui.set.cards.iter_mut().enumerate() {
@@ -525,8 +483,6 @@ impl mandrake::Product for Product {
             .and_then(|value| value.parse::<u64>().ok())
             .filter(|n| *n <= 128)
         {
-            // Read-only barrier for an owner-operated keyboard/controller trial.
-            // This never synthesizes a request to reach its expected count.
             self.midi_count.set(count);
             self.midi_wait
                 .replace(Some(("accepted", true, std::time::Instant::now())));
@@ -561,8 +517,6 @@ impl mandrake::Product for Product {
             ctx.window_commands.close();
             return true;
         }
-        // External acceptance driver may observe real native dialogs before
-        // releasing the next scenario step. This gate cannot alter app state.
         if let Some(name) = label.strip_prefix("diagnostic-await ") {
             if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
                 return false;
@@ -699,7 +653,6 @@ impl mandrake::Product for Product {
             return crate::fold_receipt::write(ctx.runner.state(), &self.shared.borrow(), stem);
         }
         if label == "verify-mere-take-retention" {
-            // Receipt-only observation of an explicitly isolated scenario profile.
             let verify = || -> Result<(), String> {
                 let shared = self.shared.borrow();
                 if !matches!(
@@ -902,9 +855,6 @@ impl mandrake::Product for Product {
     }
 }
 
-/// Save or compare the exact authored Card payload in an isolated sealed
-/// scenario profile. This receipt never edits the session; the UI and normal
-/// host persistence path remain the writers.
 fn p5a_write_card_receipt(
     ctx: &mut Ctx<'_>,
     shared: &Rc<RefCell<Shared>>,
@@ -1277,9 +1227,6 @@ pub fn drive(lane: &mut mandrake::Lane<Product>, ctx: &mut Ctx<'_>) {
     lane.after_frame(ctx);
 }
 
-/// The state a scenario asserts against, sampled each time it may have changed.
-/// Kept beside the events it produces so a transition is reported once, with
-/// what it was and what it became.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Observed {
     pub cards: usize,
@@ -1321,9 +1268,6 @@ fn relation_summary(ui: &UiState) -> String {
         .join(",")
 }
 
-/// Sample the observed state and emit an event for anything that moved. Events
-/// are the app's own transitions, not the driver's intentions, so a scenario
-/// asserting one is asserting that the app really did it.
 pub fn note_events(shared: &mut Shared, ui: &UiState) {
     let now = Observed::read(ui);
     let before = std::mem::replace(&mut shared.observed, now.clone());
@@ -1349,11 +1293,6 @@ pub fn note_events(shared: &mut Shared, ui: &UiState) {
     }
 }
 
-/// The `Automatable` view of woodshed, borrowed for the duration of one tick.
-///
-/// The host owns the runner, so the application cannot hold a long-lived `&mut`
-/// to it; it borrows the hook's context for exactly as long as the driver needs
-/// and queues pointer delivery back through the host.
 struct Probe<'a, 'c> {
     ctx: &'a mut Ctx<'c>,
     shared: &'a mut Shared,
@@ -1366,9 +1305,6 @@ struct Snapshot<'a, 'c> {
 }
 
 impl Snapshot<'_, '_> {
-    /// Receiving proof must observe the host's actual document scroll plane.
-    /// The supplier's read-only AppCtx accessor preserves missing layout as
-    /// unavailable; no second layout or synthesized zero participates.
     fn document_scroll(&self) -> Option<(f32, f32)> {
         self.ctx.document_scroll()
     }
@@ -1442,9 +1378,6 @@ impl Snapshot<'_, '_> {
         })
     }
 
-    /// The `data-key` of the Set-graph node the canvas is currently painting
-    /// as focused, or `"none"`. The canvas owns that emphasis, so the DOM is
-    /// the authority for it.
     fn graph_focus_key(&self) -> String {
         use layout_dom_api::LayoutDom;
         let dom = self.ctx.runner.dom();
@@ -1490,8 +1423,6 @@ impl Snapshot<'_, '_> {
             })
     }
 
-    /// Inspect the actual retained label boxes; absent geometry is a failed
-    /// observation, never a zero-collision success. Only used on Related.
     fn related_label_geometry(&self) -> Option<(usize, usize, usize)> {
         use layout_dom_api::LayoutDom;
         let dom = self.ctx.runner.dom();
@@ -2887,10 +2818,6 @@ impl Snapshot<'_, '_> {
                 "selected-card-board-visible",
                 ui.selected_card_board_visible().to_string(),
             )
-            // Graph focus emphasis belongs to the canvas component now, so it
-            // is observed where it actually is — the focused node's rendered
-            // `data-key` — rather than from a UiState field that would report
-            // "none" forever.
             .with_field("graph-focus", self.graph_focus_key())
             .with_field("music-drag", ui.music_drag_active().to_string())
             .with_field(
@@ -3167,10 +3094,6 @@ impl Snapshot<'_, '_> {
                 "claims-last-action",
                 ui.personal_relation_notice.clone().unwrap_or_default(),
             );
-        // The Related frontier, observed as the app computes it: the top
-        // neighbor and how many distinct relations connect it. A scenario can
-        // then assert that multiplicity survived ranking, rather than sniffing
-        // for a substring in the DOM.
         let related = ui.stage.related_material_configured(
             &ui.practice_history,
             &ui.app_settings.stage.related,
@@ -3207,10 +3130,6 @@ impl Snapshot<'_, '_> {
                     .count()
                     .to_string(),
             );
-        // The richest pair on the frontier: the one carrying the most relations
-        // at once. A single top row can honestly have one reason (an arpeggio
-        // realizes its chord, and that is all it does), so multiplicity is
-        // asserted where it actually lives.
         if let Some(richest) = related
             .iter()
             .max_by_key(|neighbor| (neighbor.relation_count(), neighbor.score))
@@ -3251,8 +3170,6 @@ impl Snapshot<'_, '_> {
                 .with_field("related-label-collisions", collisions.to_string())
                 .with_field("related-label-outside", outside.to_string());
         }
-        // Graphshell stack lift P2: each graph surface's camera, and pictograph's
-        // face measurement of hit targets against painted nodes.
         snap = snap
             .with_field("related-zoom", format!("{:.2}", ui.related_viewport.zoom))
             .with_field(
@@ -3374,8 +3291,6 @@ impl Automatable for Probe<'_, '_> {
                 });
             }
         }
-        // Participating hosts own both hits and misses. Never re-layout after
-        // a missing, hidden or offscreen retained target.
         taproot::SelectorTarget::Miss
     }
 
@@ -3386,8 +3301,6 @@ impl Automatable for Probe<'_, '_> {
         f(&[ProbeSurface {
             name: "woodshed",
             dom: &dom_ref,
-            // One runner covers the window, and the probe resolves in the same
-            // logical coordinates the layout and the cursor use.
             rect: [0.0, 0.0, w, h],
             sheet: &self.shared.accessible_sheet(),
         }])
@@ -3518,8 +3431,6 @@ impl Automatable for Probe<'_, '_> {
             if backend.loop_capture_busy() {
                 return false;
             }
-            // Only the self-drive fixture supplies these exact samples. The
-            // native flow qualifies storage/replay without requesting a mic.
             let frames = woodshed_audio::Bar {
                 duration_seconds: segment.seconds,
                 bpm: segment.bpm,
@@ -3874,8 +3785,6 @@ impl Automatable for Probe<'_, '_> {
                     .expect("fixture scale exists");
                     card.label = label.into();
                     card.touch = Touch::Walk;
-                    // These cards model an imported catalog fixture. Subsequent
-                    // timing changes in the scenario are made through the UI.
                     card.timing = Timing {
                         bpm: Some(bpm),
                         hold,
@@ -3940,7 +3849,7 @@ impl Automatable for Probe<'_, '_> {
                 ui.select_app_section(woodshed_core::storage::AppSection::Rehearsal);
             },
             "stage-context-example" => {
-                ui.stage.set_root(3); // C in the A-first root picker.
+                ui.stage.set_root(3);
                 ui.root_dd.selected = 3;
                 ui.stage.set_lens(Lens::Chords);
                 if let Some(major) = ui
@@ -4031,9 +3940,6 @@ impl Automatable for Probe<'_, '_> {
     }
 
     fn press(&mut self, x: f32, y: f32) {
-        // Routed by the host: the same hit test, capture, and dispatch a real
-        // pointer takes. Delivered once this hook returns, and observed by the
-        // next frame's tick — which is where the scenario asserts anyway.
         self.ctx.pointer.push(HostPointer::Press(x, y));
     }
 
@@ -4046,17 +3952,11 @@ impl Automatable for Probe<'_, '_> {
     }
 
     fn busy(&mut self) -> Option<bool> {
-        // Woodshed has no fetch or actor round-trip in this lane: a step's
-        // effect is in the state by the time the next frame lays out. Reporting
-        // quiet is honest here, and keeps `wait` from burning its cap.
         Some(false)
     }
 }
 
 impl Probe<'_, '_> {
-    /// Stage-canvas receipt verbs resolve epoch-qualified identities from the
-    /// live snapshot, then use the ordinary host pointer lifecycle. This keeps
-    /// them distinct from the Related graph, which shares the same CSS classes.
     fn app_step(&mut self, line: &str) -> Result<(), String> {
         let mut parts = line.split_whitespace();
         match parts.next() {
@@ -4282,8 +4182,6 @@ impl Probe<'_, '_> {
                 Ok(())
             },
             Some("pointer-click") => {
-                // For receipts measured from a presented frame when the probe's
-                // independently computed selector layout disagrees with the host.
                 let x: f32 = parts
                     .next()
                     .ok_or("pointer-click wants x y")?
@@ -4419,7 +4317,6 @@ impl Probe<'_, '_> {
                 Ok(())
             },
             Some("hover-related") => {
-                // A catalog id may hold spaces, so the rest of the line is one.
                 let id = parts.collect::<Vec<_>>().join(" ");
                 let selector = Selector::class("related-claims").with_attr("data-target", id);
                 let hit = self

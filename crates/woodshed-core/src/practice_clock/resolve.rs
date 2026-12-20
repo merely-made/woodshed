@@ -1,5 +1,3 @@
-//! Resolve adjacent passages in physical seconds. Keep identity and authored
-//! grids in the Set, never infer an attack or a connection from shared pitch.
 use super::*;
 use crate::harmony::KeyedCatalogRef;
 use woodshedding::passage::*;
@@ -393,8 +391,6 @@ impl StageState {
             offsets.push(start + spans[k] + extras[k]);
         }
         let mut claims: Vec<(f64, f64, Option<Part>)> = vec![];
-        // Resolve wrap last, against a translated copy of the initial span.
-        // Only the head crosses the seam. Split its phase at the loop point.
         let cycle = offsets[cards.len()];
         if edges.iter().any(|&(_, j, _)| j == 0) {
             let mut first = materialize(&cards[0], cycle, cycle + spans[0])?;
@@ -534,8 +530,6 @@ pub fn extend_silence(card: &mut PracticeCard, rest: f64) -> Result<(), String> 
     Ok(())
 }
 
-/// Bound a rehearsal excerpt without restarting notes where the internal
-/// downbeat lies. The exterior edges are freshly attacked/released.
 pub fn trim_to_change(card: &mut PracticeCard, seconds: f64, tail: bool) -> Result<(), String> {
     extend_silence(card, 0.)?;
     let PracticeHold::Seconds(end) = card.hold else {

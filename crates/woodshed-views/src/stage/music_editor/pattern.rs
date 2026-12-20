@@ -1,4 +1,3 @@
-//! Explicit, temporary picking proposals; only Apply changes musical authority.
 use super::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Second host for the shared recorder, using an explicitly synthetic backend.
-//! HOCKET_VIEWS_SCENARIO / HOCKET_VIEWS_CAPTURE_DIR use Mesquite's finite lane.
-//! No Engine, audio device, project path, identity or updater is constructed.
-
 use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
 use cambium::{el, text};
@@ -24,7 +14,6 @@ const RATE: u32 = 48_000;
 type Logic = fn(&MountHost) -> Child<MountHost>;
 type Ctx<'a> = AppCtx<'a, MountHost, Logic, Child<MountHost>>;
 
-/// Deliberately distinct outer state: the embedding contract is not AppState.
 struct MountHost {
     full: Recorder,
     compact: Recorder,
@@ -49,7 +38,6 @@ impl MountHost {
             full.store.clone(),
             full.missing_media.clone(),
         );
-        // The same model ids in two mounts exercise key scoping directly.
         compact.reconcile_all_playback();
         let mut compact_audio = SyntheticAudio::default();
         compact.service(&mut compact_audio, 32, 1.0 / 60.0);
@@ -147,8 +135,6 @@ fn sheet() -> String {
     )
 }
 
-/// A finite producer of actual PCM and meter observations. Its synthetic
-/// capture completes on the next service poll, independently of native input.
 struct SyntheticAudio {
     pending: Option<(CaptureToken, CaptureMode)>,
     voices: BTreeSet<LayerKey>,

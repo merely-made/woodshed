@@ -1,58 +1,28 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Errors for parsing and scope rejection.
-
 use core::fmt;
 
-/// Why a byte stream could not be accepted.
-///
-/// `OutOfScope` is a deliberate rejection of valid WavPack content wavicle
-/// does not implement (DSD, hybrid, multichannel, legacy); everything else is
-/// malformed input.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
-    /// Fewer bytes than the structure requires.
     Truncated { need: usize, have: usize },
-    /// Block did not begin with `wvpk`.
     BadMagic([u8; 4]),
-    /// Stream version outside the accepted `0x402..=0x410` range.
     UnsupportedVersion(u16),
-    /// Valid WavPack, deliberately unimplemented.
     OutOfScope(Scope),
-    /// A block's `ckSize` disagrees with the bytes available or is malformed.
     BadBlockSize(u32),
-    /// A metadata sub-block overran its block or has an impossible size.
     BadSubBlock { id: u8 },
-    /// A required (0x00..=0x1f) metadata id this crate does not know.
     UnknownRequiredId(u8),
-    /// A later audio block changed the format the first block fixed.
     FormatChanged,
-    /// In scope for the crate, but not implemented at this milestone.
     NotYetImplemented(&'static str),
-    /// The block's decoded samples do not match its stored CRC. The reference
-    /// silently mutes such a block; wavicle makes it a hard error so a
-    /// corrupt block can never silently alter decoded content.
     CrcMismatch { stored: u32, computed: u32 },
-    /// A decoded sample exceeded the header's stated magnitude bound.
     OverMagnitude,
-    /// A required metadata sub-block is missing from an audio block.
     MissingSubBlock(&'static str),
-    /// Audio blocks are not contiguous (unexpected first frame index).
     NonContiguousBlock { expected: u64, found: u64 },
 }
 
-/// The out-of-scope families, so rejection reads as policy, not failure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
     Dsd,
     Hybrid,
     CorrectionFile,
     MoreThanTwoChannels,
-    /// A mono/stereo frame split across blocks implies >2 source channels.
     MultichannelSpanning,
 }
 

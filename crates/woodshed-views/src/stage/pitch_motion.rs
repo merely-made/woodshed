@@ -1,5 +1,3 @@
-//! Captured layout anchor, independent of browsing focus and Set authoring.
-
 use super::{UiChild, UiState};
 use cambium::{clickable, el, text};
 use woodshed_core::{harmony::KeyedCatalogRef, settings::StageGraphReading};

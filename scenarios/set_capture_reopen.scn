@@ -1,4 +1,3 @@
-# Separate process after seed. Verify hydrated PCM, clock refusal and Clear.
 settle 5
 ui-zoom 0.8
 assert snap set-cards == 2

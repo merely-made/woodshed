@@ -1,5 +1,3 @@
-# Fresh Woodshed process, same encrypted isolated persona. First verify the
-# saved Card route/owner and Overview camera, then walk Back through both Sets.
 settle 90
 assert snap practice-saved == true
 assert snap working-sets == 2

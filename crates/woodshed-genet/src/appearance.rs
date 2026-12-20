@@ -1,5 +1,3 @@
-//! Native bindings for Woodshed's shared Tabard appearance editor.
-
 use std::cell::RefCell;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -33,8 +31,6 @@ fn library_path(theme_override: Option<OsString>, root: Option<PathBuf>) -> Opti
         .or_else(|| root.map(|root| root.join("themes.json")))
 }
 
-/// The isolated visual lane keeps the production host, views and stores while
-/// avoiding audio device activation. Ordinary startup always retains hardware.
 pub fn device_free_receipt() -> bool {
     std::env::var("WOODSHED_APPEARANCE_RECEIPT").as_deref() == Ok("1")
         && std::env::var_os("WOODSHED_SCENARIO").is_some()
@@ -124,8 +120,6 @@ fn after_dispatch_with_exporter(
             ui.appearance.workshop_open = false;
             close_app = std::mem::take(&mut ui.appearance_close_app);
         } else if !ui.appearance.workshop.close_requested() {
-            // Cancelling a native close returns to the ordinary embedded
-            // editor. A later Back/Discard action must not close Woodshed.
             ui.appearance_close_app = false;
         }
     });

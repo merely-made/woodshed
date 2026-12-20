@@ -5,8 +5,6 @@ fn explicit_consent_wait_excludes_more_than_ten_seconds_and_never_opens_hal_befo
     let (mut t, prompted, answer) = permission_trial();
     t.audio.loop_arm_record(plan(1).segments[1].id).unwrap();
     prompted.recv_timeout(Duration::from_secs(2)).unwrap();
-    // Virtual elapsed time, no sleep or native prompt. The queued waiting event
-    // was published before the initial deadline, even though UI polling is late.
     assert!(
         t.audio
             .input_admission
@@ -147,8 +145,6 @@ fn blocked_native_opener_does_not_block_service_and_reserves_original_card() {
     let selected = plan(1).segments[1].id;
     t.audio.loop_arm_record(selected).unwrap();
     t.entered.recv_timeout(Duration::from_secs(2)).unwrap();
-    // The opener remains blocked until this test releases it. All these UI
-    // operations complete before release; no timing heuristic proves safety.
     for _ in 0..10 {
         t.audio.service();
     }
@@ -162,8 +158,6 @@ fn blocked_native_opener_does_not_block_service_and_reserves_original_card() {
     assert!(t.audio.loop_clear(selected).is_err());
     assert!(t.audio.set_loop_plan(&plan(2)).is_err());
     assert!(t.audio.try_set_song(&SongDoc::default()).is_err());
-    // Inspection/transport can move before input admission. The reserved Card
-    // must still arm explicitly rather than reading the later output cursor.
     t.audio
         .output
         .as_mut()

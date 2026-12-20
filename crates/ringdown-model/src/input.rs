@@ -1,12 +1,9 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Prepared input mappings and momentary-controller edges. No device or writer.
 use crate::{ActionDef, ActionId, Press};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Shortcut {
-    /// Lowercase ASCII letter/digit, or a supported navigation key name.
     pub key: String,
     pub shift: bool,
     pub alt: bool,
@@ -95,38 +92,29 @@ pub struct Mapping {
     pub controller: Option<ControllerBinding>,
 }
 
-/// Who consumes an action's keyboard and controller mapping.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum MappingTarget {
-    /// Ringdown dispatches the action itself.
     #[default]
     Ringdown,
-    /// Reported to the host to route; never dispatched by Ringdown.
     Host,
 }
 
-/// A fresh controller transition for one Ringdown-targeted action.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edge {
     Press(ActionId),
-    /// Reported only for [`Press::Momentary`] actions whose press was reported.
     Release(ActionId),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 struct Slot {
-    /// Unknown/held until an actual release is observed.
     released: bool,
-    /// A press was reported and its release has not been seen yet.
     pressed: bool,
 }
 
 #[derive(Default)]
 pub struct ControllerEdges {
     mappings: Vec<(ActionId, Mapping, MappingTarget, Press)>,
-    /// Unknown/held until an actual release is observed. Changes and gaps cannot
-    /// turn a held control into a new press. No held state is persisted.
     slots: Vec<Slot>,
 }
 impl ControllerEdges {
@@ -135,10 +123,6 @@ impl ControllerEdges {
             .iter_mut()
             .for_each(|slot| *slot = Slot::default());
     }
-    /// Observe one live controller message against the whole action list.
-    ///
-    /// # Errors
-    /// Refuses while two actions share a keyboard or controller mapping.
     pub fn observe(
         &mut self,
         actions: &[ActionDef],
@@ -192,7 +176,6 @@ pub struct Target {
 #[derive(Default)]
 pub struct ControllerBatch {
     pub events: Vec<ControllerEvent>,
-    /// Input disappearance, history overflow/reset or a fresh source lifetime.
     pub invalidated: bool,
     pub notice: Option<String>,
 }
@@ -227,7 +210,6 @@ mod tests {
             mapping(&mut profile, "effect-next").controller = Some(event(kind, 127).binding);
             let actions = &profile.actions;
             let mut edges = ControllerEdges::default();
-            // A held control at startup/configuration cannot turn into a press.
             for _ in 0..64 {
                 assert_eq!(edges.observe(actions, event(kind, 127)).unwrap(), None);
             }
@@ -334,7 +316,6 @@ mod tests {
         action.press = Press::Momentary;
         action.mapping.controller = Some(e.binding);
         let mut edges = ControllerEdges::default();
-        // Unknown initial hold: neither press nor release is reported.
         assert_eq!(edges.observe(&profile.actions, e).unwrap(), None);
         let up = ControllerEvent { value: 0, ..e };
         assert_eq!(edges.observe(&profile.actions, up).unwrap(), None);

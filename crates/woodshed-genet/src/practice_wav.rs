@@ -1,5 +1,3 @@
-//! Saves a marked recording and binds its Set to the native output lane.
-
 mod page;
 
 use std::path::{Path, PathBuf};
@@ -155,8 +153,6 @@ fn extract_local_region(
     let audio = match (extension.to_ascii_lowercase().as_str(), preview_path) {
         ("wav", None) => recording,
         ("mp3" | "mp4", Some(preview)) => {
-            // The PCM used by the Turnstone preview is the clock the musician marked.
-            // Read the selected range from that file; retain the original URL as provenance.
             let preview = canonical_local_file(preview)?;
             let reader = hound::WavReader::open(&preview)
                 .map_err(|error| format!("Could not read the prepared audio preview: {error}"))?;
@@ -371,7 +367,6 @@ mod local_region_tests {
         }
         writer.finalize().unwrap();
         for extension in ["MP3", "mP4"] {
-            // Compressed decoding belongs to Turnstone. Woodshed uses its exact preview clock.
             let original = temp.path().join(format!("song Ω #2.{extension}"));
             std::fs::write(&original, b"original container").unwrap();
             let mut source = WavPhraseSource {

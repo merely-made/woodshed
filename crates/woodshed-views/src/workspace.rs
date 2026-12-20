@@ -1,10 +1,3 @@
-//! Woodshed's small workspace model over Genet's reusable tab/split core.
-//!
-//! The shared component owns tab and split mechanics. Woodshed owns which product surfaces
-//! occupy those tabs, the stable ids that identify them, and its snapshot/restore policy. The
-//! panel contents are deliberately open lanes: they are existing Woodshed views, not documents
-//! or a new page system.
-
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
@@ -13,7 +6,6 @@ use workbench::{
     WorkbenchEffect, WorkbenchOutcome,
 };
 
-/// A Woodshed surface placed in the shared workspace.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkspacePanel {
@@ -87,8 +79,6 @@ impl WorkspacePanel {
             .find(|panel| panel.tile_id() == tile.id)
     }
 
-    /// A label this panel carried in earlier saved layouts. Overview was labelled "Mere"
-    /// until 2026-11-04; restore admits that title and rewrites it to the current label.
     const fn former_label(self) -> Option<&'static str> {
         match self {
             Self::Overview => Some("Mere"),
@@ -105,7 +95,6 @@ impl WorkspacePanel {
     }
 }
 
-/// Give every admitted panel its current label, so a former title is never saved again.
 fn relabel_panels(tree: &mut TileTree) {
     match tree {
         TileTree::Stack(stack) => {
@@ -123,7 +112,6 @@ fn relabel_panels(tree: &mut TileTree) {
     }
 }
 
-/// A typed workspace command that Woodshed routes to the reusable reducer.
 #[derive(Clone, Debug, PartialEq)]
 pub enum WorkspaceEvent {
     Tile(TileEvent),
@@ -135,13 +123,11 @@ impl WorkspaceEvent {
     }
 }
 
-/// A Woodshed-owned host decision requested by a workspace gesture.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkspaceEffect {
     TearOut { panel: WorkspacePanel },
 }
 
-/// Result of one typed workspace event.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkspaceOutcome {
     Activated(WorkspacePanel),
@@ -150,17 +136,12 @@ pub enum WorkspaceOutcome {
     Effect(WorkspaceEffect),
 }
 
-/// Woodshed's snapshot of the shared component's presentation state.
-///
-/// This is intentionally a host type. It captures the current tree without claiming that the
-/// shared component owns Woodshed session storage or its migration policy.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorkspaceSnapshot {
     tree: TileTree,
     active_panel: Option<WorkspacePanel>,
 }
 
-/// Errors at Woodshed's durable workspace boundary.
 #[derive(Debug)]
 pub enum WorkspaceSnapshotError {
     Encode(serde_json::Error),
@@ -221,12 +202,9 @@ enum WorkspaceAxisDto {
     Column,
 }
 
-/// The host-owned workspace around Woodshed's existing views.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WoodshedWorkspace {
     workbench: Workbench,
-    /// The panel Woodshed most recently routed. A split has several stack-local active indices,
-    /// so that presentation state cannot be inferred from the first tree branch.
     active_panel: Option<WorkspacePanel>,
 }
 
@@ -237,7 +215,6 @@ impl Default for WoodshedWorkspace {
 }
 
 impl WoodshedWorkspace {
-    /// Start with the existing surfaces and a session Overview, keeping Practice selected.
     pub fn new() -> Self {
         Self {
             workbench: Workbench::new(TileTree::stack(
@@ -273,20 +250,11 @@ impl WoodshedWorkspace {
         }
     }
 
-    /// Serialize Woodshed's allowed workspace presentation state for the non-browser host.
-    ///
-    /// This DTO intentionally records only the known open lanes, their stable ids, split
-    /// ratios, and active indices. It does not make the shared component responsible for
-    /// Woodshed's session format or accept arbitrary host content on restore.
     pub fn to_snapshot_json(&self) -> Result<String, WorkspaceSnapshotError> {
         let dto = WorkspaceSnapshotDto::from_workspace(self)?;
         serde_json::to_string(&dto).map_err(WorkspaceSnapshotError::Encode)
     }
 
-    /// Restore a Woodshed workspace from its durable host DTO.
-    ///
-    /// Unknown panels, altered ids or lanes, duplicate panels, malformed active indices, and
-    /// non-canonical split fractions fail closed rather than creating a new product surface.
     pub fn from_snapshot_json(json: &str) -> Result<Self, WorkspaceSnapshotError> {
         let dto = serde_json::from_str::<WorkspaceSnapshotDto>(json)
             .map_err(WorkspaceSnapshotError::Decode)?;
@@ -311,8 +279,6 @@ impl WoodshedWorkspace {
         })
     }
 
-    /// Add an explicitly requested surface without migrating an older saved layout.
-    /// Existing split fractions, tab order and local selections remain intact.
     pub fn ensure_panel(&mut self, panel: WorkspacePanel) {
         if self.tree().find(panel.tile_id()).is_some() {
             return;
@@ -338,15 +304,11 @@ impl WoodshedWorkspace {
         self.workbench = Workbench::new(tree);
     }
 
-    /// Apply a typed gesture, retaining actual tile custody until Woodshed accepts a tear-out.
     pub fn apply(&mut self, event: WorkspaceEvent) -> WorkspaceOutcome {
         let WorkspaceEvent::Tile(event) = event;
         if !workspace_event_is_canonical(&self.workbench, &event) {
             return WorkspaceOutcome::Unchanged;
         }
-        // A split has several locally active stacks. The shared reducer correctly treats
-        // re-selecting a visible tab as a tree no-op, but Woodshed still needs to route that
-        // deliberate selection as the host's active surface.
         let activated_panel = match event {
             TileEvent::Activated(tile) => {
                 self.tree().find(tile).and_then(WorkspacePanel::from_tile)
@@ -426,9 +388,6 @@ fn first_active_panel(tree: &TileTree) -> Option<WorkspacePanel> {
     }
 }
 
-/// Reject divider requests that the shared reducer permits structurally but that cannot enter
-/// Woodshed's durable presentation format. The component retains generic mechanics; this host
-/// owns the canonical ratio policy required to save and restore its workspace.
 fn workspace_event_is_canonical(workbench: &Workbench, event: &TileEvent) -> bool {
     let TileEvent::DividerMoved { split, fractions } = event else {
         return true;

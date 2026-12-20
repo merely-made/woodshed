@@ -1,5 +1,4 @@
 <!doctype html>
-<!-- SPDX-License-Identifier: MPL-2.0 -->
 <html lang="en">
 <meta charset="utf-8">
 <title>Window Seat</title>
@@ -118,7 +117,6 @@
     showPosition(result.position_ms, previewPlaying);
     if (previewPlaying) {
       previewTimer = setTimeout(async () => {
-        // Poll the audio driver, so a delayed paint never invents playhead progress.
         try {
           trackPreview(await preview("position"), generation);
         } catch (error) {

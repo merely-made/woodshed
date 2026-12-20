@@ -1,4 +1,3 @@
-# Fresh-process restoration retains material identity and presentation.
 settle 3
 assert snap overview-active == true
 assert snap overview-context-items == 2

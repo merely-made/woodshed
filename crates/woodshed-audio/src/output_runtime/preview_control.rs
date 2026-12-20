@@ -14,8 +14,6 @@ impl OutputRuntime {
         Ok(())
     }
 
-    /// Admit an exact resolved Card duration, without generic audition minima.
-    /// Refusal happens before cancellation or worker publication.
     pub fn preview_card_pitches(
         &mut self,
         pitches: &[f32],
@@ -69,8 +67,6 @@ impl OutputRuntime {
                 "stop the prepared program before starting a one-shot preview",
             ));
         }
-        // f32::max treats NaN as the other operand. Validate the authored
-        // request before applying the existing finite convenience minima.
         if !duration.is_finite() || !strum.is_finite() {
             return Err(err("preview requires finite duration and strum values"));
         }
@@ -122,10 +118,6 @@ impl OutputRuntime {
         Ok(())
     }
 
-    /// Queue two independently voiced chord groups as one ordered preview.
-    /// The worker renders both groups and the pause into one bounded buffer,
-    /// so the output processor plays before then after without a later request
-    /// cancelling the first chord.
     pub fn preview_phrase(
         &mut self,
         before_hz: &[f32],
@@ -171,9 +163,6 @@ impl OutputRuntime {
             strum_offset_ms: strum_ms.max(0.0),
             ..Default::default()
         };
-        // Cancel any currently audible preview before replacing its worker
-        // request. Cancelling the worker alone cannot retire a voice already
-        // handed to the processor.
         self.send(Command::CancelPreview)?;
         let revision =
             self.preview

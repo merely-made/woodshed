@@ -1,4 +1,3 @@
-//! Seek to a marked region in a local WAVE and retain only the selected audio.
 use std::{fs::File, io::Cursor, path::Path};
 
 use symphonia::core::{
@@ -52,7 +51,6 @@ fn extract_region(
     let first = frame(start_ms)?;
     let mut end = frame(end_ms)?;
     if let Some(length) = track.num_frames {
-        // A duration reported in milliseconds can round the final partial ms up.
         if end > length && end_ms == (length * 1000).div_ceil(u64::from(rate)) {
             end = length;
         }
@@ -123,7 +121,6 @@ fn extract_region(
                     writer.write_sample(v)?;
                 }
             } else {
-                // Fold additional channels into both sides, retaining the front stereo image.
                 let surround = samples[2..].iter().map(|&v| f64::from(v)).sum::<f64>();
                 for &front in &samples[..2] {
                     writer.write_sample(
@@ -157,7 +154,6 @@ mod tests {
             output.write_sample(frame * 127).unwrap();
         }
         output.finalize().unwrap();
-        // 9–11 ms selects frames 396..485, a length of 89 frames.
         let bytes = extract(&path, 9, 11).unwrap();
         let mut reader = hound::WavReader::new(Cursor::new(bytes)).unwrap();
         let selected: Vec<_> = reader.samples::<f32>().map(Result::unwrap).collect();
@@ -184,7 +180,6 @@ mod tests {
             output.write_sample(-frame).unwrap();
         }
         output.finalize().unwrap();
-        // 0..250 ms from the start: 2000 frames, no seek.
         let head = extract(&path, 0, 250).unwrap();
         let mut reader = hound::WavReader::new(Cursor::new(head)).unwrap();
         assert_eq!(reader.spec().channels, 2);
@@ -192,7 +187,6 @@ mod tests {
         assert_eq!(head.len(), 2000 * 2);
         assert_eq!(head[2], 1.0 / 32768.0);
         assert_eq!(head[3], -1.0 / 32768.0);
-        // 500..501 ms seeks to frame 4000 and keeps 8 frames, L/R interleaved.
         let tail = extract(&path, 500, 501).unwrap();
         let mut reader = hound::WavReader::new(Cursor::new(tail)).unwrap();
         let tail: Vec<f32> = reader.samples::<f32>().map(Result::unwrap).collect();
@@ -200,7 +194,6 @@ mod tests {
         assert_eq!(tail[0], 4000.0 / 32768.0);
         assert_eq!(tail[1], -4000.0 / 32768.0);
         assert_eq!(tail[14], 4007.0 / 32768.0);
-        // The recording's last frame is readable and one more is refused.
         assert!(extract(&path, 999, 1000).is_ok());
         assert!(extract(&path, 999, 1001).is_err());
     }

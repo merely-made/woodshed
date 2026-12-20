@@ -1,11 +1,3 @@
-//! Woodshed's audio realization, shared by the desktop and browser hosts.
-//!
-//! [`CpalBackend`] puts one output runtime behind the core's
-//! [`AudioBackend`] seam, with the practice clock, looper and preview policy
-//! around it. CPAL reaches the system driver natively and Web Audio in a tab,
-//! so both hosts run the same graph. A tab has no microphone input yet, and no
-//! threads: see `heartbeat` and `input_admission`.
-
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
@@ -41,7 +33,6 @@ pub use requests::{
     push_continuous, realize_request, service_audition_request,
 };
 
-/// A 4/4 quarter-note click at `bpm`, downbeat accented.
 fn click_pattern(bpm: f32) -> SequencerPattern {
     let mut steps = vec![Step::Active { accent: true }];
     steps.extend(std::iter::repeat_n(Step::Active { accent: false }, 3));
@@ -58,13 +49,10 @@ fn click_pattern(bpm: f32) -> SequencerPattern {
     }
 }
 
-/// One input stream owns all three analyzers. The test-only stream variant
-/// lets route tests exercise initialization without opening a device.
 enum InputStream {
     Native {
         _engine: InputEngine,
     },
-    /// Native ownership stays on input_admission's worker; these are handles only.
     Worker,
     #[cfg(any(test, feature = "test-support"))]
     Test,
@@ -113,11 +101,9 @@ impl InputSession {
     }
 }
 
-/// Stands in for the microphone in tests.
 #[cfg(any(test, feature = "test-support"))]
 pub type InputFactory = Box<dyn FnMut() -> Result<InputSession, String>>;
 
-/// An analyzer session that opened no device.
 #[cfg(any(test, feature = "test-support"))]
 pub fn successful_input() -> Result<InputSession, String> {
     InputSession::open_with(|mut builder| {
@@ -128,7 +114,6 @@ pub fn successful_input() -> Result<InputSession, String> {
 
 pub struct CpalBackend {
     practice_clock: practice_clock::PracticeClockHost,
-    /// One context, device stream and sample clock serve all output lanes.
     output: Option<OutputRuntime>,
     native_output: bool,
     retry_native_open: bool,
@@ -138,8 +123,6 @@ pub struct CpalBackend {
     last_metronome: Option<TransportState>,
     pack_pattern: Option<(String, SequencerPattern)>,
     song_transport_requested: bool,
-    /// Opened only when an input feature is requested; retained across
-    /// disabling features so all analyzers keep sharing one cpal stream.
     input: Option<InputSession>,
     input_admission: input_admission::Worker,
     input_wake: Option<Arc<dyn Fn() + Send + Sync>>,
@@ -147,28 +130,21 @@ pub struct CpalBackend {
     pending_calibration: bool,
     input_session_epoch: u64,
     backing_revision: u64,
-    /// Desired tuner state, including a failed enable request. Repeated
-    /// synchronization must not reopen the microphone after a failure.
     tuner_requested: bool,
     capture_attached: bool,
-    /// Render-time target accepted by arm_capture, retained until returns drain.
     recorder_capture_target: Option<usize>,
     recorder_capture_epoch: u64,
     session_reset_pending: bool,
     #[cfg(any(test, feature = "test-support"))]
     input_factory: Option<InputFactory>,
-    /// The latency-calibration session driver.
     calib: CalibrationSession,
-    /// Accepted input→output round-trip latency compensation (ms).
     latency_ms: Option<f32>,
     captures: LoopCaptures,
-    /// Output failures survive an input retry.
     initial_error: Option<String>,
     input_problem: Option<String>,
     error: Option<String>,
 }
 
-/// Convert the core's neutral song document into the audio model.
 fn to_song(doc: &SongDoc) -> Song {
     let mut song = Song::new();
     song.name = doc.name.clone();
@@ -206,8 +182,6 @@ impl CpalBackend {
         self.output.as_ref().map(OutputRuntime::sample_rate)
     }
 
-    /// Read admitted backing and shared PCM without opening input, admitting a
-    /// document, or invoking export (which deliberately refuses busy capture).
     pub fn recorder_observation(
         &self,
         saved_song: Option<&SongDoc>,
@@ -292,8 +266,6 @@ impl CpalBackend {
         }
     }
 
-    /// Runtime execution of a frozen saved-bar request; positional targets do
-    /// not pass through the mutable UI editor cursor.
     pub fn recorder_arm_saved(&mut self, index: usize) -> Result<(), String> {
         self.request_capture(index, false)
     }
@@ -314,8 +286,6 @@ impl CpalBackend {
         self.with_output(OutputRuntime::stop_capture_now)
     }
 
-    /// Immutable completed material from the accepted output document. No
-    /// transport command, input stream or requested projection is realized.
     pub fn export_backing(&mut self) -> Result<(Song, u32), String> {
         self.service();
         if self.session_reset_pending {
@@ -328,8 +298,6 @@ impl CpalBackend {
         Ok((output.song(), output.sample_rate()))
     }
 
-    /// The caller services completed output returns before exporting this
-    /// cheap immutable snapshot. Inactive Sets retain their completed takes.
     pub fn capture_snapshot(&self) -> Vec<CaptureSnapshot> {
         if self.session_reset_pending {
             Vec::new()
@@ -338,9 +306,6 @@ impl CpalBackend {
         }
     }
 
-    /// Hydrate completed takes after the host has cleared a prior session's
-    /// audio identity. Installing custody does not replace accepted output;
-    /// normal guarded Set-plan admission resolves these buffers by owner/Card.
     pub fn restore_loop_captures(&mut self, takes: Vec<CaptureSnapshot>) -> Result<(), String> {
         self.finish_session_reset()?;
         if self.loop_capture_busy() {
@@ -351,8 +316,6 @@ impl CpalBackend {
         self.captures.restore(takes)
     }
 
-    /// Explicit recovery can clear a stored take before its edited Card clock
-    /// is admissible. Other loaded material and other owners remain intact.
     pub fn clear_stored_capture(&mut self, id: LoopSegmentId) -> Result<(), String> {
         if id.set.0 == 0 || id.card.0 == 0 {
             return Err("Stored capture clear requires a nonzero Set/Card identity.".into());
@@ -481,8 +444,6 @@ impl CpalBackend {
                 .is_some_and(|output| output.output_is_current() && output.song().playing)
     }
 
-    /// Acknowledging published status separates an actual new UI Play from
-    /// stale true that ordinary dispatch still holds after a one-shot ends.
     pub fn observe_song_playing(&mut self) -> bool {
         let playing = self.song_playing();
         self.song_transport_requested = playing;
@@ -500,7 +461,6 @@ impl CpalBackend {
                     .is_some_and(|output| output.output_is_current() && output.needs_service()))
     }
 
-    /// Register both completion wakeups and the bounded idle context service.
     pub fn set_wake(&mut self, wake: Arc<dyn Fn() + Send + Sync>) {
         self.input_admission.set_wake(wake.clone());
         self.input_wake = Some(wake.clone());
@@ -513,8 +473,6 @@ impl CpalBackend {
         }
     }
 
-    /// Context updates, capture retirement and stream failures are control
-    /// work, including when every product transport is stopped.
     pub fn service(&mut self) {
         if let Some(output) = &mut self.output {
             let result = output.service();
@@ -531,8 +489,6 @@ impl CpalBackend {
         if let Some(output) = &self.output {
             self.captures.remember(&output.song());
         }
-        // Disabling the producer before Stop reaches the processor could
-        // invalidate a valid take in a still-running block. Await retirement.
         if !self.loop_capture_busy() {
             self.recorder_capture_target = None;
             if let Some(input) = &self.input {
@@ -544,8 +500,6 @@ impl CpalBackend {
         }
     }
 
-    /// A failed stream cannot finish a retained calibration or revive delayed
-    /// capture work. Keep its handles failed until an explicit new request.
     fn retire_failed_input(&mut self) -> bool {
         let Some(reason) = self.input.as_ref().and_then(|input| input.health.failure()) else {
             return false;
@@ -571,8 +525,6 @@ impl CpalBackend {
         message
     }
 
-    /// Exact control-side admission for an already resolved Card request.
-    /// Return this operation's result, not an unrelated persistent error.
     pub fn admit_card_preview(
         &mut self,
         preview: &woodshed_core::card_timing::CardPreview,
@@ -581,8 +533,6 @@ impl CpalBackend {
             self.retry_output()?;
         }
         let output = self.output.as_mut().ok_or("Audio output is unavailable.")?;
-        // The view checks unmarked availability before declaring silence.
-        // Silence still requires the output to retire the preceding preview.
         if preview.0.is_empty() {
             return output.cancel_preview().map_err(|error| error.to_string());
         }
@@ -610,13 +560,10 @@ impl CpalBackend {
         if let Err(error) = result {
             self.output_failure(error);
             onset.set_enabled(false);
-            // The atomic start retained prior output. Ordinary sync must
-            // nevertheless restore its full request before caching it again.
             self.last_metronome = None;
         }
     }
 
-    /// Resource and admission facts shared by every native audio surface.
     pub fn availability(&self) -> AudioAvailability {
         let output = match &self.output {
             None => self
@@ -657,8 +604,6 @@ impl CpalBackend {
         }
     }
 
-    /// Observed catalog sound must be a complete playable request. The generic
-    /// runtime's empty/filtered no-op result is not an audition receipt.
     pub fn admit_audition_preview(
         &mut self,
         preview: &woodshed_core::card_timing::CardPreview,
@@ -688,9 +633,6 @@ impl CpalBackend {
         result.map_err(|error| self.output_failure(error))
     }
 
-    /// Open one output stream at startup. The shared microphone stream opens
-    /// on the first tuner, calibration, or recording request. Missing devices
-    /// degrade and [`error`](AudioBackend::error) reports the failure.
     pub fn new() -> Self {
         let mut backend = Self::with_runtime(OutputRuntime::new());
         backend.retry_native_open = backend.output.is_none();
@@ -739,7 +681,6 @@ impl CpalBackend {
         }
     }
 
-    /// Isolated scenario lane: the same sample processor without a device.
     pub fn offline_for_receipt() -> Self {
         Self::with_runtime(OutputRuntime::offline(48_000))
     }
@@ -778,7 +719,6 @@ impl CpalBackend {
         self.service();
     }
 
-    /// Offline output with a stand-in microphone.
     #[cfg(any(test, feature = "test-support"))]
     pub fn offline_with_input(factory: InputFactory) -> Self {
         let mut backend = Self::offline_for_test();
@@ -786,7 +726,6 @@ impl CpalBackend {
         backend
     }
 
-    /// Give every saved bar a full take of one constant level.
     #[cfg(any(test, feature = "test-support"))]
     pub fn install_saved_takes_for_test(&mut self, level: impl Fn(usize) -> f32) {
         let output = self.output.as_mut().unwrap();
@@ -800,8 +739,6 @@ impl CpalBackend {
         output.set_song(song).unwrap();
     }
 
-    /// Explicit input requests can retry an earlier failure. A successful
-    /// session is reused for every feature for the backend's lifetime.
     fn ensure_input(&mut self) -> bool {
         if let Some(input) = &self.input {
             if input.health.failure().is_none() {
@@ -856,8 +793,6 @@ impl CpalBackend {
                 .clone()
                 .unwrap_or_else(|| "Audio output is unavailable.".into()));
         }
-        // Only explicit request admission can open/retry input. A delayed
-        // capture completion must not reopen a stream that has since failed.
         let input = self.input.as_ref().ok_or("Audio input is unavailable.")?;
         if let Some(reason) = input.health.failure() {
             return Err(reason);
@@ -891,8 +826,6 @@ impl CpalBackend {
             .check_capture_quota(&output.song(), output.sample_rate())
     }
 
-    /// A reset that met output backpressure must finish before admitting
-    /// incoming session-local ids. Old PCM cannot be inherited by those ids.
     fn finish_session_reset(&mut self) -> Result<(), String> {
         if self.session_reset_pending {
             if self.output.is_some() {
@@ -905,7 +838,6 @@ impl CpalBackend {
         Ok(())
     }
 
-    /// The existing click lane consumes the same hydrated pattern as export.
     pub fn sync_pack(
         &mut self,
         selection: Option<&audio_packs::PackSelection>,
@@ -935,9 +867,6 @@ impl CpalBackend {
         Ok(())
     }
 
-    /// End a calibration run: disable onset detection and restore the
-    /// ordinary click lane, stopped. A refused restoration leaves the cache
-    /// invalid so ordinary synchronization retries the full pattern/state.
     fn end_calibration(&mut self) {
         if let Some(o) = self.input.as_ref().map(|input| &input.onset) {
             o.set_enabled(false);

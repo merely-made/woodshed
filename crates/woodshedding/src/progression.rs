@@ -1,24 +1,3 @@
-//! Chord progressions: ordered sequences of chord roles in a key.
-//!
-//! A [`Progression`] is a list of [`ChordRole`]s — each role is a
-//! scale degree (1–7), an optional alteration (♯/♭), and a chord
-//! quality (major, minor, dom7, etc.). Apply a progression to a key
-//! (root pitch + scale formula) to materialize the actual chords.
-//!
-//! # Example
-//!
-//! ```
-//! use woodshedding::pitch::{NoteName, Pitch};
-//! use woodshedding::scale::catalog as scale_catalog;
-//! use woodshedding::progression::catalog;
-//!
-//! let major_scale = scale_catalog().iter().find(|s| s.name == "Major").unwrap();
-//! let prog = catalog().iter().find(|p| p.name == "ii-V-I (Jazz)").unwrap();
-//! let chords = prog.apply_in_key(Pitch::natural(NoteName::C, 4), major_scale).unwrap();
-//! assert_eq!(chords.len(), 3);
-//! // Dm7, G7, Cmaj7
-//! ```
-
 use crate::chord::{ChordFormula, catalog as chord_catalog};
 use crate::interval::Interval;
 use crate::pitch::{Pitch, TranspositionError};
@@ -45,7 +24,6 @@ pub enum DegreeAlteration {
 impl DegreeAlteration {
     pub const ALL: [Self; 3] = [Self::Natural, Self::Sharp, Self::Flat];
 
-    /// Prefix symbol for a degree (empty for natural).
     pub fn symbol(self) -> &'static str {
         match self {
             Self::Natural => "",
@@ -55,7 +33,6 @@ impl DegreeAlteration {
     }
 }
 
-/// Chord quality for a role in a progression.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RoleQuality {
     Major,
@@ -78,7 +55,6 @@ pub enum RoleQuality {
 }
 
 impl RoleQuality {
-    /// All qualities, in editor-cycle order.
     pub const ALL: [Self; 17] = [
         Self::Major,
         Self::Minor,
@@ -99,7 +75,6 @@ impl RoleQuality {
         Self::Dominant9,
     ];
 
-    /// Name of the matching [`ChordFormula`] in the chord catalog.
     pub fn chord_formula_name(self) -> &'static str {
         match self {
             Self::Major => "Major",
@@ -122,7 +97,6 @@ impl RoleQuality {
         }
     }
 
-    /// Look up the matching [`ChordFormula`] in the catalog.
     pub fn chord_formula(self) -> Option<&'static ChordFormula> {
         let name = self.chord_formula_name();
         chord_catalog().iter().find(|f| f.name == name)
@@ -132,9 +106,7 @@ impl RoleQuality {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChordRole {
-    /// 1-indexed scale degree (1 = tonic, 2 = supertonic, etc.).
     pub degree: u8,
-    /// Chromatic alteration of the degree (♯, ♭, or natural).
     pub alteration: DegreeAlteration,
     pub quality: RoleQuality,
 }
@@ -170,7 +142,6 @@ pub struct ProgressionChord {
     pub role: ChordRole,
     pub root: Pitch,
     pub formula: &'static ChordFormula,
-    /// Materialized chord pitches (root, third, fifth, ...).
     pub pitches: Vec<Pitch>,
 }
 
@@ -203,8 +174,6 @@ impl From<TranspositionError> for ProgressionError {
 }
 
 impl Progression {
-    /// Apply this progression in the given key, producing the actual
-    /// chords (each with root pitch and full pitch list).
     pub fn apply_in_key(
         &self,
         key_root: Pitch,
@@ -214,9 +183,6 @@ impl Progression {
     }
 }
 
-/// Materialize an arbitrary (e.g. user-authored) sequence of roles in a
-/// key — the same logic [`Progression::apply_in_key`] uses, but over a
-/// borrowed slice instead of a `&'static` catalog progression.
 pub fn apply_roles_in_key(
     roles: &[ChordRole],
     key_root: Pitch,
@@ -261,14 +227,11 @@ pub fn catalog_in_category(
     catalog().iter().filter(move |p| p.category == category)
 }
 
-// === Catalog ===
-
 use ChordRole as R;
 use DegreeAlteration::*;
 use RoleQuality::*;
 
 static CATALOG: &[Progression] = &[
-    // ── Standard / classic ──
     Progression {
         name: "I-IV-V",
         description: "Tonic, subdominant, dominant. The bedrock of \
@@ -333,7 +296,6 @@ static CATALOG: &[Progression] = &[
             R::new(5, Major),
         ],
     },
-    // ── Jazz ──
     Progression {
         name: "ii-V-I (Jazz)",
         description: "The most ubiquitous jazz progression. Half-step \
@@ -354,7 +316,6 @@ static CATALOG: &[Progression] = &[
             R::new(1, Major7),
         ],
     },
-    // ── Blues ──
     Progression {
         name: "12-Bar Blues",
         description: "I-I-I-I, IV-IV-I-I, V-IV-I-V — the canonical \
@@ -394,7 +355,6 @@ static CATALOG: &[Progression] = &[
             R::new(5, Dominant7),
         ],
     },
-    // ── Symmetric / interesting ──
     Progression {
         name: "Andalusian Cadence",
         description: "i-VII-VI-V — classic minor-key descending bassline \

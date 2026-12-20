@@ -1,4 +1,3 @@
-//! Independently configured instances share one renderer and one explicit audio runner.
 use super::*;
 use woodshed_core::catalog_explorations::{CatalogExplorationId, CatalogExplorationState};
 use woodshed_core::saved_arrangements::SessionSet;
@@ -114,8 +113,6 @@ impl UiState {
     pub fn create_working_set(&mut self) -> WorkingSetId {
         self.create_working_set_from("", Set::default())
     }
-    /// Open supplied instructions under a new owner, leaving the previous Set
-    /// and any background runner intact.
     pub fn create_working_set_from(&mut self, name: impl Into<String>, set: Set) -> WorkingSetId {
         self.leave_music_owner();
         self.sync_card_rename();
@@ -188,8 +185,6 @@ impl UiState {
         self.activate_workspace_panel(WorkspacePanel::Set);
         true
     }
-    /// Select a Set as a view destination without transferring or stopping a
-    /// MusicXML practice run that remains bound to its original owner.
     pub(super) fn activate_working_set_for_scope(&mut self, id: WorkingSetId) -> bool {
         if self.working_sets.get(id, &self.set).is_none() {
             return false;
@@ -290,8 +285,6 @@ impl UiState {
         let mut state = StageState::new();
         let mut settings = self.app_settings.clone();
         config.apply(&mut state, &mut settings);
-        // The runner inherits the rendered neck at Run, including direct host
-        // adjustments that have not yet been copied into scoped preferences.
         state.apply_neck(self.stage.fret_start, Some(self.stage.fret_count));
         self.rehearsal_stage = Some(state);
     }

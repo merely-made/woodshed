@@ -1,6 +1,3 @@
-//! Read-only recorder presentation over Woodshed's admitted backing.
-//! This is transient observation, never a second persisted recorder project.
-
 use std::sync::Arc;
 use woodshed_core::loop_plan::{LoopPlan, LooperSource};
 use woodshed_core::song::{BarId, SongDoc};
@@ -16,9 +13,6 @@ impl PartialEq for RecorderBuffer {
     }
 }
 
-/// The desktop copies only admitted source metadata and immutable PCM handles.
-/// An unopened input is not unavailable: Record requests it lazily. Input rate
-/// is opened configuration, not a certification of microphone signal/health.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RecorderObservation {
     pub source: Option<LooperSource>,
@@ -30,11 +24,9 @@ pub struct RecorderObservation {
     pub capture_busy: bool,
     pub capture_armed: bool,
     pub capture_invalid: bool,
-    /// The active cursor, distinct from the originally armed start target.
     pub recording_bar: Option<usize>,
     pub output_rate: Option<u32>,
     pub input_rate: Option<u32>,
-    /// The OS consent dialog is pending; native input has not been opened.
     pub input_permission_pending: bool,
     pub status: String,
 }
@@ -42,7 +34,6 @@ pub struct RecorderObservation {
 use std::hash::{Hash, Hasher};
 use woodshed_core::loop_plan::LoopSegmentId;
 
-/// Recorder actions retain the occurrence observed in the admitted backing.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum RecorderTarget {
     Context,
@@ -57,8 +48,6 @@ enum BackingGuard {
     Draft,
 }
 
-/// Keeps the render-time session allocation alive. Reopening even the same
-/// saved IDs cannot reuse this identity while an old view/action still exists.
 #[derive(Clone, Debug)]
 pub struct RecorderKey {
     session: Arc<()>,
@@ -128,7 +117,6 @@ fn context(ui: &super::UiState) -> RecorderKey {
         ),
     };
     let mut hash = std::collections::hash_map::DefaultHasher::new();
-    // A process-local rendering signature, never persisted or used as custody.
     format!("{guard:?}").hash(&mut hash);
     RecorderKey {
         session: ui.audio_session.clone(),
@@ -296,9 +284,6 @@ fn desired_matches(ui: &super::UiState, key: &RecorderKey) -> bool {
     }
 }
 
-/// Shared host policy validates the frozen target; Woodshed routes the effect
-/// to its existing owner/config/audio command seam. Accepted state is only
-/// reflected by the runtime observation, never invented here.
 pub fn dispatch(ui: &mut super::UiState, action: HostAction<RecorderKey>) {
     let key = match &action {
         HostAction::NudgeTempo { target, .. } | HostAction::SetReplace { target, .. } => target,
@@ -321,8 +306,6 @@ pub fn dispatch(ui: &mut super::UiState, action: HostAction<RecorderKey>) {
             Some("This recorder source or target has changed. Use its current controls.".into());
         return;
     }
-    // Admission runs at dispatch tail. Don't let that new admission redirect
-    // a command frozen to the old document or another saved bar.
     let needs_desired = matches!(
         &action,
         HostAction::Record(_)
@@ -425,10 +408,6 @@ pub fn dispatch(ui: &mut super::UiState, action: HostAction<RecorderKey>) {
     }
 }
 
-/// A Looper transport action from outside the surface (a host-targeted
-/// guitar press, GUI plan R7). It takes the target the matching transport
-/// button would carry and goes through the same [`dispatch`] and shared
-/// policy; a control the surface shows disabled is refused with a notice.
 pub fn transport(ui: &mut super::UiState, transport: woodshed_core::settings::LooperTransport) {
     use woodshed_core::settings::LooperTransport as T;
     let display = projection(ui);

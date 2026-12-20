@@ -1,5 +1,3 @@
-//! Product session authority. Playback snapshots only belong to a selection
-//! when their load token matches; queue order is independent of that selection.
 use redshank_model::{
     CaptureAnchor, FeedEpisodeFacts, ItemId, LibraryItem, ListeningSession, MediaSource, NoteBody,
     NotePrivacy, Progress, RedshankModel, RepresentationIdentity, RepresentationReceipt,
@@ -12,16 +10,13 @@ use redshank_surfaces::{
     TransportState, VoiceNotePreview, short_digest,
 };
 
-/// Host facts the projection cannot derive from the model or the snapshot.
 #[derive(Clone, Debug, Default)]
 pub struct HostFacts {
-    /// Wall clock in epoch milliseconds; the trail's day labels need it.
     pub now_ms: u64,
     pub recording: Option<Recording>,
     pub microphone_label: Option<String>,
 }
 
-/// A listening stretch that has not ended yet.
 #[derive(Clone, Debug)]
 pub struct OpenListening {
     pub item_id: ItemId,
@@ -34,11 +29,8 @@ pub struct Session {
     pub model: RedshankModel,
     pub selected: Option<ItemId>,
     pub token: u64,
-    /// Saved progress the last selection resumed from, for the dock's mark.
     pub resumed_from_ms: Option<u64>,
     pub open_listening: Option<OpenListening>,
-    /// A note is checking a newly loaded copy at zero. Keep saved progress
-    /// until its seek is acknowledged or the user explicitly uses transport.
     pub hold_progress: bool,
 }
 
@@ -58,7 +50,6 @@ impl Session {
         self.selected.is_some() && snapshot.load_token == Some(self.token)
     }
 
-    /// Start a listening stretch, or extend the open one.
     fn note_listening(&mut self, position_ms: u64, now: u64) {
         let id = match self.selected.clone() {
             Some(id) => id,
@@ -77,7 +68,6 @@ impl Session {
         }
     }
 
-    /// Close the open stretch, recording it when it covered any source time.
     pub fn close_listening(&mut self, now: u64, completed: bool) -> bool {
         let Some(open) = self.open_listening.take() else {
             return false;
@@ -126,8 +116,6 @@ impl Session {
         {
             return changed;
         }
-        // A completed item reopened at zero stays completed (Replay is its
-        // primary action) until playback actually moves.
         if existing.is_some_and(|p| p.completed)
             && snapshot.state == PlaybackState::Paused
             && snapshot.position_ms == 0
@@ -169,8 +157,6 @@ impl Session {
             .ok_or("Playback identity exhausted")?;
         self.selected = Some(id.clone());
         self.model.selected_item = Some(id.clone());
-        // A completed item reopens at zero, or where the listener stopped,
-        // as `resume_completed_from` says.
         let progress = self.model.progress.get(&id);
         let resume = match self.model.settings.resume_completed_from {
             ResumeCompleted::Saved => progress.map_or(0, |progress| progress.position_ms),
@@ -235,8 +221,6 @@ impl Session {
             })
     }
 
-    /// An alignment is a separate point estimate for one known destination.
-    /// Never infer a span end or alter the annotation's original target.
     pub fn aligned_target(
         &self,
         id: &redshank_model::AnnotationId,
@@ -283,8 +267,6 @@ impl Session {
         Ok(target)
     }
 
-    /// Called only against the loaded selection, including for explicit
-    /// approximate opens. A stale load must never receive a note's seek.
     pub fn note_seek(
         &self,
         target: &CaptureAnchor,
@@ -310,7 +292,6 @@ impl Session {
         Ok(PlaybackCommand::Seek(target.offset_ms))
     }
 
-    /// Update the projection without replacing its editor, focus, or notices.
     pub fn project(
         &self,
         state: &mut RedshankSurfaceState,
@@ -471,7 +452,6 @@ impl Session {
         });
     }
 
-    /// Bytes the offline cache holds, counting each shared object once.
     fn cache_used_bytes(&self) -> u64 {
         self.model
             .cache_eviction_order()
@@ -556,8 +536,6 @@ impl Session {
         }
     }
 
-    /// What the Notes card may say about one item's bytes: when they were
-    /// fetched, their short digest, and whether the notes still target them.
     fn representation_summary(
         &self,
         id: &ItemId,
@@ -631,8 +609,6 @@ impl Session {
                     unplayed_count: unplayed,
                     offline_bytes,
                     last_refreshed_ms: feed.last_refreshed_ms,
-                    // Parser diagnostics describe a successful import. Actual
-                    // refresh failures are transient host facts, projected by Desktop.
                     failure: None,
                 }
             })
@@ -680,7 +656,6 @@ impl Session {
             .collect()
     }
 
-    /// The trail: the open stretch first, then recorded ones newest first.
     fn session_rows(&self, now_ms: u64) -> Vec<ListeningSessionRow> {
         let open = self.open_listening.iter().map(|open| ListeningSession {
             item_id: open.item_id.clone(),
@@ -728,7 +703,6 @@ impl Session {
     }
 }
 
-/// A short lowercase format tag for an item without artwork.
 fn format_tag(item: &LibraryItem) -> String {
     let media_type = match item {
         LibraryItem::FeedEpisode { facts, .. } => facts.enclosure_media_type.as_deref(),
@@ -749,7 +723,6 @@ fn format_tag(item: &LibraryItem) -> String {
         .map_or_else(|| "audio".to_owned(), str::to_lowercase)
 }
 
-/// `1:02:03`, `3:21`, or `3600` as milliseconds.
 fn parse_duration_ms(value: &str) -> Option<u64> {
     let mut total = 0_u64;
     let mut parts = 0;
@@ -772,7 +745,6 @@ fn facts_duration_ms(item: &LibraryItem) -> Option<u64> {
 
 const DAY_MS: u64 = 86_400_000;
 
-/// `TODAY`, `YESTERDAY`, or a short `12 SEP` date, against the host clock.
 fn day_label(at_ms: u64, now_ms: u64) -> String {
     let day = at_ms / DAY_MS;
     let today = now_ms / DAY_MS;
@@ -794,7 +766,6 @@ fn wall_clock(at_ms: u64) -> String {
     format!("{:02}:{:02}", (minutes / 60) % 24, minutes % 60)
 }
 
-/// Howard Hinnant's days-from-epoch to civil date, for day labels alone.
 fn civil_from_days(days: u64) -> (i64, u32, u32) {
     let z = days as i64 + 719_468;
     let era = z.div_euclid(146_097);
@@ -944,7 +915,6 @@ mod tests {
         ] {
             let mut snap = snapshot(session.token);
             snap.state = playback_state;
-            // Missing representation evidence permits only the explicit approximation.
             snap.representation = None;
             assert_eq!(
                 session.note_identity(&target, &snap),
@@ -1423,8 +1393,6 @@ mod tests {
         assert_eq!(wall_clock(3_600_000 + 1_920_000), "01:32");
     }
 
-    /// `resume_completed_from` is the only thing that moves the resume offset
-    /// of a completed item; `Start` keeps the pass-1 behaviour.
     #[test]
     fn resume_completed_from_saved_reopens_where_the_listener_stopped() {
         let mut session = session();
@@ -1456,8 +1424,6 @@ mod tests {
         assert_eq!(*resume_ms, 0);
     }
 
-    /// A completed item reopened at zero stays Completed until playback moves,
-    /// which `Saved` must not undo for an item it reopens at zero.
     #[test]
     fn a_completed_item_reopened_at_zero_stays_completed() {
         let mut session = session();
@@ -1490,7 +1456,6 @@ mod tests {
         assert_eq!(state.compact.transport, TransportState::Completed);
     }
 
-    /// The representation card's facts, and the pin, come off the model.
     #[test]
     fn item_rows_carry_the_cached_receipt_and_the_pin() {
         let mut session = session();
@@ -1548,7 +1513,6 @@ mod tests {
         assert_eq!(summary.short_digest.as_deref(), Some("c41f9ab2"));
         assert_eq!(summary.matches, Some(true));
 
-        // A note frozen against a different object reads as drift.
         let mut drifted = anchor("a", 200);
         drifted.representation = RepresentationReceipt {
             complete_digest: Some("blake3:0000000000000000".into()),
@@ -1731,8 +1695,6 @@ mod tests {
         for digest in [None, Some(format!("blake3:{}", "c".repeat(64)))] {
             let mut changed = snap.clone();
             changed.representation.as_mut().unwrap().complete_digest = digest;
-            // Identical URL and strong ETag cannot substitute for the actual
-            // destination digest when opening a downloaded-copy alignment.
             assert!(session.aligned_target(&id, &changed).is_err());
         }
         session.selected = Some(ItemId("b".into()));
@@ -1780,8 +1742,6 @@ mod tests {
         changed.offset_ms = session.model.settings.alignment_max_search_ms + 1;
         invalids.push(changed);
         for invalid in invalids {
-            // Simulate a restored map: its values have not passed through the
-            // producer's store_derived_position validation this session.
             session.model.derived_positions.insert(id.clone(), invalid);
             assert!(session.aligned_target(&id, &snap).is_err());
         }

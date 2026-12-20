@@ -106,13 +106,9 @@ impl Processor {
     }
 
     pub(super) fn defer_program_control(&mut self, control: DeferredProgramControl) {
-        // Cancel as soon as the control is accepted, including while an Ended
-        // transition awaits observation; it must not apply on a deferred seek.
         self.program_replacement = None;
         if self.program_transition_pending.is_some() {
             match control {
-                // Stop is a dedicated bounded pending bit and always wins
-                // over queued seeks; observer pressure cannot lose it.
                 DeferredProgramControl::Stop => self.program_stop_pending = true,
                 DeferredProgramControl::Seek(card) => {
                     if self.program_deferred_len < self.program_deferred_controls.len() {
@@ -120,9 +116,6 @@ impl Processor {
                             Some(DeferredProgramControl::Seek(card));
                         self.program_deferred_len += 1;
                     } else if self.program_deferred_len > 0 {
-                        // Under pressure, accepted seeks coalesce to the
-                        // newest destination. Their order is not meaningful;
-                        // Stop remains lossless and takes precedence.
                         self.program_deferred_controls[self.program_deferred_len - 1] =
                             Some(DeferredProgramControl::Seek(card));
                     }
@@ -195,8 +188,6 @@ impl Processor {
         }
     }
 
-    /// Explicit Next leaves a focused Card repeat. Automatic completion alone
-    /// consults that repeat mode; Set-wide looping still wraps at the boundary.
     pub(super) fn advance_program_card(&mut self) {
         if self.program_loop_mode == ProgramLoop::Card {
             self.move_program_card(Some(self.program_card_index.saturating_add(1)));

@@ -1,41 +1,21 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The 32-byte `wvpk` block header, a block iterator, and a whole-stream scan.
-
 use crate::error::{Error, Scope};
 use crate::format::{self, Flags, meta};
 use crate::metadata::{SubBlocks, check_scope};
 
-/// Header size on disk.
 pub const HEADER_LEN: usize = 32;
 
-/// A parsed block header. Field names follow the reference struct.
 #[derive(Clone, Copy, Debug)]
 pub struct BlockHeader {
-    /// Size of the block minus 8; on-disk block length is `ck_size + 8`.
     pub ck_size: u32,
-    /// Stream version, `0x402..=0x410`.
     pub version: u16,
-    /// First frame index of this block (40-bit).
     pub block_index: u64,
-    /// Total frames in the file; `None` when unknown. Valid only on the block
-    /// whose `block_index` is 0.
     pub total_samples: Option<u64>,
-    /// Frames in this block; 0 marks a metadata-only block.
     pub block_samples: u32,
     pub flags: Flags,
-    /// Running CRC of this block's decoded samples.
     pub crc: u32,
 }
 
 impl BlockHeader {
-    /// Parse one header. Rejects bad magic, out-of-range versions, and
-    /// implausible sizes; scope rejection (DSD, hybrid) happens here too so an
-    /// out-of-scope file fails on its very first block.
     pub fn parse(bytes: &[u8]) -> Result<Self, Error> {
         if bytes.len() < HEADER_LEN {
             return Err(Error::Truncated {
@@ -75,7 +55,6 @@ impl BlockHeader {
         if flags.is_hybrid() {
             return Err(Error::OutOfScope(Scope::Hybrid));
         }
-        // All-ones low word means unknown length.
         let total_samples = if total_samples_low == u32::MAX {
             None
         } else {
@@ -92,13 +71,11 @@ impl BlockHeader {
         })
     }
 
-    /// On-disk length of the whole block including the header.
     pub fn block_len(&self) -> usize {
         self.ck_size as usize + 8
     }
 }
 
-/// One block: its header plus a borrowed metadata region.
 #[derive(Clone, Copy, Debug)]
 pub struct Block<'a> {
     pub header: BlockHeader,
@@ -106,15 +83,11 @@ pub struct Block<'a> {
 }
 
 impl<'a> Block<'a> {
-    /// Iterate this block's metadata sub-blocks.
     pub fn sub_blocks(&self) -> SubBlocks<'a> {
         SubBlocks::new(self.metadata)
     }
 }
 
-/// Iterator over consecutive blocks in a byte stream. Strict: the stream must
-/// begin at a block boundary and contain nothing but whole blocks (leading
-/// tags or resynchronization are not handled at this milestone).
 pub struct Blocks<'a> {
     rest: &'a [u8],
 }
@@ -151,28 +124,19 @@ impl<'a> Iterator for Blocks<'a> {
     }
 }
 
-/// Stream-level facts, aggregated the way `wvunpack -ss` reports them.
-/// This is the M0 conformance surface.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StreamInfo {
     pub version: u16,
-    /// Stored bits per sample (bytes-per-sample times 8).
     pub bits_per_sample: u32,
     pub is_float: bool,
-    /// Output channels, 1 or 2.
     pub channels: u32,
     pub sample_rate: u32,
-    /// Total frames, when the first block declares them.
     pub total_samples: Option<u64>,
     pub lossless: bool,
     pub block_count: usize,
 }
 
 impl StreamInfo {
-    /// Scan a whole stream: parse every block, walk every sub-block through
-    /// the scope gate, and check block bookkeeping (contiguous frame indices,
-    /// both initial and final flags set on each mono/stereo block, and a
-    /// format that does not change after the first audio block).
     pub fn scan(stream: &[u8]) -> Result<Self, Error> {
         let mut info: Option<StreamInfo> = None;
         let mut expected_index: u64 = 0;
@@ -193,7 +157,7 @@ impl StreamInfo {
                 }
             }
             if h.block_samples == 0 {
-                continue; // metadata-only block
+                continue;
             }
             if !(h.flags.initial_block() && h.flags.final_block()) {
                 return Err(Error::OutOfScope(Scope::MultichannelSpanning));
@@ -226,7 +190,6 @@ impl StreamInfo {
                     });
                 }
                 Some(seen) => {
-                    // The first audio block fixes the file's format.
                     let same = seen.bits_per_sample == h.flags.bytes_per_sample() * 8
                         && seen.is_float == h.flags.is_float()
                         && seen.sample_rate == rate

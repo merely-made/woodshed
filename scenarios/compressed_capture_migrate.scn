@@ -1,4 +1,3 @@
-# Normal-output host on a copied sealed legacy raw profile. No input is opened.
 settle 5
 ui-zoom 1.0
 assert snap set-cards == 2

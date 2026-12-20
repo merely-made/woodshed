@@ -204,8 +204,6 @@ fn gaps_never_invent_partners_and_valid_alternative_contacts_are_used() {
             .filter(|note| note.is_target)
             .all(|note| note.physical_fret > 0)
     );
-    // E4's open top string cannot approach from below; the same pitch on
-    // the B string at fret 5 provides a valid partner within this window.
     assert!(
         realized
             .notes

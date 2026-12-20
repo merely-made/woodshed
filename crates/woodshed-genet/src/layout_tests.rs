@@ -1,9 +1,3 @@
-//! Real-host layout regressions for the expanded Set graph.
-//!
-//! These tests deliberately drive the windowless production host. They cover
-//! sizing and scrolling in wide, narrow, and short windows without depending
-//! on exact text metrics or screen coordinates.
-
 use cambium_genet_winit_host::Harness;
 use taproot::Selector;
 use woodshed_core::settings::StageGraphReading;
@@ -272,7 +266,7 @@ fn independent_instances_keep_background_rehearsal_and_explicit_staging_bound_to
         assert_ne!(exploration_a, exploration_b);
         for class in ["stage-screen", "instance-binding", "stage-body", "board"] {
             if class == "stage-body" && class_count(&h, class) == 0 {
-                continue; // FullCanvas and narrow Stage place the board directly.
+                continue;
             }
             let bounds = rect(&h, class);
             assert!(
@@ -806,9 +800,6 @@ fn narrow_settings_navigation_stacks_and_selects_a_page() {
 fn rehearsal_board_scroll_preserves_extent_and_note_hits() {
     let mut h = harness(420.0, 900.0);
     h.update(|ui| ui.select_app_section(woodshed_core::storage::AppSection::Rehearsal));
-    // Card paragraphs and contextual navigation can grow above the board.
-    // Wheel inside its real page scroll owner, then choose a physical note
-    // hit below. A fixed window coordinate can instead hit the navigation.
     let page = rect(&h, "workspace-screen");
     let initial = rect(&h, "rehearsal-board-viewport");
     let before_page_scroll = h.element_scroll_total();
@@ -917,7 +908,7 @@ fn selected_card_geometry_overrides_the_live_guitar() {
     h.update(|ui| {
         ui.select_app_section(woodshed_core::storage::AppSection::Rehearsal);
         ui.stage.fret_count = 7;
-        ui.stage.set_root(3); // C has a root-bass high-G ukulele shape in frets 0..4.
+        ui.stage.set_root(3);
         let material = ui.stage.card_from_lens().unwrap().material;
         ui.shift_card_window(0);
         let card = &mut ui.set.cards[0];
@@ -1059,7 +1050,7 @@ fn compatible_scale_controls_choose_audition_stage_and_drill_without_changing_th
         let mut h = harness(width, 900.0);
         h.update(|ui| {
             ui.set.cards.clear();
-            ui.stage.set_root(3); // C in the A-first picker.
+            ui.stage.set_root(3);
             ui.root_dd.selected = 3;
             let major_seven = ui
                 .stage
@@ -1536,8 +1527,6 @@ fn inspected_pattern_revalidates_removed_and_invalid_sources_before_authoring() 
             } else {
                 ui.set.cards[0].setting.tuning = Some("missing-test-tuning".into());
             }
-            // The retained action resolves the original occurrence again,
-            // rather than substituting the duplicate now under the cursor.
             ui.hear_scale_pattern();
             assert!(ui.stage_scale_pattern().is_none());
         });
@@ -1622,9 +1611,6 @@ fn adjacent_chord_approach_controls_preserve_physical_pairs_shapes_and_originals
             else {
                 panic!("target selected shape must resolve");
             };
-            // Independent expected pitches from the known high-G open strings
-            // and the selected shape's physical contacts, including capo-bound
-            // omissions. The approach realizer is not used to build this oracle.
             let opens = [67_i32, 60, 64, 69];
             let mut targets = shape
                 .physical_positions()
@@ -1760,8 +1746,6 @@ fn inspected_chord_approach_rejects_stale_pairs_and_saved_shape_failures() {
                 _ => unreachable!(),
             }
             count_after_change = ui.set.cards.len();
-            // Retained commands must resolve the originally inspected IDs and
-            // shape again, never the new adjacent Card or a formula fallback.
             ui.hear_chord_approach();
             assert!(ui.stage_chord_approach().is_none(), "{change}");
         });
@@ -1780,8 +1764,6 @@ fn inspected_chord_approach_rejects_stale_pairs_and_saved_shape_failures() {
             !unavailable.is_empty(),
             "{change} needs a visible unavailable reason"
         );
-        // Selecting the same recipe again with the stale explicit pair also
-        // fails, even when an ordinary duplicate is now adjacent.
         h.update(|ui| {
             assert!(!ui.inspect_chord_approach(source, target, ApproachDirection::Above))
         });

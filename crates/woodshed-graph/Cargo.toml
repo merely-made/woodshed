@@ -12,13 +12,10 @@ keywords = ["knowledge-graph", "music-theory", "periplus", "woodshed"]
 categories = ["data-structures"]
 
 [dependencies]
-# The periplus substrate lives in sibling repos alongside woodshed.
 periplus = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
-# woodshed's own theory-catalog crate, now a workspace sibling.
 woodshedding = { workspace = true }
 
 [dev-dependencies]
-# Practice lineage in the tests.
 hodograph = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 
 [lints]

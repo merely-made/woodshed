@@ -1,4 +1,3 @@
-"""Receive a Turnstone selection in Woodshed, close the source, and reopen the practice."""
 import argparse
 from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,6 +11,8 @@ import threading
 import time
 import uuid
 import xml.etree.ElementTree as ET
+
+CLI_DESCRIPTION = """Receive a Turnstone selection in Woodshed, close the source, and reopen the practice."""
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "turnstone-transport"))
@@ -144,7 +145,6 @@ def check_score(clip, receipt):
     measures = score.findall("./part/measure")
     if len(measures) != 2:
         raise RuntimeError("expected two measures")
-    # Verify pitches' string/fret annotations and explicit eighths against the browser selection.
     rows = [line.strip().split("|")[1:3] for line in clip["selected_text"].strip().splitlines()]
     if len(rows) != 6:
         raise RuntimeError("expected six selected guitar strings")
@@ -268,7 +268,6 @@ def run(args, report):
             portable.write_text(json.dumps(selected, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             report["imported_pid"] = first.process.pid
 
-        # Separate process, fresh mailbox, same Woodshed practice store. The source server is closed.
         with ExitStack() as reopened:
             second = woodshed(reopened, args, root, "second", custody)
             second.command("inspect-" + kind)
@@ -282,7 +281,6 @@ def run(args, report):
                 report.update(bars=observe_score_loop(second), score_hash=saved["musicxml_blake3"])
 
         if args.listening:
-            # Import the portable file into another empty store using the real desktop entry point.
             with ExitStack() as opened:
                 native = woodshed(opened, args, root, "file-open", custody, data_dir=root / "portable-practice",
                                   arguments=("--open-listening-phrase", str(portable)))
@@ -311,7 +309,7 @@ def run(args, report):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--listening", action="store_true", help="verify the scripted recording selection")
     mode.add_argument("--mark-listening", action="store_true", help="choose your own range and note in an open Turnstone window")

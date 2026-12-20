@@ -1,5 +1,3 @@
-//! At most one running task and one replacement. Inference and its device live
-//! on this thread. Late completions can only reach their original receiver.
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 

@@ -36,17 +36,11 @@ use crate::{
     output::{BUFFER_LOW_WATER_SECONDS, Output},
 };
 
-/// Slowest and fastest rates the dock may ask for. Outside this the WSOLA
-/// window stops holding a musical period and the retiming stops being honest.
 pub(super) const MIN_RATE_PERCENT: u16 = 50;
 pub(super) const MAX_RATE_PERCENT: u16 = 200;
 pub(super) const UNITY_RATE_PERCENT: u16 = 100;
-/// Packets decoded per pump while the output queue is below its low water
-/// mark. Enough source for the fastest rate even on a slow decode.
 const DECODE_PACKETS_PER_PUMP: usize = 4;
 
-/// Rates the loaded source can be played at, which is now every rate the
-/// stretcher accepts rather than none.
 pub(super) fn rate_capability() -> Option<PlaybackRateRange> {
     Some(PlaybackRateRange {
         minimum: f64::from(MIN_RATE_PERCENT) / 100.0,
@@ -54,18 +48,12 @@ pub(super) fn rate_capability() -> Option<PlaybackRateRange> {
     })
 }
 
-/// Stretch ratio (output duration over input duration) for a rate percent.
 pub(super) fn ratio_for(percent: u16) -> f32 {
     100.0 / f32::from(percent.clamp(MIN_RATE_PERCENT, MAX_RATE_PERCENT))
 }
 
-/// The retiming stage between the decoder and the sink: source frames in,
-/// output frames out, plus enough of the two clocks to map a presented output
-/// frame back to the source frame it came from.
 pub(super) struct RateStage {
     stretcher: Stretcher,
-    /// (output frames produced, source frames emitted) pairs. One mark per
-    /// push, so a rate change mid-queue still maps exactly.
     marks: VecDeque<(u64, u64)>,
 }
 
@@ -93,7 +81,6 @@ impl RateStage {
         self.mark();
     }
 
-    /// Drop the stream but keep the rate: a seek re-anchors both clocks at 0.
     pub(super) fn restart(&mut self) {
         self.stretcher.reset();
         self.marks.clear();
@@ -110,7 +97,6 @@ impl RateStage {
         }
     }
 
-    /// The source frame presented once `output_frames` have been played.
     pub(super) fn source_frames_at(&self, output_frames: u64) -> u64 {
         let mut behind = *self.marks.front().unwrap_or(&(0, 0));
         if output_frames <= behind.0 {
@@ -128,7 +114,6 @@ impl RateStage {
         behind.1
     }
 
-    /// Forget marks the presentation point has already passed.
     pub(super) fn prune(&mut self, output_frames: u64) {
         while self.marks.len() > 1 && self.marks[1].0 <= output_frames {
             self.marks.pop_front();
@@ -148,8 +133,6 @@ pub(super) fn consume_frames(pending: &mut Vec<f32>, accepted_frames: usize, cha
     pending.drain(..accepted_frames.saturating_mul(channels).min(pending.len()));
 }
 
-/// End of stream: the decoder is finished, the stretcher has been flushed,
-/// nothing is waiting for the sink, and the output queue has emptied.
 pub(super) fn drained(flushed: bool, held: usize, writer_drained: bool) -> bool {
     flushed && held == 0 && writer_drained
 }
@@ -231,8 +214,6 @@ pub(super) struct Decoder {
     pub(super) channels: Option<u32>,
     time_base: symphonia::core::units::TimeBase,
     duration_ms: Option<u64>,
-    /// Accurate demux seeks land at a preceding packet. Decode that preroll,
-    /// but admit only source frames at or after this track timestamp.
     discard_before_ts: Option<u64>,
 }
 
@@ -255,10 +236,6 @@ pub(super) fn open_local(path: &Path) -> Result<(Decoder, RepresentationReceipt)
     Ok((decoder, receipt))
 }
 
-/// Hash exactly the bytes copied to a private, automatically deleted file.
-/// The decoder owns this snapshot, so later writes to the original (including
-/// in-place writes through an already open handle) cannot change playback.
-/// Memory is bounded by the copy buffer; disk use lasts only for this load.
 pub(super) fn snapshot_local(path: &Path) -> Result<(File, RepresentationReceipt)> {
     let mut file =
         File::open(path).with_context(|| format!("could not open {}", path.display()))?;
@@ -341,8 +318,6 @@ fn open_decoder(source: Box<dyn MediaSource>, hint_source: &str) -> Result<Decod
         });
     let channels = params.channels.as_ref().map(|layout| layout.count() as u32);
     Ok(Decoder {
-        // 0.5 defaulted to no gapless trimming; keep decoded frames and
-        // timestamps exactly as the container reports them.
         decoder: symphonia::default::get_codecs()
             .make_audio_decoder(params, &AudioDecoderOptions::default().gapless(false))
             .context("could not create audio decoder")?,
@@ -359,21 +334,15 @@ fn open_decoder(source: Box<dyn MediaSource>, hint_source: &str) -> Result<Decod
 
 pub(super) struct Backend {
     audio: Rc<RefCell<Output>>,
-    /// The host's fetch handle: every remote read goes through its policy.
     fetch: Arc<dyn Fetch>,
     blobs: Option<crate::HostBlobReader>,
     decoder: Option<Decoder>,
     sink: Option<Sink>,
-    // A live lease until this backend seeks, clears or drops.
     writer_request: Option<Arc<WriterRequest>>,
-    /// Decoded source frames waiting to be retimed.
     pending: Vec<f32>,
-    /// Retimed output frames waiting for the sink.
     stretched: Vec<f32>,
-    /// Pitch-preserving retiming between the decoder and the sink.
     stage: Option<RateStage>,
     eof: bool,
-    /// Whether the stretcher's held frames were flushed after end of file.
     eof_flushed: bool,
     source: Option<String>,
     representation: Option<RepresentationReceipt>,
@@ -381,9 +350,7 @@ pub(super) struct Backend {
     requested_playing: bool,
     source_positioned: bool,
     decoded_first_frame: bool,
-    /// Playback rate in percent, clamped; survives loads like the volume does.
     rate_percent: u16,
-    /// How much of the source can be seeked without waiting on the network.
     buffered_percent: u8,
     fingerprint: Option<audio_primitives::alignment::FingerprintBuilder>,
     fingerprint_failed: bool,
@@ -512,8 +479,6 @@ impl Backend {
                 (decoder, representation, format!("blob:{id}"))
             },
         };
-        // A local or published cache object is wholly seekable; the HTTP range
-        // source keeps only a sliding window, so it can claim no buffered head.
         self.buffered_percent = match source {
             genet_media_controller::MediaSource::Local { .. }
             | genet_media_controller::MediaSource::HostBlob { .. } => 100,
@@ -553,9 +518,6 @@ impl Backend {
             return Ok(());
         }
         let decoder = self.decoder.as_mut().ok_or("no local decoder is loaded")?;
-        // A demuxer's required_ts may floor a millisecond cue to the sample
-        // just before it (e.g. 5123 ms at 44.1 kHz). Admit the first track tick
-        // at or after the request, using integer arithmetic at that boundary.
         let requested_ts = u64::try_from(
             (position.as_nanos() * u128::from(decoder.time_base.denom.get()))
                 .div_ceil(u128::from(decoder.time_base.numer.get()) * 1_000_000_000),
@@ -577,12 +539,8 @@ impl Backend {
             .unwrap_or(0)
             .max(requested_ts);
         decoder.discard_before_ts = Some(required_ts);
-        // Use track time, not the earlier demux packet boundary. Integer
-        // conversion also avoids rounding an exact millisecond down in f64.
         self.base_ms = (u128::from(required_ts) * u128::from(decoder.time_base.numer.get()) * 1000
             / u128::from(decoder.time_base.denom.get())) as u64;
-        // Both clocks re-anchor at the seek point: the sink is new, so the
-        // stretcher restarts rather than carrying the old stream's frames.
         self.discard_retiming();
         self.eof = false;
         self.retire_sink()?;
@@ -609,8 +567,6 @@ impl Backend {
         Ok(())
     }
 
-    /// Position in SOURCE time: the presented output frame mapped back through
-    /// the stretcher's clocks, so 1.5x still reports the recording's own clock.
     pub(super) fn position(&self) -> Result<Duration, String> {
         let played = match (self.sink.as_ref(), self.stage.as_ref()) {
             (Some(sink), Some(stage)) => {
@@ -639,17 +595,14 @@ impl Backend {
         self.buffered_percent
     }
 
-    /// Record the requested output volume and apply it if the output exists.
     pub(super) fn set_volume(&mut self, percent: u8) {
         self.audio.borrow_mut().set_volume(percent);
     }
 
-    /// Duck to a percent of the volume, or restore it with `None`.
     pub(super) fn set_duck(&mut self, percent: Option<u8>) {
         self.audio.borrow_mut().set_duck(percent);
     }
 
-    /// The gain in effect: the volume, scaled by the duck while one is held.
     #[cfg(test)]
     pub(super) fn effective_volume(&self) -> u8 {
         self.audio.borrow().effective_volume()
@@ -665,7 +618,6 @@ impl Backend {
         (output.volume_percent(), output.duck_percent())
     }
 
-    /// Apply a playback rate live and report the rate actually in effect.
     pub(super) fn set_rate(&mut self, percent: u16) -> u16 {
         let clamped = percent.clamp(MIN_RATE_PERCENT, MAX_RATE_PERCENT);
         self.rate_percent = clamped;
@@ -675,7 +627,6 @@ impl Backend {
         clamped
     }
 
-    /// Drop every retimed frame and restart the stage's clocks at zero.
     fn discard_retiming(&mut self) {
         self.fingerprint = None;
         self.fingerprint_failed = false;
@@ -793,8 +744,6 @@ impl Backend {
             if self.sink.is_none() {
                 return Ok(PumpState::Idle);
             }
-            // The stage output clock and the new sink accepted-frame clock
-            // start together, which is what makes the position mapping exact.
             self.stage = Some(RateStage::new(rate, channels as usize, self.rate_percent));
             return Ok(PumpState::Ready);
         }
@@ -810,8 +759,6 @@ impl Backend {
                 stage.push(&self.pending, &mut self.stretched);
                 self.pending.clear();
             }
-            // The stretcher holds up to a window of source frames, so end of
-            // file is not end of audio until it has been flushed.
             if self.eof && !self.eof_flushed {
                 stage.flush(&mut self.stretched);
                 self.eof_flushed = true;
@@ -830,8 +777,6 @@ impl Backend {
         }
         let queued = self.queued_seconds()?;
         if self.stretched.is_empty() && !self.eof && queued < BUFFER_LOW_WATER_SECONDS {
-            // A rate above 1.0 needs more source per second of output than one
-            // packet a pump supplies, and an empty output queue is a dropout.
             for _ in 0..DECODE_PACKETS_PER_PUMP {
                 if self.eof {
                     break;
@@ -846,8 +791,6 @@ impl Backend {
                     .presented_source_frames,
             );
         }
-        // Decoder EOF is not graph EOF: seal and publish the final partial
-        // resampler packet before accepting the bridge's exact drain report.
         let writer_drained = if self.eof_flushed && self.stretched.is_empty() {
             let sink = self.sink.as_ref().ok_or("audio sink was not initialized")?;
             sink.finish().map_err(|error| error.to_string())?
@@ -893,7 +836,6 @@ impl Backend {
                 self.decoded_first_frame = true;
                 self.pending.extend_from_slice(&samples);
             },
-            // Skipped audio cannot support an uninterrupted anchor interval.
             Decoded::Skipped => {
                 self.fingerprint = None;
                 self.fingerprint_failed = true;
@@ -919,14 +861,12 @@ impl Backend {
     }
 }
 
-/// What one packet yielded. An undecodable packet is skipped, not fatal.
 pub(super) enum Decoded {
     Frames(Vec<f32>),
     Skipped,
     EndOfFile,
 }
 
-/// Decode one packet into interleaved source frames.
 pub(super) fn decode_packet(decoder: &mut Decoder) -> Result<Decoded, String> {
     loop {
         match decoder.format.next_packet() {
@@ -955,11 +895,6 @@ pub(super) fn decode_packet(decoder: &mut Decoder) -> Result<Decoded, String> {
                         let samples = &decoder.sample_buffer;
                         let frames = samples.len() / channels as usize;
                         let discard = decoder.discard_before_ts.map_or(0, |required| {
-                            // Packet timestamps use the track time base, which need
-                            // not be 1/sample_rate. Round up so no earlier frame is
-                            // emitted, and trim whole interleaved channel frames.
-                            // With gapless off the buffer also holds the
-                            // trim_start frames that precede the packet pts.
                             let start =
                                 packet.pts.saturating_sub(packet.trim_start).get().max(0) as u64;
                             (u128::from(required.saturating_sub(start))
@@ -969,8 +904,6 @@ pub(super) fn decode_packet(decoder: &mut Decoder) -> Result<Decoded, String> {
                             .min(frames as u128) as usize
                         });
                         if discard == frames && decoder.discard_before_ts.is_some() {
-                            // Intentional seek preroll is not a decode gap. Keep
-                            // decoding without disabling the new fingerprint run.
                             continue;
                         }
                         decoder.discard_before_ts = None;
@@ -1135,10 +1068,6 @@ mod seek_tests {
                         path: path.display().to_string(),
                     })
                     .unwrap();
-                // First seek is the load/resume path; later seeks exercise a
-                // paused cue click and reset the previous decode/fingerprint run.
-                // Fractional-second cues must not retain the sample preceding
-                // the cue or report the preceding millisecond at 44.1 kHz.
                 for milliseconds in [5_000, 1_123, 5_123, 1_020, 5_000] {
                     let position = Duration::from_millis(milliseconds);
                     backend.seek(position).unwrap();
@@ -1217,9 +1146,6 @@ mod runtime_generation_tests {
 
     #[test]
     fn preview_with_retired_shared_runtime_fails_and_clears_its_sink() {
-        // Actual bridge state can retain frozen counters after the device's
-        // context disappears. A separate preview backend must reject that
-        // generation before assuming Some(sink) still means live output.
         let mut context = FirewheelContext::new(Default::default());
         let node = context.add_node(StreamWriterNode, None).unwrap();
         let mut state = context

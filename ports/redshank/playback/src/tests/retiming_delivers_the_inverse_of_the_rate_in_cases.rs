@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -21,7 +18,6 @@ fn retiming_delivers_the_inverse_of_the_rate_in_source_time() {
         }
         stage.flush(&mut output);
 
-        // The sink is handed 100/percent of the source frames.
         let output_frames = (output.len() / 2) as u64;
         let expected = source_frames as f64 * 100.0 / f64::from(percent);
         assert!(
@@ -29,7 +25,6 @@ fn retiming_delivers_the_inverse_of_the_rate_in_source_time() {
             "{percent}%: {output_frames} output frames against {expected}"
         );
 
-        // Reported position stays in source time end to end.
         assert_eq!(stage.source_frames_at(0), 0);
         assert_eq!(stage.source_frames_at(output_frames), source_frames);
         let middle = stage.source_frames_at(output_frames / 2) as f64;
@@ -38,7 +33,6 @@ fn retiming_delivers_the_inverse_of_the_rate_in_source_time() {
             "{percent}%: midpoint mapped to source frame {middle}"
         );
 
-        // Output still queued is source time not yet heard, at the rate.
         let queued = 0.5_f64;
         let presented = output_frames.saturating_sub((queued * 48_000.0) as u64);
         let behind = (source_frames - stage.source_frames_at(presented)) as f64;
@@ -129,7 +123,6 @@ fn worker_note_seek_acknowledges_only_the_matching_request() {
     });
     assert_eq!(loaded.state, PlaybackState::Paused);
     assert_eq!(loaded.position_ms, 125);
-    // Resuming and ordinary transport seeks do not acknowledge note seeks.
     assert_eq!(loaded.completed_note_seek, None);
     runtime.command(PlaybackCommand::Seek(175)).unwrap();
     let ordinary = wait_for(&runtime, |snapshot| snapshot.position_ms == 175);
@@ -172,7 +165,6 @@ fn worker_note_seek_acknowledges_only_the_matching_request() {
             position_ms: 400,
         })
         .unwrap();
-    // This later command provides a barrier after the stale request.
     runtime.command(PlaybackCommand::SetVolume(37)).unwrap();
     let stale = wait_for(&runtime, |snapshot| snapshot.volume_percent == 37);
     assert_eq!(stale.volume_percent, 37);
@@ -219,8 +211,6 @@ fn levels_report_the_effective_rate_and_the_honest_buffered_extent() {
         wait_for(&runtime, |snapshot| snapshot.volume_percent == 40).volume_percent,
         40
     );
-    // A duck scales the gain for a capture and leaves the listener's
-    // volume where it was; unducking clears it.
     runtime.command(PlaybackCommand::Duck(10)).unwrap();
     let ducked = wait_for(&runtime, |snapshot| snapshot.duck_percent == Some(10));
     assert_eq!(ducked.volume_percent, 40);
@@ -229,14 +219,11 @@ fn levels_report_the_effective_rate_and_the_honest_buffered_extent() {
         wait_for(&runtime, |snapshot| snapshot.duck_percent.is_none()).volume_percent,
         40
     );
-    // The retiming stage applies the rate, so the snapshot reports the
-    // chosen rate rather than a silent 100.
     runtime.command(PlaybackCommand::SetRate(150)).unwrap();
     assert_eq!(
         wait_for(&runtime, |snapshot| snapshot.rate_percent == 150).rate_percent,
         150
     );
-    // Outside the range the stage can hold honestly, the request clamps.
     runtime.command(PlaybackCommand::SetRate(400)).unwrap();
     assert_eq!(
         wait_for(&runtime, |snapshot| snapshot.rate_percent != 150).rate_percent,
@@ -364,8 +351,6 @@ fn supplied_local_sources_can_be_replaced() {
 #[test]
 #[ignore = "requires REDSHANK_PHASE4_FIXTURES and a default output device"]
 fn supplied_fixture_plays_each_dock_rate_at_its_wall_clock() {
-    // The timed span of source, measured between two reported source
-    // positions so the output queue's one-off start-up latency drops out.
     const FROM_MS: u64 = 200;
     const TO_MS: u64 = 1_800;
     for (token, percent) in [(70, 80_u16), (71, 100), (72, 120), (73, 150)] {
@@ -402,16 +387,12 @@ fn supplied_fixture_plays_each_dock_rate_at_its_wall_clock() {
         assert_eq!(reached.state, PlaybackState::Playing, "{reached:?}");
         assert!(reached.position_ms >= TO_MS, "{reached:?}");
         assert_eq!(reached.rate_percent, percent);
-        // Source span divided by the rate is the wall clock it takes.
         let span = (reached.position_ms - opened.position_ms) as f64;
         let expected = span * 100.0 / f64::from(percent);
         let measured = (to - from).as_secs_f64() * 1000.0;
         println!(
             "{percent}%: {measured:.0} ms of wall clock for {span:.0} ms of source (expected {expected:.0} ms)"
         );
-        // The floor here is the snapshot publication period, not the
-        // retiming: supplied_fixtures_keep_their_pitch_at_every_dock_rate
-        // checks the same ratio frame-exactly without a device.
         assert!(
             (measured - expected).abs() < expected * 0.03,
             "{percent}%: {measured:.0} ms against {expected:.0} ms"
@@ -445,7 +426,6 @@ fn supplied_fixtures_keep_their_pitch_at_every_dock_rate() {
                 (frames - expected).abs() / expected < 0.02,
                 "{name} at {percent}%: {frames} frames against {expected}"
             );
-            // Skip the codec's leading silence and the flush tail.
             let measured = &output[4_800 * 2..output.len() - 4_800 * 2];
             let left = fundamental(measured, 2, 0);
             let right = fundamental(measured, 2, 1);

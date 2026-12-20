@@ -1,5 +1,3 @@
-//! Paints the Related note clock (`stage::note_clock`) in the theme's colours.
-
 use std::hash::{Hash, Hasher};
 
 use sprigging::{ColorF, Leaf, PaintCx, Path, Size, SizeHint, round_stroke};
@@ -22,7 +20,6 @@ fn ink(color: Srgb, alpha: f32) -> ColorF {
 pub(super) struct NoteClockLeaf {
     roles: [(PitchClass, NoteRole); 12],
     material: Vec<(f32, f32)>,
-    /// The suggestion's outline, and whether it is picked or resting.
     compared: Option<(Vec<(f32, f32)>, bool)>,
     palette: tinct::Palette,
 }
@@ -43,7 +40,6 @@ impl NoteClockLeaf {
         }
     }
 
-    /// Everything the paint reads, for the sync's rebuild signature.
     pub(super) fn hash_into(&self, state: &mut impl Hasher) {
         self.roles.hash(state);
         for (x, y) in self
@@ -111,8 +107,6 @@ impl Leaf for NoteClockLeaf {
                 NoteRole::Outside => {
                     cx.fill_path(Path::circle(x, y, SMALL_DOT), ink(p.text_dim, 0.55));
                 },
-                // Hollow as well as differently coloured, so added notes read
-                // without relying on hue.
                 NoteRole::Added => {
                     cx.fill_path(Path::circle(x, y, NOTE_DOT), ink(p.surface_2, 1.0));
                     cx.stroke_path(

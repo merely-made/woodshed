@@ -1,34 +1,3 @@
-//! The scenario lane: Redshank drives itself.
-//!
-//! The same shape Woodshed's `woodshed-genet/src/scenario.rs` proved. The
-//! generic half — parsing, the verb loop, selector resolution, assertions —
-//! is [`taproot`]; what lives here is only what is Redshank's: its one
-//! surface, its named-command vocabulary, the typed [`Observed`] sample it
-//! emits events from, and its asynchronous work policy. Mesquite owns frame
-//! scheduling, captures, deferred selector clicks and completion.
-//!
-//! Three env vars turn it on:
-//!
-//! - `REDSHANK_SCENARIO` — path to a `.scn` file (grammar in `taproot`).
-//! - `REDSHANK_CAPTURE_DIR` — where `capture <name>` writes `<name>.png` and,
-//!   at the end, `scenario.done` whose first line is `RESULT ok` or
-//!   `RESULT fail`, followed by the run log.
-//! - `REDSHANK_DATA_DIR` (already honoured by `main`) — the seeded fixture
-//!   store. A scenario run must set it, or it would read and then overwrite
-//!   the real listener state.
-//!
-//! Captures are in-process readbacks of the same rasterized view the frame
-//! presented: no compositor, no foreground race, and no chance of
-//! photographing another window.
-//!
-//! Widths come from the host, not the scenario — `HostOptions::size_env` is
-//! pointed at `REDSHANK_WIDTH` / `REDSHANK_HEIGHT`, so one `.scn` is captured
-//! at every artboard width by the driver script.
-
-//! `REDSHANK_PRESENTATION_TIMEOUT_SECS` optionally allows 10–60 seconds to
-//! bring a background acceptance window forward. The default is ten seconds;
-//! scenario progress still requires presented frames.
-
 use cambium_genet_winit_host::{AppCtx, HostPointer, Key, KeyPress, NamedKey};
 use redshank_model::{AnnotationId, ItemId, ResumeCompleted, ThemeMode, ThemeSeed};
 use redshank_surfaces::{
@@ -37,14 +6,11 @@ use redshank_surfaces::{
 };
 use taproot::ProbeSnapshot;
 
-/// The lane borrows the same rendered product and shipping command path.
 type Logic = crate::appearance::Logic;
 type Ctx<'a> = AppCtx<'a, crate::appearance::DesktopState, Logic, crate::appearance::Child>;
 
-/// Mesquite owns frame scheduling, captures, deferred clicks and completion.
 pub type ScenarioLane = mandrake::Lane<Product>;
 
-/// Redshank owns only its observation, commands and asynchronous work policy.
 pub struct Product {
     sheet: String,
     events: Vec<String>,
@@ -115,17 +81,9 @@ fn product_busy(state: &RedshankSurfaceState, host_busy: bool, capture_pending: 
     host_busy || capture_pending || matches!(state.compact.transport, TransportState::Buffering)
 }
 
-// ---------------------------------------------------------------------------
-// The typed observation
-// ---------------------------------------------------------------------------
-
-/// The state a scenario asserts against, sampled each time it may have changed.
-/// Kept beside the events it produces so a transition is reported once, with
-/// what it was and what it became.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Observed {
     pub tab: &'static str,
-    /// Owned: `TransportState::Unavailable` carries its own message.
     pub transport: String,
     pub position_ms: u64,
     pub recording: bool,
@@ -157,9 +115,6 @@ impl Observed {
         }
     }
 
-    /// The events `self -> next` produces. Position is bucketed to whole
-    /// seconds: a playing item moves it every frame, and a per-millisecond
-    /// event would drown the stream an `assert event` greps.
     pub fn diff(&self, next: &Self) -> Vec<String> {
         let mut out = Vec::new();
         if self.tab != next.tab {
@@ -223,30 +178,17 @@ pub(super) fn mode_name(mode: Mode) -> &'static str {
     }
 }
 
-// ---------------------------------------------------------------------------
-// The named-command vocabulary
-// ---------------------------------------------------------------------------
-
-/// What one `act <label>` resolves to before it touches state.
-///
-/// Most labels are a plain [`CompactCommand`]; the rest need something the
-/// parser cannot see — the settings to carry, or the skip distance the user
-/// configured — so they stay symbolic until [`apply`].
 #[derive(Clone, Debug, PartialEq)]
 #[allow(clippy::large_enum_variant)]
 pub enum Named {
     Command(CompactCommand),
-    /// Skip by the listener's own configured distance, not a literal.
     SkipBack,
     SkipForward,
     Seed(ThemeSeed),
     Mode(ThemeMode),
-    /// Where a completed item reopens from; a setting, so it reads the current ones.
     Resume(ResumeCompleted),
 }
 
-/// Parse one scenario command label. `None` is an unknown label, which the
-/// generic loop fails loudly on rather than silently no-opping.
 pub fn parse_named(label: &str) -> Option<Named> {
     let label = label.trim();
     if let Some(rest) = label.strip_prefix("tab:") {
@@ -324,12 +266,9 @@ pub fn parse_named(label: &str) -> Option<Named> {
     }
     if let Some(rest) = label.strip_prefix("feed:") {
         let rest = rest.trim();
-        // A bare `feed:` clears the selection, which is how the roster (rather
-        // than one feed's episode list) is put back on screen.
         let choice = (!rest.is_empty()).then(|| rest.to_owned());
         return Some(Named::Command(CompactCommand::SelectFeed(choice)));
     }
-    // Pass-2 presentation state: menus, clusters, the phone pane, pins, resume.
     if let Some(rest) = label.strip_prefix("menu:") {
         let target = match rest.split_once(':') {
             None if rest == "none" => None,
@@ -385,9 +324,6 @@ pub fn parse_named(label: &str) -> Option<Named> {
     Some(Named::Command(command))
 }
 
-/// Apply a resolved label to surface state. Everything goes out as a real
-/// `CompactCommand`, so a scenario exercises the shipping dispatch rather than
-/// a lane-local imitation of it.
 pub fn apply(state: &mut RedshankSurfaceState, named: Named) {
     match named {
         Named::Command(command) => state.request(command),
@@ -399,10 +335,6 @@ pub fn apply(state: &mut RedshankSurfaceState, named: Named) {
             let ms = state.compact.skip_forward_ms;
             state.request(CompactCommand::SkipForward(ms));
         },
-        // Seed and mode live in two places — the persisted settings and the
-        // scope class the sheet is selected by. Set the presentation field so
-        // the very next frame is right, and send the settings command so the
-        // host persists it the way the Settings tab would.
         Named::Seed(seed) => {
             state.settings.seed = seed;
             state.seed = match seed {
@@ -430,10 +362,6 @@ pub fn apply(state: &mut RedshankSurfaceState, named: Named) {
         },
     }
 }
-
-// ---------------------------------------------------------------------------
-// The Mesquite product adapter
-// ---------------------------------------------------------------------------
 
 impl mandrake::Product for Product {
     fn capture_observer(&self) -> Option<mandrake::CaptureObserver<Self>> {
@@ -497,10 +425,6 @@ impl mandrake::Product for Product {
             )
             .with_field("notice", state.notice.clone().unwrap_or_default())
             .with_field("text-capture", state.text_capture.is_some().to_string())
-            // The saved-transcript projection: which item it belongs to, how
-            // many cues parsed, and how many contain the playhead right now.
-            // Counts rather than booleans, because cues may overlap and a
-            // receipt should be able to say so.
             .with_field(
                 "transcript-item",
                 state
@@ -614,9 +538,6 @@ impl mandrake::Product for Product {
                 Ok(())
             },
             Some("pointer-click") => {
-                // For receipts measured from a presented frame, when the
-                // probe's independently computed selector layout disagrees
-                // with the host's.
                 let x: f32 = parts
                     .next()
                     .ok_or("pointer-click wants x y")?
@@ -638,11 +559,6 @@ impl mandrake::Product for Product {
                 ]);
                 Ok(())
             },
-            // The shipping keyboard path, not a lane-local imitation: the same
-            // `key_intercept` the host calls for a real press. There is no
-            // synthetic key delivery through `AppCtx` at this host rev, so this
-            // is as close to the real thing as the seam allows — it exercises
-            // the shortcut table but not focus routing or text entry.
             Some("key") => {
                 let name = parts.next().ok_or("key wants a key name")?;
                 if parts.next().is_some() {
@@ -665,8 +581,6 @@ pub(super) fn notes_filter_name(filter: NotesFilter) -> &'static str {
     }
 }
 
-/// The key names a `key` verb accepts: the shortcuts the dock documents, plus
-/// any single character.
 fn parse_key(name: &str) -> Option<Key> {
     Some(match name {
         "space" => Key::Named(NamedKey::Space),
@@ -678,10 +592,6 @@ fn parse_key(name: &str) -> Option<Key> {
         _ => return None,
     })
 }
-
-// ---------------------------------------------------------------------------
-// Tests: the pure halves, which do not need a window.
-// ---------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {
@@ -733,7 +643,6 @@ mod tests {
                 "http://127.0.0.1:8765/feed.xml".into()
             ))))
         );
-        // A bare `feed:` puts the roster back, rather than selecting "".
         assert_eq!(
             parse_named("feed:"),
             Some(Named::Command(CompactCommand::SelectFeed(None)))
@@ -806,7 +715,6 @@ mod tests {
         let events = before.diff(&now);
         assert!(events.contains(&"tab Notes".to_string()), "{events:?}");
         assert!(events.contains(&"layout rail".to_string()), "{events:?}");
-        // A sample that did not move emits nothing at all.
         assert!(now.diff(&now).is_empty());
     }
 

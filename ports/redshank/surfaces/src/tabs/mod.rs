@@ -1,5 +1,3 @@
-//! Tab bodies. Lane S2 owns this directory.
-
 pub mod controls;
 pub mod library;
 pub mod listen;
@@ -8,21 +6,10 @@ pub mod rows;
 pub mod settings;
 mod transcript_notes;
 
-/// Rules for the tab-local classes the bodies emit. `theme::sheet()` must
-/// append this to `redshank.css`; it uses only `--t-*`, `--font-*`,
-/// `--space-*`, and `--text-*` tokens, no hex, no `outline`, and no
-/// `text-overflow`.
-pub const TABS_CSS: &str = r#"
-/* Track lists are plain `auto | <length> | <percent> | <fr>` words: Livery's
-   grid parser splits on whitespace and knows no minmax() or repeat(), and a
-   track list it cannot parse leaves the grid with one implicit column. */
-
-/* --- shared row furniture ------------------------------------------- */
-.rs-section-head { display: flex; justify-content: space-between; align-items: baseline; }
+pub const TABS_CSS: &str = r#".rs-section-head { display: flex; justify-content: space-between; align-items: baseline; }
 .rs-empty { border: 1px dashed var(--t-surface-2); color: var(--t-text-dim);
   background: transparent; padding: var(--space-10); font-size: var(--text-ui-13); }
 .rs-row-actions { display: flex; gap: var(--space-4); align-items: center; flex: none; }
-/* Overflow menu: the trigger always shows, the strip only for the open row. */
 .rs-row-menu { position: relative; display: flex; align-items: center; flex: none; }
 .rs-row-tail { display: flex; align-items: center; gap: var(--space-6); flex: none; }
 .rs-row-more { width: 24px; height: 24px; background: transparent; border: none;
@@ -32,13 +19,10 @@ pub const TABS_CSS: &str = r#"
   background: var(--t-text-dim); }
 .rs-row-more[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--t-text); }
 .rs-row-more[aria-expanded="true"] .rs-more-dot { background: var(--t-text); }
-/* The panel hangs off the trigger rather than sharing the row: an inline
-   strip pushed the title and its listened bar out of the row entirely. */
 .rs-row-menu .rs-row-actions { position: absolute; top: 28px; right: 0; z-index: 5;
   white-space: nowrap; background: var(--t-surface-2); border: 1px solid var(--t-text);
   border-radius: 2px; padding: var(--space-4) var(--space-6); }
 .rs-row-menu .rs-row-action { color: var(--t-text); }
-/* Pinned: a small filled square before the title, never colour alone. */
 .rs-pin-mark { display: block; width: 8px; height: 8px; background: var(--t-text);
   flex: none; margin-right: var(--space-4); }
 .rs-row-action { background: transparent; border: 1px solid transparent;
@@ -47,10 +31,8 @@ pub const TABS_CSS: &str = r#"
 .rs-bar-fill { display: block; height: 3px; background: var(--t-secondary); }
 .rs-bar-done { background: var(--t-text-dim); }
 
-/* --- notes rows (Listen and Notes share them) ------------------------ */
 .rs-note-row { display: flex; flex-direction: column; align-items: stretch;
   gap: var(--space-6); min-width: 0; }
-/* The phone rule wraps horizontal rows; notes already stack their actions. */
 .rs-row.rs-note-row { flex-wrap: nowrap; }
 .rs-note-heading { display: flex; align-items: flex-start; gap: var(--space-10); min-width: 0; }
 .rs-note-row .rs-row-tail { flex-wrap: wrap; width: 100%; min-width: 0; }
@@ -71,7 +53,6 @@ pub const TABS_CSS: &str = r#"
   box-shadow: inset 0 0 0 1px var(--t-text); border-radius: 2px;
   padding: 4px 10px; font-size: var(--text-ui-12); }
 
-/* --- listen ----------------------------------------------------------- */
 .rs-listen { display: grid; grid-template-columns: 38fr 62fr;
   gap: var(--space-20); min-height: 0; }
 .rs-listen-queue, .rs-listen-notes { display: flex; flex-direction: column;
@@ -84,10 +65,6 @@ pub const TABS_CSS: &str = r#"
   overflow: hidden; white-space: nowrap; }
 .rs-listen-bar { height: 3px; background: var(--t-surface-2); margin-top: 6px; }
 .rs-listen-editor { display: flex; flex-direction: column; gap: var(--space-6); }
-/* The phone Listen segment: hidden where both sections fit side by side. It
-   is a grid item, so it says where it sits: the shared .rs-segment carries
-   margin-left:auto for the header, and a stretched grid row makes the strip
-   as tall as the panel. */
 .rs-listen-pane { display: none; align-self: start; justify-self: start; }
 .rs-listen-pane .rs-segment { margin-left: 0; align-self: flex-start; }
 .rs-listen-editor-field textarea,
@@ -96,14 +73,11 @@ pub const TABS_CSS: &str = r#"
 .rs-listen-save { background: var(--t-text); color: var(--t-bg); border: none;
   border-radius: 2px; padding: 5px 12px; font-size: var(--text-ui-12); }
 @media (max-width: 900px) {
-  /* One column, rows sized by their content: without align-content the
-     segment's row takes a share of the whole panel height. */
   .rs-listen { grid-template-columns: 1fr; align-content: start; }
   .rs-listen-pane { display: flex; }
   .rs-listen .rs-pane-off { display: none; }
 }
 
-/* --- library ---------------------------------------------------------- */
 .rs-library { display: grid; grid-template-columns: 40fr 60fr;
   gap: var(--space-20); min-height: 0; }
 .rs-library-feeds, .rs-library-episodes { display: flex; flex-direction: column;
@@ -137,7 +111,6 @@ pub const TABS_CSS: &str = r#"
   .rs-library-scene { display: block; }
 }
 
-/* --- notes ------------------------------------------------------------ */
 .rs-notes { display: flex; flex-direction: column; gap: var(--space-10); min-height: 0; }
 .rs-notes-head { display: flex; align-items: center; gap: var(--space-10); }
 .rs-notes-strip { position: relative; height: 56px; flex: none; margin: var(--space-10) 0; }
@@ -168,9 +141,6 @@ pub const TABS_CSS: &str = r#"
   padding: 8px 12px; font-size: var(--text-ui-13); }
 .rs-notes-chip .rs-badge { background: var(--t-text); color: var(--t-bg); border-radius: 2px;
   padding: 0 4px; }
-/* A span's identity and alignment explanations share its bounded card.
-   The generic row tail cannot shrink; let these controls wrap so the menu
-   remains reachable even with an unavailable original recording. */
 .rs-notes-span .rs-row-tail { flex-wrap: wrap; width: 100%; min-width: 0; }
 .rs-notes-span .rs-note-identity { flex: 1 1 100%; min-width: 0; }
 .rs-notes-span .rs-note-alignment { flex: 1; min-width: 0; }
@@ -181,7 +151,6 @@ pub const TABS_CSS: &str = r#"
   .rs-notes-grid { grid-template-columns: 1fr; }
 }
 
-/* --- settings --------------------------------------------------------- */
 .rs-settings { display: grid; grid-template-columns: 1fr 1fr;
   gap: var(--space-20); align-content: start; }
 .rs-settings-group { display: flex; flex-direction: column; gap: var(--space-6);
@@ -189,7 +158,6 @@ pub const TABS_CSS: &str = r#"
 .rs-settings-row { display: flex; align-items: center; justify-content: space-between;
   gap: var(--space-10); }
 .rs-settings-labels { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-/* A row control never floats: margin-left:auto pushes an inline-flex segment past the row edge. */
 .rs-settings-row .rs-segment { margin-left: 0; display: flex; flex: none; }
 .rs-settings-label { font-size: var(--text-ui-13); overflow: hidden; white-space: nowrap; }
 .rs-settings-hint { font-size: var(--text-ui-12); color: var(--t-text-dim); }
@@ -212,7 +180,6 @@ pub const TABS_CSS: &str = r#"
 @media (max-width: 900px) {
   .rs-settings { grid-template-columns: 1fr; }
 }
-/* Phone: action strips wrap under the title instead of squeezing it. */
 @media (max-width: 599px) {
   .rs-row { flex-wrap: wrap; }
   .rs-row-actions { width: 100%; justify-content: flex-end; }
@@ -221,7 +188,6 @@ pub const TABS_CSS: &str = r#"
 
 #[cfg(test)]
 pub mod tests_support {
-    //! The headless harness the tab tests share.
 
     use crate::{
         CompactCommand, CompactPlayerState, Face, FullView, NowPlaying, RedshankSurfaceState,
@@ -294,8 +260,6 @@ pub mod tests_support {
         runner.dispatch_click(node, PointerClick::at((1.0, 1.0)));
     }
 
-    /// Click a control and apply the presentation command a host would, so a
-    /// view test can reach a state that needs one round trip.
     pub fn act(runner: &mut Runner, label: &str) -> Vec<CompactCommand> {
         click(runner, label);
         let drained = commands(runner);
@@ -307,7 +271,6 @@ pub mod tests_support {
         drained
     }
 
-    /// Open one row's overflow menu the way a pointer would.
     pub fn open_menu(runner: &mut Runner, subject: &str) {
         act(runner, &format!("More actions for {subject}"));
     }

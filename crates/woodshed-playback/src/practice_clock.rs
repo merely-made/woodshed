@@ -1,9 +1,3 @@
-//! Product-owned binding between retained practice and the single output clock.
-//!
-//! Audio receives only a disposable schedule and opaque occurrence tokens. This
-//! adapter retains session/source authority and admits observations only after
-//! a matching processor transition.
-
 use woodshed_audio::output_runtime::{
     BEAT_TICKS, OutputRuntime, ProgramCard, ProgramDuration, ProgramEnd, ProgramEndReason,
     ProgramEpoch, ProgramEvent, ProgramLoop, ProgramPlan, ProgramPosition, ProgramSnapshot,
@@ -39,8 +33,6 @@ struct BoundProgram {
 }
 
 impl super::CpalBackend {
-    /// A UI poll observes the clock and delivers commands; elapsed UI time is
-    /// never an input to musical advancement.
     pub fn sync_practice_clock(&mut self, ui: &mut UiState) -> bool {
         if !ui.practice_clock_managed {
             return false;
@@ -118,8 +110,6 @@ fn event_ordinal(snapshot: ProgramSnapshot) -> Option<u32> {
 }
 
 fn request_stop(output: &mut OutputRuntime, bound: &mut BoundProgram) {
-    // A full observer ring may refuse a control command. Release obsolete
-    // receipts, then retry on the next poll; never wait for an unaccepted Stop.
     bound.retiring = output.stop_program(bound.epoch).is_ok();
     if !bound.retiring {
         output.drain_program_transitions();
@@ -169,7 +159,6 @@ fn refuse(ui: &mut UiState, owner: Option<WorkingSetId>, epoch: u64, index: usiz
     }
 }
 
-/// Device conversion is fallible here; the portable core has no frame limit.
 fn units(value: f64, scale: f64, positive: bool) -> Result<u64, String> {
     let scaled = value * scale;
     if !scaled.is_finite() || scaled < 0.0 || scaled >= u64::MAX as f64 {
@@ -286,8 +275,6 @@ fn lower_program(
                 refusals.push(None);
             },
             Err(reason) => {
-                // A failed future Card stays at its original boundary. It does
-                // not make preceding playable Cards unavailable or earn credit.
                 cards.push(ProgramCard {
                     token: index as u64 + 1,
                     bpm: 120.0,

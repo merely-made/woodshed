@@ -32,14 +32,11 @@ fn audio_between_marks(
     {
         return Err("expected mono or stereo PCM16 or float32 audio".into());
     }
-    // At 44.1 kHz the two marks may straddle fractional frame boundaries.
     let frame_at = |ms| u128::from(spec.sample_rate) * u128::from(ms) / 1000;
     if start_ms >= end_ms || frame_at(end_ms) - frame_at(start_ms) != u128::from(reader.duration())
     {
         return Err("the captured audio length does not match the page marks".into());
     }
-    // Keep only the selected samples. A WAV container can also hold arbitrary
-    // metadata and additional chunks; none of those belong in the practice.
     let mut audio = Vec::with_capacity(bytes.len());
     let mut writer = WavWriter::new(Cursor::new(&mut audio), spec)?;
     match spec.sample_format {
@@ -78,7 +75,6 @@ mod tests {
             sample_format: SampleFormat::Int,
         };
         let mut writer = WavWriter::create(&path, spec).unwrap();
-        // The boundaries at 9 and 11 ms enclose 89 frames (396..485).
         for i in 0..89i16 {
             writer.write_sample(i).unwrap();
             writer.write_sample(-i).unwrap();

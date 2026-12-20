@@ -1,17 +1,8 @@
-//! The text seam: which field has the caret. Shared by every Woodshed host.
-//!
-//! The host owns the caret, the selection overlay, IME, drag selection, and
-//! visual (layout-aware) caret movement — but it cannot know where an
-//! application keeps its text. This is woodshed's half of that seam: recognize
-//! the focused `div[role=textbox]` by the class of its wrapper, and hand back borrows of
-//! the matching [`TextInput`].
-
 use cambium_rootstock::{FocusedTextSlot, Runner};
 use layout_dom_api::{LayoutDom as _, LocalName, Namespace};
 
 use crate::stage::{UiChild, UiState};
 
-/// Woodshed's editable fields.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Field {
     Search,
@@ -19,8 +10,6 @@ enum Field {
     RelationshipLabel,
 }
 
-/// Which field the focused node is, if it is one.
-/// Generic over the root closure, so the desktop and browser hosts share it.
 pub fn focused_text<Logic>(
     runner: &Runner<UiState, Logic, UiChild>,
 ) -> Option<FocusedTextSlot<UiState>>
@@ -53,7 +42,6 @@ where
             });
         }
     }
-    // The Guitar section's drafts, keyed by their wrapper's attribute.
     let guitar_key = {
         let dom = runner.dom();
         let dom = dom.borrow();
@@ -118,7 +106,6 @@ where
     let field = {
         let dom = runner.dom();
         let dom = dom.borrow();
-        // Cambium's single-line fields are `div[role=textbox]` since mere r44.
         let attr = |name: &str| dom.attribute(node, &Namespace::from(""), &LocalName::from(name));
         if attr("role") != Some("textbox") || attr("aria-multiline") == Some("true") {
             return None;

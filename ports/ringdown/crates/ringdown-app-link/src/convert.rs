@@ -1,6 +1,3 @@
-//! Conversions at the private edge: the session's neutral tone mirrors to
-//! the protocol's banks and effects, the effect catalog from
-//! `ringdown::effects`, and the guitar's status.
 use ringdown::effects::{BankSpec, DEFAULT_BANK_GAIN, Effect, EffectKind};
 use ringdown::rpc::Status;
 use ringdown_model::{
@@ -8,8 +5,6 @@ use ringdown_model::{
 };
 use ringdown_session::GuitarStatus;
 
-/// The thirteen kinds the firmware implements and their knobs. The protocol
-/// crate establishes keys only; ranges, defaults and units stay `None`.
 pub fn catalog() -> EffectCatalog {
     EffectCatalog {
         kinds: EffectKind::ALL
@@ -33,11 +28,6 @@ pub fn catalog() -> EffectCatalog {
     }
 }
 
-/// A checked effect: an unknown kind or knob is refused here, before the
-/// wire, rather than answered `true` and dropped by the firmware.
-///
-/// # Errors
-/// Names the unknown kind or key.
 pub fn effect(tone: &ToneEffect) -> Result<Effect, String> {
     let kind = EffectKind::from_wire_name(&tone.kind)
         .ok_or_else(|| format!("Unknown effect `{}`", tone.kind))?;
@@ -52,8 +42,6 @@ pub fn effect(tone: &ToneEffect) -> Result<Effect, String> {
     Ok(effect)
 }
 
-/// # Errors
-/// Names the first effect the protocol refuses.
 pub fn bank(tone: &ToneSpec) -> Result<BankSpec, String> {
     let mut bank = BankSpec::new(&tone.name)
         .gain_db(tone.gain_db)
@@ -65,7 +53,6 @@ pub fn bank(tone: &ToneSpec) -> Result<BankSpec, String> {
     Ok(bank)
 }
 
-/// The neutral mirror of a bank.
 pub fn tone(bank: &BankSpec) -> ToneSpec {
     ToneSpec {
         name: bank.name.clone(),

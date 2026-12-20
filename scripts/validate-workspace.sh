@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# The four products own separate lockfiles and test scopes. Resolve from a
-# temporary directory so gitignored repository Cargo overrides cannot qualify
-# a clean checkout accidentally.
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then
@@ -46,7 +43,6 @@ case "$mode" in
   *) echo "unknown validation mode: $mode" >&2; exit 2 ;;
 esac
 
-# Ports may carry their own toolchain; otherwise they use the family's root.
 toolchain_file="$workspace_dir/rust-toolchain.toml"
 if [[ ! -f "$toolchain_file" ]]; then
   toolchain_file="$root/rust-toolchain.toml"
@@ -66,7 +62,6 @@ if [[ "$mode" == lockfile ]]; then
   cargo "+$toolchain" metadata --manifest-path "$workspace_dir/Cargo.toml" \
     --locked --format-version 1 > /dev/null
 else
-  # Ignored hardware/fixture tests keep their explicit admission requirements.
   cargo "+$toolchain" test --manifest-path "$workspace_dir/Cargo.toml" \
     --locked "${packages[@]}"
 fi

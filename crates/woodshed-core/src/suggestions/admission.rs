@@ -21,8 +21,6 @@ pub struct Admitted {
 }
 
 impl Admitted {
-    /// The worker checked this exact owner and Set. Other session fields are
-    /// checked afresh by accept before committing.
     pub fn check_set(&self, owner: WorkingSetId, set: &Set) -> Result<(), Refusal> {
         if self.owner != owner || self.set_hash != set_hash(set)? {
             return Err(Refusal::Snapshot(
@@ -76,8 +74,6 @@ pub(super) fn validate_trial(session: &PersistedSession, trial: &Set) -> Result<
     music_domain::validate_checkpoint(&candidate).map_err(Refusal::Snapshot)
 }
 
-/// Spell the key the way its scale reads with the fewest accidentals, so a
-/// progression in A♭ major names B♭m7 rather than A#m7. Ties keep sharps.
 fn key_root(key: PitchClass, formula: &scale::ScaleFormula) -> Pitch {
     let accidentals = |root: Pitch| {
         formula.apply_to(root).map_or(i32::MAX, |pitches| {

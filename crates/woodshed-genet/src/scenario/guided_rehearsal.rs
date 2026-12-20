@@ -1,6 +1,3 @@
-//! Isolated mixed-Set fixtures and read-only native acceptance checkpoints.
-//! These operations run only through an explicitly supplied scenario. Playback
-//! and history facts always come from the shipping host and output processor.
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 use serde_json::{Value, json};
@@ -34,9 +31,6 @@ pub(super) fn extend_snapshot(
 
 pub(super) fn act(ctx: &mut Ctx<'_>, shared: &Rc<RefCell<Shared>>, label: &str) -> Option<bool> {
     if label == "preservation-request-close" {
-        // Exercise the shipping close admission while keeping the scenario
-        // alive to capture its decision UI. A native window request and frame
-        // completion both call this same production function.
         return Some(
             crate::prepare_close(&mut shared.borrow_mut(), ctx)
                 == cambium_genet_winit_host::CloseDisposition::KeepVisible,
@@ -157,8 +151,6 @@ fn seed_two_context_sets(ui: &mut UiState) {
     ui.select_app_section(woodshed_core::storage::AppSection::Rehearsal);
 }
 
-/// Read the actual sealed session and current product projection at a native
-/// scenario checkpoint. This does not save or alter the session.
 fn write_context_observation(ui: &UiState, shared: &Shared, name: &str) -> bool {
     if !matches!(
         name,
@@ -329,8 +321,6 @@ fn write_context_observation(ui: &UiState, shared: &Shared, name: &str) -> bool 
     stored_matches_live && playback_stopped && !route.is_null() && same_card_occurrences
 }
 
-/// Read the owner-qualified Card summary expected in the visible context strip.
-/// This is derived from the current persisted navigation bookmark and model only.
 fn card_context_facts(ui: &UiState, route: &Value) -> Value {
     let Some(ordinal) = route
         .pointer("/lineage/owners/0/current")

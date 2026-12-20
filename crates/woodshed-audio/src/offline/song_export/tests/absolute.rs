@@ -68,7 +68,6 @@ fn absolute_seconds_and_bars_mix_with_exact_wav_live_parity_at_both_rates() {
             assert_eq!(bits(&pcm), bits(&expected), "{rate} Hz, {chunk} frames");
             assert!(!r.snapshot().playing);
         }
-        // Removing click makes the seconds segment PCM independent of BPM.
         song.click_enabled = false;
         let original = export(&song, rate).1;
         song.bars[1].bpm = 20.0;

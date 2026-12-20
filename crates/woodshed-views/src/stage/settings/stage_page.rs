@@ -46,9 +46,6 @@ pub(super) fn stage_page(ui: &UiState) -> UiChild {
     let (set_graph_width, set_graph_height) = ui.app_settings.stage.set_graph_size();
     let set_graph_size = format!("Set canvas: {set_graph_width} × {set_graph_height} · reset");
     let hidden_count = ui.app_settings.stage.related.dismissed_ids.len();
-    // One entry per derivable relation family, so the Set graph's visible
-    // relations are configured here rather than through a single switch that
-    // stops describing the projection as families are added.
     let relation_items: Vec<UiChild> = SetGraphEdgeKind::ALL
         .into_iter()
         .map(|kind| {

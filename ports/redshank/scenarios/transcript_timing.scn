@@ -1,6 +1,3 @@
-# Diagnostic: frame pacing with 90 cues on screen. Capture mtimes give the
-# wall time of 30 presented frames, paused and then playing. Run with
-# CAMBIUM_HOST_PERF_TRACE=1 for the host's per-frame breakdown in stderr.log.
 settle 30
 act pane:notes
 settle 10

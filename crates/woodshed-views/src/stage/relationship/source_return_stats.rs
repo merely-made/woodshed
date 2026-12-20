@@ -1,4 +1,3 @@
-//! Test-only operation accounting; no counters in normal builds.
 use std::cell::Cell;
 #[derive(Clone, Copy)]
 pub(super) enum Event {

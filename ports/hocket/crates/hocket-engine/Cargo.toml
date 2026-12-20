@@ -12,10 +12,7 @@ publish = false
 
 [dependencies]
 hocket-model = { workspace = true }
-# Shared pure-DSP primitives (click synth now; onset/tempo + latency
-# cores available for FT3c calibration + bar-alignment work).
 audio-primitives = { workspace = true }
-# The process's one Firewheel context and device stream, shared with Woodshed.
 audio-runtime = { workspace = true }
 firewheel = { workspace = true }
 

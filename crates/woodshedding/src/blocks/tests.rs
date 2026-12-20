@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! The adapter's tests, over its own types: attribute maps in, attribute maps out.
 use super::*;
 use crate::rehearsal::arrangement::TimeSignatureChange;
 
@@ -28,7 +22,6 @@ fn write_notation_is_explicit_atomic_and_preserves_source_fields() {
     let before = a.clone();
     assert!(music(&a).unwrap().is_none());
     let written = write_music(&a, 108).unwrap();
-    // The input map is untouched: the write is a new map, never an edit in place.
     assert_eq!(a, before);
     let score = music(&written).unwrap().unwrap();
     assert_eq!(score.tempo, 108);
@@ -38,7 +31,6 @@ fn write_notation_is_explicit_atomic_and_preserves_source_fields() {
         score.measures[1].events[0].value,
         crate::notation::NoteValue::Half
     );
-    // Only the `woodshed` attribute changed, and within it only `set.music` was added.
     let changed: Vec<_> = written
         .iter()
         .filter(|(k, v)| a.get(*k) != Some(*v))
@@ -50,7 +42,6 @@ fn write_notation_is_explicit_atomic_and_preserves_source_fields() {
     next["set"].as_object_mut().unwrap().remove("music");
     assert_eq!(next, raw);
     assert_eq!(a["custom"], written["custom"]);
-    // A second write refuses and the saved notation stays as it was.
     assert!(write_music(&written, 96).is_err());
     assert_eq!(music(&written).unwrap(), Some(score));
 }
@@ -109,7 +100,6 @@ fn saved_music_reading_does_not_require_legacy_card_or_arrangement_metadata() {
     assert!(rows(&attrs).is_err());
     assert!(write_music(&attrs, 96).is_err());
     assert_eq!(attrs, before);
-    // A block with no music at all reads as none, not as an error.
     let mut bare: Value = raw.clone();
     bare["set"].as_object_mut().unwrap().remove("music");
     let bare = BTreeMap::from([(SOURCE.into(), bare.to_string())]);
@@ -170,7 +160,6 @@ fn grouping_edits_only_group_metadata_and_changes_only_the_source_attribute() {
     assert!(!changes[0].conflict);
     let updated = attributes(&attrs, &selected, &changes).unwrap();
     assert_eq!(attrs, before);
-    // Compare the whole attribute map: exactly one key differs, and it is `woodshed`.
     assert_eq!(
         updated.keys().collect::<Vec<_>>(),
         before.keys().collect::<Vec<_>>()
@@ -183,7 +172,6 @@ fn grouping_edits_only_group_metadata_and_changes_only_the_source_attribute() {
     assert_eq!(differing, [SOURCE]);
     assert_eq!(updated["custom"], "keep me");
     assert_eq!(updated["class"], "progression");
-    // Inside that source only `bar_groups` differs.
     let mut new: Value = serde_json::from_str(&updated[SOURCE]).unwrap();
     let groups = new
         .pointer_mut("/set/progression_arrangement/alignment")
@@ -197,7 +185,6 @@ fn grouping_edits_only_group_metadata_and_changes_only_the_source_attribute() {
         serde_json::json!([{"first":0,"count":2},{"first":2,"count":2}])
     );
     assert_eq!(new, raw);
-    // The same decision applied again is a no-op that keeps the exact bytes.
     let again = choices(&updated, &selected, "2 + 2").unwrap();
     assert_eq!(attributes(&updated, &selected, &again).unwrap(), updated);
 }

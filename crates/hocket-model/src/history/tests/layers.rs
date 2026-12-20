@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -29,7 +23,6 @@ fn append_layer_round_trip() {
     assert_eq!(s.tracks[0].layers[0].phrase_id, phrase_id);
     assert!(s.phrases.contains_key(&phrase_id));
 
-    // Step back: layer popped, phrase stays in pool.
     h.checkout(h.root, &mut s).unwrap();
     assert!(s.tracks[0].layers.is_empty());
     assert!(
@@ -37,7 +30,6 @@ fn append_layer_round_trip() {
         "phrase should remain in the pool across undo"
     );
 
-    // Step forward: layer pushed back.
     h.checkout(n1, &mut s).unwrap();
     assert_eq!(s.tracks[0].layers.len(), 1);
     assert_eq!(s.tracks[0].layers[0].phrase_id, phrase_id);
@@ -75,7 +67,6 @@ fn two_appends_then_mute_one() {
 
     assert_eq!(s.tracks[0].layers.len(), 2);
 
-    // Mute layer 0 (the first one).
     h.commit(
         Edit::SetLayerMute {
             track_id,
@@ -89,7 +80,6 @@ fn two_appends_then_mute_one() {
     assert!(s.tracks[0].layers[0].muted);
     assert!(!s.tracks[0].layers[1].muted);
 
-    // Undo the mute.
     h.checkout(
         h.nodes
             .values()
@@ -164,11 +154,9 @@ fn set_track_playback_mode_round_trip() {
         PlaybackMode::SelectOne { active: None }
     );
 
-    // Undo: back to Sum.
     h.checkout(h.root, &mut s).unwrap();
     assert_eq!(s.tracks[0].playback_mode, PlaybackMode::Sum);
 
-    // Redo: back to SelectOne.
     h.checkout(after, &mut s).unwrap();
     assert_eq!(
         s.tracks[0].playback_mode,
@@ -206,7 +194,6 @@ fn select_active_layer_round_trip() {
     let mut h = History::new();
     let track_id = s.tracks[0].id;
 
-    // Switch the track into SelectOne mode first.
     h.commit(
         Edit::SetTrackPlaybackMode {
             track_id,
@@ -232,14 +219,12 @@ fn select_active_layer_round_trip() {
         PlaybackMode::SelectOne { active: Some(2) }
     );
 
-    // Undo: back to None.
     h.checkout(before_select, &mut s).unwrap();
     assert_eq!(
         s.tracks[0].playback_mode,
         PlaybackMode::SelectOne { active: None }
     );
 
-    // Redo: back to Some(2).
     h.checkout(after_select, &mut s).unwrap();
     assert_eq!(
         s.tracks[0].playback_mode,
@@ -249,8 +234,6 @@ fn select_active_layer_round_trip() {
 
 #[test]
 fn select_active_layer_on_sum_track_is_noop() {
-    // SelectActiveLayer applied to a Sum-mode track does nothing
-    // (documented behavior); the track stays in Sum mode.
     let mut s = Session::new_default();
     let mut h = History::new();
     let track_id = s.tracks[0].id;

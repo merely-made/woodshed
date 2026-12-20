@@ -1,5 +1,3 @@
-//! Explicit file exchange over normal session/Set data, separate from the
-//! desktop's sealed store. Inputs are read-only; outputs never replace files.
 use std::{
     io::{Read, Write},
     path::Path,
@@ -66,7 +64,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .working_mut(&mut session)
                 .ok_or("Set identity is absent from this session")?;
             save_progression_arrangement(&stage, set, alignment)?;
-            // Refuse bad geometry or stale selected shapes before publishing.
             saved_arrangement_scene(set, "attachment-validation")?;
             let attachment = serde_json::to_value(&set.progression_arrangement)?;
             let record = if value.get("woodshed_checkpoint").is_some() {
@@ -87,7 +84,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             .and_then(|v| v.as_object_mut())
             .ok_or("Source has no explicit Set object")?;
-            // Preserve every other source key, including fields from newer hosts.
             raw_set.insert("progression_arrangement".into(), attachment);
             output(&a[6], &value)?;
             println!("Saved arrangement in a new session copy: {}", a[6]);

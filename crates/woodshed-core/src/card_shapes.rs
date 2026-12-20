@@ -1,5 +1,3 @@
-//! Selected chord-shape resolution for rehearsal cards.
-
 use super::*;
 
 pub use woodshedding::card_shapes::{
@@ -70,7 +68,6 @@ impl StageState {
         self.shape_context().inventory(card)
     }
     pub(crate) fn selected_card_shape(&self, card: &Card) -> CardShapeStatus {
-        // Retain the application's small inventory cache.
         if !matches!(card.material, Material::Chord { .. }) {
             return CardShapeStatus::NotChord;
         }
@@ -83,19 +80,12 @@ impl StageState {
         }
     }
 
-    /// Current selected-shape state. Views can show `Unavailable` verbatim and
-    /// must not replace it with an unrelated legacy shape.
     pub fn card_shape_status(&self, card: &Card) -> CardShapeStatus {
         self.selected_card_shape(card)
     }
 
-    /// Geometry for a retained Path or selected chord shape, including an
-    /// invalid chord ordinal when its setup itself resolves. Other unselected
-    /// material retains the ordinary live-board geometry.
     pub fn card_shape_geometry(&self, card: &Card) -> Option<CardShapeGeometry> {
         if matches!(card.material, Material::Path { .. }) {
-            // Path notes already use this retained tuning resolver. The neck
-            // must use its string count too; the live window clips display.
             return Some(match self.resolve_card_tuning(card) {
                 Ok(tuning) => {
                     let limit = tuning.instrument.standard_fret_count();
@@ -118,9 +108,6 @@ impl StageState {
             .map(|candidates| candidates.geometry)
     }
 
-    /// The selected card setup's physical fret extent. This resolves tuning
-    /// identity only, so callers may constrain a card window without paying
-    /// for shape enumeration.
     pub fn card_fret_limit(&self, card: &Card) -> Result<u8, CardShapeUnavailable> {
         Ok(self
             .resolve_card_tuning(card)?
@@ -128,15 +115,10 @@ impl StageState {
             .standard_fret_count())
     }
 
-    /// Number of candidates in the setup's deterministic inventory. Check
-    /// [`CardShapeStatus::Available`] for `limited_inventory` before
-    /// presenting this as a complete neck-wide inventory.
     pub fn card_shape_count(&self, card: &Card) -> Result<usize, CardShapeUnavailable> {
         Ok(self.card_shape_candidates(card)?.voicings.len())
     }
 
-    /// Select the next inventory candidate, persisting both its ordinal and the
-    /// fingerprint/profile needed to detect later search-policy drift.
     pub fn select_next_card_shape(
         &self,
         card: &mut Card,
@@ -151,8 +133,6 @@ impl StageState {
         self.select_card_shape_index(card, index)
     }
 
-    /// Select the preceding inventory candidate. From the all-tone map this
-    /// chooses the final candidate, matching cyclic UI navigation.
     pub fn select_previous_card_shape(
         &self,
         card: &mut Card,
@@ -165,7 +145,6 @@ impl StageState {
         self.select_card_shape_index(card, index)
     }
 
-    /// Select one candidate by its current bounded enumeration ordinal.
     pub fn select_card_shape_index(
         &self,
         card: &mut Card,
@@ -192,7 +171,6 @@ impl StageState {
         }
     }
 
-    /// Return a chord card to its documented all-tone-map state.
     pub fn clear_card_shape(&self, card: &mut Card) {
         card.setting.voicing_idx = None;
         card.setting.voicing_fingerprint = None;
@@ -386,9 +364,6 @@ mod tests {
         );
 
         card.setting.capo = Some(2);
-        // The pinned physical 0..4 window now only leaves relative frets 0..2,
-        // too short for this C shape. Moving the window with the capo restores
-        // the original relative 0..4 inventory and must invalidate that miss.
         assert!(matches!(
             state.card_shape_status(&card),
             CardShapeStatus::Unavailable(CardShapeUnavailable::NoShapes)

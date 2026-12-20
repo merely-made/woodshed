@@ -1,6 +1,3 @@
-//! The settings tab body: four sections of label/control rows.
-//! Lane S2 owns this file.
-
 use super::{controls, rows};
 use crate::{CompactCommand, FullView, RedshankSurfaceState, format_bytes};
 use cambium::el;
@@ -9,17 +6,14 @@ use redshank_model::{
     ThemeMode, ThemeSeed,
 };
 
-/// One settings write.
 fn write(settings: ListenerSettings) -> CompactCommand {
     CompactCommand::UpdateSettings(settings)
 }
 
-/// One settings write as a segment option's command list.
 fn writes(settings: ListenerSettings) -> Vec<CompactCommand> {
     vec![write(settings)]
 }
 
-/// The Library feed header's `Auto-download` toggle, same field and command.
 pub fn auto_download_toggle(state: &RedshankSurfaceState) -> FullView {
     let settings = &state.settings;
     controls::toggle(
@@ -72,8 +66,6 @@ fn playback(state: &RedshankSurfaceState) -> FullView {
             ),
         )
     };
-    // Rate moves the backend and the store together: the dock reads the
-    // effective rate, the store remembers the requested one.
     let rate_options = RATES
         .iter()
         .map(|(label, percent)| {
@@ -364,7 +356,6 @@ fn storage(state: &RedshankSurfaceState) -> FullView {
     )
 }
 
-/// The four role squares the seed derives.
 fn swatches() -> FullView {
     const ROLES: [&str; 4] = [
         "--t-primary",

@@ -1,6 +1,3 @@
-//! The native owner of a Woodshed app-data directory handles local activation
-//! and Turnstone's practice commands on its existing window and audio lane.
-
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
@@ -93,8 +90,6 @@ pub(crate) struct Owner {
 
 pub(crate) fn acquire(root: &Path) -> io::Result<Option<Owner>> {
     std::fs::create_dir_all(root)?;
-    // This file remains in place. The OS releases the exclusive lock when
-    // the writer dies, so newcomers never guess ownership from a PID or age.
     let file = OpenOptions::new()
         .read(true)
         .write(true)
@@ -505,8 +500,6 @@ fn serve(
     stream.set_nodelay(true)?;
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     stream.set_write_timeout(Some(Duration::from_secs(3)))?;
-    // The read deadline belongs to this exact socket handle. Winsock can
-    // retain the original receive timeout on a duplicated handle.
     let mut reader = BufReader::new(stream);
     let mut authenticated = false;
     while let Some(Request {

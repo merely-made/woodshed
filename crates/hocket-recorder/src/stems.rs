@@ -1,12 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The particular occurrence chosen when separation was requested.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StemSource {
     pub track: TrackId,
@@ -14,7 +7,6 @@ pub struct StemSource {
     pub phrase: PhraseId,
 }
 
-/// One independently controllable voice in a bar-aligned group.
 pub struct StemVoice {
     pub key: LayerKey,
     pub samples: Vec<f32>,
@@ -22,9 +14,7 @@ pub struct StemVoice {
     pub gain: f32,
 }
 
-/// Live hosts reserve the entire group before the recorder adds it to history.
 pub trait StemPlayback: RecorderAudio {
-    /// An error leaves the source and all existing voices as they were.
     fn queue_stem_group(
         &mut self,
         source: Option<LayerKey>,
@@ -43,8 +33,6 @@ impl Recorder {
         })
     }
 
-    /// Add the validated stems and mute their source. Each track, layer and
-    /// mute remains an ordinary undoable edit. Refusal makes no edits.
     pub fn append_stem_tracks(
         &mut self,
         source: StemSource,
@@ -54,7 +42,6 @@ impl Recorder {
         self.append_stems(source, stems, now, None)
     }
 
-    /// With an active device, admit all audible replacement voices before editing.
     pub fn append_stem_tracks_with_audio(
         &mut self,
         source: StemSource,
@@ -108,7 +95,6 @@ impl Recorder {
             .enumerate()
             .map(|(i, (stem_name, _, _))| {
                 let mut track = self.new_track_at(start + i, format!("{name} {stem_name}"));
-                // Deeler has exactly one variation on each new stem track.
                 if let hocket_model::PlaybackMode::SelectOne { active } = &mut track.playback_mode {
                     *active = Some(0);
                 }
@@ -160,7 +146,6 @@ impl Recorder {
                 self.solo.insert(id);
             }
             if live_group {
-                // The ordinary import replay pass recognizes this accepted voice.
                 self.playing.insert(LayerKey {
                     track_id: id,
                     layer_index: 0,

@@ -1,7 +1,3 @@
-//! Portable music records and the separately typed, per-device part of a checkpoint.
-//! A local checkpoint replaces one sealed slot atomically. Only its authored value
-//! is eligible for a music-domain publication.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -17,7 +13,6 @@ use crate::catalog_explorations::{
 use crate::harmony::KeyedCatalogRef;
 use crate::settings::*;
 
-/// Two owners of the fields of a single live product model.
 pub trait Partition: Sized {
     type Authored;
     type Device;
@@ -25,8 +20,6 @@ pub trait Partition: Sized {
     fn join(authored: Self::Authored, device: Self::Device) -> Self;
 }
 
-// The exhaustive destructure forces each new field to acquire an owner. The wire
-// types never contain a second, default-filled copy of the live product model.
 macro_rules! partition {
     ($whole:ident => $auth:ident, $local:ident {
         authored { $( $(#[$am:meta])* $a:ident: $at:ty),* $(,)? }
@@ -53,7 +46,6 @@ macro_rules! partition {
                 $(let $s = $s.into_parts();)*
                 ($auth { $($a,)* $($s: $s.0,)* }, $local { $($d,)* $($s: $s.1,)* })
             }
-            // A section with no authored field leaves `authored` unread.
             #[allow(unused_variables)]
             fn join(authored: $auth, device: $local) -> Self {
                 let $local { $($d,)* $($s: _,)* } = device;
@@ -134,12 +126,6 @@ partition!(AppSettings => AuthoredSettings, DeviceSettings {
     device { page: SettingsPage }
     split { stage: StageSettings, fretboard: FretboardSettings, audio_midi: AudioMidiSettings, #[serde(default)] suggestions: SuggestionSettings }
 });
-// A pedal mapping follows the person. MIDI ports, connections and audio devices
-// are currently runtime state; this exhaustive split prevents future port choices
-// from inheriting the mapping's ownership merely by sharing its settings section.
-// Pedal bindings moved to Ringdown's per-machine settings (GUI plan R3);
-// MIDI ports and connections are runtime state. A future durable MIDI choice
-// still has to pick its owner here.
 partition!(AudioMidiSettings => AuthoredMidi, DeviceMidi {
     authored {}
     device {}
@@ -261,8 +247,6 @@ impl Partition for CatalogExplorations {
     }
 }
 
-// Authored relation assertions travel with the music. The open reading's
-// compiled evidence and return context are retained with this device's views.
 partition!(PersistedSession => AuthoredSession, DeviceSession {
     authored {
         audio_pack: Option<audio_packs::PackSelection>, set: Set,
@@ -290,10 +274,7 @@ partition!(PersistedSession => AuthoredSession, DeviceSession {
 });
 
 impl AuthoredSession {
-    /// Reconstitute an admitted music record using this device's presentation.
     pub fn with_device(self, mut device: DeviceSession) -> Result<PersistedSession, String> {
-        // A received bank can have a different active exploration. Keep each
-        // device's cursor with the exploration in which it was actually used.
         self.catalog_explorations.validate_ids()?;
         let local_id = device.catalog_explorations.active_id;
         let received_id = self.catalog_explorations.active_id;
@@ -336,7 +317,6 @@ enum SettingsFormat {
 }
 
 impl PersistedSession {
-    /// Prepare the next local sealed slot after checking the entire music candidate.
     pub fn into_local_checkpoint(mut self) -> Result<String, String> {
         self.validate_music_checkpoint()?;
         self.retain_guitar_links();
@@ -408,9 +388,6 @@ fn local_settings(mut value: serde_json::Value) -> Result<AppSettings, serde_jso
     Ok(authored.with_device(device))
 }
 
-/// Preserve the store's existing flat read API. Old flat slots remain untouched
-/// until an ordinary local save. Parsing the tag prevents an unrecognized
-/// checkpoint from being silently admitted as an empty, default-filled session.
 pub(super) fn unfold_local(slot: &str, contents: String) -> Result<String, String> {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(&contents) else {
         return Ok(contents);

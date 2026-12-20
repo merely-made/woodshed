@@ -1,18 +1,14 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Standard short-message BLE-MIDI transport. Native GATT lives in the supplier.
 use super::diagnostics;
 use std::{fmt, time::Duration};
 
 pub const SERVICE_UUID: &str = "03b80e5a-ede8-4b33-a751-6ce34ec4c700";
 pub const IO_UUID: &str = "7772e5db-3868-4112-a1a9-f2669d106bf3";
-/// A selectable transport in the existing output picker. No radio is opened by listing it.
 pub const OUTPUT_NAME: &str = "Bluetooth MIDI pedal";
 pub const COMPAT_OUTPUT_NAME: &str = "Bluetooth MIDI pedal (no encryption)";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Security {
     Encrypted,
-    /// Explicit owner choice for receivers that did not negotiate encryption.
     UnencryptedCompatibility,
 }
 
@@ -33,7 +29,6 @@ impl Default for Config {
 
 impl Config {
     fn validate(&self) -> Result<(), Error> {
-        // Flags + 128-bit service + name must fit a legacy 31-byte advertisement.
         if self.name.is_empty()
             || self.name.len() > 8
             || !self
@@ -74,7 +69,6 @@ pub enum Error {
     NotSubscribed,
     WouldBlock,
     Expired,
-    /// The OS operation started but its completion was not observed. Do not replay.
     Unknown,
     Transport(String),
     Unsupported,
@@ -104,8 +98,6 @@ impl fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 
-/// One complete short MIDI message per notification; no running status, SysEx
-/// or stream splitting. Maximum packet is five bytes, below the ATT minimum.
 pub fn encode_short_message(message: &[u8], elapsed_millis: u64) -> Result<Vec<u8>, Error> {
     let expected = match message.first().copied() {
         Some(0x80..=0xbf | 0xe0..=0xef | 0xf2) => 3,

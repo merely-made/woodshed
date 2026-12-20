@@ -1,15 +1,3 @@
-//! Offline rendering — turn a [`SequencerPattern`] into PCM samples
-//! (or a `.wav` file) without going through cpal.
-//!
-//! Useful for:
-//! - exporting a pattern as a `.wav` to share with bandmates,
-//! - regression tests that need a deterministic audio buffer,
-//! - future bouncing of a loop record / overdub session.
-//!
-//! This pure pattern export preserves the historical renderer. Native output
-//! uses the bounded Firewheel processor in `output_runtime`; no device or
-//! shared callback mixer is constructed by this module.
-
 use std::path::Path;
 
 use crate::samples::SampleError;
@@ -21,9 +9,6 @@ pub use song_export::{
 };
 
 pub use audio_pattern::render::render_pattern;
-/// Render a pattern straight to a `.wav` file on disk. The file is
-/// 16-bit PCM at the requested sample rate; multi-channel uses
-/// duplicated mono.
 pub fn export_wav(
     pattern: SequencerPattern,
     sample_rate_hz: u32,
@@ -73,15 +58,10 @@ mod tests {
 
     #[test]
     fn render_pattern_clicks_are_localized_to_beats() {
-        // 120 BPM, 4/4 quarter clicks: clicks at 0.0s, 0.5s, 1.0s, 1.5s.
-        // Across 2 seconds of audio there should be ~4 distinct
-        // high-energy windows.
         let p = SequencerPattern::metronome(120.0, TimeSignature::default(), Subdivision::QUARTER);
         let buf = render_pattern(p, 48_000.0, 2.0, 1);
 
-        // Bucket the buffer into 50ms windows and count windows with
-        // amplitude above a threshold.
-        let window = 48_000 / 20; // 2400 samples = 50ms
+        let window = 48_000 / 20;
         let mut loud = 0;
         let mut prev_was_loud = false;
         for chunk in buf.chunks(window) {
@@ -92,7 +72,6 @@ mod tests {
             }
             prev_was_loud = is_loud;
         }
-        // Expect ~4 click events; allow some slack for boundary cases.
         assert!(
             (3..=5).contains(&loud),
             "expected ~4 click events; got {loud}"
@@ -105,13 +84,11 @@ mod tests {
         let path = std::env::temp_dir().join("woodshed_export_test.wav");
         export_wav(p, 48_000, 0.5, 1, &path).unwrap();
 
-        // Read it back and verify shape.
         let reader = hound::WavReader::open(&path).unwrap();
         let spec = reader.spec();
         assert_eq!(spec.channels, 1);
         assert_eq!(spec.sample_rate, 48_000);
         assert_eq!(spec.bits_per_sample, 16);
-        // 0.5s × 48000 Hz = 24000 samples.
         let frame_count = reader.duration() as usize;
         assert_eq!(frame_count, 24_000);
 

@@ -1,9 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Host-owned native playback for Redshank. The product facade owns load
-//! tokens and representation receipts; the private controller adapters own all
-//! decoder and output side effects through one backend.
-
 use std::{
     sync::{Arc, Mutex, mpsc},
     time::Instant,
@@ -48,10 +44,8 @@ pub(crate) use backend::Backend;
 #[cfg(all(test, feature = "native"))]
 use backend::{Decoded, RateStage, consume_frames, decode_packet, drained, open_http, open_local};
 
-/// Supplied, already-admitted bytes. The player never resolves a host blob as a path or URL.
 pub type HostBlobReader = Arc<dyn Fn(&str) -> std::result::Result<Vec<u8>, String> + Send + Sync>;
 pub const MAX_HOST_BLOB_BYTES: usize = 16 * 1024 * 1024;
-/// Whether this build installs the decoder and native output implementation.
 pub const NATIVE_AUDIO_AVAILABLE: bool = cfg!(feature = "native");
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -74,7 +68,6 @@ pub enum PreviewState {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PreviewSnapshot {
-    /// Host-supplied transient identity, such as an annotation ID.
     pub id: String,
     pub state: PreviewState,
     pub position_ms: u64,
@@ -83,28 +76,18 @@ pub struct PreviewSnapshot {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PlaybackSnapshot {
-    /// Host-supplied identity. Hosts reject snapshots for a stale selection.
     pub load_token: Option<u64>,
-    /// The last successful note seek, identified by the host's request ID.
     pub completed_note_seek: Option<u64>,
     pub representation: Option<RepresentationReceipt>,
-    /// Bounded, original-speed context ending at the presented source clock.
     pub fingerprint_context: Option<Arc<FingerprintContext>>,
     pub state: PlaybackState,
     pub position_ms: u64,
     pub duration_ms: Option<u64>,
     pub source: Option<String>,
-    /// The controller-admitted rate for the main source. Between sources this
-    /// retains the last admitted rate; unloaded preferences wait for Load.
     pub rate_percent: u16,
-    /// The listener's volume. While ducked, the gain in effect is this
-    /// scaled by `duck_percent`; the listener's number does not move.
     pub volume_percent: u8,
-    /// The duck in effect for a capture, as a percent of the volume.
     pub duck_percent: Option<u8>,
-    /// Percent of the source seekable without waiting on the network.
     pub buffered_percent: u8,
-    /// A short secondary source using the same host-owned output authority.
     pub preview: Option<PreviewSnapshot>,
 }
 
@@ -139,22 +122,14 @@ pub enum PlaybackCommand {
     Pause,
     Stop,
     Seek(u64),
-    /// Seek a note only if its source is still loaded; acknowledge this request
-    /// ID once the resulting position has been published.
     SeekNote {
         token: u64,
         request_id: u64,
         position_ms: u64,
     },
-    /// Requested playback rate in percent, retimed without moving pitch.
-    /// Clamped to 50-200; the snapshot reports the rate actually in effect.
     SetRate(u16),
-    /// Output volume in percent, applied as a Firewheel gain.
     SetVolume(u8),
-    /// Scale the volume to this percent of itself for the length of a
-    /// capture. The same gain, lowered; the listener's volume is untouched.
     Duck(u8),
-    /// Restore the volume after a capture.
     Unduck,
     StartPreview {
         id: String,
@@ -164,7 +139,6 @@ pub enum PlaybackCommand {
     Shutdown,
     #[cfg(test)]
     CrashWorker,
-    /// Inspect actual backend/controller controls without requiring a device.
     #[cfg(test)]
     InspectControls(mpsc::Sender<(u16, Option<u16>, u8)>),
 }
@@ -192,9 +166,6 @@ pub struct PlaybackRuntime {
     inner: Arc<RuntimeInner>,
 }
 
-/// A fetch handle of the runtime's own, over in-memory stores: what a host
-/// without a session of its own gets. A host with one passes its own handle to
-/// [`PlaybackRuntime::start_with`] so playback shares its cookies, cache and wire.
 pub fn own_fetch() -> Arc<dyn Fetch> {
     Arc::new(fetch::NetFetch::new(&fetch::Stores::in_memory()).expect("build the fetch runtime"))
 }
@@ -204,12 +175,10 @@ impl PlaybackRuntime {
         Self::start_with(own_fetch())
     }
 
-    /// Start with the host's fetch handle.
     pub fn start_with(fetch: Arc<dyn Fetch>) -> Self {
         Self::start_with_blobs(fetch, None)
     }
 
-    /// Start with a bounded host-blob source, for retained private audio.
     pub fn start_with_blobs(fetch: Arc<dyn Fetch>, blobs: Option<HostBlobReader>) -> Self {
         #[cfg(feature = "native")]
         {
@@ -225,13 +194,6 @@ impl PlaybackRuntime {
         }
     }
 
-    /// Start the playback worker on an existing host. Drive the returned
-    /// mount on the host's thread each frame. Decoding and fetching stay on
-    /// the worker, including while previewing a voice note.
-    ///
-    /// # Errors
-    /// Returns an error if the host cannot admit the graph or the playback
-    /// worker thread cannot start.
     #[cfg(feature = "native")]
     pub fn mount(
         host: &audio_runtime::AudioHost,

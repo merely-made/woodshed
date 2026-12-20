@@ -1,19 +1,3 @@
-//! Practice sets — ordered sequences of musical items that the app
-//! drives through at tempo, advancing automatically.
-//!
-//! A [`PracticeSet`] is a named sequence of [`PracticeItem`]s. Each
-//! item carries enough information to render itself (which scale or
-//! chord, in which key, optionally at which position). The runner
-//! lives in the app crate and consumes this data through time.
-//!
-//! # Why this exists
-//!
-//! Without practice mode, the user manually rotates through scales /
-//! chords / exercises by clicking. Practice mode turns the app from a
-//! *reference* into a *tool*: the user picks a set ("major scale in
-//! all 12 keys, circle of fifths, 4 bars each") and plays — the app
-//! cycles through the rotation while they play.
-
 use crate::chord::{catalog as chord_catalog, ChordFormula};
 use crate::exercise::{catalog as exercise_catalog, Exercise};
 use crate::pitch::{Accidental, NoteName, Pitch};
@@ -24,7 +8,6 @@ pub enum PracticeItem {
     Scale {
         formula: &'static ScaleFormula,
         root: Pitch,
-        /// Lowest fret of a 5-fret hand position. 0 = open / 1st position.
         position: u8,
     },
     Chord {
@@ -39,7 +22,6 @@ pub enum PracticeItem {
 }
 
 impl PracticeItem {
-    /// Short user-facing label like "C Major" or "Dm7" or "Chromatic 1-2-3-4 (fret 5)".
     pub fn label(&self) -> String {
         match self {
             Self::Scale { formula, root, .. } => format!(
@@ -83,8 +65,6 @@ pub struct PracticeSet {
     pub items: Vec<PracticeItem>,
 }
 
-// === Pitch class lists for common rotations ===
-
 const CHROMATIC_ROOTS: [(NoteName, Accidental); 12] = [
     (NoteName::C, Accidental::Natural),
     (NoteName::C, Accidental::Sharp),
@@ -100,7 +80,6 @@ const CHROMATIC_ROOTS: [(NoteName, Accidental); 12] = [
     (NoteName::B, Accidental::Natural),
 ];
 
-/// Circle of fifths starting at C, ascending by perfect fifths.
 const CIRCLE_OF_FIFTHS_ROOTS: [(NoteName, Accidental); 12] = [
     (NoteName::C, Accidental::Natural),
     (NoteName::G, Accidental::Natural),
@@ -116,7 +95,6 @@ const CIRCLE_OF_FIFTHS_ROOTS: [(NoteName, Accidental); 12] = [
     (NoteName::F, Accidental::Natural),
 ];
 
-/// The seven diatonic modes of the major-scale family, in order.
 const DIATONIC_MODES: [&str; 7] = [
     "Major",
     "Dorian",
@@ -127,10 +105,7 @@ const DIATONIC_MODES: [&str; 7] = [
     "Locrian",
 ];
 
-/// Standard CAGED positions for major / minor chords.
 const CAGED_POSITIONS: [u8; 5] = [0, 3, 5, 7, 10];
-
-// === Generators ===
 
 fn scale_by_name(name: &str) -> Option<&'static ScaleFormula> {
     scale_catalog().iter().find(|s| s.name == name)
@@ -144,8 +119,6 @@ fn exercise_by_name(name: &str) -> Option<&'static Exercise> {
     exercise_catalog().iter().find(|e| e.name == name)
 }
 
-/// Build a scale set traversing every key in chromatic order at the
-/// given starting position.
 pub fn scales_chromatic(formula: &'static ScaleFormula, position: u8) -> PracticeSet {
     let items = CHROMATIC_ROOTS
         .iter()
@@ -165,7 +138,6 @@ pub fn scales_chromatic(formula: &'static ScaleFormula, position: u8) -> Practic
     }
 }
 
-/// Build a scale set traversing every key in circle-of-fifths order.
 pub fn scales_circle_of_fifths(formula: &'static ScaleFormula, position: u8) -> PracticeSet {
     let items = CIRCLE_OF_FIFTHS_ROOTS
         .iter()
@@ -186,8 +158,6 @@ pub fn scales_circle_of_fifths(formula: &'static ScaleFormula, position: u8) -> 
     }
 }
 
-/// Build a set running through the seven diatonic modes rooted on the
-/// same pitch ("C Major, C Dorian, C Phrygian, …").
 pub fn diatonic_modes(root: Pitch, position: u8) -> PracticeSet {
     let mut items = Vec::with_capacity(DIATONIC_MODES.len());
     for name in DIATONIC_MODES {
@@ -212,7 +182,6 @@ pub fn diatonic_modes(root: Pitch, position: u8) -> PracticeSet {
     }
 }
 
-/// Build a chord set across the five CAGED-system positions.
 pub fn chord_caged(formula: &'static ChordFormula, root: Pitch) -> PracticeSet {
     let items = CAGED_POSITIONS
         .iter()
@@ -238,8 +207,6 @@ pub fn chord_caged(formula: &'static ChordFormula, root: Pitch) -> PracticeSet {
     }
 }
 
-/// Build an exercise set that walks the same exercise across multiple
-/// fret positions.
 pub fn exercise_positions(exercise: &'static Exercise, positions: &[u8]) -> PracticeSet {
     let items = positions
         .iter()
@@ -258,10 +225,6 @@ pub fn exercise_positions(exercise: &'static Exercise, positions: &[u8]) -> Prac
     }
 }
 
-// === Built-in catalog ===
-
-/// A curated catalog of practice sets, ready to use. Computed lazily
-/// because formulas come from runtime catalogs.
 pub fn catalog() -> Vec<PracticeSet> {
     let mut sets = Vec::new();
     let c4 = Pitch::natural(NoteName::C, 4);
@@ -342,9 +305,7 @@ mod tests {
     fn item_labels_are_human_readable() {
         let major = scale_by_name("Major").unwrap();
         let set = scales_chromatic(major, 0);
-        // First item: C Major
         assert_eq!(set.items[0].label(), "C Major");
-        // Second item: C# Major
         assert_eq!(set.items[1].label(), "C# Major");
     }
 

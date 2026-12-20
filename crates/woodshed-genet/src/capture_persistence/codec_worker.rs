@@ -1,5 +1,3 @@
-//! One host-owned codec lane. No device, storage, UI or custody keys cross it.
-
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
 
@@ -7,7 +5,6 @@ use hocket_model::MediaRef;
 
 use super::{CaptureSnapshot, same_take};
 
-/// Hash and encode one take as Hocket media (`media/<hash>.wv` bytes).
 type Encoder = Arc<dyn Fn(u32, &[f32]) -> Result<(MediaRef, Vec<u8>), String> + Send + Sync>;
 
 fn encode_media(rate: u32, samples: &[f32]) -> Result<(MediaRef, Vec<u8>), String> {
@@ -55,7 +52,6 @@ pub(super) struct CodecWorker {
 
 impl CodecWorker {
     pub fn set_wake(&mut self, wake: Arc<dyn Fn() + Send + Sync>) {
-        // Boot installs this before the first capture/migration job.
         self.wake = Some(wake);
     }
 
@@ -71,8 +67,6 @@ impl CodecWorker {
         self.generation.fetch_add(1, Ordering::AcqRel);
         self.epoch = None;
         self.prepared.clear();
-        // Keep the one active lane reserved until its cancelled completion is
-        // collected. Rapid resets cannot spawn more workers or queue old jobs.
     }
 
     pub fn prepared(&self) -> &[PreparedTake] {
@@ -230,7 +224,5 @@ impl CodecWorker {
 impl Drop for CodecWorker {
     fn drop(&mut self) {
         self.generation.fetch_add(1, Ordering::AcqRel);
-        // Closing the only sender ends the worker after its current encode.
-        // Native close waits through host wake service; no UI-thread join.
     }
 }

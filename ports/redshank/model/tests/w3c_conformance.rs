@@ -1,12 +1,3 @@
-//! Every annotation Redshank exports passes the W3C Web Annotation test
-//! suite's MUST assertions. The assertions and the schema definitions they
-//! reference are vendored under `tests/fixtures/w3c-web-annotation/`; see its
-//! README for provenance and licence.
-//!
-//! The instrument is proved in the same run: the specification's own example
-//! passes every assertion, and an annotation with a malformed `created` fails
-//! exactly the assertion that guards it.
-
 use std::{collections::HashMap, fs, path::Path, sync::Arc};
 
 use jsonschema::{Draft, Retrieve, Uri, Validator};
@@ -18,8 +9,6 @@ use serde_json::{Value, json};
 
 const FIXTURES: &str = "tests/fixtures/w3c-web-annotation";
 
-/// The suite's `$ref`s name a definitions file by its bare name, whatever
-/// directory the referring assertion sits in.
 struct Definitions(HashMap<String, Value>);
 
 impl Retrieve for Definitions {
@@ -36,7 +25,6 @@ impl Retrieve for Definitions {
 }
 
 struct Suite {
-    /// `(relative path, compiled assertion, expected valid)`.
     assertions: Vec<(String, Validator, bool)>,
 }
 
@@ -75,7 +63,6 @@ impl Suite {
         Self { assertions }
     }
 
-    /// The assertions this annotation fails, with the suite's own message.
     fn failures(&self, annotation: &Value) -> Vec<String> {
         self.assertions
             .iter()
@@ -120,7 +107,6 @@ fn anchor(item: &str, offset_ms: u64, end_offset_ms: Option<u64>) -> CaptureAnch
     }
 }
 
-/// A library with every source kind the export names, and every body kind.
 fn model() -> RedshankModel {
     let mut model = RedshankModel::default();
     model

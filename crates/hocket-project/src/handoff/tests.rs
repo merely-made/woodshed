@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use hocket_model::{Edit, History, Layer, Phrase, Session};
 use personae::{IdentityProvider, InMemoryProvider};
 
@@ -91,8 +85,6 @@ fn malformed_graphs_are_refused_by_create_receive_and_accept_without_mutation() 
             ),
             "{case}"
         );
-        // Sign the malformed payload as an authenticated hostile peer.
-        // Admission must fail for topology, after signature verification.
         let unsigned = UnsignedHandoff {
             format_version: envelope.format_version,
             session_id: envelope.session_id,
@@ -114,7 +106,6 @@ fn malformed_graphs_are_refused_by_create_receive_and_accept_without_mutation() 
             ),
             "{case}"
         );
-        // Public ReceivedHandoff construction must not bypass validation.
         let received = ReceivedHandoff {
             sender: sender.master_public_key(),
             bundle: envelope.payload.bundle,
@@ -477,8 +468,6 @@ fn acceptance_rejects_conflicting_phrase_identity_without_mutation() {
     }
 }
 
-/// D240: format 3 is canonical CBOR; a format 2 envelope, or one in
-/// ciborium's field order, is refused.
 #[test]
 fn format_2_and_ciborium_ordered_envelopes_are_refused() {
     let sender = InMemoryProvider::from_seed([1; 32]);

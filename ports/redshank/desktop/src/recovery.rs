@@ -1,6 +1,3 @@
-//! Failed restoration never grants write authority over the original store.
-//! Recovery copies are independent snapshots, not original-store save replies.
-
 use super::*;
 
 #[derive(Default)]
@@ -82,8 +79,6 @@ mod tests {
             host.update(|state| {
                 state.appearance.begin_edit(&state.surface).unwrap();
             });
-            // A queued explicit recovery decision cannot bypass a newly dirty
-            // appearance editor at the final native exit boundary.
             host.update(|state| state.surface.request(CompactCommand::ExitWithoutSaving));
             host.after_dispatch();
             host.prepare_frame();
@@ -393,7 +388,6 @@ impl Desktop {
             self.voice_session = None;
             state.compact.voice_capture_active = false;
         }
-        // Explicit discard does not call save_note, flush, or any media removal.
         self.recovery.exit_requested = true;
         self.closing = true;
         Ok(())
@@ -541,7 +535,6 @@ impl Desktop {
             return false;
         }
         if self.persistence.recovery_error.is_some() {
-            // Queued removals were never admitted by original-store durability.
             return self.recovery.exit_requested
                 && !self.recovery.copying
                 && !self.recovery_work_pending()

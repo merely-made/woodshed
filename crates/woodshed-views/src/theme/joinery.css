@@ -1,5 +1,3 @@
-
-/* The small neck shares physical string order with the Stage leaf. */
 .mini-neck {{ position:relative; width:80px; height:52px; flex:0 0 auto; }}
 .mini-empty {{ width:80px; text-align:center; color:{dim}; }}
 .mini-wire,.mini-dot {{ position:absolute; background-color:{wire}; }}

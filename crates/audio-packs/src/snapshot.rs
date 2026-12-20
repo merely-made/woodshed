@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
 use crate::{MAX_ASSET, MAX_SOURCE, MAX_TOTAL, PackDefinition, PackError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -15,8 +14,6 @@ pub enum ManifestFormat {
 pub struct PackIdentity {
     pub id: String,
     pub version: String,
-    /// BLAKE3 over the versioned exact-source/asset envelope, independent of paths
-    /// on the installing computer. Different authored encodings have different IDs.
     pub digest: String,
 }
 
@@ -56,7 +53,6 @@ impl PackSnapshot {
         serde_json::to_vec(self).map_err(|e| PackError(format!("Snapshot encoding: {e}")))
     }
 
-    /// Decode only. LoadedPack::from_snapshot must admit the result before use.
     pub fn from_json(bytes: &[u8]) -> Result<Self, PackError> {
         if bytes.len() > 80 * 1024 * 1024 {
             return Err(PackError("Snapshot exceeds resource bound".into()));

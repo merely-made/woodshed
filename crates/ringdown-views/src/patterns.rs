@@ -1,26 +1,14 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Patterns (GUI plan R5): the shared kit panel over the session-owned
-//! selection on the left; the guitar's `/Drums` list, Send to guitar and
-//! Export to file on the right. Kit edits, audition and the file and folder
-//! choosers are host work: they queue in [`ViewState::pattern_requests`].
-//! Views hold no audio and do no I/O.
 use crate::{Child, Ctx, ViewState, button, line, live};
 use audio_pack_views::PackAction;
 use cambium::{clickable, el};
 use ringdown_model::{Command, GuitarExport, Intro, Phase, Route, Snapshot};
 
-/// What only the host can do for the Patterns screen.
 #[derive(Clone, Debug)]
 pub enum PatternRequest {
-    /// A shared kit-panel action on the session-owned selection.
     Pack(PackAction),
-    /// Play the file Send would write, through the host's audio.
     Audition,
     StopAudition,
-    /// Choose a path, then send [`Command::ExportPattern`].
     ChooseExportPath,
-    /// Choose the guitar's volume folder, then send
-    /// [`Command::SetUsbVolume`].
     ChooseVolume,
 }
 

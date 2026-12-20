@@ -1,5 +1,3 @@
-//! Copied musical recipe instructions. Source occurrence is historical metadata;
-//! playback and addition resolve only the saved instruction, never a live Card.
 use crate::{CardShapeStatus, StageState, harmony::KeyedCatalogRef};
 use serde::{Deserialize, Serialize};
 use woodshedding::rehearsal::{Card, CardId, FretWindow, Hold, Material, Touch};
@@ -10,7 +8,6 @@ pub struct CapturedRecipe {
     pub instruction: serde_json::Value,
 }
 
-/// Compatibility name for the original captured-arpeggio API and wire payload.
 pub type CapturedArpeggio = CapturedRecipe;
 
 fn supported(card: &Card) -> bool {
@@ -48,8 +45,6 @@ impl CapturedRecipe {
         Ok(recipe)
     }
 
-    /// Validate the complete explicit instruction without enumerating shapes.
-    /// Render availability can use this; owner actions must additionally preview.
     pub fn card(&self) -> Result<Card, String> {
         if self.source_card == CardId::UNASSIGNED {
             return Err("The captured recipe has no source occurrence identity.".into());
@@ -65,8 +60,6 @@ impl CapturedRecipe {
         {
             return Err("Captured recipe is not an available unassigned musical recipe.".into());
         }
-        // Shape inventory identities are chord-only. Scale traversal cannot
-        // honor these selectors, so keep malformed/stale copies unavailable.
         if matches!(card.material, Material::ScalePattern { .. })
             && (card.setting.voicing_idx.is_some()
                 || card.setting.voicing_fingerprint.is_some()
@@ -375,7 +368,6 @@ mod tests {
             let mut card = scale_source(pattern);
             card.setting.capo = Some(2);
             let realization = stage.scale_card_realization(&card).unwrap();
-            // Select two pitches that actually occur in the ordered visits.
             card.setting.marked = realization
                 .notes
                 .iter()

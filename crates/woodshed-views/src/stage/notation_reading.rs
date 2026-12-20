@@ -1,4 +1,3 @@
-//! Host-local reading and attention over the Set's saved MusicXML.
 use super::{UiChild, UiState, WorkspacePanel};
 use cambium::{clickable, custom_leaf, el, text};
 use woodshed_notation::{ColorF, NOTATION_LEAF_KEY, NotationLeaf, NotationView};

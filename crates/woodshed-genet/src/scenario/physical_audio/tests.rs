@@ -112,7 +112,7 @@ fn pending_input_timeout_missing_pending_and_lost_admitted_rate_are_failures() {
                 now.input_admission_pending = false;
                 assert!(state.observe(now.clone()));
                 now.input_rate = if defect == 2 { None } else { Some(44_100) };
-                now.input_admission_pending = true; // cannot excuse loss after admission
+                now.input_admission_pending = true;
             },
         }
         assert!(!state.observe(now));
@@ -153,7 +153,6 @@ fn moved_recording_bar_or_cursor_fails_despite_unchanged_accepted_target() {
             if at_assert {
                 assert!(!state.observe(sample(15, 720_100)));
                 assert!(matches!(state.result, Some(Ok(()))));
-                // Production assertion resamples after provisional success.
                 state.result = None;
             }
             let mut moved = sample(if at_assert { 16 } else { 1 }, 768_100);
@@ -198,8 +197,6 @@ fn backing_dwell_needs_five_real_seconds_and_assert_rechecks_capture_health() {
     capture.observe(sample(0, 100));
     capture.observe(sample(15, 720_100));
     assert!(matches!(capture.result, Some(Ok(()))));
-    // The production assert clears only a provisional success and samples
-    // fresh health before admitting the receipt.
     capture.result = None;
     let mut invalidated = sample(16, 768_100);
     invalidated.capture_invalid = true;

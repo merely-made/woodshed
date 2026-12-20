@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Block-adapter logic for a Djot `progression` block, as plain Rust over
-//! `woodshedding` types. Feature `blocks`.
-//!
-//! A host sends a block's attribute map; these functions read the `woodshed`
-//! source attribute (JSON) and return proposals or a complete new attribute map.
-//! Nothing here edits a document, and nothing depends on a host: musical
-//! coordinates and bar validation stay owned by this crate.
 mod grouping;
 mod plaintext;
 #[cfg(test)]
@@ -25,14 +13,10 @@ use crate::rehearsal::{
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
 
-/// The attribute that carries the structured source.
 pub const SOURCE: &str = "woodshed";
-/// The example progression source (a ii–V–I with an authored rest and meter), as JSON.
 pub const EXAMPLE_SOURCE: &str = include_str!("example.json");
-/// The most source bytes one block may carry (one MiB).
 pub const MAX_SOURCE_BYTES: usize = 1024 * 1024;
 
-/// One proposed edit, in the value shape a host reviews before applying.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlockChange {
     pub index: usize,
@@ -43,7 +27,6 @@ pub struct BlockChange {
     pub use_update: bool,
 }
 
-/// Read the carrier without requiring metadata used by other commands.
 fn raw_source(attrs: &BTreeMap<String, String>) -> Result<Value, String> {
     let json = attrs
         .get(SOURCE)
@@ -62,8 +45,6 @@ fn raw_source(attrs: &BTreeMap<String, String>) -> Result<Value, String> {
     Ok(raw)
 }
 
-/// Keep the original JSON tree alongside the typed source. Applying a group
-/// patches one owner field, retaining source fields this host does not know.
 pub(super) fn source(attrs: &BTreeMap<String, String>) -> Result<(Value, Set), String> {
     let raw = raw_source(attrs)?;
     let set: Set = serde_json::from_value(
@@ -103,14 +84,10 @@ pub(super) fn source(attrs: &BTreeMap<String, String>) -> Result<(Value, Set), S
     }
     Ok((raw, set))
 }
-/// The validated owning Set of a block's source, for callers that build their
-/// own projections (a scene, a view) over it.
 pub fn set(attrs: &BTreeMap<String, String>) -> Result<Set, String> {
     source(attrs).map(|(_, set)| set)
 }
 
-/// Read the saved musical authority independently of Card/arrangement metadata.
-/// Readings never derive or author notation.
 pub fn music(attrs: &BTreeMap<String, String>) -> Result<Option<crate::notation::Score>, String> {
     let raw = raw_source(attrs)?;
     raw.pointer("/set/music")
@@ -123,8 +100,6 @@ pub fn music(attrs: &BTreeMap<String, String>) -> Result<Option<crate::notation:
         .transpose()
 }
 
-/// Explicitly write notation once, preserving unknown source fields. All
-/// conversion and XML validation completes before a new declaration is returned.
 pub fn write_music(
     attrs: &BTreeMap<String, String>,
     bpm: u16,
@@ -199,7 +174,6 @@ pub fn arrangement(set: &Set) -> Result<&ProgressionArrangement, String> {
     }
     Ok(arr)
 }
-/// Read the owner's authored meter map without deriving a default meter.
 pub fn time_signatures(
     attrs: &BTreeMap<String, String>,
 ) -> Result<Vec<TimeSignatureChange>, String> {
@@ -207,9 +181,6 @@ pub fn time_signatures(
     Ok(arrangement(&set)?.time_signatures.clone())
 }
 
-/// Patch a validated meter/group result into the retained source tree. The
-/// caller supplies the owner's complete proposal; this helper does not choose
-/// how meter changes should affect groups or musical material.
 pub fn meter_attributes(
     attrs: &BTreeMap<String, String>,
     time_signatures: &[TimeSignatureChange],

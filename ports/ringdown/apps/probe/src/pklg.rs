@@ -1,29 +1,7 @@
-//! Decode a PacketLogger capture of the vendor app talking to the guitar.
-//!
-//! Apple's PacketLogger writes `.pklg`: a flat sequence of records, each a
-//! length, a timestamp, a one-byte type, then the raw HCI packet. This reads
-//! that, reassembles the ACL fragments into L2CAP PDUs, keeps the ATT ones,
-//! and turns every write to the guitar and every notification from it back
-//! into the JSON the app and the firmware exchanged, using the same codec the
-//! driver speaks. No Wireshark step, no export format to get right.
-//!
-//! The point of the exercise is one object: what the app sends when it
-//! places a bank, which this project has not been able to guess (client
-//! surface plan, Phase D). So the output is the whole conversation in order,
-//! with the bank and effect writes pretty-printed where they occur.
-//!
-//! Format facts, from Wireshark's `packetlogger.c` rather than from Apple,
-//! who do not document it: the record length counts the timestamp and type
-//! bytes; timestamps are seconds and microseconds; the byte order of the
-//! header varies between macOS versions and is detected from the first
-//! record. Types 0x02 and 0x03 are ACL data sent and received; the rest is
-//! HCI commands, events, and log text, none of which carry the protocol.
-
 use std::collections::HashMap;
 
 use ringdown::{compress, llt, llt2};
 
-/// Read a capture and print the conversation.
 pub fn decode_file(path: &str) -> Result<(), String> {
     let bytes = std::fs::read(path).map_err(|e| format!("could not read {path}: {e}"))?;
     let records = read_records(&bytes)?;
@@ -53,9 +31,6 @@ struct Record {
     data: Vec<u8>,
 }
 
-/// Split the file into records, detecting the header byte order from the
-/// first one: a big-endian read of a small little-endian length is enormous,
-/// and vice versa, so whichever yields a length that fits the file wins.
 fn read_records(bytes: &[u8]) -> Result<Vec<Record>, String> {
     if bytes.len() < 13 {
         return Err(String::from("too short to be a PacketLogger file"));
@@ -103,7 +78,6 @@ fn read_records(bytes: &[u8]) -> Result<Vec<Record>, String> {
     Ok(records)
 }
 
-/// Rebuild L2CAP PDUs from ACL fragments, per connection and direction.
 #[derive(Default)]
 struct AclReassembler {
     partial: HashMap<(u16, bool), (usize, Vec<u8>)>,
@@ -121,7 +95,6 @@ impl AclReassembler {
         let payload = &acl[4..acl.len().min(4 + len)];
         let key = (handle, sent);
 
-        // 0b01 is a continuing fragment; anything else starts a PDU.
         if pb == 0b01 {
             if let Some((_, buf)) = self.partial.get_mut(&key) {
                 buf.extend_from_slice(payload);
@@ -148,18 +121,13 @@ impl AclReassembler {
     }
 }
 
-/// Turn ATT PDUs into the protocol's messages.
 #[derive(Default)]
 struct AttDecoder {
-    /// Handle → name, learned from service discovery when the capture has it.
     names: HashMap<u16, &'static str>,
-    /// Prepared (long) writes awaiting an execute, per handle.
     prepared: HashMap<u16, Vec<u8>>,
-    /// LLT2 frames awaiting the rest of their message, per (sent, object id).
     frames: HashMap<(bool, u8), Vec<Vec<u8>>>,
     writes: usize,
     notifications: usize,
-    /// Every decoded JSON message with its direction, for the summary.
     messages: Vec<(bool, String)>,
 }
 
@@ -174,9 +142,6 @@ impl AttDecoder {
             0x03 if pdu.len() >= 3 => {
                 println!("[{t:9.3}] {} MTU response {}", arrow(sent), u16_at(1))
             }
-            // Read By Type Response: characteristic declarations give us the
-            // handle each UUID lives at, so writes and notifications can be
-            // named rather than numbered.
             0x09 if pdu.len() >= 2 => {
                 let each = pdu[1] as usize;
                 if each == 21 {
@@ -193,7 +158,6 @@ impl AttDecoder {
                     }
                 }
             }
-            // Read Response: the banner, read once at connect time.
             0x0b => {
                 let text = String::from_utf8_lossy(&pdu[1..]);
                 println!(
@@ -202,13 +166,11 @@ impl AttDecoder {
                     text.trim_end()
                 );
             }
-            // Write Request / Write Command.
             0x12 | 0x52 if pdu.len() >= 3 => {
                 let handle = u16_at(1);
                 self.writes += 1;
                 self.payload(t, sent, handle, &pdu[3..]);
             }
-            // Prepare Write: a long write in pieces, flushed by Execute Write.
             0x18 if pdu.len() >= 5 => {
                 let handle = u16_at(1);
                 let offset = u16_at(3) as usize;
@@ -228,7 +190,6 @@ impl AttDecoder {
                     }
                 }
             }
-            // Notification / Indication.
             0x1b | 0x1d if pdu.len() >= 3 => {
                 let handle = u16_at(1);
                 self.notifications += 1;
@@ -246,12 +207,10 @@ impl AttDecoder {
             .unwrap_or_else(|| format!("0x{handle:04x}"));
         let tag = format!("[{t:9.3}] {} {name:>8} {:>4}B", arrow(sent), bytes.len());
 
-        // A bare compressed message: the codec's start nibble is the test.
         if let Some(json) = compress::decode(bytes) {
             self.message(&tag, sent, json, "compressed");
             return;
         }
-        // LLT2 binary: a six-byte ack, or a frame of a larger message.
         if bytes.first() == Some(&llt2::TRANSFER_TYPE_JSON) {
             if bytes.len() == llt2::ACK_LEN {
                 match llt2::Ack2::parse(bytes) {
@@ -277,7 +236,6 @@ impl AttDecoder {
                 return;
             }
         }
-        // Plain text: LLT1 JSON, an LLT1 ack, or something new.
         if let Ok(text) = std::str::from_utf8(bytes) {
             if let Some(ack) = llt::Ack::parse(text) {
                 println!(
@@ -294,7 +252,6 @@ impl AttDecoder {
 
     fn message(&mut self, tag: &str, sent: bool, json: String, how: &str) {
         println!("{tag}  {how}: {json}");
-        // The writes this capture exists for get a second, readable copy.
         if sent
             && let Ok(value) = serde_json::from_str::<serde_json::Value>(&json)
             && let Some(method) = value.get("method").and_then(|m| m.as_str())
@@ -355,7 +312,6 @@ fn hex(bytes: &[u8]) -> String {
         .join(" ")
 }
 
-/// Render 16 big-endian UUID bytes in the canonical hyphenated form.
 fn uuid_text(be: &[u8]) -> String {
     let h: Vec<String> = be.iter().map(|b| format!("{b:02x}")).collect();
     let s = h.concat();
@@ -373,8 +329,6 @@ fn uuid_text(be: &[u8]) -> String {
 mod tests {
     use super::*;
 
-    /// One record, big-endian header, built by hand: the parser must return
-    /// the payload and the timestamp, and stop cleanly at the end.
     fn record(kind: u8, data: &[u8], big_endian: bool) -> Vec<u8> {
         let len = (9 + data.len()) as u32;
         let mut out = Vec::new();
@@ -404,17 +358,16 @@ mod tests {
         }
     }
 
-    /// A write split across two ACL fragments comes out as one ATT PDU.
     #[test]
     fn acl_fragments_reassemble_into_one_att_pdu() {
         let att = [0x52u8, 0x0e, 0x00, b'{', b'}'];
         let l2cap_len = att.len() as u16;
-        let mut first = vec![0x40, 0x20]; // handle 0x40, PB = 0b10 (start)
-        first.extend_from_slice(&(4u16 + 2).to_le_bytes()); // ACL len: L2CAP hdr + 2
+        let mut first = vec![0x40, 0x20];
+        first.extend_from_slice(&(4u16 + 2).to_le_bytes());
         first.extend_from_slice(&l2cap_len.to_le_bytes());
         first.extend_from_slice(&0x0004u16.to_le_bytes());
         first.extend_from_slice(&att[..2]);
-        let mut second = vec![0x40, 0x10]; // PB = 0b01 (continuation)
+        let mut second = vec![0x40, 0x10];
         second.extend_from_slice(&3u16.to_le_bytes());
         second.extend_from_slice(&att[2..]);
 
@@ -441,8 +394,6 @@ mod tests {
         assert_eq!(uuid_text(&bytes), "00112233-4455-6677-8899-aabbccddeeff");
     }
 
-    /// A compressed write, as the vendor app really sends one under LLT2,
-    /// decodes back to the JSON it was made from.
     #[test]
     fn a_compressed_write_decodes_through_the_codec() {
         let json = r#"{"jsonrpc":2.0,"id":7,"method":"AddBank","params":{"bank_num":8,"bank":{"name":"x","effects":[]}}}"#;
@@ -457,7 +408,6 @@ mod tests {
         assert_eq!(back["params"]["bank"]["name"], "x");
     }
 
-    /// A six-byte LLT2 ack is reported as an ack, not as a message.
     #[test]
     fn an_llt2_ack_is_not_mistaken_for_a_message() {
         let mut pdu = vec![0x1b, 0x11, 0x00];

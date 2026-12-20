@@ -1,9 +1,3 @@
-# P4c receipt: one Stage scene drives both graph views and real interaction.
-#
-# Major and Major 7 carry the sequence relation plus several computed catalog
-# relations. The receipt activates one routed cell and drags one rendered node
-# through the host pointer queue before collapsing the same scene projection.
-
 log P4c: Stage scene canvas, relation activation, and node drag
 settle 3
 

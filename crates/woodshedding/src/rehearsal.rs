@@ -1,26 +1,8 @@
-//! The rehearsal card/set vocabulary — Woodshed's portable practice core.
-//!
-//! A [`Set`] is an ordered run of [`Card`]s you practice in sequence; a
-//! card is one piece of [`Material`] with enough context to put it on the
-//! neck and play it: where it sits (a [`Setting`]), how it's played (a
-//! [`Touch`]), and how long to stay on it (a [`Timing`]). Said as a teacher
-//! would: "take this card, the material is C minor pentatonic, in this
-//! setting, with this touch, hold it eight bars."
-//!
-//! Everything here is pure, serializable data with no UI / audio / I/O
-//! dependency, so the desktop app and any future CLI / web shell share one
-//! persistable core. Selections resolve by *name* at the edge, so a catalog
-//! edit between sessions can't scramble a saved set. Roots are stored as a
-//! bare [`PitchClass`]; an app's spelled pitch-class type converts in and
-//! out at the boundary.
-
 use serde::{Deserialize, Serialize};
 
 use crate::pitch::PitchClass;
 pub mod arrangement;
 
-/// Direction the arpeggio transport walks a shape's notes (by pitch).
-/// `UpDown` ascends then descends without repeating the turnaround notes.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ArpeggioDirection {
     #[default]
@@ -47,8 +29,6 @@ impl ArpeggioDirection {
     }
 }
 
-/// The atomic, practiceable "what" of a card. Progressions / exercises /
-/// songs are *recipes* that fill a set with these, not variants here.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ScalePattern {
     Thirds,
@@ -95,7 +75,6 @@ impl ScalePattern {
     }
 }
 
-/// The physical chromatic direction from which a target tone is approached.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ApproachDirection {
     Below,
@@ -128,7 +107,6 @@ impl ApproachDirection {
             Self::Above => 1,
         }
     }
-    /// One physical semitone partner, bounded by the playable nut-relative window.
     pub fn partner_fret(self, target: u8, start: u8, end: u8) -> Option<u8> {
         if target < start || target > end {
             return None;
@@ -145,7 +123,6 @@ impl ApproachDirection {
     }
 }
 
-/// An explicit recipe keeps the target formula separate from transient notes.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Material {
     Scale {
@@ -166,16 +143,9 @@ pub enum Material {
         root: PitchClass,
         direction: ApproachDirection,
     },
-    /// A fixed playable sequence; a user/catalog exercise's steps live
-    /// here, referenced by name.
     Riff {
         name: String,
     },
-    /// A hand-drawn path: arranged notes carried *inline* as an ordered visit
-    /// list of `(string_index, fret)`, plus the root they were drawn over so
-    /// their degrees still name themselves. Every other material names a
-    /// catalog formula; this one carries its own content — "content is arranged
-    /// notes and relationships", literally. What Draw mode saves.
     Path {
         positions: Vec<(usize, u8)>,
         root: PitchClass,
@@ -183,7 +153,6 @@ pub enum Material {
 }
 
 impl Material {
-    /// Short kind tag for badges in the set view.
     pub fn tag(&self) -> &'static str {
         match self {
             Self::Scale { .. } => "Scale",
@@ -196,10 +165,8 @@ impl Material {
     }
 }
 
-/// Where a card came from: the recipe that stamped it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Recipe {
-    /// A private ledger entry identifies the accepted suggestion.
     Suggestion {
         id: crate::identity::SuggestionId,
         source: String,
@@ -214,18 +181,12 @@ pub enum Recipe {
     PracticeSet {
         name: String,
     },
-    /// `bar` is the source bar index in the song, so a playing song engine
-    /// can map its bar cursor back to the exact card (used by the
-    /// song-follow clock).
     Song {
         name: String,
         bar: usize,
     },
 }
 
-/// What keeps time for the card under the cursor. A derived, runtime value
-/// (not stored): the song engine when a song card is playing, the
-/// metronome when it's running, else manual stepping.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Clock {
     Manual,
@@ -233,28 +194,17 @@ pub enum Clock {
     Song,
 }
 
-/// A window onto the neck: the first visible fret and how many frets wide.
-/// A card can pin one (e.g. a practice item's hand position); when `None`
-/// the stage uses the live fret window.
 #[derive(Copy, Clone, Debug, Serialize, Deserialize)]
 pub struct FretWindow {
     pub start: u8,
     pub span: u8,
 }
 
-/// What the card's marked notes mean for playback. Marking a note is a neutral
-/// selection; the mode is what you *do* with the selection. A general
-/// select-then-act primitive (the "node" is a fretboard marker here, but the
-/// same shape applies to graph nodes). Realizes the touch model's Selection
-/// axis: which notes take part.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MarkMode {
-    /// Marks are just a saved selection; every note still sounds.
     #[default]
     Off,
-    /// Only the marked notes play; the rest go quiet (and dim).
     Solo,
-    /// The marked notes go quiet (and dim); the rest play.
     Mute,
 }
 
@@ -268,50 +218,29 @@ impl MarkMode {
     }
 }
 
-/// How the card sits on the neck (the space axis): instrument setup +
-/// where / which shape on the neck.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Setting {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<crate::passage::Position>,
-    /// Instrument family (string adapter); drives tuning lookup.
     pub instrument: String,
-    /// Specific tuning name, or `None` for the instrument default.
     #[serde(default)]
     pub tuning: Option<String>,
-    /// Capo position in frets (`None`/0 = open). The resolver applies the
-    /// pitch shift; the shape you finger is unchanged.
     #[serde(default)]
     pub capo: Option<u8>,
-    /// Selected voicing for chord material; `None` = all chord tones.
     #[serde(default)]
     pub voicing_idx: Option<usize>,
-    /// Stable fingerprint of the selected shape's string/fret pattern. Older
-    /// cards have no fingerprint and keep their ordinal-only selection until a
-    /// player explicitly changes it.
     #[serde(default)]
     pub voicing_fingerprint: Option<String>,
-    /// Enumeration policy that produced [`Self::voicing_fingerprint`]. This
-    /// prevents a future search-policy change from silently treating an old
-    /// ordinal as the same saved shape.
     #[serde(default)]
     pub voicing_profile: Option<String>,
-    /// Pinned neck window (e.g. a practice item's hand position); `None`
-    /// = use the live fret window.
     #[serde(default)]
     pub fret_window: Option<FretWindow>,
-    /// Notes the player has marked on the board, as guitar-model
-    /// `(string_index, fret)`. Marking is a neutral selection; `mark_mode`
-    /// decides what it does to playback (solo / mute). Neck-space, so it lives
-    /// with the setting.
     #[serde(default)]
     pub marked: Vec<(usize, u8)>,
-    /// What the marked set does to playback and display.
     #[serde(default)]
     pub mark_mode: MarkMode,
 }
 
-/// How you play the card.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub enum Touch {
     #[default]
@@ -320,16 +249,9 @@ pub enum Touch {
         direction: ArpeggioDirection,
         inversion: u8,
     },
-    /// Visit the material's notes one at a time, in the order the *material*
-    /// carries — a drawn [`Material::Path`] walks as drawn, a scale climbs.
-    /// Block sounds the notes together; Walk follows the arrangement. Where
-    /// Arpeggiate imposes a direction on a chord's tones, Walk defers to the
-    /// material's own order, which is the point of material that has one.
     Walk,
 }
 
-/// How long to stay on a card before moving on. (The app steps the set
-/// manually or auto-advances by this dwell.)
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub enum Hold {
     #[default]
@@ -339,7 +261,6 @@ pub enum Hold {
     Reps(u16),
 }
 
-/// Tempo and how long to stay on a card.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Timing {
     #[serde(default)]
@@ -350,39 +271,26 @@ pub struct Timing {
 
 pub use crate::identity::CardId;
 
-/// One card: a piece of material with the context to put it on the neck
-/// and play it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Card {
-    /// Stable occurrence identity, assigned when the card enters a [`Set`].
-    /// A card held outside a Set may carry [`CardId::UNASSIGNED`].
     #[serde(default)]
     pub id: CardId,
-    /// Human-readable label, e.g. "C minor — scale", "Am7 · voicing 2".
     pub label: String,
     pub material: Material,
     pub setting: Setting,
     pub touch: Touch,
     pub timing: Timing,
-    /// Which recipe stamped this card (a one-time stamp, not a live
-    /// binding). `None` = hand-added.
     pub from: Option<Recipe>,
 }
 
-/// Whether stepping past the end of the set wraps around.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LoopMode {
     #[default]
     Off,
-    /// Wrap: stepping past the last card returns to the first (and vice
-    /// versa), so a set loops like a practice set.
     All,
-    /// Repeat the focused Card on automatic completion. Explicit navigation
-    /// still selects a different Card; Manual holds still wait for Next.
     Card,
 }
 
-/// A phrase marked for practice against an external recording.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ListeningPhrase {
@@ -394,7 +302,6 @@ pub struct ListeningPhrase {
     pub note: String,
 }
 
-/// A phrase selected from a local recording.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WavPhraseSource {
@@ -405,52 +312,35 @@ pub struct WavPhraseSource {
     pub note: String,
 }
 
-/// Recording identity and selection owned by a working Set.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WavPhrase {
     pub source: WavPhraseSource,
     pub wav_blake3: String,
     pub wav_bytes: usize,
-    /// The stored WAV starts at the in mark. Older Sets retain the complete take.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub region_only: bool,
 }
 
-/// A set: an ordered run of cards plus a cursor (the card on the stage).
-/// Every view (the stage, the timeline) reads from here, so the wiring
-/// concentrates in one owned model. Persisted so a session survives a
-/// restart.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Set {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub transitions: Vec<crate::passage::Transition>,
     pub cards: Vec<Card>,
-    /// Musical expectations and authored spans, independent of graph layout.
-    /// Missing Cards or changed catalogs remain retained for explicit repair.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub progression_arrangement: Option<arrangement::SavedProgressionArrangement>,
-    /// Authored notation, saved/exported as MusicXML and independent of Card-order playback.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub music: Option<crate::notation::MusicDocument>,
-    /// Original source selection accompanying imported notation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub music_source: Option<crate::notation::MusicSourceSelection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub listening_phrase: Option<ListeningPhrase>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wav_phrase: Option<WavPhrase>,
-    /// Index of the card on the stage. Meaningless when `cards` is empty;
-    /// clamped on mutation. Order is authoritative while the product is
-    /// linear, so the cursor stays an index; identity-addressed callers use
-    /// [`Set::cursor_id`] and [`Set::select_id`].
     pub cursor: usize,
     #[serde(default)]
     pub loop_mode: LoopMode,
 }
 
-/// One staged Card as a graph node. `id` is the occurrence's stable identity;
-/// `index` and `number` are read off current Set order, so they change under
-/// reorder while `id` does not.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SetGraphNode {
     pub id: CardId,
@@ -460,9 +350,6 @@ pub struct SetGraphNode {
     pub kind: &'static str,
 }
 
-/// A typed relation between two staged Card occurrences, addressed by stable
-/// identity so a projected edge cannot drift onto a different card when the
-/// Set is reordered.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct SetGraphEdge {
     pub from: CardId,
@@ -470,20 +357,12 @@ pub struct SetGraphEdge {
     pub kind: SetGraphEdgeKind,
 }
 
-/// Relations which are facts of the Set itself. Harmonic relations belong to
-/// a richer projection layered over this snapshot, rather than being written
-/// back as Set truth.
-///
-/// Serializable and ordered because relation *visibility* persists as a set of
-/// these kinds: a family added later joins the set instead of adding a second
-/// boolean.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum SetGraphEdgeKind {
     Next,
 }
 
 impl SetGraphEdgeKind {
-    /// Every relation family this projection can currently derive.
     pub const ALL: [Self; 1] = [Self::Next];
 
     pub fn label(self) -> &'static str {
@@ -493,8 +372,6 @@ impl SetGraphEdgeKind {
     }
 }
 
-/// The graph projection of one Set. It is derived, so Cards, Rehearsal, and
-/// Looper continue to share one persisted material document.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SetGraph {
     pub nodes: Vec<SetGraphNode>,
@@ -506,8 +383,6 @@ impl SetGraph {
         self.nodes.iter().find(|n| n.id == id)
     }
 
-    /// The projection with only `kinds` of relation drawn. Filtering is a view
-    /// operation: it drops projected edges and never touches Set truth.
     pub fn with_relations(mut self, kinds: &[SetGraphEdgeKind]) -> Self {
         self.edges.retain(|edge| kinds.contains(&edge.kind));
         self

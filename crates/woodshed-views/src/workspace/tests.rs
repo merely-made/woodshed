@@ -167,7 +167,6 @@ fn layout_saved_with_the_former_mere_label_restores_as_overview() {
     assert_eq!(restored.snapshot(), workspace.snapshot());
     assert_eq!(restored.to_snapshot_json().unwrap(), current);
 
-    // Only Overview had a former label; any other altered title still fails closed.
     let altered = current.replacen("\"title\":\"Practice\"", "\"title\":\"Mere\"", 1);
     assert_ne!(altered, current);
     assert!(matches!(

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Receiving virtual MIDI fixture for native desktop qualification. Never sends.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use midir::{Ignore, MidiInput, MidiInputConnection, os::unix::VirtualInput};

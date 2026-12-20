@@ -1,33 +1,3 @@
-//! Portable practice-engagement history, over chartulary's lineage model.
-//!
-//! **Adopted stemma 2026-07-26.** This was a hand-rolled event log until the
-//! strength model came up and the investigation found woodshed already depended
-//! on a better one: `hodograph` maintains per-subject
-//! `first_seen_at_ms` / `last_seen_at_ms` / `visit_count`, and aggregates
-//! per-pair traversals with their own recency — exactly the inputs a decayed,
-//! recency-weighted strength model needs, and exactly what the local log did not
-//! keep. Building the model on the local log first would have been the throwaway
-//! path.
-//!
-//! The split follows the same line as the typed relations: **woodshed owns the
-//! musical judgment, the substrate owns the structure.** Stemma holds the dated,
-//! branching lineage; woodshed names the engagement kinds and decides what they
-//! weigh. So the vocabulary here is unchanged and every consumer still speaks
-//! [`PracticeHistory`] — only the store beneath it moved.
-//!
-//! Two deliberate mappings:
-//!
-//! - **The kind lives in the visit's `context`, not in stemma's
-//!   `TransitionKind`.** Those variants answer "how did you get here"
-//!   (`LinkClick`, `Back`, `Reload`) and map one-to-one onto a browsing trace;
-//!   previewed / staged / completed answer "what did you do with it". Forcing
-//!   one into the other would be a costume, so the app's own semantics ride the
-//!   payload slot built for them.
-//! - **Datedness rides the context too.** `visit_entry` takes a `u64`, not an
-//!   `Option`, so an undated engagement (a host with no clock, or a session
-//!   written before woodshed kept time) records `at_ms = 0` with
-//!   `dated: false`. A reader must never read that as 1970.
-
 use hodograph::{EntryPrivacy, Stemma, TransitionKind};
 use serde::de::Deserializer;
 use serde::ser::Serializer;
@@ -56,34 +26,19 @@ impl EngagementKind {
         }
     }
 
-    /// Whether this kind is evidence of *practice* rather than of interest.
-    ///
-    /// The plan's own line: preview and staging are evidence of interest;
-    /// completed rehearsal time is evidence of practice. Ranking leans on the
-    /// distinction, so it lives on the kind rather than in each query's filter.
     pub fn is_practice(self) -> bool {
         !matches!(self, Self::Previewed | Self::Staged)
     }
 }
 
-/// Event-time instruction provenance. Missing provenance on older observations
-/// stays missing: it must never be reconstructed from today's edited Set.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ObservationProvenance {
-    /// Assigned Set identity; UNASSIGNED qualifies a catalog-only preview.
     pub occurrence_id: CardId,
-    /// Owning working Set when observed. Missing on legacy observations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub working_set_id: Option<crate::working_sets::WorkingSetId>,
-    /// Exact serialized Card, including material, setup, touch, timing and recipe.
-    /// This is an instruction snapshot, not proof of the player's performance.
-    /// Unspecified inherited settings remain unspecified unless the caller also
-    /// supplies their resolved event-time context.
     pub card_snapshot: serde_json::Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_id: Option<String>,
-    /// Actual MIDI pitches presented by the runner, if observed. `None` means
-    /// unknown; an empty vector means an observed silent event.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub presented_midi: Option<Vec<i32>>,
 }
@@ -109,55 +64,29 @@ impl ObservationProvenance {
     }
 }
 
-/// What woodshed hangs on one stemma visit: the engagement's kind, the practice
-/// span where there is one, whether its timestamp is real, and the subject the
-/// player chose it *from*.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Engagement {
     pub kind: EngagementKind,
-    /// The subject this engagement was chosen from, as the player's stated
-    /// reason — staging a suggestion names where it came from.
-    ///
-    /// Deliberately not left to the lineage's own edge. Stemma parents a visit
-    /// to the path actually walked, which is a different fact: "what I looked at
-    /// before" is not "what I chose this from", and a first engagement has no
-    /// parent at all yet can still name its source. Both facts are worth
-    /// keeping, so the walked path stays stemma's and the stated reason rides
-    /// here — the same division that puts the kind here rather than in
-    /// `TransitionKind`.
     #[serde(default)]
     pub from_id: Option<String>,
-    /// Elapsed practice, milliseconds, where the event has a span to measure —
-    /// a completed rehearsal card. `None` for the instantaneous kinds.
     #[serde(default)]
     pub practiced_ms: Option<u64>,
-    /// Whether the visit's `created_at_ms` is an observation or a placeholder.
     #[serde(default)]
     pub dated: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provenance: Option<ObservationProvenance>,
 }
 
-/// The practice lineage: catalog ids as entry keys, no entry payload (the
-/// catalog owns names; history must not copy them), one owner, and woodshed's
-/// [`Engagement`] as the per-visit context.
 type Lineage = Stemma<String, (), String, Engagement>;
 
-/// The single owner of the practice lineage. Woodshed has one practitioner, so
-/// one cursor: the visit path is the practice path. Per-session owners would
-/// branch it, and nothing asks for that yet.
 const PRACTITIONER: &str = "practitioner";
 
-/// One engagement, read back out. A view over the lineage rather than the
-/// stored shape, so consumers keep the flat vocabulary they had.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PracticeEvent {
     pub subject_id: String,
     pub kind: EngagementKind,
-    /// The explicitly stated source of this choice, independently of the walked path.
     #[serde(default)]
     pub from_id: Option<String>,
-    /// Unix epoch milliseconds; `None` when the engagement is undated.
     #[serde(default)]
     pub at_ms: Option<u64>,
     #[serde(default)]
@@ -166,8 +95,6 @@ pub struct PracticeEvent {
     pub provenance: Option<ObservationProvenance>,
 }
 
-/// One aggregated movement in the practice path. Catalog and history share
-/// the same ids, so this can join the material graph without copying nodes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PracticeTransition {
     pub from_id: String,
@@ -182,7 +109,6 @@ pub struct PracticeHistory {
     lineage: Lineage,
 }
 
-/// Evidence that a runner reached a boundary. This is not a judgement of the player.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PassageObservation {
     pub owner: crate::working_sets::WorkingSetId,
@@ -195,14 +121,6 @@ pub struct PassageObservation {
     pub contacts: Vec<(usize, u8)>,
 }
 impl PracticeHistory {
-    /// Record an engagement at `at_ms` (Unix epoch milliseconds from the host;
-    /// `None` where no clock is available), with `practiced_ms` where the
-    /// engagement has a measured span.
-    ///
-    /// `from_id` is the player's stated reason and is stored as such; the
-    /// lineage separately records the path actually walked. Keeping both is why
-    /// a single "staged Minor 7 from Dorian" still carries its provenance even
-    /// though it is the first engagement and has no parent visit.
     pub fn record(
         &mut self,
         at_ms: Option<u64>,
@@ -214,8 +132,6 @@ impl PracticeHistory {
         self.record_observation(at_ms, subject_id, kind, from_id, practiced_ms, None);
     }
 
-    /// Record an observation with explicitly captured event-time provenance.
-    /// This records runner activity, never an assessment of successful playing.
     pub fn record_observation(
         &mut self,
         at_ms: Option<u64>,
@@ -233,9 +149,6 @@ impl PracticeHistory {
             stamp,
             EntryPrivacy::LocalOnly,
         );
-        // The lineage is local practice, and the transition vocabulary is
-        // navigation's; `Unknown` is the honest value for a movement woodshed
-        // does not describe in those terms. The kind rides the context.
         let _ = self.lineage.visit_entry(
             owner,
             entry,
@@ -251,11 +164,6 @@ impl PracticeHistory {
         );
     }
 
-    /// How many times the player chose `subject_id` *from* `from_id`, counting
-    /// only the kinds that are evidence of practice.
-    ///
-    /// The stated reason, not the walked path — this is what ranks a suggestion
-    /// the player has taken before. For the path, see [`Self::traversals`].
     pub fn related_transition_count(&self, from_id: &str, subject_id: &str) -> usize {
         self.visits_of(subject_id)
             .filter(|context| context.kind.is_practice())
@@ -263,9 +171,6 @@ impl PracticeHistory {
             .count()
     }
 
-    /// Adjacent practice observations from one subject to another. Exploration
-    /// interrupts adjacency; it is never silently skipped to invent a transition.
-    /// Raw exploration and rehearsal visits are retained together in the lineage.
     pub fn traversals(&self, from_id: &str, subject_id: &str) -> (u64, Option<u64>) {
         self.transitions()
             .into_iter()
@@ -274,7 +179,6 @@ impl PracticeHistory {
             .unwrap_or((0, None))
     }
 
-    /// The most recent engagements, newest first, along the practice path.
     pub fn recent(&self, limit: usize) -> Vec<PracticeEvent> {
         let Some(owner) = self.lineage.owner_id_by_identity(&PRACTITIONER.to_string()) else {
             return Vec::new();
@@ -303,12 +207,6 @@ impl PracticeHistory {
         out
     }
 
-    /// Aggregate adjacent practice observations for the Overview's PracticedAfter
-    /// layer. Both endpoints must be practice observations. Staging and previews
-    /// remain in the raw lineage and engagement queries, but cannot produce a
-    /// "practiced next" claim. Lifecycle observations of the same assigned
-    /// occurrence do not form a transition. Legacy visits without occurrence
-    /// provenance retain their qualified catalog-level adjacency.
     pub fn transitions(&self) -> Vec<PracticeTransition> {
         let events = self.recent(self.len());
         let mut edges = std::collections::BTreeMap::<(String, String), PracticeTransition>::new();
@@ -323,10 +221,6 @@ impl PracticeHistory {
                     && from_provenance.occurrence_id == to_provenance.occurrence_id
                     && from_provenance.working_set_id == to_provenance.working_set_id
                 {
-                    // Opening, pausing and completing one occurrence are
-                    // observations of that occurrence, not movement to another.
-                    // Loop evidence needs an explicit runner observation rather
-                    // than inferring it from these lifecycle events.
                     continue;
                 }
             }
@@ -345,8 +239,6 @@ impl PracticeHistory {
         edges.into_values().collect()
     }
 
-    /// Total measured practice on `subject_id`, milliseconds. An hour of
-    /// rehearsal outweighs fifty previews rather than tying with them on count.
     pub fn total_practiced_ms(&self, subject_id: &str) -> u64 {
         self.visits_of(subject_id)
             .filter(|context| context.kind.is_practice())
@@ -354,8 +246,6 @@ impl PracticeHistory {
             .sum()
     }
 
-    /// When `subject_id` was last engaged, if any of its engagements are dated.
-    /// The basis for recency: strength has to decay, and decay needs an age.
     pub fn last_seen_ms(&self, subject_id: &str) -> Option<u64> {
         let entry = self.lineage.entry_id_by_key(&subject_id.to_string())?;
         self.lineage
@@ -365,8 +255,6 @@ impl PracticeHistory {
             .max()
     }
 
-    /// How many times `subject_id` has been engaged at all, of any kind.
-    /// Maintained by the lineage rather than counted here.
     pub fn engagement_count(&self, subject_id: &str) -> u64 {
         self.lineage
             .entry_id_by_key(&subject_id.to_string())
@@ -375,14 +263,10 @@ impl PracticeHistory {
             .unwrap_or_default()
     }
 
-    /// Whether any engagement is dated. A history restored from a session
-    /// written before woodshed kept time answers false, which a
-    /// recency-weighted reader must know before it ranks by age.
     pub fn has_times(&self) -> bool {
         self.lineage.visits().any(|(_, visit)| visit.context.dated)
     }
 
-    /// Total engagements recorded, all subjects.
     pub fn len(&self) -> usize {
         self.lineage.visit_count()
     }
@@ -391,8 +275,6 @@ impl PracticeHistory {
         self.len() == 0
     }
 
-    /// Aggregate the facts a suggestion may cite in one pass. No event payloads or
-    /// authored Card snapshots enter the prompt.
     pub(crate) fn subject_summaries(&self) -> Vec<SubjectSummary> {
         let mut rows = std::collections::HashMap::new();
         for (_, visit) in self.lineage.visits() {
@@ -437,10 +319,6 @@ pub(crate) struct SubjectSummary {
 
 type HistorySnapshot = hodograph::StemmaSnapshot<String, (), String, Engagement>;
 
-/// Durable-input guard for the locked supplier's trusted, infallible
-/// `from_snapshot` (Eidetic 738ef159). That revision has no checked reconstruction
-/// API. Keep reconstruction in the supplier; replace this guard when it gains
-/// a fallible seam. Do not normalize malformed references or discard branches.
 fn validate_history_snapshot(snapshot: &HistorySnapshot) -> Result<(), String> {
     use std::collections::HashSet;
 
@@ -464,7 +342,6 @@ fn validate_history_snapshot(snapshot: &HistorySnapshot) -> Result<(), String> {
     let visits = snapshot.visits.len();
     let owners = snapshot.owners.len();
     let mut counts = vec![0u64; snapshot.entries.len()];
-    // Bounds precede every cross-reference below and the supplier call.
     for visit in &snapshot.visits {
         if visit.entry >= counts.len()
             || visit.parent.is_some_and(|index| index >= visits)
@@ -519,8 +396,6 @@ fn validate_history_snapshot(snapshot: &HistorySnapshot) -> Result<(), String> {
     {
         return fail("inconsistent parent/child links");
     }
-    // Iterative coloring bounds work and stack usage even on hostile deep or
-    // cyclic input. Check both visit ancestry and owner-creation ancestry.
     fn acyclic(parents: impl Iterator<Item = Option<usize>>) -> bool {
         let parents: Vec<_> = parents.collect();
         let mut colors = vec![0u8; parents.len()];
@@ -573,9 +448,6 @@ fn validate_history_snapshot(snapshot: &HistorySnapshot) -> Result<(), String> {
     Ok(())
 }
 
-/// The catalog subject a card practises, for practice history and the Related
-/// graph. `None` when the card has no catalog identity — a hand-drawn path is
-/// its own content, not a catalog entry, so it stays out of both.
 pub fn catalog_id_for_card(card: &Card) -> Option<String> {
     Some(match &card.material {
         Material::Scale { name, .. } => woodshed_graph::scale_id(name),

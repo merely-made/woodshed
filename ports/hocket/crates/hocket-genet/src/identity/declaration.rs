@@ -1,5 +1,3 @@
-//! Application custody needs; the resident owner grants them separately.
-
 use ostiary::declaration::{
     AppDeclaration, CustodyOperation, CustodyUse, NamePattern, SaltPattern, SaltUse,
 };
@@ -16,7 +14,6 @@ pub fn app_declaration() -> AppDeclaration {
                 CustodyOperation::Sign,
             ]
             .into(),
-            // Handoffs are signed in custody (dramatis persona document D92).
             acts: vec![SaltUse::persona(SaltPattern::Prefix(
                 "hocket/handoff/v3/".into(),
             ))],
@@ -83,7 +80,6 @@ mod tests {
     #[test]
     fn signed_keys_stay_in_this_apps_persona_namespace_and_are_never_released() {
         let authority = granted();
-        // SessionId is a binary UUID, not a UTF-8 suffix.
         let mut salt = b"hocket/handoff/v3/".to_vec();
         salt.extend_from_slice(&[0xff; 16]);
         authority.salt(SaltSource::Persona, &salt, false).unwrap();

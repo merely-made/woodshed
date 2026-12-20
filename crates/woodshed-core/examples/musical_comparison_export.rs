@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Emit the bounded musical comparison used by the projection proof.
-//!
-//! This is a product-owned disclosure example. It derives keyed pitch sets
-//! from Woodshed's real `Set` cards and chord catalog, while the JSON shape is
-//! deliberately independent of Woodshed crates at the consuming edge.
-//!
-//! The method is intentionally narrow: it reports set intersection and, only
-//! when each side has exactly one differing pitch class, names that singleton
-//! as a movement. It does not define a general voice-leading assignment.
-
 use std::collections::BTreeMap;
 
 use sceno::SourceRef;
@@ -33,10 +17,6 @@ const METHOD_ID: &str = "keyed-pitch-set-singleton";
 const METHOD_VERSION: u32 = 1;
 const RESULT_VERSION: u32 = 1;
 
-/// A product-neutral disclosure for one explicit comparison contribution.
-///
-/// The host may persist this value when the player explicitly contributes it.
-/// Constructing or printing the example does not write persistence.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct MusicalComparisonDisclosure {
     pub source: SourceBinding,
@@ -104,7 +84,6 @@ enum ComparisonError {
     UnknownCatalogFormula,
 }
 
-/// The real Set used for the checked-in comparison receipt.
 pub fn fixture_set() -> Set {
     Set::from_cards(
         [
@@ -137,7 +116,6 @@ fn card(label: &str, name: &str, root: PitchClass) -> Card {
     }
 }
 
-/// Construct the disclosure that a caller can explicitly contribute.
 pub fn explicit_contribution() -> MusicalComparisonDisclosure {
     let set = fixture_set();
     let left_id = set.cards[0].id;
@@ -225,7 +203,6 @@ fn occurrence_id(id: CardId) -> String {
     format!("card:{}", id.0)
 }
 
-/// Compare keyed sets without inventing a reusable assignment metric.
 fn compare_pitch_sets(
     left: &ComparisonOccurrence,
     right: &ComparisonOccurrence,

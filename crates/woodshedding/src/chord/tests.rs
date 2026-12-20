@@ -102,7 +102,6 @@ fn cm7b5_is_c_eb_gb_bb() {
 
 #[test]
 fn cdim7_uses_double_flat_for_seventh() {
-    // C dim7: C Eb Gb Bbb
     let dim7 = find("Diminished 7");
     let c = dim7.apply_to(nat(NoteName::C, 4)).unwrap();
     assert_eq!(c[3], pitch(NoteName::B, Accidental::DoubleFlat, 4));
@@ -138,8 +137,6 @@ fn csus4_is_c_f_g() {
 
 #[test]
 fn c7sharp9_uses_d_sharp_not_e_flat() {
-    // The defining feature of #9 spelling: it's an augmented 9 (D#),
-    // not a minor 3rd compound (Eb), even though they sound identical.
     let alt = find("Dominant 7 #9");
     let c = alt.apply_to(nat(NoteName::C, 4)).unwrap();
     assert_eq!(c[4], pitch(NoteName::D, Accidental::Sharp, 5));
@@ -200,7 +197,7 @@ fn round_trip_recognize_half_diminished() {
 #[test]
 fn catalog_in_category_filters_correctly() {
     let triads = catalog_in_category(ChordCategory::Triad).count();
-    assert_eq!(triads, 4); // major, minor, augmented, diminished
+    assert_eq!(triads, 4);
     let altered = catalog_in_category(ChordCategory::Altered).count();
     assert!(altered >= 6);
 }

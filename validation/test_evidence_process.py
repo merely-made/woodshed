@@ -1,4 +1,3 @@
-"""Focused negative and positive controls for scoped receipt gates."""
 import hashlib
 import json
 from pathlib import Path

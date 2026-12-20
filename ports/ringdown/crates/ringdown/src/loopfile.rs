@@ -1,141 +1,32 @@
-//! Loop recordings: the WAV header the instrument writes, and the tempo in it.
-//!
-//! A loop is an ordinary RIFF/WAVE file with one vendor extension: a `JUNK`
-//! chunk labelled `"HyVibe loop file"` carrying six 32-bit little-endian
-//! values. `JUNK` is the RIFF chunk type readers are required to skip, so the
-//! audio plays anywhere while the metadata is invisible to everything that does
-//! not look for it.
-//!
-//! Recovering it makes a loop importable *in time*: a recording that arrives
-//! knowing its own tempo can be dropped onto a grid instead of stretched by ear.
-//!
-//! # The six values
-//!
-//! ```text
-//! version, tempo_bpm, beats_per_bar, beat_unit, bars, partial
-//! ```
-//!
-//! Fields three to five are a time signature and a bar count: the instrument's
-//! owner confirms `loop0031.wav` is **200 BPM, 7/8, 4 bars**, which is
-//! `beats_per_bar = 7`, `beat_unit = 8`, `bars = 4` exactly.
-//!
-//! `tempo_bpm` counts [`beat_unit`](LoopMeta::beat_unit) notes, not quarters:
-//! 4 bars of 7/8 is 28 eighth-notes, and at 200 of them per minute that is the
-//! 8.4 s the file holds.
-//!
-//! Established against **all 31 loops on the reference instrument** — five
-//! tempos, four bar counts, two meters, and both states of the last field. The
-//! relation that holds across every one of them:
-//!
-//! ```text
-//! beats    = beats_per_bar × bars
-//! nominal  = beats × 60 / tempo_bpm            (seconds)
-//! recorded = ceil(nominal_samples / 256) × 256 (when partial == 0)
-//! ```
-//!
-//! Every one of the 31 files is a whole number of **256-sample blocks**, and
-//! for all 24 with `partial == 0` the block-rounded nominal length reproduces
-//! the recorded length exactly, with no exceptions.
-//!
-//! Why the whole corpus and not one file: **the block is 256, and a single
-//! file cannot show that.** `loop0031.wav` alone is also divisible by 2048,
-//! which is wrong for every other loop. `probe --index` reads all 31 headers in
-//! one round trip each, so the check costs about a minute of instrument time
-//! and is worth running against any instrument this code meets.
-//!
-//! # `beats_per_bar` and `bars` are separable, and the corpus shows which
-//!
-//! [`beats_per_bar`](LoopMeta::beats_per_bar) takes two values across the
-//! corpus, `4` and `7`; [`bars`](LoopMeta::bars) takes four, `4`, `8`, `12` and
-//! `14`. Read the other way round, a player would be recording in 12- and
-//! 14-beat bars and changing meter between consecutive takes while holding the
-//! bar count at 7. Read this way they set 7/8 for three takes and recorded 14,
-//! 12 and 4 bars of it. The owner confirms the latter for `loop0031`, and the
-//! field that moves often is the bar count.
-//!
-//! `beat_unit` is `8` on 28 loops and `4` on three, and reads as a denominator
-//! throughout — most of these loops are in 4/8, three in 4/4, three in 7/8. It
-//! does not enter the duration arithmetic; it only says what note
-//! [`tempo_bpm`](LoopMeta::tempo_bpm) counts.
-//!
-//! `ReadMetronome` reports the same field, and reports it correctly. What
-//! `UpdateMetronome` will not do is *write* it — see [`crate::rpc::params`].
-
 use core::fmt;
 
-/// Bytes to read from the start of a loop to cover everything here.
-///
-/// Every loop seen lays its header out identically — `RIFF`/`WAVE`, the 40-byte
-/// `JUNK`, a 16-byte `fmt `, then `data` — which puts the first audio sample at
-/// exactly this offset. [`parse`] walks the chunks rather than assuming that,
-/// so a file that differs is reported as [`LoopError::Truncated`] instead of
-/// being misread.
 pub const HEADER_PREFIX: usize = 92;
 
-/// The label the vendor writes at the start of its `JUNK` chunk.
 pub const JUNK_LABEL: &[u8] = b"HyVibe loop file";
 
-/// Count of 32-bit values following [`JUNK_LABEL`].
 pub const META_VALUES: usize = 6;
 
-/// The block the recorder writes in, in samples.
-///
-/// Every one of the 31 loops on the reference instrument is a whole number of
-/// these, and 512 divides only some of them, so 256 is the actual granularity
-/// rather than the largest that happened to fit one file.
 pub const BLOCK_SAMPLES: u32 = 256;
 
-/// The vendor's metadata.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LoopMeta {
-    /// Format version. `1` on every loop seen.
     pub version: u32,
-    /// Tempo in beats per minute, counting [`beat_unit`](Self::beat_unit)
-    /// notes — eighths when `beat_unit` is 8, not quarters.
     pub tempo_bpm: u32,
-    /// Beats in one bar: the time signature's numerator. `4` on 28 loops,
-    /// `7` on three.
     pub beats_per_bar: u32,
-    /// The note a beat is: the time signature's denominator. `8` on 28 loops,
-    /// `4` on three.
-    ///
-    /// Does not enter the duration arithmetic — it only says what unit
-    /// [`tempo_bpm`](Self::tempo_bpm) counts. Spelled `den` on the wire.
     pub beat_unit: u32,
-    /// Bars the loop was set to run. `4`, `8`, `12` or `14` across the corpus.
     pub bars: u32,
-    /// Non-zero when the take did not run its full bar count.
-    ///
-    /// Every loop with this set is *shorter* than its grid length — between 29%
-    /// and 96% of it — and every loop without it lands on the grid exactly. Use
-    /// [`is_partial`](Self::is_partial) rather than comparing to 1.
-    ///
-    /// Very likely the `free` flag `StartRecording` takes, which selects
-    /// free-running over bar-locked recording. That is an inference from the
-    /// two matching descriptions, not something observed, so the field is named
-    /// for what it demonstrably indicates.
     pub partial: u32,
 }
 
 impl LoopMeta {
-    /// The loop's length in beats.
     pub fn beats(&self) -> u32 {
         self.beats_per_bar.saturating_mul(self.bars)
     }
 
-    /// Whether the take stopped short of its bar count.
     pub fn is_partial(&self) -> bool {
         self.partial != 0
     }
 
-    /// How long [`beats`](Self::beats) lasts at this tempo, in samples, before
-    /// block rounding.
-    ///
-    /// This is the *grid* length. A partial take is shorter than it; a complete
-    /// one is [`expected_samples`](Self::expected_samples).
-    ///
-    /// `None` when the tempo is zero, which no real file should carry but a
-    /// corrupt one might.
     pub fn nominal_samples(&self, sample_rate: u32) -> Option<u64> {
         if self.tempo_bpm == 0 {
             return None;
@@ -143,10 +34,6 @@ impl LoopMeta {
         Some(u64::from(self.beats()) * u64::from(sample_rate) * 60 / u64::from(self.tempo_bpm))
     }
 
-    /// What a complete take of this loop actually occupies: the grid length
-    /// rounded up to a whole [`BLOCK_SAMPLES`] block.
-    ///
-    /// Meaningless for a partial take, which stops wherever it was stopped.
     pub fn expected_samples(&self, sample_rate: u32) -> Option<u64> {
         let nominal = self.nominal_samples(sample_rate)?;
         let block = u64::from(BLOCK_SAMPLES);
@@ -154,69 +41,42 @@ impl LoopMeta {
     }
 }
 
-/// The `fmt ` chunk's description of the audio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Format {
-    /// WAVE format tag; `1` is uncompressed PCM.
     pub format_tag: u16,
-    /// Channel count.
     pub channels: u16,
-    /// Samples per second.
     pub sample_rate: u32,
-    /// Bits in one sample of one channel.
     pub bits_per_sample: u16,
 }
 
 impl Format {
-    /// Bytes occupied by one sample across all channels.
     pub fn frame_bytes(&self) -> u32 {
         u32::from(self.channels) * u32::from(self.bits_per_sample).div_ceil(8)
     }
 }
 
-/// A parsed loop header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LoopHeader {
-    /// What the `fmt ` chunk declares.
     pub format: Format,
-    /// Length of the `data` chunk in bytes.
     pub audio_bytes: u32,
-    /// Offset of the first audio byte within the file.
     pub audio_offset: usize,
-    /// Total file length implied by the `RIFF` header.
     pub file_bytes: u64,
-    /// The vendor's metadata, when the `JUNK` chunk carries its label.
-    ///
-    /// `None` for a WAV that is not one of these — a file copied in over USB,
-    /// say — which is worth surfacing rather than defaulting away.
     pub meta: Option<LoopMeta>,
 }
 
-/// How a loop's audio compares to the length its header implies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LengthCheck {
-    /// A complete take landing exactly on its block-rounded grid length.
     OnGrid,
-    /// A take marked partial, and shorter than the grid as one should be.
     PartialAsMarked {
-        /// Samples short of the grid.
         short_by: u64,
     },
-    /// The audio does not match what the header implies.
-    ///
-    /// Worth more attention than any agreement: the reading in this module was
-    /// built from a corpus of one instrument, and a file that disagrees is how
-    /// it gets corrected again.
     Disagrees {
-        /// What a complete take would occupy.
         expected: u64,
-        /// What this file actually holds.
         actual: u64,
     },
 }
 
 impl LoopHeader {
-    /// Audio length in whole samples per channel.
     pub fn samples(&self) -> u32 {
         let frame = self.format.frame_bytes();
         if frame == 0 {
@@ -225,7 +85,6 @@ impl LoopHeader {
         self.audio_bytes / frame
     }
 
-    /// Audio duration in seconds.
     pub fn seconds(&self) -> f64 {
         if self.format.sample_rate == 0 {
             return 0.0;
@@ -233,14 +92,6 @@ impl LoopHeader {
         f64::from(self.samples()) / f64::from(self.format.sample_rate)
     }
 
-    /// Whether the audio is the length the metadata implies.
-    ///
-    /// The check that established what these fields mean, kept executable and
-    /// applied to the two cases separately: a complete take must land on its
-    /// block-rounded grid length exactly, and a partial one must be shorter
-    /// than the grid.
-    ///
-    /// `None` when there is no metadata to check against.
     pub fn check_length(&self) -> Option<LengthCheck> {
         let meta = self.meta?;
         let rate = self.format.sample_rate;
@@ -264,7 +115,6 @@ impl LoopHeader {
         })
     }
 
-    /// Whether the audio agrees with the header, either way.
     pub fn length_agrees(&self) -> Option<bool> {
         Some(!matches!(
             self.check_length()?,
@@ -273,22 +123,13 @@ impl LoopHeader {
     }
 }
 
-/// Why a loop header could not be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LoopError {
-    /// The bytes do not begin `RIFF....WAVE`.
     NotRiffWave,
-    /// The header ran out before a required chunk was found.
-    ///
-    /// Carries how many bytes were supplied, since the usual cause is asking
-    /// the instrument for too small a prefix rather than a damaged file.
     Truncated {
-        /// Bytes that were available.
         got: usize,
     },
-    /// No `fmt ` chunk appeared before the end of the supplied bytes.
     NoFormat,
-    /// No `data` chunk appeared before the end of the supplied bytes.
     NoData,
 }
 
@@ -321,10 +162,6 @@ fn u32_at(data: &[u8], at: usize) -> Option<u32> {
     ]))
 }
 
-/// Read a loop's header from the first bytes of the file.
-///
-/// Needs only a prefix — [`HEADER_PREFIX`] covers every loop seen — which is
-/// what makes indexing a library over Bluetooth affordable.
 pub fn parse(data: &[u8]) -> Result<LoopHeader, LoopError> {
     if data.len() < 12 || &data[0..4] != b"RIFF" || &data[8..12] != b"WAVE" {
         if data.len() < 12 {
@@ -339,9 +176,6 @@ pub fn parse(data: &[u8]) -> Result<LoopHeader, LoopError> {
     let mut audio = None;
     let mut meta = None;
 
-    // Walk the chunk list rather than assuming the vendor's exact layout. A
-    // chunk's payload is padded to an even length, which is easy to forget and
-    // shifts every later chunk by one when it happens.
     let mut at = 12usize;
     while at + 8 <= data.len() {
         let id = &data[at..at + 4];
@@ -361,7 +195,6 @@ pub fn parse(data: &[u8]) -> Result<LoopHeader, LoopError> {
                 });
             }
             b"data" => {
-                // The payload is the audio, and is not expected to be present.
                 audio = Some((size as u32, body));
                 break;
             }
@@ -394,7 +227,6 @@ pub fn parse(data: &[u8]) -> Result<LoopHeader, LoopError> {
     })
 }
 
-/// Read the vendor's six values out of a `JUNK` payload, if it is theirs.
 fn parse_meta(body: &[u8]) -> Option<LoopMeta> {
     if body.len() < JUNK_LABEL.len() + META_VALUES * 4 {
         return None;
@@ -417,39 +249,28 @@ fn parse_meta(body: &[u8]) -> Option<LoopMeta> {
 mod tests {
     use super::*;
 
-    /// The first 92 bytes of `/Loops/loop0031.wav`, read off the reference
-    /// instrument on 2026-08-27 and checked byte-identical against the copy on
-    /// disk rather than transcribed by eye.
     const LOOP0031: [u8; 92] = [
-        0x52, 0x49, 0x46, 0x46, 0x54, 0x50, 0x0b, 0x00, // RIFF, size
-        0x57, 0x41, 0x56, 0x45, // WAVE
-        0x4a, 0x55, 0x4e, 0x4b, 0x28, 0x00, 0x00, 0x00, // JUNK, 40
-        0x48, 0x79, 0x56, 0x69, 0x62, 0x65, 0x20, 0x6c, // "HyVibe l"
-        0x6f, 0x6f, 0x70, 0x20, 0x66, 0x69, 0x6c, 0x65, // "oop file"
-        0x01, 0x00, 0x00, 0x00, // version 1
-        0xc8, 0x00, 0x00, 0x00, // 200 bpm
-        0x07, 0x00, 0x00, 0x00, // 7 beats per bar
-        0x08, 0x00, 0x00, 0x00, // beat_unit 8 (eighth notes)
-        0x04, 0x00, 0x00, 0x00, // 4 bars
-        0x00, 0x00, 0x00, 0x00, // not partial
-        0x66, 0x6d, 0x74, 0x20, 0x10, 0x00, 0x00, 0x00, // fmt , 16
-        0x01, 0x00, // PCM
-        0x01, 0x00, // mono
-        0x44, 0xac, 0x00, 0x00, // 44100
-        0x88, 0x58, 0x01, 0x00, // byte rate
-        0x02, 0x00, // block align
-        0x10, 0x00, // 16 bits
-        0x64, 0x61, 0x74, 0x61, 0x00, 0x50, 0x0b, 0x00, // data, 741376
+        0x52, 0x49, 0x46, 0x46, 0x54, 0x50, 0x0b, 0x00,
+        0x57, 0x41, 0x56, 0x45,
+        0x4a, 0x55, 0x4e, 0x4b, 0x28, 0x00, 0x00, 0x00,
+        0x48, 0x79, 0x56, 0x69, 0x62, 0x65, 0x20, 0x6c,
+        0x6f, 0x6f, 0x70, 0x20, 0x66, 0x69, 0x6c, 0x65,
+        0x01, 0x00, 0x00, 0x00,
+        0xc8, 0x00, 0x00, 0x00,
+        0x07, 0x00, 0x00, 0x00,
+        0x08, 0x00, 0x00, 0x00,
+        0x04, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00,
+        0x66, 0x6d, 0x74, 0x20, 0x10, 0x00, 0x00, 0x00,
+        0x01, 0x00,
+        0x01, 0x00,
+        0x44, 0xac, 0x00, 0x00,
+        0x88, 0x58, 0x01, 0x00,
+        0x02, 0x00,
+        0x10, 0x00,
+        0x64, 0x61, 0x74, 0x61, 0x00, 0x50, 0x0b, 0x00,
     ];
 
-    /// Every loop on the reference instrument, read by `probe --index` on
-    /// 2026-08-28: `(name, samples, bpm, beats_per_bar, beat_unit, bars, partial)`.
-    ///
-    /// The whole corpus rather than a sample of it. Five tempos, four bar
-    /// counts, two meters and both states of `partial` between them constrain
-    /// the reading in ways no single file can: one loop is consistent with
-    /// several block sizes and with either assignment of the two length
-    /// fields, and thirty-one are not.
     const CORPUS: [(&str, u32, u32, u32, u32, u32, u32); 31] = [
         ("loop0001", 1_620_736, 160, 7, 8, 14, 0),
         ("loop0002", 1_389_312, 160, 7, 8, 12, 0),
@@ -513,9 +334,6 @@ mod tests {
         assert_eq!(h.samples(), 370_688);
     }
 
-    /// `GetFileInfo` reported 741,468 bytes for this path. The RIFF header says
-    /// the same thing by a completely different route, which is what made the
-    /// file transfer trustworthy in the first place.
     #[test]
     fn the_riff_size_agrees_with_what_the_instrument_reported() {
         assert_eq!(reference().file_bytes, 741_468);
@@ -533,9 +351,6 @@ mod tests {
         assert_eq!(m.beats(), 28);
     }
 
-    /// **The corpus test.** Every complete take lands exactly on its
-    /// block-rounded grid length, and every partial one falls short of the
-    /// grid. One counterexample refutes the whole reading, which is the point.
     #[test]
     fn the_model_predicts_all_thirty_one_loops() {
         let mut complete = 0;
@@ -563,9 +378,6 @@ mod tests {
         assert_eq!(partial, 7);
     }
 
-    /// 256 is the block because it divides every loop and 512 does not. The
-    /// earlier reading said 2048, which divides exactly one of them — pinning
-    /// both halves keeps that from being "tidied" back to a rounder number.
     #[test]
     fn two_hundred_and_fifty_six_is_the_block_and_512_is_not() {
         assert_eq!(BLOCK_SAMPLES, 256);
@@ -578,9 +390,6 @@ mod tests {
         );
     }
 
-    /// Block rounding has to be doing real work. If every grid length were
-    /// already aligned, the corpus test would pass whether or not this module
-    /// understood why.
     #[test]
     fn block_rounding_is_load_bearing() {
         let rounded = CORPUS
@@ -596,9 +405,6 @@ mod tests {
         assert_eq!(rounded, 24, "every complete take needed rounding up");
     }
 
-    /// The separation of the two length fields, as the corpus shows it: the
-    /// meter takes few values and the bar count many. Read the other way the
-    /// player would be recording in 12- and 14-beat bars.
     #[test]
     fn the_bar_count_varies_and_the_meter_does_not() {
         let mut meters: alloc::vec::Vec<u32> = CORPUS.iter().map(|r| r.3).collect();
@@ -616,8 +422,6 @@ mod tests {
         );
     }
 
-    /// The partial flag is only ever 0 or 1, and it is not constant — a flag
-    /// that never varied would explain nothing.
     #[test]
     fn the_partial_flag_is_a_flag_and_it_varies() {
         assert!(CORPUS.iter().all(|r| r.6 <= 1));
@@ -630,7 +434,6 @@ mod tests {
         assert_eq!(reference().check_length(), Some(LengthCheck::OnGrid));
         assert_eq!(reference().length_agrees(), Some(true));
 
-        // A partial take that is short of its grid, as one should be.
         let partial = LoopMeta {
             partial: 1,
             ..reference().meta.unwrap()
@@ -643,8 +446,6 @@ mod tests {
             Some(LengthCheck::PartialAsMarked { .. })
         ));
 
-        // A complete take that misses its grid is a disagreement, and must be
-        // reported rather than smoothed over.
         let mut wrong = reference();
         wrong.audio_bytes = 12_345;
         assert!(matches!(
@@ -654,18 +455,13 @@ mod tests {
         assert_eq!(wrong.length_agrees(), Some(false));
     }
 
-    /// A plain WAV written by anything else has no vendor metadata, and saying
-    /// so is more useful than inventing a tempo for it.
     #[test]
     fn a_wav_without_the_label_parses_but_carries_no_metadata() {
         let mut bytes = LOOP0031;
-        // Break the label, leaving a well-formed JUNK chunk of the right size.
         bytes[20] = b'X';
         let h = parse(&bytes).unwrap();
         assert!(h.meta.is_none());
         assert_eq!(h.check_length(), None);
-        // The audio is still fully described, which is the point of the chunk
-        // being JUNK.
         assert_eq!(h.samples(), 370_688);
     }
 
@@ -688,17 +484,12 @@ mod tests {
         assert_eq!(parse(&bytes), Err(LoopError::NotRiffWave));
     }
 
-    /// Odd-sized chunks are padded to an even boundary. No vendor file has one,
-    /// but a reader that ignores the rule silently misreads every chunk after
-    /// the first odd one, which surfaces as "some other person's loops don't
-    /// work".
     #[test]
     fn an_odd_length_chunk_is_padded_before_the_next_one() {
         let mut bytes = alloc::vec::Vec::new();
         bytes.extend_from_slice(b"RIFF");
         bytes.extend_from_slice(&40u32.to_le_bytes());
         bytes.extend_from_slice(b"WAVE");
-        // A three-byte chunk, padded to four.
         bytes.extend_from_slice(b"odd ");
         bytes.extend_from_slice(&3u32.to_le_bytes());
         bytes.extend_from_slice(&[1, 2, 3, 0]);
@@ -717,7 +508,6 @@ mod tests {
         assert_eq!(h.format.sample_rate, 48_000);
         assert_eq!(h.format.channels, 2);
         assert_eq!(h.audio_bytes, 8);
-        // Two channels of 16 bits is four bytes per frame.
         assert_eq!(h.samples(), 2);
     }
 

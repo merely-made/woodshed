@@ -1,23 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! 32-bit IEEE float reconstruction (decode half).
-//!
-//! Portions derived from WavPack (dbry/WavPack, `unpack_floats.c` and the f32
-//! accessor macros in `wavpack_local.h`), Copyright (c) David Bryant / Conifer
-//! Software, BSD-3-Clause; see ATTRIBUTION.md.
-//!
-//! No floating-point math runs here. The decorrelated integers are aligned
-//! mantissas; this module rebuilds the exact 32-bit IEEE-754 pattern (sign,
-//! 8-bit exponent, 23-bit mantissa) using integer ops only, restoring the
-//! residual low bits from the `wvx` stream and preserving signed zero,
-//! denormals, infinities, and NaN payloads bit-for-bit. The decoded buffer
-//! then holds those bit patterns as `i32`, which a consumer reads with
-//! `f32::from_bits`.
-
 #[cfg(feature = "decode")]
 use crate::bitstream::BitReader;
 #[cfg(feature = "decode")]
@@ -31,13 +11,11 @@ pub const FLOAT_NEG_ZEROS: u8 = 0x10;
 #[allow(dead_code)]
 pub const FLOAT_EXCEPTIONS: u8 = 0x20;
 
-/// The `ID_FLOAT_INFO` payload (4 bytes).
 #[derive(Clone, Copy, Debug)]
 pub struct FloatInfo {
     pub flags: u8,
     pub shift: u8,
     pub max_exp: u8,
-    /// Only used by host-side normalization, which wavicle does not apply.
     pub norm_exp: u8,
 }
 
@@ -56,7 +34,6 @@ impl FloatInfo {
     }
 }
 
-// The read-side f32 field accessors (also used by the encoder).
 #[inline]
 fn get_mantissa(f: u32) -> u32 {
     f & 0x7fffff
@@ -75,7 +52,6 @@ fn get_magnitude(f: u32) -> u32 {
     f & 0x7fffffff
 }
 
-// The f32-as-i32 field write accessors (decode reconstruction).
 #[cfg(feature = "decode")]
 #[inline]
 fn set_mantissa(f: &mut u32, v: u32) {
@@ -92,9 +68,6 @@ fn set_sign(f: &mut u32, v: u32) {
     *f = (*f & !0x8000_0000) | ((v << 31) & 0x8000_0000);
 }
 
-/// The lossless `float_values`: reconstruct exact IEEE bits, restoring residual
-/// bits from `xbits`. `min_shifted_zeros`/`max_shifted_ones` come from the wvx
-/// "new"-format prefix (0 for classic wvx). Returns the updated `crc_x`.
 #[cfg(feature = "decode")]
 #[allow(clippy::too_many_arguments)]
 pub fn float_values(
@@ -194,8 +167,6 @@ pub fn float_values(
     crc
 }
 
-/// `float_values_nowvx`: the reconstruction used when no `wvx` stream is
-/// present. Lossless only when the encoder determined no residual was needed.
 #[cfg(feature = "decode")]
 pub fn float_values_nowvx(values: &mut [i32], info: FloatInfo) {
     let shift = u32::from(info.shift) & 0x1f;
@@ -244,27 +215,17 @@ pub fn float_values_nowvx(values: &mut [i32], info: FloatInfo) {
     }
 }
 
-/// Everything `scan_float_data` determines, plus the integer mantissa buffer it
-/// produces (which then goes through decorrelation and entropy coding).
 #[cfg(feature = "encode")]
 pub struct FloatScan {
-    /// Mantissa integers (sign-applied), reduced by `shift`.
     pub ints: Vec<i32>,
     pub flags: u8,
     pub shift: u8,
     pub max_exp: u8,
-    /// The wvx CRC over the original float fields.
     pub crc_x: u32,
-    /// Header magnitude field (bit count of the OR of the mantissa integers).
     pub magnitude: u32,
-    /// Whether a `wvx` residual stream is required for losslessness.
     pub needs_wvx: bool,
 }
 
-/// The encode-side mirror of [`float_values`]: convert IEEE floats to the
-/// integer mantissas WavPack compresses, and decide how the shifted-out bits
-/// are carried. Ported from `pack_floats.c` `scan_float_data`. Input is the
-/// raw 32-bit patterns (`f32::to_bits`).
 #[cfg(feature = "encode")]
 pub fn scan_float_data(values: &[u32]) -> FloatScan {
     let mut crc: u32 = 0xffffffff;
@@ -378,9 +339,6 @@ pub fn scan_float_data(values: &[u32]) -> FloatScan {
     }
 }
 
-/// Write the `wvx` residual bits for the original floats, mirroring the decode
-/// in [`float_values`]. Ported from `pack_floats.c` `send_float_data`. Must be
-/// given the original float patterns and the flags from [`scan_float_data`].
 #[cfg(feature = "encode")]
 pub fn send_float_data(
     values: &[u32],

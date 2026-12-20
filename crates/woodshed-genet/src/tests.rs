@@ -1,7 +1,3 @@
-/// The Guitar section's pads under the real desktop root: a click queues the
-/// session command, the session sends the bytes the old settings Trigger
-/// button sent, held Enter/Space never repeats, and an unavailable pad is
-/// inert. The writer is the recording double; native capture is owner-run.
 #[test]
 fn guitar_pads_send_the_old_trigger_bytes_and_suppress_key_repeat() {
     use midi_runtime::testing::Bench;
@@ -19,8 +15,6 @@ fn guitar_pads_send_the_old_trigger_bytes_and_suppress_key_repeat() {
         },
         ..Default::default()
     };
-    // What the settings Trigger button wrote for this stored binding before
-    // R2 (note-on, channel 3, then its note-off): a literal, not recomputed.
     let old_bytes = [vec![0x92, 60, 90], vec![0x82, 60, 0]];
 
     let mut bench = Bench::new();
@@ -78,7 +72,6 @@ fn guitar_pads_send_the_old_trigger_bytes_and_suppress_key_repeat() {
         assert_eq!(host.state().guitar.commands, [trigger.clone()]);
         host.update(|ui| ui.guitar.commands.clear());
     }
-    // A disabled binding is an unavailable pad: it says why and queues nothing.
     assert!(host.click_on(&pad.clone().containing("Trigger Effect Previous")));
     assert!(host.state().guitar.commands.is_empty());
     assert_eq!(
@@ -90,8 +83,6 @@ fn guitar_pads_send_the_old_trigger_bytes_and_suppress_key_repeat() {
         10
     );
     assert!(bench.drain().is_empty());
-    // The old disconnected-output case: with the output gone, the pad says so
-    // and neither a click nor Enter or Space on it queues anything.
     bench.replace_output();
     session.poll();
     host.update(|ui| ui.guitar.snapshot = session.snapshot());
@@ -112,8 +103,6 @@ fn guitar_pads_send_the_old_trigger_bytes_and_suppress_key_repeat() {
     assert!(bench.drain().is_empty());
 }
 
-/// These layout/persistence fixtures model an accepted host operation;
-/// actual runtime refusal and bound command routing have separate tests.
 pub(crate) fn acknowledge_card_preview_fixture(ui: &mut woodshed_views::stage::UiState) {
     let requests = ui.audio_requests.clone();
     for request in requests {
@@ -444,8 +433,6 @@ fn native_workshop_routes_name_and_stylesheet_text_through_owned_model() {
             .contains("integration")
     );
     let sheet = Selector::role("textbox").with_attr("data-field", "mode-sheet");
-    // The stylesheet inspector owns the textarea; focus routing must also
-    // work for textarea nodes, rather than only Woodshed's input fields.
     assert!(h.click_on(&sheet));
     assert!(woodshed_views::text_fields::focused_text(h.runner()).is_some());
     h.key_injected("body { color: #abcdef; }");

@@ -23,8 +23,6 @@ impl CpalBackend {
         Ok(())
     }
 
-    /// Only an output request opens a replacement stream. Prepare the new
-    /// graph before publishing it so a refused backing or kit remains retryable.
     pub fn retry_output(&mut self) -> Result<(), String> {
         let replacement = if let Some(output) = self.output.as_mut() {
             output.replacement_after_loss(

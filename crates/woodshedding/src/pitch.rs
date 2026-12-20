@@ -1,36 +1,22 @@
-//! Pitches, octaves, MIDI numbers, frequency.
-//!
-//! [`Pitch`] preserves enharmonic spelling: `C#4` and `Db4` are distinct
-//! values that share the same MIDI number and frequency. Use
-//! [`Pitch::is_enharmonic_to`] to compare by sounding pitch.
-
 use core::fmt;
 
 use crate::interval::Interval;
 
-/// A chromatic pitch class, 0..=11 (C=0, C#/Db=1, ..., B=11) — pitch
-/// without octave or enharmonic spelling. The portable, serializable
-/// pitch-class the rehearsal card model stores; richer/UI types (an app's
-/// spelled pitch-class enum) convert in and out at the edge. Serializes as
-/// the bare `u8`.
 #[derive(
     Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]
 pub struct PitchClass(u8);
 
 impl PitchClass {
-    /// Construct from any integer, wrapping into 0..=11.
     pub const fn new(pc: u8) -> Self {
         PitchClass(pc % 12)
     }
 
-    /// The 0..=11 value.
     pub const fn value(self) -> u8 {
         self.0
     }
 }
 
-/// The seven natural note names of Western music.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum NoteName {
     C,
@@ -43,7 +29,6 @@ pub enum NoteName {
 }
 
 impl NoteName {
-    /// Semitone offset from C within an octave: C=0, D=2, ..., B=11.
     pub const fn semitone_offset(self) -> i32 {
         match self {
             NoteName::C => 0,
@@ -56,7 +41,6 @@ impl NoteName {
         }
     }
 
-    /// Letter index in the diatonic order: C=0, D=1, E=2, F=3, G=4, A=5, B=6.
     pub const fn index(self) -> usize {
         match self {
             NoteName::C => 0,
@@ -69,7 +53,6 @@ impl NoteName {
         }
     }
 
-    /// Note name from a letter index modulo 7.
     pub const fn from_index(idx: usize) -> Self {
         match idx % 7 {
             0 => NoteName::C,
@@ -133,16 +116,12 @@ impl fmt::Display for Accidental {
     }
 }
 
-/// Spelling preference for [`Pitch::from_midi`].
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Spelling {
     Sharps,
     Flats,
 }
 
-/// A spelled pitch: name + accidental + octave (Scientific Pitch Notation).
-///
-/// `C4` is middle C (MIDI 60). `A4` is concert A (MIDI 69, 440 Hz).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Pitch {
     pub name: NoteName,
@@ -159,40 +138,29 @@ impl Pitch {
         }
     }
 
-    /// Natural pitch (no accidental).
     pub const fn natural(name: NoteName, octave: i8) -> Self {
         Self::new(name, Accidental::Natural, octave)
     }
 
-    /// MIDI note number. C-1 = 0, A4 = 69, G9 = 127. Values outside
-    /// 0..=127 are mathematically valid but outside the standard MIDI range.
     pub const fn midi(self) -> i32 {
         (self.octave as i32 + 1) * 12
             + self.name.semitone_offset()
             + self.accidental.semitone_offset()
     }
 
-    /// Frequency in Hz under 12-TET with A4 = 440 Hz.
     pub fn frequency(self) -> f64 {
         440.0 * 2f64.powf((self.midi() as f64 - 69.0) / 12.0)
     }
 
-    /// Pitch class (0..12), independent of octave and spelling.
-    /// `C` = 0, `C#` = `Db` = 1, ..., `B` = 11.
     pub const fn pitch_class(self) -> u8 {
         let raw = self.name.semitone_offset() + self.accidental.semitone_offset();
         raw.rem_euclid(12) as u8
     }
 
-    /// True iff `self` and `other` produce the same MIDI number.
-    /// Distinct from `==`, which also requires matching spelling.
     pub const fn is_enharmonic_to(self, other: Pitch) -> bool {
         self.midi() == other.midi()
     }
 
-    /// Construct a [`Pitch`] from a MIDI number using the given spelling.
-    /// Black keys are spelled as sharps or flats per the preference;
-    /// white keys are always natural.
     pub const fn from_midi(midi: i32, spelling: Spelling) -> Self {
         let octave = midi.div_euclid(12) - 1;
         let semi = midi.rem_euclid(12);
@@ -220,11 +188,8 @@ impl Pitch {
     }
 }
 
-/// Failure mode for spelling-aware transposition.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum TranspositionError {
-    /// The result requires an accidental beyond DoubleSharp/DoubleFlat
-    /// (a triple-sharp/flat). Held semitone offset is reported.
     ExtremeAccidental(i32),
 }
 
@@ -244,9 +209,6 @@ impl fmt::Display for TranspositionError {
 impl std::error::Error for TranspositionError {}
 
 impl Pitch {
-    /// Transpose `self` upward by `interval`, preserving spelling
-    /// according to the interval's diatonic number. So `D + M3 = F#`,
-    /// while `D + d4 = Gb` (same MIDI, different spelling).
     pub fn transposed_by(self, interval: Interval) -> Result<Pitch, TranspositionError> {
         let target_midi = self.midi() + interval.semitones();
         let letter_advance = (interval.number() - 1) as usize;
@@ -257,7 +219,6 @@ impl Pitch {
         Self::with_target_letter_octave_and_midi(target_letter, target_octave, target_midi)
     }
 
-    /// Transpose `self` downward by `interval`, preserving spelling.
     pub fn transposed_down_by(self, interval: Interval) -> Result<Pitch, TranspositionError> {
         let target_midi = self.midi() - interval.semitones();
         let letter_step_down = (interval.number() - 1) as i32;
@@ -418,7 +379,6 @@ mod tests {
 
     #[test]
     fn transpose_c_up_diminished_fourth_is_f_flat() {
-        // d4 = 4 semitones (same as M3), but spelled as a fourth.
         let c4 = Pitch::natural(NoteName::C, 4);
         let dim4 = Interval::try_new(4, super::super::interval::Quality::Diminished).unwrap();
         let result = c4.transposed_by(dim4).unwrap();
@@ -469,7 +429,6 @@ mod tests {
 
     #[test]
     fn transpose_preserves_midi_in_addition_to_spelling() {
-        // Two enharmonic results should have the same MIDI.
         let c4 = Pitch::natural(NoteName::C, 4);
         let dim4 = Interval::try_new(4, super::super::interval::Quality::Diminished).unwrap();
         let major3 = Interval::MAJOR_THIRD;

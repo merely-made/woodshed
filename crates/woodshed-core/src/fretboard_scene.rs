@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Export the current resolved scale/chord lens as a host-independent recipe.
 use crate::{Lens, StageState};
 use sceno::SourceRef;
 use sceno_backdrops::{
@@ -104,8 +101,6 @@ fn fretboard_from_dots(
     Ok(recipe)
 }
 
-/// Export only an explicitly selected and currently admitted card shape.
-/// Missing selection remains absent; a stale saved shape is a refusal.
 pub fn selected_card_fretboard_scene(
     stage: &StageState,
     card: &woodshedding::rehearsal::Card,
@@ -130,8 +125,6 @@ pub fn selected_card_fretboard_scene(
     let dots = stage
         .selected_card_shape_dots(card)
         .ok_or("Selected shape is no longer available")?;
-    // The reading frames the supplied contacts, not the search inventory's
-    // empty remaining neck. Coordinates remain physical nut-relative frets.
     let frets = dots.iter().map(|dot| dot.fret).max().unwrap_or(1).max(1);
     let title = format!(
         "{} · supplied voicing {} · capo {} · {}",

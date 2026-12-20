@@ -1,4 +1,3 @@
-# Fresh disposable data/appearance/library profiles; no audio fixture or live feed.
 assert snap transport == IDLE
 assert snap item-count == 0
 assert snap appearance-id == redshank:default

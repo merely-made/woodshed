@@ -1,10 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! The two-action pedal bindings Woodshed stored before actions were data.
-//!
-//! Real user data, not a code path: Woodshed stored this shape in its own
-//! settings until the Guitar section landed (GUI plan R3). It is read once,
-//! for the import into Ringdown settings; [`Bindings::profile`] is that
-//! conversion. Nothing writes this shape any more.
 use crate::{ActionId, Binding, Mapping, Profile};
 use serde::{Deserialize, Serialize};
 
@@ -22,10 +15,6 @@ impl Action {
             Self::EffectPrevious => "Effect Previous",
         }
     }
-    /// The seed action this one became; also its stdio wire spelling.
-    ///
-    /// # Panics
-    /// Never: both ids are literal slugs.
     pub fn id(self) -> ActionId {
         ActionId::new(match self {
             Self::EffectNext => "effect-next",
@@ -64,12 +53,6 @@ impl Bindings {
             Action::EffectPrevious => &self.effect_previous,
         }
     }
-    /// The seed profile with `effect-next` and `effect-previous` carrying
-    /// these bindings and mappings. The import a Ringdown settings file
-    /// starts from when Woodshed held non-default pedal bindings.
-    ///
-    /// # Panics
-    /// Never: both actions are pedal actions in the seed.
     pub fn profile(&self) -> Profile {
         let mut profile = Profile::seed();
         for action in Action::ALL {
@@ -86,7 +69,6 @@ mod tests {
     use super::*;
     use crate::{ControllerBinding, ControllerKind, MessageKind};
 
-    /// Woodshed's stored `midi_pedal` before release delays were a setting.
     const OLD: &str = r#"{
         "inputs": {
             "effect_next": {"keyboard": {"key": "n", "shift": false, "alt": true}, "controller": null},
@@ -122,7 +104,6 @@ mod tests {
                 number: 36,
             })
         );
-        // The other nine are untouched seeds.
         let untouched = profile
             .actions
             .iter()

@@ -34,7 +34,6 @@ fn pitch_at_open_strings_matches_tuning() {
 #[test]
 fn pitch_at_fret_5_string_6_is_a2() {
     let board = standard_guitar();
-    // Standard 6th string (index 0) is E2; fret 5 is A2 (MIDI 45).
     assert_eq!(board.pitch_at(0, 5).midi(), 45);
 }
 
@@ -60,7 +59,6 @@ fn c_major_scale_positions_only_use_pitch_classes_in_scale() {
     let positions = board
         .positions_for_scale(major, nat(NoteName::C, 4))
         .unwrap();
-    // C major pitch classes: 0,2,4,5,7,9,11
     let allowed = [0u8, 2, 4, 5, 7, 9, 11];
     for p in &positions {
         assert!(allowed.contains(&p.pitch.pitch_class()));
@@ -69,7 +67,6 @@ fn c_major_scale_positions_only_use_pitch_classes_in_scale() {
 
 #[test]
 fn d_major_scale_positions_use_sharp_spelling() {
-    // D major has F# and C#. Fretboard positions should preserve those.
     let board = standard_guitar();
     let major = find_scale("Major");
     let positions = board
@@ -108,7 +105,7 @@ fn c_major_chord_positions_only_contain_chord_tones() {
     let positions = board
         .positions_for_chord(major, nat(NoteName::C, 4))
         .unwrap();
-    let allowed = [0u8, 4, 7]; // C E G
+    let allowed = [0u8, 4, 7];
     for p in &positions {
         assert!(allowed.contains(&p.pitch.pitch_class()));
     }
@@ -116,7 +113,6 @@ fn c_major_chord_positions_only_contain_chord_tones() {
 
 #[test]
 fn first_position_e_major_voicing_is_found() {
-    // The classic open E major chord: 0-2-2-1-0-0
     let board = standard_guitar();
     let e_major = find_chord("Major");
     let voicings = board
@@ -217,15 +213,12 @@ fn voicings_respect_fret_span() {
 
 #[test]
 fn fretboard_works_with_alternative_tunings() {
-    // Drop D should let us find a D power chord shape across the
-    // bottom three strings (0-0-0) at standard hand position.
     let drop_d = Tuning::find_for("Drop D", Instrument::Guitar).unwrap();
     let board = Fretboard::new(drop_d, 22);
     let major = find_chord("Major");
     let positions = board
         .positions_for_chord(major, nat(NoteName::D, 2))
         .unwrap();
-    // The lowest string is D2 (open); fret 0 should yield a D position.
     assert!(positions.iter().any(|p| p.string_index == 0 && p.fret == 0));
 }
 
@@ -243,17 +236,13 @@ fn ukulele_c_major_positions_exist() {
 #[test]
 fn pitch_at_uses_sharps_by_default() {
     let board = standard_guitar();
-    // String 6 fret 1 is F (= MIDI 41 = F)
     assert_eq!(board.pitch_at(0, 1), Pitch::natural(NoteName::F, 2));
-    // String 6 fret 2 is F# (sharps spelling)
     let fs2 = board.pitch_at(0, 2);
     assert_eq!(fs2, Pitch::from_midi(42, Spelling::Sharps));
 }
 
 #[test]
 fn voicing_count_is_finite_and_reasonable() {
-    // Sanity check: E major in window 0..4 should produce a small
-    // double-digit number of voicings, not thousands.
     let board = standard_guitar();
     let e_major = find_chord("Major");
     let voicings = board
@@ -288,13 +277,8 @@ fn bounded_search_marks_a_result_limited_prefix_incomplete() {
     );
 }
 
-// === Inversions and slash chords ===
-
 #[test]
 fn any_chord_tone_bass_finds_inversions() {
-    // C major = C E G. With AnyChordTone bass, we should find
-    // voicings with E in bass (1st inversion) AND G in bass (2nd
-    // inversion), in addition to root position.
     let board = standard_guitar();
     let c_major = find_chord("Major");
     let voicings = board
@@ -318,7 +302,6 @@ fn any_chord_tone_bass_finds_inversions() {
                 .unwrap()
         })
         .collect();
-    // C=0, E=4, G=7
     assert!(bass_pcs.contains(&0), "expected root-position voicings");
     assert!(
         bass_pcs.contains(&4),
@@ -332,8 +315,6 @@ fn any_chord_tone_bass_finds_inversions() {
 
 #[test]
 fn slash_chord_with_chord_tone_bass_works() {
-    // C/G — C major with G in the bass. Same notes as 2nd
-    // inversion C, but the slash-chord notation is more explicit.
     let board = standard_guitar();
     let c_major = find_chord("Major");
     let voicings = board
@@ -342,7 +323,7 @@ fn slash_chord_with_chord_tone_bass_works() {
             nat(NoteName::C, 4),
             0,
             4,
-            BassConstraint::Pitch(7), // G = pitch class 7
+            BassConstraint::Pitch(7),
         )
         .unwrap();
     assert!(!voicings.is_empty());
@@ -361,8 +342,6 @@ fn slash_chord_with_chord_tone_bass_works() {
 
 #[test]
 fn slash_chord_with_non_chord_tone_bass_works() {
-    // Cmaj7/F# — Cmaj7 (C E G B) with F# in the bass. F# is NOT a
-    // chord tone, but a slash chord allows arbitrary bass.
     let board = standard_guitar();
     let cmaj7 = find_chord("Major 7");
     let voicings = board
@@ -371,7 +350,7 @@ fn slash_chord_with_non_chord_tone_bass_works() {
             nat(NoteName::C, 4),
             0,
             5,
-            BassConstraint::Pitch(6), // F# = pitch class 6
+            BassConstraint::Pitch(6),
         )
         .unwrap();
     assert!(
@@ -388,7 +367,6 @@ fn slash_chord_with_non_chord_tone_bass_works() {
             })
             .unwrap();
         assert_eq!(bass_pc, 6, "bass must be F# (pc 6) in Cmaj7/F#");
-        // All chord tones (C E G B = 0 4 7 11) must still appear.
         let mut pcs: Vec<u8> = v
             .strings
             .iter()
@@ -411,8 +389,6 @@ fn slash_chord_with_non_chord_tone_bass_works() {
 
 #[test]
 fn slash_chord_bass_uses_none_interval_for_non_chord_tone() {
-    // The F# in Cmaj7/F# should have interval_from_root = None on
-    // the StringPlay, since F# is not a Cmaj7 chord tone.
     let board = standard_guitar();
     let cmaj7 = find_chord("Major 7");
     let voicings = board
@@ -435,8 +411,6 @@ fn slash_chord_bass_uses_none_interval_for_non_chord_tone() {
 
 #[test]
 fn root_constraint_default_excludes_inversions() {
-    // The original find_chord_voicings (defaults to Root) should
-    // never produce voicings with non-root bass.
     let board = standard_guitar();
     let c_major = find_chord("Major");
     let voicings = board

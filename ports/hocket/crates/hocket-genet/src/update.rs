@@ -1,27 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Auto-update: policy, honest status, and the transport seam.
-//!
-//! Per [`design_docs/2026-07-24_auto-update_plan.md`](../../../design_docs/2026-07-24_auto-update_plan.md).
-//!
-//! Two layers. Everything above [`UpdateTransport`] is platform-neutral and
-//! unit-tested, because the *decisions* must be identical on every host; only
-//! the mechanism below it is per-platform. That split is what makes "works
-//! everywhere" a property of the design rather than something each host has
-//! to remember.
-//!
-//! ## Two rules this module exists to keep
-//!
-//! - **Configurable, never a checkbox.** [`UpdatePolicy`] is four real
-//!   behaviours plus a channel and a cadence, not a boolean.
-//! - **Honest status.** [`UpdateStatus`] has a variant for every state the
-//!   system can actually be in, including why a failure failed. Nothing here
-//!   reports motion that is not happening.
-
 pub mod cli;
 pub mod worker;
 
@@ -36,40 +12,30 @@ use surface_api::settings::{
 use serde::{Deserialize, Serialize};
 use workbench::SettingsRef;
 
-/// Environment variable naming the release feed, shared by every transport.
 pub const FEED_ENV: &str = "HOCKET_UPDATE_FEED";
 
-/// How much the app may do on its own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub enum UpdatePolicy {
-    /// Never check. The user updates manually or their package manager does.
     Off,
-    /// Check and report, but download nothing without being asked.
     #[default]
     NotifyOnly,
-    /// Check and download, but do not apply until the user says so.
     DownloadThenAsk,
-    /// Check, download, and apply, restarting when the user next allows it.
     Automatic,
 }
 
 impl UpdatePolicy {
-    /// Whether this policy checks at all.
     pub fn checks(self) -> bool {
         !matches!(self, Self::Off)
     }
 
-    /// Whether this policy may download without asking.
     pub fn may_download(self) -> bool {
         matches!(self, Self::DownloadThenAsk | Self::Automatic)
     }
 
-    /// Whether this policy may apply without asking.
     pub fn may_apply(self) -> bool {
         matches!(self, Self::Automatic)
     }
 
-    /// Stable string form, for settings persistence.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Off => "off",
@@ -79,8 +45,6 @@ impl UpdatePolicy {
         }
     }
 
-    /// Parse the persisted form; unknown values fall back to the default
-    /// rather than silently disabling updates.
     pub fn from_str_or_default(value: &str) -> Self {
         match value {
             "off" => Self::Off,
@@ -91,18 +55,14 @@ impl UpdatePolicy {
     }
 }
 
-/// Which release stream to follow.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub enum UpdateChannel {
-    /// Released builds.
     #[default]
     Stable,
-    /// Pre-release builds.
     Beta,
 }
 
 impl UpdateChannel {
-    /// Stable string form, for settings persistence.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Stable => "stable",
@@ -111,15 +71,10 @@ impl UpdateChannel {
     }
 }
 
-/// The user's update settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct UpdateSettings {
-    /// How much the app may do on its own.
     pub policy: UpdatePolicy,
-    /// Which release stream to follow.
     pub channel: UpdateChannel,
-    /// Minimum seconds between automatic checks. A check the user explicitly
-    /// asks for ignores this.
     pub check_interval_secs: u64,
 }
 
@@ -128,20 +83,15 @@ impl Default for UpdateSettings {
         Self {
             policy: UpdatePolicy::default(),
             channel: UpdateChannel::default(),
-            // Six hours: often enough to matter, rare enough to be invisible.
             check_interval_secs: 6 * 60 * 60,
         }
     }
 }
 
-/// Explicit override for the device settings file, useful for isolated runs.
 pub const SETTINGS_PATH_ENV: &str = "HOCKET_SETTINGS";
 
 pub const UPDATE_REFERENCE: &str = "pelt/update";
 
-/// The device-local settings file replacing the interim policy environment
-/// variable. The owner remains `UpdateSettings`; the provider only supplies
-/// the settings projection and persistence boundary.
 #[derive(Clone, Debug)]
 pub struct UpdateSettingsProvider {
     path: PathBuf,
@@ -306,9 +256,6 @@ impl SettingsProvider for UpdateSettingsProvider {
     }
 }
 
-/// Resolve the device-local settings path. `HOCKET_SETTINGS` is the only
-/// override; otherwise it follows the platform data root convention used by
-/// Hocket's local identity.
 pub fn settings_path() -> PathBuf {
     if let Some(path) = std::env::var_os(SETTINGS_PATH_ENV) {
         return PathBuf::from(path);
@@ -325,14 +272,9 @@ pub fn settings_path() -> PathBuf {
     PathBuf::from("hocket-update-settings.json")
 }
 
-/// Why the app cannot update itself in this installation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unsupported {
-    /// Running from a build that our installer did not place (a `cargo run`
-    /// dev build, a copied binary). Self-updating would corrupt whatever
-    /// layout it is actually running in.
     NotInstalled,
-    /// The platform build has no update transport compiled in.
     NoTransport,
 }
 
@@ -348,53 +290,31 @@ impl fmt::Display for Unsupported {
     }
 }
 
-/// What the app is actually doing about updates, right now.
-///
-/// Every variant is a state the system is genuinely in. There is deliberately
-/// no "working..." catch-all: a spinner with nothing behind it is exactly what
-/// this type exists to prevent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UpdateStatus {
-    /// Updates are off by policy.
     Disabled,
-    /// This installation cannot self-update, and why.
     Unsupported(Unsupported),
-    /// Nothing in flight, and we have never checked this run.
     Idle,
-    /// A check is in flight.
     Checking,
-    /// Checked, and this is the newest build.
     UpToDate {
-        /// The version we are running.
         current: String,
     },
-    /// A newer version exists and has not been downloaded.
     Available {
-        /// The version on offer.
         version: String,
     },
-    /// A download is in flight.
     Downloading {
-        /// The version being fetched.
         version: String,
     },
-    /// Downloaded and staged; it applies on restart.
     ReadyToRestart {
-        /// The staged version.
         version: String,
     },
-    /// Something failed, with the reason kept rather than swallowed.
     Failed {
-        /// What we were attempting.
         during: &'static str,
-        /// Why it failed, in the words the layer below used.
         reason: String,
     },
 }
 
 impl UpdateStatus {
-    /// One line for the UI. Short, and never claims motion that is not
-    /// happening.
     pub fn summary(&self) -> String {
         match self {
             Self::Disabled => "Updates off".to_string(),
@@ -409,11 +329,6 @@ impl UpdateStatus {
         }
     }
 
-    /// What clicking this status would do, if anything.
-    ///
-    /// The status knows what it invites, so the label and the action stay in
-    /// one place instead of the view guessing. `None` means there is nothing
-    /// to carry on with, and the chip stays a plain label.
     pub fn action_label(&self) -> Option<&'static str> {
         match self {
             Self::Available { .. } => Some("download"),
@@ -425,36 +340,24 @@ impl UpdateStatus {
 
 }
 
-/// What a check found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CheckOutcome {
-    /// Already newest.
     UpToDate,
-    /// A newer version is on offer.
     Update(String),
 }
 
-/// What the app should do next, given its policy and what a check found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NextStep {
-    /// Nothing to do.
     Rest,
-    /// Download the named version now.
     Download(String),
-    /// Tell the user and wait.
     AskUser(String),
 }
 
-/// The decision layer.
-///
-/// Pure: this is the behaviour that must be identical on every host, so it
-/// takes no I/O and is tested directly.
 pub fn decide(settings: UpdateSettings, outcome: &CheckOutcome) -> NextStep {
     match outcome {
         CheckOutcome::UpToDate => NextStep::Rest,
         CheckOutcome::Update(version) => {
             if !settings.policy.checks() {
-                // A policy that does not check cannot act on a result.
                 NextStep::Rest
             } else if settings.policy.may_download() {
                 NextStep::Download(version.clone())
@@ -465,35 +368,23 @@ pub fn decide(settings: UpdateSettings, outcome: &CheckOutcome) -> NextStep {
     }
 }
 
-/// After a successful download, whether to apply now or wait for the user.
 pub fn after_download(settings: UpdateSettings, version: String) -> UpdateStatus {
-    // Even `Automatic` stages rather than yanking the app out from under a
-    // recording: the restart is offered, never forced.
     let _ = settings.policy.may_apply();
     UpdateStatus::ReadyToRestart { version }
 }
 
-/// The mechanism that fetches and applies an update: the seam an adapter
-/// over an existing release tool plugs into. None is compiled in now
-/// ([`NoTransport`]).
 pub trait UpdateTransport: Send {
-    /// Whether this build can actually self-update.
     fn availability(&self) -> Result<(), Unsupported>;
 
-    /// The running version.
     fn current_version(&self) -> String;
 
-    /// Ask the feed what is newest.
     fn check(&self, channel: UpdateChannel) -> Result<CheckOutcome, String>;
 
-    /// Fetch a version and stage it.
     fn download(&self, version: &str) -> Result<(), String>;
 
-    /// Apply what is staged and restart.
     fn apply_and_restart(&self) -> Result<(), String>;
 }
 
-/// Boxed transports delegate, so the host can pick one at runtime.
 impl UpdateTransport for Box<dyn UpdateTransport> {
     fn availability(&self) -> Result<(), Unsupported> {
         (**self).availability()
@@ -516,7 +407,6 @@ impl UpdateTransport for Box<dyn UpdateTransport> {
     }
 }
 
-/// No update mechanism: every check reports that this build has none.
 pub struct NoTransport;
 
 impl UpdateTransport for NoTransport {
@@ -608,11 +498,8 @@ mod tests {
 
     #[test]
     fn even_automatic_stages_rather_than_restarting_under_the_user() {
-        // Hocket can be recording. An update never yanks the app away; it
-        // stages and offers.
         let status = after_download(settings(UpdatePolicy::Automatic), "0.2.0".into());
         assert_eq!(status, UpdateStatus::ReadyToRestart { version: "0.2.0".into() });
-        // Offered, not forced: the restart is the user's click.
         assert_eq!(status.action_label(), Some("restart now"));
     }
 
@@ -623,7 +510,6 @@ mod tests {
             UpdateStatus::UpToDate { current: "0.1.0".into() }.summary(),
             "Up to date (0.1.0)"
         );
-        // A failure keeps its reason instead of degrading to "something went wrong".
         let failed = UpdateStatus::Failed {
             during: "check",
             reason: "feed unreachable".into(),
@@ -636,8 +522,6 @@ mod tests {
         let status = UpdateStatus::Unsupported(Unsupported::NotInstalled);
         let summary = status.summary();
         assert!(summary.contains("not an installed build"), "got: {summary}");
-        // And offers no action: a click that is guaranteed to fail is the
-        // dishonest-UI failure mode this type exists to avoid.
         assert_eq!(status.action_label(), None);
     }
 
@@ -655,7 +539,6 @@ mod tests {
             UpdateStatus::Failed { during: "check", reason: "no".into() }.action_label(),
             Some("try again")
         );
-        // In flight, or nothing to do: a click must not invent work.
         for status in [
             UpdateStatus::Checking,
             UpdateStatus::Downloading { version: "0.2.0".into() },
@@ -678,7 +561,6 @@ mod tests {
         ] {
             assert_eq!(UpdatePolicy::from_str_or_default(policy.as_str()), policy);
         }
-        // An unreadable setting must not silently disable updates.
         assert_eq!(
             UpdatePolicy::from_str_or_default("nonsense"),
             UpdatePolicy::NotifyOnly

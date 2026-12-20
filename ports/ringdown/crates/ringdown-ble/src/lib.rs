@@ -1,20 +1,4 @@
-//! Desktop Bluetooth for [`ringdown`]: discovery, connection, and the btleplug
-//! [`Link`].
-//!
-//! This crate is the platform half. It finds an instrument, opens a GATT
-//! connection, and hands back a [`Guitar`] from `ringdown-client` — which owns
-//! the protocol and never learns what radio it is speaking over.
-//!
-//! ```no_run
-//! # async fn run() -> Result<(), ringdown_ble::TransportError> {
-//! let found = ringdown_ble::discover(std::time::Duration::from_secs(10)).await?;
-//! let mut guitar = ringdown_ble::connect(&found[0]).await?;
-//! println!("{:?}", guitar.status().await?);
-//! # Ok(())
-//! # }
-//! ```
-
-/// Product connection/session policy for the private app protocol.
+#![cfg_attr(doctest, doc = include_str!("../tests/doctests.md"))]
 pub mod instrument;
 
 use std::time::Duration;
@@ -32,17 +16,8 @@ pub use ringdown_client::{
     Transport, TransportError, WEDGING_METHODS,
 };
 
-/// A guitar reached over desktop Bluetooth.
-///
-/// The protocol driver with this crate's [`Link`] filled in, so callers write
-/// `Guitar` and never mention the type parameter.
 pub type Guitar = ringdown_client::Guitar<BtleplugLink>;
 
-/// Map a btleplug failure into the driver's platform-agnostic error.
-///
-/// `TransportError` cannot name `btleplug::Error` — that is the whole point of
-/// the split — and a blanket `From` impl is not ours to write, since both the
-/// trait and the error type are foreign here.
 trait Ble<T> {
     fn ble(self) -> Result<T, TransportError>;
 }
@@ -52,36 +27,21 @@ impl<T> Ble<T> for Result<T, btleplug::Error> {
         self.map_err(|e| TransportError::Link(e.to_string()))
     }
 }
-/// How many times to attempt a connection before giving up.
 const CONNECT_ATTEMPTS: u32 = 3;
 
-/// How long to wait between connection attempts.
 const CONNECT_BACKOFF: Duration = Duration::from_millis(800);
 
-/// Why a scanned device was taken to be a guitar.
-///
-/// Worth surfacing rather than collapsing to a boolean: a device matched only
-/// by name is a weaker identification than one advertising the service, and a
-/// caller staring at a failed connection deserves to know which it had.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MatchedBy {
-    /// The advertisement carried the guitar service UUID. Strongest signal.
     AdvertisedService,
-    /// The advertised name looks like a HyVibe. Weaker, but many BLE devices
-    /// never advertise their service UUIDs, so this is not a fallback to be
-    /// embarrassed about.
     Name,
 }
 
-/// A guitar seen while scanning.
 #[derive(Clone)]
 pub struct Found {
     peripheral: Peripheral,
-    /// The advertised local name, when the device provided one.
     pub name: Option<String>,
-    /// The peripheral's address, as the platform reports it.
     pub address: String,
-    /// How this device was identified.
     pub matched_by: MatchedBy,
 }
 
@@ -95,21 +55,12 @@ impl std::fmt::Debug for Found {
     }
 }
 
-/// Whether an advertised name looks like a HyVibe system.
-///
-/// The vendor's System Menu calls this the "BT ID" and the manual's example is
-/// `H2-SE614`, so the model prefix plus a unit suffix is the shape to expect.
-/// The bare product name is also accepted, since older units and other models
-/// may not use the `H2-` prefix.
 fn name_looks_like_a_guitar(name: &str) -> bool {
     let lower = name.trim().to_ascii_lowercase();
     lower.starts_with("h2-") || lower.contains("hyvibe") || lower.starts_with("lag")
 }
 
 fn service_uuid() -> Uuid {
-    // The constants are strings in the core so it can stay dependency-light;
-    // they are fixed and valid, so a parse failure here would be a build-time
-    // typo rather than a runtime condition.
     Uuid::parse_str(ringdown::GUITAR_SERVICE).expect("service uuid constant is malformed")
 }
 
@@ -123,24 +74,6 @@ fn response_uuid() -> Uuid {
         .expect("response characteristic uuid constant is malformed")
 }
 
-/// Scan for guitars.
-///
-/// Scans for the whole `timeout` rather than returning on the first hit, so a
-/// caller with more than one instrument in range sees all of them.
-///
-/// # Why the scan is unfiltered
-///
-/// The obvious implementation asks the adapter to filter on the guitar's
-/// service UUID. That is wrong here, and wrong in a way that would be easy to
-/// misread: a great many BLE peripherals do not put their service UUIDs in the
-/// advertisement at all, exposing them only on service discovery after a
-/// connection. Filtering on the service would then return nothing, and
-/// "no guitar found" would look like evidence against the recovered protocol
-/// map when it was only evidence about advertising behaviour.
-///
-/// So the scan is unfiltered and the matching happens here, on either the
-/// service UUID or the advertised name, with [`Found::matched_by`] recording
-/// which. A device is better identified imperfectly than missed silently.
 pub async fn discover(timeout: Duration) -> Result<Vec<Found>, TransportError> {
     let manager = Manager::new().await.ble()?;
     let adapter = manager
@@ -153,8 +86,6 @@ pub async fn discover(timeout: Duration) -> Result<Vec<Found>, TransportError> {
 
     adapter.start_scan(ScanFilter::default()).await.ble()?;
 
-    // Watch scan events rather than sleeping blind, so a caller sees devices as
-    // the adapter reports them.
     let mut events = adapter.events().await.ble()?;
     let deadline = tokio::time::Instant::now() + timeout;
     let mut seen = Vec::new();
@@ -213,10 +144,6 @@ pub async fn discover(timeout: Duration) -> Result<Vec<Found>, TransportError> {
     Ok(seen)
 }
 
-/// An open btleplug connection, as the protocol driver sees it.
-///
-/// This is the desktop [`Link`]: everything btleplug-specific about carrying a
-/// message lives here, and nothing above it names btleplug at all.
 pub struct BtleplugLink {
     peripheral: Peripheral,
     request: Characteristic,
@@ -256,23 +183,10 @@ impl Link for BtleplugLink {
     }
 }
 
-/// Connect, set up notifications, and learn the usable write length.
-///
-/// Follows the connect order the vendor's client uses: discover, subscribe,
-/// then read the version banner. The one step it cannot follow is
-/// requesting an MTU — see [`Guitar::write_len`].
 pub async fn connect(found: &Found) -> Result<Guitar, TransportError> {
     connect_with_retries(found, CONNECT_ATTEMPTS).await
 }
 
-/// Connect, retrying transient failures.
-///
-/// A BLE connect fails for reasons that have nothing to do with the peer
-/// being wrong: the platform hands out a peripheral handle that has gone
-/// stale since the scan, the device is mid-advertisement-interval, or the
-/// adapter is still tearing down a previous session. "Not connected"
-/// arriving from `connect` itself is the usual shape. One attempt turns
-/// those into a failed run and an investigation of the wrong thing.
 pub async fn connect_with_retries(found: &Found, attempts: u32) -> Result<Guitar, TransportError> {
     let mut last = None;
     for attempt in 1..=attempts.max(1) {
@@ -312,16 +226,9 @@ async fn connect_once(found: &Found) -> Result<Guitar, TransportError> {
         .cloned()
         .ok_or(TransportError::MissingCharacteristic("response"))?;
 
-    // Subscribe before anything is sent, so no reply can be missed.
     peripheral.subscribe(&response).await.ble()?;
     let notifications = peripheral.notifications().await.ble()?;
 
-    // Read the banner here rather than leaving it to the caller, because
-    // the firmware versions in it decide which transport to speak, and
-    // that has to be settled before the first message goes out. A banner
-    // that will not parse leaves the older transport in force: small
-    // messages are wire-identical either way, so the conservative choice
-    // costs nothing until a large message needs sending.
     let transport = match peripheral.read(&response).await {
         Ok(raw) => Banner::parse(&String::from_utf8_lossy(&raw))
             .filter(|b| llt2::selects_llt2(b.stm, b.esp))
@@ -347,8 +254,6 @@ mod tests {
 
     #[test]
     fn the_uuid_constants_parse() {
-        // These are `expect`ed at runtime, so a typo must fail a test rather
-        // than a user's connection.
         let _ = service_uuid();
         let _ = request_uuid();
         let _ = response_uuid();
@@ -362,7 +267,6 @@ mod tests {
 
     #[test]
     fn the_manuals_bt_id_example_is_recognised() {
-        // The H2 manual's System Menu screenshot shows "BT ID: H2-SE614".
         assert!(name_looks_like_a_guitar("H2-SE614"));
         assert!(name_looks_like_a_guitar("h2-se614"));
         assert!(name_looks_like_a_guitar("  H2-ABC123  "));

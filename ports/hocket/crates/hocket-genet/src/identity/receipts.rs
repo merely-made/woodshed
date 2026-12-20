@@ -33,8 +33,6 @@ fn dr_c_hocket_identity_stays_pending() {
         1,
         "no identity, adoption or consent is written by Hocket while pending"
     );
-    // Also exercise the previously-owned identity branch. These synthetic
-    // bytes are never decoded by Hocket: only djinn may adopt them.
     let legacy = temp.path().join(LEGACY_ROOT);
     std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
     std::fs::write(&legacy, b"opaque legacy root").unwrap();

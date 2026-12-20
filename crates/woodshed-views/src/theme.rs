@@ -1,16 +1,9 @@
-//! Theme CSS for the genet host, derived through `tinct`.
-//!
-//! A theme is a few seed colours; `tinct::derive_palette` produces the full
-//! semantic palette used for CSS, the painted neck and the comparison clock.
-
 use tinct::{Palette, Seeds, color_from_hex, color_to_hex, derive_palette};
 
 fn hex(s: &str) -> tinct::Srgb {
     color_from_hex(s).expect("valid seed hex")
 }
 
-/// The built-in themes (seed sets match audio-widgets' engine, so the
-/// genet host and the xilem app agree until the parity cut).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum ThemeMode {
     #[default]
@@ -46,12 +39,10 @@ impl ThemeMode {
         }
     }
 
-    /// Inverse of [`label`](Self::label), for the persisted theme name.
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.iter().copied().find(|m| m.label() == name)
     }
 
-    /// Stable identity for the shared Tabard appearance choice.
     pub fn theme_id(self) -> &'static str {
         match self {
             Self::Walnut => "woodshed:walnut",
@@ -70,8 +61,6 @@ impl ThemeMode {
             .find(|theme| theme.theme_id() == id.trim().to_ascii_lowercase())
     }
 
-    /// Preserve the authored Woodshed seeds in Tabard's portable definition.
-    /// Editing this built-in goes through the workshop's user-copy boundary.
     pub fn definition(self) -> tabard::Theme {
         let mut theme = tabard::Theme::new(self.theme_id(), self.label(), self.seeds());
         theme.source = tabard::theme::registry::ThemeSource::BuiltIn;
@@ -91,7 +80,6 @@ impl ThemeMode {
                 danger: hex("#e67b54"),
                 dark: true,
             },
-            // Slate — faithful cool-dark: blue / teal / amber.
             ThemeMode::Slate => Seeds {
                 primary: hex("#3366c8"),
                 secondary: hex("#2e9da6"),
@@ -103,8 +91,6 @@ impl ThemeMode {
                 danger: hex("#d54e4e"),
                 dark: true,
             },
-            // Ember — warm fire: ember orange-red, gold roots, warm
-            // charcoal-brown surfaces.
             ThemeMode::Ember => Seeds {
                 primary: hex("#da5e3a"),
                 secondary: hex("#c27a3c"),
@@ -127,7 +113,6 @@ impl ThemeMode {
                 danger: hex("#b83333"),
                 dark: false,
             },
-            // Dusk — cool twilight: mauve / periwinkle / violet.
             ThemeMode::Dusk => Seeds {
                 primary: hex("#cc6f8c"),
                 secondary: hex("#7c71c4"),
@@ -139,7 +124,6 @@ impl ThemeMode {
                 danger: hex("#d5554e"),
                 dark: true,
             },
-            // Meadow — moss / teal / wheat over green-dark panels.
             ThemeMode::Meadow => Seeds {
                 primary: hex("#5ba86b"),
                 secondary: hex("#3fa89e"),
@@ -151,7 +135,6 @@ impl ThemeMode {
                 danger: hex("#cf5151"),
                 dark: true,
             },
-            // Parchment — sepia / sage / ochre on warm cream paper.
             ThemeMode::Parchment => Seeds {
                 primary: hex("#8a5a2b"),
                 secondary: hex("#4e7c6a"),
@@ -166,34 +149,27 @@ impl ThemeMode {
         }
     }
 
-    /// The full Stage sheet for this theme.
     pub fn css(self) -> String {
         stage_css(&derive_palette(&self.seeds()))
     }
 }
 
-/// The original Slate seeds.
 pub fn slate_seeds() -> Seeds {
     ThemeMode::Slate.seeds()
 }
 
-/// The Stage sheet rendered from a derived palette.
 pub fn stage_css(p: &Palette) -> String {
     stage_css_with_roles(p, false)
 }
 
-/// The same product mapping with shared role-variable intake. Fallback colors
-/// stay explicit; arbitrary authored CSS is never converted into a palette.
 pub fn stage_css_from_roles(fallback: &Palette) -> String {
     stage_css_with_roles(fallback, true)
 }
 
-/// The explicit Slate sheet: Slate seeds through the derivation.
 pub fn slate_stage_css() -> String {
     stage_css(&derive_palette(&slate_seeds()))
 }
 
-/// The UI text-scale factor for a named setting ("Large" / "Larger", else 1.0).
 pub fn text_scale_factor(name: &str) -> f32 {
     match name {
         "Large" => 1.15,
@@ -202,16 +178,11 @@ pub fn text_scale_factor(name: &str) -> f32 {
     }
 }
 
-/// Apply the accessibility preferences to a generated sheet, as a post-process
-/// so the base theme stays untouched. Reduced motion drops the non-essential
-/// hover/active fades; a text scale multiplies every `font-size`.
 pub fn apply_accessibility(mut css: String, reduce_motion: bool, text_scale: f32) -> String {
     if (text_scale - 1.0).abs() > 0.001 {
         css = scale_font_sizes(&css, text_scale);
     }
     if reduce_motion {
-        // Later rules win at equal specificity, so override the four transition
-        // rules (theme.rs) to none.
         css.push_str(
             "\n.search-item, .prog-card, .pill, .lens, .film-card, .recipe-tile, \
              .bar-chip, .search-wrap [role=textbox] { transition: none; }\n",
@@ -220,7 +191,6 @@ pub fn apply_accessibility(mut css: String, reduce_motion: bool, text_scale: f32
     css
 }
 
-/// Scale every `font-size: Npx` in a sheet by `scale`, leaving all else intact.
 fn scale_font_sizes(css: &str, scale: f32) -> String {
     let mut css = scale_px_declarations(css, "font-size: ", scale);
     for role in tabard::typography::FontRole::ALL {
@@ -242,7 +212,6 @@ fn scale_px_declarations(css: &str, needle: &str, scale: f32) -> String {
                     out.push_str("px");
                     rest = &rest[px + 2..];
                 },
-                // Not a plain "Npx" — leave the declaration as written.
                 Err(_) => {},
             },
             None => {},

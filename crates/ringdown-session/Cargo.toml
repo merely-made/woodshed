@@ -12,13 +12,10 @@ publish = false
 
 [dependencies]
 ringdown-model.workspace = true
-# The BLE-MIDI peripheral is optional; `ble-midi` (default) forwards it.
 midi-runtime = { workspace = true, default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }
 directories = "6"
-# Patterns over USB (GUI plan R5): the session-owned kit selection, the
-# guitar file laid out from one-bar exports, and the written-file manifest.
 audio-packs.workspace = true
 audio-pattern.workspace = true
 midly.workspace = true
@@ -27,7 +24,6 @@ sha2 = "0.10"
 [features]
 default = ["ble-midi"]
 ble-midi = ["midi-runtime/ble-midi"]
-# `testing::ScriptedAppLink` for hosts' tests. Never a shipping feature.
 test-support = []
 
 [dev-dependencies]

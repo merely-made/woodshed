@@ -1,19 +1,11 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Tones (GUI plan R6): neutral mirrors of the guitar's banks, the effect
-//! catalog an app link reports, and the edits the Tones screen makes. No
-//! private protocol type: the app-link adapter converts at its edge.
 use serde::{Deserialize, Serialize};
 
-/// Slots on the guitar, numbered 0..=8 on the wire and 1..=9 on screen.
 pub const TONE_SLOTS: u8 = 9;
 
-/// What Ringdown knows of a slot. Never "read from the guitar".
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ToneState {
-    /// Edited here, not sent.
     Local,
-    /// The last acknowledged write.
     Sent,
     #[default]
     Unknown,
@@ -21,15 +13,12 @@ pub enum ToneState {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ToneSlotView {
-    /// 0..=8.
     pub slot: u8,
     pub state: ToneState,
     pub tone: Option<ToneSpec>,
-    /// The last write's or import's result for this slot, in words.
     pub result: Option<String>,
 }
 
-/// Neutral mirror of one effect knob in a chain.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ToneParam {
@@ -37,7 +26,6 @@ pub struct ToneParam {
     pub value: f64,
 }
 
-/// Neutral mirror of one effect in a chain.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ToneEffect {
@@ -47,7 +35,6 @@ pub struct ToneEffect {
     pub params: Vec<ToneParam>,
 }
 impl ToneEffect {
-    /// The kind at its default preset with no knob overrides.
     pub fn new(kind: &str) -> Self {
         Self {
             kind: kind.into(),
@@ -56,7 +43,6 @@ impl ToneEffect {
             params: Vec::new(),
         }
     }
-    /// The knob's override, if one is set.
     pub fn param(&self, key: &str) -> Option<f64> {
         self.params
             .iter()
@@ -65,7 +51,6 @@ impl ToneEffect {
     }
 }
 
-/// Neutral mirror of a bank: name, gain, feedback suppression, chain.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ToneSpec {
@@ -73,13 +58,11 @@ pub struct ToneSpec {
     pub gain_db: f32,
     pub feedback_suppression: bool,
     pub chain: Vec<ToneEffect>,
-    /// `None` means never written.
     #[serde(default)]
     pub sustain_killed: Option<bool>,
 }
 impl ToneSpec {
     pub const NAME_CHARS: std::ops::RangeInclusive<usize> = 1..=40;
-    /// An empty bank at the catalog's starting gain, feedback suppression on.
     pub fn new(name: &str, gain_db: f32) -> Self {
         Self {
             name: name.into(),
@@ -89,10 +72,6 @@ impl ToneSpec {
             sustain_killed: None,
         }
     }
-    /// # Errors
-    /// Names the first field the guitar could not take: a name outside
-    /// 1–40 characters, a gain of 0 (a bank at 0 never plays) or not finite,
-    /// or an effect kind or knob the catalog does not list.
     pub fn validate(&self, catalog: &EffectCatalog) -> Result<(), String> {
         if !Self::NAME_CHARS.contains(&self.name.chars().count()) {
             return Err("Tone name must be 1–40 characters".into());
@@ -107,11 +86,6 @@ impl ToneSpec {
         }
         Ok(())
     }
-    /// Apply one edit, refusing what the catalog does not list. Nothing
-    /// changes on an error.
-    ///
-    /// # Errors
-    /// Names the refused field.
     pub fn apply(&mut self, change: &ToneChange, catalog: &EffectCatalog) -> Result<(), String> {
         let mut next = self.clone();
         let effect = |tone: &mut ToneSpec, index: usize| -> Result<usize, String> {
@@ -174,14 +148,10 @@ fn check_value(value: f64) -> Result<(), String> {
     }
 }
 
-/// One edit on the Tones screen. Knob, bypass, gain and sustain edits can be
-/// written live; the rest change the slot's shape and need Apply.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "change", rename_all = "kebab-case")]
 pub enum ToneChange {
-    /// Start an empty tone in an empty slot.
     New,
-    /// Forget the local tone. Nothing is sent.
     Clear,
     Name(String),
     Gain(f32),
@@ -208,8 +178,6 @@ pub enum ToneChange {
     },
 }
 impl ToneChange {
-    /// The coalescing key of an edit a live write can carry: one per knob,
-    /// bypass, gain or sustain of a slot. `None` for shape changes.
     pub fn live_key(&self) -> Option<String> {
         match self {
             Self::Gain(_) => Some("gain".into()),
@@ -221,8 +189,6 @@ impl ToneChange {
     }
 }
 
-/// One knob as the link knows it. The protocol establishes the keys; ranges,
-/// defaults and units are `None` until a source states them (no guessing).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EffectParamInfo {
     pub key: String,
@@ -238,11 +204,6 @@ pub struct EffectKindInfo {
     pub params: Vec<EffectParamInfo>,
 }
 impl EffectKindInfo {
-    /// The knob's canonical spelling; matched case-insensitively, as the
-    /// firmware does.
-    ///
-    /// # Errors
-    /// Names the kind and the refused key.
     pub fn key(&self, key: &str) -> Result<&str, String> {
         self.params
             .iter()
@@ -252,16 +213,12 @@ impl EffectKindInfo {
     }
 }
 
-/// The effect kinds and knobs an app link reports.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct EffectCatalog {
     pub kinds: Vec<EffectKindInfo>,
-    /// The gain a new tone starts at; a bank at 0 never plays.
     pub default_gain_db: Option<f32>,
 }
 impl EffectCatalog {
-    /// # Errors
-    /// Names a kind the catalog does not list.
     pub fn kind(&self, name: &str) -> Result<&EffectKindInfo, String> {
         self.kinds
             .iter()
@@ -317,7 +274,6 @@ mod tests {
             &catalog,
         )
         .unwrap();
-        // Canonical spelling, one override per knob.
         assert_eq!(
             tone.chain[0].params,
             [ToneParam {

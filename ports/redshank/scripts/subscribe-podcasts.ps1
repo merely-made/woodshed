@@ -1,9 +1,4 @@
 #Requires -Version 7.0
-<#
-Subscribes through Redshank's shipping command and preserves the listener store.
-Run only after building a desktop with the scenario subscribe:<url> action.
-Evidence is never overwritten; use an explicitly chosen EvidenceRoot for a rerun.
-#>
 param(
     [string]$Executable = 'C:\t\cargo-targets\woodshed\debug\redshank-desktop.exe',
     [string]$DataDirectory = $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Redshank' }),
@@ -52,8 +47,6 @@ function Read-LatestModel {
     foreach ($file in Get-PublishedGenerations) {
         try { $model = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json -AsHashtable }
         catch { continue }
-        # Match required model containers before accepting JSON as a generation.
-        # The native store remains the authority for full Rust deserialization.
         if ($model -isnot [Collections.IDictionary] -or $model.schema_version -isnot [long] -and $model.schema_version -isnot [int]) { continue }
         $valid = $true
         foreach ($field in @('library', 'progress', 'annotations', 'settings')) {

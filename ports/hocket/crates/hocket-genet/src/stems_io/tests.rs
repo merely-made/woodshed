@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use armillary::RequestId;
 use hocket_model::{PhraseId, SessionId, TrackId};

@@ -1,5 +1,3 @@
-//! The workbench neck uses the physical setup under the time cursor. It
-//! doesn't change the catalog neck or reuse the Stage leaf's hit bounds.
 use super::*;
 use woodshedding::pitch::{Pitch, Spelling};
 
@@ -21,8 +19,6 @@ pub(super) fn view(
     let Ok(tuning) = ctx.resolve_card_tuning(c) else {
         return caption("The selected Card's tuning is unavailable.");
     };
-    // The same fret isn't the same note on a different setup. Don't
-    // spell the other endpoint's contacts using this Card's tuning.
     let shared_setup = ctx
         .resolve_card_tuning(if after { a } else { b })
         .ok()

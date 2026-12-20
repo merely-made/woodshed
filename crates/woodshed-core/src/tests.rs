@@ -41,7 +41,7 @@ fn chord_lens_resolves_chord_tones() {
 fn root_change_transposes() {
     let mut s = StageState::new();
     let a_dots: Vec<_> = s.dots().iter().map(|d| (d.string_index, d.fret)).collect();
-    s.set_root(3); // C
+    s.set_root(3);
     let c_dots: Vec<_> = s.dots().iter().map(|d| (d.string_index, d.fret)).collect();
     assert_ne!(a_dots, c_dots, "different root, different positions");
     assert_eq!(s.root_name(), "C");
@@ -117,7 +117,6 @@ fn practice_sets_fill_rehearsal_sets() {
             .all(|c| matches!(c.from, Some(Recipe::PracticeSet { .. })))
     );
     assert!(set.cards.iter().all(|c| c.setting.fret_window.is_some()));
-    // Every card resolves on the board.
     let s = StageState::new();
     assert!(set.cards.iter().all(|c| !s.dots_for_card(c).is_empty()));
 }
@@ -141,7 +140,6 @@ fn exercise_board_steps_with_trail() {
     assert!(b.dots.len() > 1, "trail appears behind the cursor");
     assert!(b.dots.len() <= EXERCISE_TRAIL + 1);
     assert_eq!(b.dots.iter().filter(|d| d.recency == 0).count(), 1);
-    // Fret nudge clamps and resets the cursor.
     s.exercise_nudge_fret(100);
     assert_eq!(s.exercise_starting_fret, s.fret_count - 3);
     assert_eq!(s.exercise_step_idx, 0);
@@ -159,7 +157,6 @@ fn progression_board_materializes_in_key() {
     assert!(!b.cards.is_empty());
     assert_eq!(b.cards.iter().filter(|c| c.is_expanded).count(), 1);
     assert!(!b.dots.is_empty(), "expanded chord resolves tones");
-    // Expanding another card moves the expansion and changes the label.
     if b.cards.len() > 1 {
         let first = b.expanded_label.clone();
         s.progression_expand(1);
@@ -276,7 +273,6 @@ fn card_voicing_matches_material() {
     let (pitches, dur, strum) = s.card_voicing(&card).unwrap();
     assert!(pitches.len() >= 3, "chord card voices its tones");
     assert!(dur > 0.0 && strum < 50.0);
-    // A riff (exercise) card doesn't voice.
     s.set_lens(Lens::Exercises);
     let riff = s.card_from_lens().unwrap();
     assert!(s.card_voicing(&riff).unwrap().0.is_empty());
@@ -296,17 +292,14 @@ fn card_sounding_pitches_respects_mark_mode() {
     s.set_lens(Lens::Chords);
     let mut card = s.card_from_lens().unwrap();
 
-    // Off (nothing marked): the whole voicing.
     let full = s.card_sounding_pitches(&card).unwrap().0;
     assert!(full.len() >= 3, "off plays the whole voicing");
 
-    // Mark one board position.
     let dots = s.dots_for_card(&card);
     let target = dots.first().expect("chord card has positions");
     let target_pc = pc_from_hz(target.frequency);
     card.setting.marked = vec![(target.string_index, target.fret)];
 
-    // Mute: the marked note's pitch class drops from the voicing.
     card.setting.mark_mode = MarkMode::Mute;
     let muted = s.card_sounding_pitches(&card).unwrap().0;
     assert!(
@@ -315,7 +308,6 @@ fn card_sounding_pitches_respects_mark_mode() {
     );
     assert!(muted.len() < full.len(), "mute removes at least one tone");
 
-    // Solo: only the marked position sounds.
     card.setting.mark_mode = MarkMode::Solo;
     let solo = s.card_sounding_pitches(&card).unwrap().0;
     assert_eq!(solo.len(), 1, "solo plays only the marked position");

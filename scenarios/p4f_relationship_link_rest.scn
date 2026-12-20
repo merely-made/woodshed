@@ -1,5 +1,3 @@
-# Reuse the real three-occurrence relationship fixture and open one canonical
-# source pair from the relationship editor's single resting stroke.
 settle 90
 act relationship-example
 settle 5

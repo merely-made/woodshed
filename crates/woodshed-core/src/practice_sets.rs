@@ -1,8 +1,5 @@
 use super::*;
 
-/// One practice item as a rehearsal card, stamped with its recipe (the
-/// P6 "Fill set" conversion). The item's hand position pins the card's
-/// fret window.
 pub fn card_from_practice_item(item: &PracticeItem, set_name: &str) -> Card {
     let recipe = Some(Recipe::PracticeSet {
         name: set_name.to_string(),
@@ -72,9 +69,6 @@ pub fn card_from_practice_item(item: &PracticeItem, set_name: &str) -> Card {
     }
 }
 
-/// Materialize a practice set as a rehearsal [`Set`] (cursor at the top).
-/// Each stamped card enters as its own occurrence, so a template that repeats
-/// material yields distinct, separately editable cards.
 pub fn set_from_practice(ps: &PracticeSet) -> Set {
     Set::from_cards(
         ps.items
@@ -84,10 +78,6 @@ pub fn set_from_practice(ps: &PracticeSet) -> Set {
     )
 }
 
-/// How long the rehearsal transport dwells on `card` before advancing.
-/// `None` = manual (no auto-advance). The card's own bpm wins over the
-/// transport's; `Reps` counts as bars (one rep per bar until per-rep
-/// audio lands).
 pub fn card_dwell(
     card: &Card,
     fallback_bpm: f32,
@@ -95,8 +85,6 @@ pub fn card_dwell(
     Ok(resolve_card_timing(&card.timing, fallback_bpm)?.dwell)
 }
 
-/// Step a rehearsal set's cursor by `dir`, honoring its loop mode.
-/// Returns false when the step hit the end with looping off.
 pub fn step_set(set: &mut Set, dir: i32) -> bool {
     if set.cards.is_empty() {
         return false;

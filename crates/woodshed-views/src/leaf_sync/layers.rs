@@ -1,11 +1,5 @@
-//! The two composite paint leaves and the Related palette.
-
 use sprigging::{Leaf, PaintCx, Size, SizeHint};
 
-/// A frozen shared ambient frame beneath the interactive session graph.
-/// Only the graph publishes accessibility or accepts events. Both shared
-/// simulations currently emit rectangles, resized here to the actual leaf box
-/// without coupling their coordinates to the graph camera.
 pub(super) struct OverviewAmbientLeaf {
     pub(super) graph: sprigging::GraphCanvas,
     pub(super) ambient: Vec<sprigging::PaintCmd>,
@@ -119,8 +113,6 @@ impl Leaf for StageGuidesLeaf {
     }
 }
 
-/// The product palette for a Related node kind. Lives host-side so Cambium's
-/// graph component stays palette-neutral; the same mapping drove the old glyph.
 pub(super) fn related_kind_color(kind: &str) -> sprigging::ColorF {
     let quiet = kind.starts_with("context:");
     let base = kind

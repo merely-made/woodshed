@@ -1,8 +1,6 @@
 use super::*;
 
 impl StageState {
-    /// The active lens's material name for captions ("A Minor Pentatonic",
-    /// "A m7").
     pub fn material_name(&self) -> String {
         match self.lens {
             Lens::Scales => format!("{} {}", self.root_name(), self.scale().name),
@@ -53,7 +51,6 @@ impl StageState {
         self.exercise_step_idx = self.exercise_step_idx.wrapping_add(1);
     }
 
-    /// Shift the four-fret hand position, clamped to the board.
     pub fn exercise_nudge_fret(&mut self, delta: i32) {
         let max = self.fret_count.saturating_sub(3);
         let next = (self.exercise_starting_fret as i32 + delta).clamp(0, max as i32);
@@ -63,9 +60,6 @@ impl StageState {
         }
     }
 
-    /// Resolve the Exercise lens: the current step plus its fading trail
-    /// (the sequence-aware presentation — motion order, not a static
-    /// rectangle of positions).
     pub fn exercise_board(&self) -> ExerciseBoard {
         let ex = self.exercise();
         let params = ExerciseParams {
@@ -78,8 +72,6 @@ impl StageState {
         let mut dots = Vec::new();
         for recency in 0..=EXERCISE_TRAIL.min(step) {
             let s = steps[step - recency];
-            // A trail entry under a newer dot on the same position would
-            // repaint over it; keep the newest only.
             if dots
                 .iter()
                 .any(|d: &ExerciseDot| d.string_index == s.string_index && d.fret == s.fret)
@@ -122,9 +114,6 @@ impl StageState {
         self.progression_expanded = idx;
     }
 
-    /// Materialize the selected progression in the current key (major
-    /// scale of the shared root, matching woodshed-xilem) and resolve the
-    /// expanded chord's tones. `None` until a progression is picked.
     pub fn progression_board(&self) -> Option<ProgressionBoard> {
         let idx = self.progression_idx?;
         let prog = progression_catalog().get(idx)?;
@@ -163,9 +152,6 @@ impl StageState {
         })
     }
 
-    /// Resolve the active lens to fretboard dots. Empty for the
-    /// not-yet-migrated lenses (and on a theoretically impossible
-    /// transposition failure, rather than panicking in a render path).
     pub fn dots(&self) -> Vec<FretDot> {
         let board = Fretboard::new(self.tuning(), self.fret_count);
         let positions = match self.lens {
@@ -184,12 +170,6 @@ impl StageState {
             .unwrap_or_default()
     }
 
-    /// The current transport lens's board as uniform painted-leaf markers plus
-    /// the transport's current position (the leaf's bright "active" step). The
-    /// host feeds the leaf from these and the view draws the overlay from them, so
-    /// Arpeggio / Exercise / Progression render on the same painted neck (with
-    /// orientation and the scroll viewport) as Scale / Chord. Scale / Chord return
-    /// empty here and keep their richer [`Self::dots`] path (pins, draw, cards).
     pub fn lens_markers(&self) -> (Vec<LensMarker>, Option<(usize, u8)>) {
         match self.lens {
             Lens::Arpeggios => {
@@ -215,8 +195,6 @@ impl StageState {
             },
             Lens::Exercises => {
                 let b = self.exercise_board();
-                // recency 0 is the current step; the trail (recency > 0) is not
-                // yet drawn on the leaf (a later step).
                 let active = b
                     .dots
                     .iter()

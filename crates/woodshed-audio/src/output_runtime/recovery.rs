@@ -1,9 +1,6 @@
 use super::*;
 
 impl OutputRuntime {
-    /// Recover the standalone graph on demand. An embedding application owns
-    /// replacement of a hosted graph. Already completed takes survive failure,
-    /// while new transport and capture require an explicit request.
     pub fn replacement_after_loss(
         &mut self,
         gain: f32,

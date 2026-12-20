@@ -1,12 +1,8 @@
 use super::*;
 
 impl StageState {
-    /// The current lens's material as a rehearsal [`Card`] — the "+
-    /// Rehearse" action (redesign R1: rehearse from any lens). Carries the
-    /// tuning name and, for arpeggios, the touch; progression cards stamp
-    /// their recipe provenance.
     pub fn card_from_lens(&self) -> Option<Card> {
-        let root_pc = PitchClass::new(9 + self.root_idx as u8); // A = pc 9
+        let root_pc = PitchClass::new(9 + self.root_idx as u8);
         let setting = Setting {
             instrument: self.tuning().instrument.to_string(),
             tuning: Some(self.tuning().name.clone()),
@@ -103,11 +99,6 @@ impl StageState {
         Some(card)
     }
 
-    /// The hand-drawn path as a rehearsal [`Card`] — Draw mode's Save. Unlike
-    /// every other card, it names no catalog formula: the positions ride inline
-    /// in a [`Material::Path`], with the root they were drawn over so degrees
-    /// still resolve. This is the draw → save → practice loop's last leg.
-    /// `None` when nothing is drawn.
     pub fn card_from_drawn_path(&self) -> Option<Card> {
         if self.authored_path.is_empty() {
             return None;
@@ -121,15 +112,13 @@ impl StageState {
             ),
             material: Material::Path {
                 positions: self.authored_path.clone(),
-                root: PitchClass::new(9 + self.root_idx as u8), // A = pc 9
+                root: PitchClass::new(9 + self.root_idx as u8),
             },
             setting: Setting {
                 instrument: self.tuning().instrument.to_string(),
                 tuning: Some(self.tuning().name.clone()),
                 ..Setting::default()
             },
-            // A drawn path carries its own order, so it walks — the honest touch
-            // for it, where Block would sound the notes on top of each other.
             touch: Touch::Walk,
             timing: Timing::default(),
             from: None,
@@ -155,8 +144,6 @@ impl StageState {
         if matches!(card.material, Material::Chord { .. }) && card.setting.voicing_idx.is_some() {
             return self.selected_card_shape_dots(card).unwrap_or_default();
         }
-        // Formula chord marks resolve on the Card's saved setup, like selected
-        // shapes. Other material retains its existing domain-specific path.
         if let Material::Chord { name, root } = &card.material {
             let Ok(tuning) = self.resolve_card_tuning(card) else {
                 return Vec::new();
@@ -206,8 +193,6 @@ impl StageState {
                     .and_then(|c| board.positions_for_chord(c, root_of(root)).ok())
             },
             Material::Riff { name } => {
-                // A riff card references an exercise; show its full
-                // position set (the step-through runs on the Exercise lens).
                 return exercise_catalog()
                     .iter()
                     .find(|e| e.name == name.as_str())
@@ -223,8 +208,6 @@ impl StageState {
                                 } else {
                                     s.finger.to_string()
                                 },
-                                // Exercise steps carry a finger, not a resolved
-                                // pitch, so there is no note detail to show.
                                 octave: 0,
                                 degree: String::new(),
                                 interval_name: String::new(),
@@ -235,8 +218,6 @@ impl StageState {
                     .unwrap_or_default();
             },
             Material::Path { root, .. } => {
-                // Resolve the saved instruction on its retained setup. The
-                // live fret window clips only this visualization.
                 let root_pc = root.value() as i32;
                 let Ok(notes) = self.path_contact_pitches(card) else {
                     return Vec::new();
@@ -260,10 +241,6 @@ impl StageState {
                     .collect();
             },
         };
-        // Setting fidelity: a pinned fret window filters the positions to
-        // the hand position (capo + per-card tuning still deferred). The board's
-        // neck window (fret_start..) applies on top, since the board is drawn to
-        // that extent.
         let window = card.setting.fret_window;
         let neck_start = self.fret_start;
         let in_window = |fret: u8| {
@@ -280,9 +257,6 @@ impl StageState {
             .unwrap_or_default()
     }
 
-    /// Resolve every authored Path contact on the Card's retained setup.
-    /// Repeated contacts and their order are material, so this never sorts or
-    /// deduplicates. The live viewport is intentionally not consulted.
     pub(crate) fn path_contact_pitches(
         &self,
         card: &Card,
@@ -312,9 +286,6 @@ impl StageState {
             .collect())
     }
 
-    /// Effective contacts used by generic sound, managed lowering, and
-    /// retained recipe validation. Paths resolve the complete saved sequence;
-    /// other material reuses its established dot realization.
     pub(crate) fn card_contact_pitches(
         &self,
         card: &Card,

@@ -1,5 +1,4 @@
 <!doctype html>
-<!-- SPDX-License-Identifier: MPL-2.0 -->
 <html lang="en">
 <meta charset="utf-8">
 <title>Alternating-thumb study</title>
@@ -50,7 +49,6 @@ E | 0 - - - - - - - | 3 - - - - - - - |</pre>
     updateStatus("Phrase selected");
   });
 
-  // Preserve the DOM selection when the transfer button is clicked.
   send.addEventListener("mousedown", event => event.preventDefault());
   send.addEventListener("click", async () => {
     const selection = window.getSelection();

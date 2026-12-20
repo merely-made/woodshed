@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Hocket UI as genet views (2026-07-08 concept; S2: real data).
-//!
-//! One screen: the pass-the-mic circle | the loop table | the transport.
-//! The shared recorder surface reads `AppState.recorder` and queues typed
-//! actions for its portable controller. This host keeps the project toolbar,
-//! local-performer rail, appearance and device controls. Actual waveforms and
-//! meters use the shared recorder leaves in the host-owned registry.
-
 use cambium::{AnyView, GenetCtx, GenetElement, SelectState, clickable, el, lens, select, text};
 use hocket_model::PlaybackMode;
 use hocket_recorder::RecorderAction;
@@ -23,8 +9,6 @@ use crate::state::AppState;
 pub type Child = Box<dyn AnyView<AppState, (), GenetCtx, GenetElement>>;
 
 pub fn root(state: &AppState) -> Child {
-    // Present the preservation decision independently of the appearance editor.
-    // Stop/Record remain reachable below so a free capture can finish normally.
     let mut children: Vec<Child> = vec![crate::appearance_view::chrome(state)];
     if state.preservation_pending() {
         children.push(preservation_panel(state));
@@ -88,18 +72,6 @@ fn preservation_panel(state: &AppState) -> Child {
     )).attr("class", "project-preservation").attr("aria-label", "Preserve current project"))
 }
 
-/// The update state, shown only when there is something true to say.
-///
-/// Silent for every state the user cannot act on and is not waiting for:
-/// `Idle`, `UpToDate`, `Disabled`, and `Unsupported`. A chip that always
-/// shows something trains the eye to ignore it, and the point of this
-/// indicator is that when it speaks, it is reporting a state the app is
-/// genuinely in and the user might do something about.
-///
-/// `Unsupported` is silent because it is the *normal* state for a dev build
-/// and for a package-managed install — a permanent "updates unavailable"
-/// banner in the toolbar is noise, and a long one crowds the controls onto
-/// two lines. `--update-now` still reports it in full when asked.
 fn update_status_chip(state: &AppState) -> Child {
     use crate::update::UpdateStatus;
     let status = state.update_status();
@@ -115,9 +87,6 @@ fn update_status_chip(state: &AppState) -> Child {
     }
     let summary = status.summary();
     match state.update_action_label() {
-        // Actionable: the chip is the button. One affordance instead of
-        // three toolbar buttons, in a row that is already full, and the
-        // click always means "carry on from the state shown".
         Some(action) => Box::new(clickable(
             el("div", text(format!("{summary} · {action}")))
                 .attr("class", "update-status update-action mono")
@@ -325,7 +294,6 @@ fn peer(name: &str, initials: &str, voice: &str, sub: &str, turn: bool) -> Child
     Box::new(el("div", kids).attr("class", cls))
 }
 
-/// The pass-the-mic rail shows the local performer until sharing exists.
 fn rail(state: &AppState) -> Child {
     let you_sub = if state.is_recording() {
         "your turn \u{00b7} recording"
@@ -343,18 +311,11 @@ fn rail(state: &AppState) -> Child {
         peer("You", "YU", amber, you_sub, true),
         Box::new(el("div", text(session_note)).attr("class", "handoff-note")),
     ];
-    // Whose identity this is: shared with the rest of the Merely family, or
-    // Hocket's own. Beside the token rather than buried in a settings screen,
-    // because it is the same question the token answers for a peer, and a
-    // musician about to paste one deserves to know which person it names.
     kids.push(Box::new(
         el("div", text(state.identity_home_label()))
             .attr("class", "handoff-note")
             .attr("role", "status"),
     ));
-    // The switch, staged. Offered only when there is a family persona to join;
-    // the confirmation names the token that stops working, because that is the
-    // thing the user has already handed to people.
     if let Some(staged) = state.persona_switch() {
         let short: String = staged.losing_token.chars().take(12).collect();
         kids.push(Box::new(
@@ -405,8 +366,6 @@ fn rail(state: &AppState) -> Child {
             |state: &mut AppState, _| state.offer_persona_switch(),
         )));
     }
-    // After a switch: the old token is dead and peers need the new one. A row
-    // rather than a one-shot dialog, because it stays true until they act.
     if state.needs_reshare() {
         kids.push(Box::new(
             el(
@@ -417,9 +376,6 @@ fn rail(state: &AppState) -> Child {
             .attr("role", "status"),
         ));
     }
-    // Your contact token: a peer needs it to address a hand-off here. The rail
-    // keeps the short fingerprint visible; the full 64-char token goes to the
-    // clipboard on demand rather than cluttering the circle.
     if state.contact_token().is_some() {
         kids.push(Box::new(clickable(
             el("div", text("Copy token"))
@@ -429,8 +385,6 @@ fn rail(state: &AppState) -> Child {
             |state: &mut AppState, _| state.copy_contact_token(),
         )));
     }
-    // Address a hand-off: paste a peer's token, then send. Replies are
-    // pre-addressed after accepting one, so only first contact needs a paste.
     kids.push(Box::new(clickable(
         el("div", text("Paste recipient"))
             .attr("class", "project-command")
@@ -455,7 +409,6 @@ fn rail(state: &AppState) -> Child {
             )));
         }
     }
-    // Receive a hand-off someone addressed to you.
     kids.push(Box::new(clickable(
         el("div", text("Receive"))
             .attr("class", "project-command")
@@ -463,8 +416,6 @@ fn rail(state: &AppState) -> Child {
             .attr("aria-label", "Open a hand-off file addressed to you"),
         |state: &mut AppState, _| state.choose_handoff_to_open(),
     )));
-    // A staged incoming hand-off: show who and what before it touches the
-    // session, with Accept (branch or adopt) and Discard.
     if state.has_incoming() {
         let sender = state.incoming_sender_fingerprint().unwrap_or_default();
         let summary = state.incoming_summary().unwrap_or_default();

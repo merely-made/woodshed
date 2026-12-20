@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 fn color() -> ColorF {
@@ -91,8 +85,6 @@ fn quiet_pcm_keeps_visible_silence_baseline_and_exact_subpixel_envelope() {
         panic!("accepted silence must remain a single visible baseline");
     };
 
-    // The hydrated public capture fixture peaks at approximately this
-    // amplitude: its 40px leaf envelope is only about 0.015px high.
     let peak = 0.000_400_066;
     let quiet = paint(&[0.0, peak, -peak, 0.0]);
     let [PaintCmd::DrawRect(baseline), PaintCmd::DrawPath(envelope)] = quiet.as_slice() else {

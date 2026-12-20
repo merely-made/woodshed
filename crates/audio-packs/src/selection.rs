@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Retained selection inside an application's existing document. The pattern
-//! is the existing sequencer data; the snapshot supplies immutable assets.
 use crate::{LoadedPack, PackError, PackSnapshot};
 use audio_pattern::{
     SequencerPattern, Sound, Step,
@@ -19,8 +16,6 @@ pub struct PackSelection {
     snapshot: Arc<PackSnapshot>,
     pattern_id: String,
     pattern: SequencerPattern,
-    /// Inactive drafts are retained when switching patterns; each pattern has
-    /// one authored value, either here or in the selected slot above.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     inactive_patterns: BTreeMap<String, SequencerPattern>,
     #[serde(skip)]
@@ -48,8 +43,6 @@ pub enum PackEdit {
         track: usize,
         delta: f32,
     },
-    /// Musical step positions, never screen coordinates. Shared scene bindings
-    /// submit the same edit after source/revision and quantization checks.
     MoveHit {
         track: usize,
         from: usize,
@@ -91,7 +84,6 @@ impl PackSelection {
         }
         Ok(self.loaded.get().expect("prepared above"))
     }
-    /// Revalidate even deserialized selections; cached PCM is never authority.
     pub fn validate(&self) -> Result<(), PackError> {
         if self.format != 1 {
             return Err(PackError("Unsupported retained rhythm format".into()));
@@ -144,7 +136,6 @@ impl PackSelection {
         next.validate()?;
         Ok(next)
     }
-    /// A stale view/scene cannot redirect a positional edit after replacement.
     pub fn edit(&self, revision: &str, edit: PackEdit) -> Result<Self, PackError> {
         if revision != self.revision() {
             return Err(PackError("Rhythm changed; retry the edit.".into()));
@@ -221,9 +212,6 @@ impl PackSelection {
             &self.loaded()?.definition.mappings(&self.pattern),
         )?)
     }
-    /// The kit's MIDI voice for each track of the selected pattern, for a
-    /// caller that exports variants of it (same tracks and sounds) through
-    /// [`audio_pattern::midi::export_midi`].
     pub fn midi_mappings(&self) -> Result<Vec<Option<MidiVoice>>, PackError> {
         self.validate()?;
         Ok(self.loaded()?.definition.mappings(&self.pattern))

@@ -1,4 +1,3 @@
-//! Source-independent practice proposals. Checking a proposal never authors a Card.
 mod admission;
 mod context;
 mod ledger;

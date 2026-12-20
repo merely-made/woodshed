@@ -1,11 +1,3 @@
-//! Automated native-window receipts, driven through desktop commands.
-//!
-//! `identity-guard` uses synthetic note receipts against a real local decoder
-//! and output runtime. It verifies projections and acknowledged/refused seeks;
-//! it does not simulate pointer input, HTTP drift, or human visual inspection.
-//! `alignment-guard` captures native source-time evidence while playing at 2x,
-//! searches a synthetic cached copy with 30 seconds added, and opens the result.
-
 use std::time::{Duration, Instant};
 
 use redshank_model::{
@@ -228,8 +220,6 @@ impl HeadedReceipt {
                 println!(
                     "identity-guard approximate seek acknowledged; all original note targets preserved"
                 );
-                // Only remove records created by this receipt. The runner gives
-                // this mode a dedicated data directory and synthetic input.
                 for note in &self.identity_notes {
                     desktop.session.model.annotations.remove(&note.id);
                 }
@@ -403,8 +393,6 @@ impl HeadedReceipt {
             .ok_or("seek observation has no start time")?
             .elapsed()
             .as_millis() as u64;
-        // The presented audio clock can trail the acknowledged decoder seek
-        // by an output callback; retain a bounded 100 ms observation tolerance.
         if observed_ms.saturating_add(100) < requested_ms
             || observed_ms > requested_ms.saturating_add(elapsed_ms).saturating_add(250)
         {

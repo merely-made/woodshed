@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Serve one file with byte-range support and log every requested range."""
 
 from __future__ import annotations
 
@@ -36,7 +35,7 @@ class RangeHandler(BaseHTTPRequestHandler):
         self._serve(send_body=True)
 
     def _serve(self, send_body: bool) -> None:
-        source: Path = self.server.source  # type: ignore[attr-defined]
+        source: Path = self.server.source
         length = source.stat().st_size
         requested = self.headers.get("Range")
         try:
@@ -50,8 +49,6 @@ class RangeHandler(BaseHTTPRequestHandler):
         partial = requested is not None
         self.send_response(206 if partial else 200)
         self.send_header("Accept-Ranges", "bytes")
-        # By extension, so an mp3 fixture is not announced as mp4; mp4 stays
-        # the fallback for the phase-4 stereo.m4a this was written around.
         self.send_header("Content-Type", mimetypes.guess_type(source.name)[0] or "audio/mp4")
         self.send_header("Content-Length", str(end - start + 1))
         if partial:
@@ -85,7 +82,7 @@ def main() -> None:
     args = parser.parse_args()
     source = args.file.resolve(strict=True)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), RangeHandler)
-    server.source = source  # type: ignore[attr-defined]
+    server.source = source
     print(f"serving file={source} url=http://127.0.0.1:{args.port}/{source.name}", flush=True)
     server.serve_forever()
 

@@ -1,4 +1,3 @@
-# Copy fixtures/tabard_role_library.json to an isolated REDSHANK_THEME_LIBRARY.
 assert snap transport == IDLE
 assert snap item-count == 0
 assert snap appearance-id == redshank:default

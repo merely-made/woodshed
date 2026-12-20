@@ -1,4 +1,3 @@
-//! Host admission of frozen Card sound; durable timing remains in the Card.
 use super::*;
 use woodshed_core::audio::CardPreviewRequest;
 use woodshed_core::card_timing::{CardPreview, LegacyTimingMinimum};
@@ -29,9 +28,6 @@ impl UiState {
         } else {
             self.current_card_stage()
         };
-        // Marked silence is admissible only after the underlying realization
-        // resolves. Legacy preview tuples also use an empty vector for an
-        // unavailable setup; that case must not open a successful observation.
         let unavailable =
             |reason: String| format!("{}: {reason}", self.practice_card_caption(owner, card.id));
         match &card.material {
@@ -165,7 +161,6 @@ impl UiState {
         }
     }
     pub(super) fn refuse_current_rehearsal(&mut self, reason: String) {
-        // No observation/span has opened for this refused instruction.
         self.rehearsal_running = false;
         self.rehearsal_pending = false;
         self.rehearsal_owner = None;
@@ -197,8 +192,6 @@ impl UiState {
 
 #[cfg(test)]
 impl UiState {
-    /// UI unit fixtures explicitly acknowledge the host seam; native/host tests
-    /// exercise real admission rather than treating this as audio evidence.
     pub(crate) fn admit_previews_for_test(&mut self) {
         let requests = std::mem::take(&mut self.audio_requests);
         for request in requests {
@@ -244,8 +237,8 @@ mod tests {
         assert!(ui.rehearsal_pending);
         assert!(ui.card_started_ms.is_none());
         assert_eq!(ui.practice_history.len(), history);
-        ui.toggle_rehearsal(); // cancel pending start
-        ui.toggle_rehearsal(); // same owner/Card and timestamp, distinct epoch
+        ui.toggle_rehearsal();
+        ui.toggle_rehearsal();
         let current = request(&ui);
         assert_ne!(old.run_epoch, current.run_epoch);
         ui.finish_card_preview_admission(&old, Err("old failure".into()));
@@ -350,7 +343,6 @@ mod tests {
     fn resolved_muted_material_can_request_silence_without_changing_its_instruction() {
         use woodshedding::rehearsal::MarkMode;
         let mut ui = staged();
-        // Mute the resolved contacts the Card actually presents on its board.
         ui.set.cards[0].setting.mark_mode = MarkMode::Mute;
         ui.set.cards[0].setting.marked = ui
             .stage

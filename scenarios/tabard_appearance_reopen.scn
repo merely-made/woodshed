@@ -1,4 +1,3 @@
-# Reuse the preceding scenario's scratch settings and theme library.
 log Reopen saved Woodshed appearance
 settle 3
 assert snap appearance-device-free == true

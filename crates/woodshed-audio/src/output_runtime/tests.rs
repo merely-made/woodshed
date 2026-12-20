@@ -11,8 +11,6 @@ thread_local! {
     static FREES: Cell<usize> = const { Cell::new(0) };
 }
 struct CheckedAllocator;
-// SAFETY: every operation delegates to System with the original pointer and
-// layout. Thread-local counters only observe allocations in guarded rendering.
 unsafe impl GlobalAlloc for CheckedAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         TRACK.with(|t| {
@@ -58,8 +56,6 @@ fn nonfinite_preview_inputs_are_refused_before_normalization_without_cancelling_
         );
     }
     assert!(r.preview_busy());
-    // Preserve the existing finite convenience normalization at this audio
-    // boundary; imported Card policy is admitted separately by the product.
     assert!(r.preview_note(220.0, 0.0).is_ok());
     assert!(r.preview_pitches(&[220.0], 0.0, -1.0).is_ok());
 }
@@ -521,7 +517,7 @@ fn canonical_metronome_uses_rounded_denominator_beats_without_boundary_drift() {
 
 #[test]
 fn exact_card_preview_preserves_short_duration_and_refuses_unrepresentable_output() {
-    let mut r = runtime(); // 1000 Hz actual offline processor
+    let mut r = runtime();
     r.preview_card_pitches(&[220.0, 330.0], 0.06, 30.0).unwrap();
     let revision = r.shared.preview_revision.load(Ordering::Acquire);
     for (duration, spacing) in [(0.0001, 0.0), (0.4, 0.0001), (1e20, 0.0)] {

@@ -1,5 +1,3 @@
-//! Reachable application controls and the existing shared workshop surface.
-
 use cambium::{PointerClick, button, el, lens, text};
 use tabard::theme::registry::THEME_ID_DEFAULT;
 use tabard_workshop::embedded_workshop_view;
@@ -216,8 +214,6 @@ pub fn editor(state: &DesktopState) -> Child {
     )
 }
 
-// Keep the lens's existing focus/input state; the native adapter resolves
-// workshop fields through this same shared state, rather than adding widgets.
 pub fn sync_editor(state: &mut DesktopState, exit_requested: bool) -> bool {
     if !state.appearance.editor_open {
         return false;

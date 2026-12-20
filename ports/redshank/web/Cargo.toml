@@ -12,20 +12,15 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# The same surfaces the desktop binary draws. Not a reimplementation.
 redshank-surfaces = { path = "../surfaces" }
 redshank-model = { path = "../model" }
-# The Mere pin this workspace is on.
 cambium = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 cambium-rootstock = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 cambium-web = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 
-# The browser, declared for wasm32 only so a native workspace build resolves
-# none of it and this crate compiles to nothing off wasm.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook = "0.1"
 wasm-bindgen = "=0.2.129"
-# An async `#[wasm_bindgen]` fn expands into this crate.
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = ["Document", "HtmlCanvasElement", "Location", "Window"] }
 

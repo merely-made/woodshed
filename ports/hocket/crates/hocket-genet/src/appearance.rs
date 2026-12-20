@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Application appearance over Tabard's choice store and authoring workshop.
-//!
-//! Appearance never changes recorder session, history, audio, project or custody
-//! authority. The applied presentation is held until an explicit saved choice
-//! succeeds, even when the editor saves that same definition identity.
-
 use std::path::PathBuf;
 
 use tabard::theme::choice::{
@@ -98,8 +86,6 @@ impl AppearanceState {
         let mut protected = protected_files;
         protected.push(selection.clone());
         state.workshop.set_protected_export_paths(protected);
-        // Missing preferences retain the exact existing Hocket appearance.
-        // The shared file store is installed for the first explicit selection.
         let existing = selection.exists();
         match FileThemeChoiceStore::load_strict(selection) {
             Ok(store) => {
@@ -220,8 +206,6 @@ impl AppearanceState {
         Ok(())
     }
 
-    /// Views request choices; the native dispatch tail owns I/O and publishes
-    /// the selected presentation only after the shared store accepts it.
     pub fn request_select(&mut self, id: &str, mode: Option<Mode>) -> Result<(), String> {
         let (choice, _) = self.candidate(id, mode)?;
         self.pending_choice = Some(choice);
@@ -262,8 +246,6 @@ impl AppearanceState {
         let (theme, mode) = self.applied.as_ref().map_or_else(
             || (crate::theme::builtin(), Some(Mode::Dark)),
             |applied| {
-                // Editing follows the durable definition. The installed
-                // presentation remains a separate snapshot until Apply.
                 let theme = self
                     .workshop
                     .registry()
@@ -398,8 +380,6 @@ fn same_destination(left: &std::path::Path, right: &std::path::Path) -> bool {
         || matches!((identity(left), identity(right)), (Some(left), Some(right)) if left == right)
 }
 
-/// The product's built-in keeps its seeds across canonical mode changes.
-/// Tabard continues to own both exact-sheet and derived-mode presentation.
 fn product_resolution(choice: &ThemeChoice) -> Result<ResolvedThemeChoice, String> {
     let theme = crate::theme::builtin();
     let mode = choice.theme_mode.clone().unwrap_or(Mode::Dark);
@@ -421,7 +401,6 @@ fn product_resolution(choice: &ThemeChoice) -> Result<ResolvedThemeChoice, Strin
     })
 }
 
-/// Device-local appearance is separate from update policy, projects and keys.
 pub fn load() -> AppearanceState {
     let settings = crate::update::settings_path();
     let selection = std::env::var_os("HOCKET_APPEARANCE")
@@ -435,7 +414,6 @@ pub fn load() -> AppearanceState {
     AppearanceState::load(selection, library, protected)
 }
 
-/// Explicit scenario-only device isolation; ordinary startup owns real audio.
 pub fn device_free_receipt() -> bool {
     std::env::var("HOCKET_APPEARANCE_RECEIPT").as_deref() == Ok("1")
         && std::env::var_os("HOCKET_SCENARIO").is_some()

@@ -1,25 +1,14 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! The leaf's paint list as a `vector-sheet`: fills, strokes and text over theme roles.
-//!
-//! The leaf is built with sentinel colours (ink opaque black, accent opaque red) so each
-//! painted colour maps back to a role and an opacity; the host never receives a colour.
 use crate::{ColorF, NotationLabel};
 use paint_list_api::{PaintCmd, items::PathCommand};
 use sprigging::{PathData, StrokeCap, StrokeJoin, StrokeStyle};
 use vector_sheet::{Anchor, Cap, Face, FillRule, Join, Op, Paint, Path, Role, Seg, VectorSheet};
 
-/// Opaque black stands for the ink role.
 pub(super) const INK: ColorF = ColorF {
     r: 0.0,
     g: 0.0,
     b: 0.0,
     a: 1.0,
 };
-/// Opaque red stands for the accent role (its translucent wash keeps the red).
 pub(super) const ACCENT: ColorF = ColorF {
     r: 1.0,
     g: 0.0,
@@ -37,8 +26,6 @@ fn paint(color: ColorF) -> Paint {
     Paint::with_alpha(role, color.a)
 }
 
-/// Every subpath of the path is kept: counters in clefs, note heads and digits are
-/// subpaths of one compound path, and the leaf's fills are non-zero (netrender's rule).
 fn path(data: &PathData) -> Path {
     let segs = data
         .commands
@@ -76,7 +63,6 @@ fn stroke(path: Path, style: &StrokeStyle) -> Op {
     }
 }
 
-/// The sheet for a painted leaf of `width` by `height`, with its text labels.
 pub(super) fn from_paint(
     cmds: &[PaintCmd],
     labels: &[NotationLabel],
@@ -107,7 +93,6 @@ pub(super) fn from_paint(
                     ops.push(stroke(shape, style));
                 }
             },
-            // The leaf paints no clips; any other command carries nothing a sheet draws.
             _ => {},
         }
     }

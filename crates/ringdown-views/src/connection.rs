@@ -1,5 +1,3 @@
-//! Connection: per-route state and requests, pairing, link policy, the
-//! evidence table, MIDI diagnostics and the script channel.
 use crate::{Child, Ctx, ViewState, line, live};
 use cambium::el;
 use ringdown_model::{Command, Evidence, LinkPolicy, MidiPorts, Pairing, PortRequest, Snapshot};
@@ -70,8 +68,6 @@ where
     ))
 }
 
-/// Port pickers, for a host with no other place for them. Choosing an output
-/// opens it, which sends nothing; a BLE output opens the radio only here.
 fn ports<S: 'static, F>(ports: &MidiPorts, ctx: &Ctx<S, F>) -> Vec<Child<S>>
 where
     F: Fn(&mut S, Command) + Clone + 'static,

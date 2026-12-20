@@ -1,17 +1,9 @@
-//! Family A bottom dock: identity, seek track, transport, capture. Lane S1 owns this.
-//!
-//! One dock, fixed height. The identity row, the seek track, and the
-//! transport-and-capture row keep their heights in every transport state;
-//! recording, buffering, completed, and unavailable swap the row's contents in
-//! place. The heights live in `redshank.css`, not here.
-
 use crate::{
     CompactCommand, CompactPlayerState, CompactView, Face, SourceKind, TransportState, format_time,
     percent,
 };
 use cambium::{PointerButton, PointerPhase, button_with, el, on_pointer, text};
 
-/// Rate cycle: 80 → 100 → 120 → 150 → 80.
 fn next_rate(rate: u16) -> u16 {
     match rate {
         r if r < 100 => 100,
@@ -21,7 +13,6 @@ fn next_rate(rate: u16) -> u16 {
     }
 }
 
-/// Volume cycle: 100 → 80 → 60 → 40 → 20 → 100.
 fn next_volume(volume: u8) -> u8 {
     match volume {
         v if v > 80 => 80,
@@ -32,8 +23,6 @@ fn next_volume(volume: u8) -> u8 {
     }
 }
 
-/// A transport or capture button: label and shortcut adjacent so a screen
-/// reader and the markup tests read the same pair.
 pub(crate) fn control(
     children: Vec<CompactView>,
     class: &str,
@@ -93,12 +82,10 @@ pub(crate) fn span(class: &str, body: impl Into<String>) -> CompactView {
     Box::new(el("span", text(body.into())).attr("class", class))
 }
 
-/// `LOCAL FILE · LOCAL · PLAYING · RESUMED FROM 1:21`.
 pub(crate) fn microlabel(state: &CompactPlayerState) -> String {
     let Some(now) = &state.now_playing else {
         return format!("NO SOURCE · {}", state.transport.micro_word());
     };
-    // Without a show, the source kind is the head word, so no badge repeats it.
     let mut line = match &now.feed_title {
         Some(feed) => format!(
             "{} · {} · {}",
@@ -134,8 +121,6 @@ pub(crate) fn face_with(state: &CompactPlayerState, class: &str) -> CompactView 
     }
 }
 
-/// The title the identity row shows: the item, the unavailable message, or the
-/// empty state.
 pub(crate) fn identity_title(state: &CompactPlayerState) -> String {
     if let TransportState::Unavailable(message) = &state.transport {
         return message.clone();
@@ -175,8 +160,6 @@ fn identity_row(state: &CompactPlayerState) -> CompactView {
     )
 }
 
-/// The seek track: buffered extent, played extent, note ticks and span washes,
-/// and the ember head. Pressing or dragging seeks to the pointer fraction.
 fn seek_row(state: &CompactPlayerState) -> CompactView {
     let now = state.now_playing.as_ref();
     let duration = now.and_then(|now| now.duration_ms);
@@ -252,7 +235,6 @@ fn seek_row(state: &CompactPlayerState) -> CompactView {
     Box::new(el("div", Box::new(track) as CompactView).attr("class", "rs-seek-row"))
 }
 
-/// Play / Pause / Replay / Retry — one slot, one primary action.
 pub(crate) fn primary(state: &CompactPlayerState) -> CompactView {
     let enabled = state.transport_enabled();
     match &state.transport {
@@ -304,7 +286,6 @@ pub(crate) fn primary(state: &CompactPlayerState) -> CompactView {
     }
 }
 
-/// The transport half of the row: skips, primary, rate, volume, elastic gap.
 fn transport_controls(state: &CompactPlayerState) -> Vec<CompactView> {
     let enabled = state.transport_enabled();
     let back = state.skip_backward_ms;
@@ -366,8 +347,6 @@ pub(crate) fn text_note_button(state: &CompactPlayerState) -> CompactView {
     )
 }
 
-/// Press begins the recording, release finishes it: the anchor freezes on the
-/// press, so the command pair is a pointer pair, never a click.
 pub(crate) fn voice_note_button(state: &CompactPlayerState) -> CompactView {
     let active = state.voice_capture_active;
     let retained = state.recording.is_some();
@@ -423,7 +402,6 @@ pub(crate) fn voice_note_button(state: &CompactPlayerState) -> CompactView {
     ))
 }
 
-/// The capture pair, grouped so the dock's phone grid can flatten it.
 fn capture_group(state: &CompactPlayerState) -> CompactView {
     Box::new(
         el(
@@ -431,8 +409,6 @@ fn capture_group(state: &CompactPlayerState) -> CompactView {
             vec![text_note_button(state), voice_note_button(state)],
         )
         .attr("class", "rs-capture")
-        // Keep the captured node mounted while the recording actions occupy
-        // the fixed phone grid; visibility does not retire its pointer owner.
         .attr(
             "style",
             if state.recording.is_some() {
@@ -446,7 +422,6 @@ fn capture_group(state: &CompactPlayerState) -> CompactView {
     )
 }
 
-/// Recording replaces the transport row's contents, at the same height.
 fn recording_controls(state: &CompactPlayerState) -> Vec<CompactView> {
     let Some(recording) = &state.recording else {
         return Vec::new();
@@ -523,8 +498,6 @@ fn transport_row(state: &CompactPlayerState, with_capture: bool) -> CompactView 
     } else {
         transport_controls(state)
     };
-    // The capture group remains the same sibling while recording replaces
-    // transport contents. Its captured voice button must survive until Up.
     let mut children: Vec<CompactView> = vec![Box::new(
         el("span", changing).attr("class", "rs-transport-state"),
     )];
@@ -534,8 +507,6 @@ fn transport_row(state: &CompactPlayerState, with_capture: bool) -> CompactView 
     Box::new(el("div", children).attr("class", "rs-transport-row rs-transport"))
 }
 
-/// The player alone: identity, seek, transport. Hosts that supply their own
-/// capture affordance mount this.
 pub fn player_surface(state: &CompactPlayerState) -> CompactView {
     let mut children = vec![identity_row(state)];
     children.extend(note_warning(state));
@@ -548,7 +519,6 @@ pub fn player_surface(state: &CompactPlayerState) -> CompactView {
     )
 }
 
-/// The capture pair alone, for hosts that mount it beside their own transport.
 pub fn capture_surface(state: &CompactPlayerState) -> CompactView {
     Box::new(
         el(
@@ -561,7 +531,6 @@ pub fn capture_surface(state: &CompactPlayerState) -> CompactView {
     )
 }
 
-/// The whole dock: one fixed height, contents swapped in place.
 pub fn compact_surface(state: &CompactPlayerState) -> CompactView {
     let mut children = vec![identity_row(state)];
     children.extend(note_warning(state));
@@ -870,8 +839,6 @@ mod tests {
         );
     }
 
-    /// Unavailable keeps the controls in place, rejects transport, shows the
-    /// item-scoped message, and offers Retry.
     #[test]
     fn unavailable_transport_rejects_commands() {
         let mut runner = runner(compact_surface);

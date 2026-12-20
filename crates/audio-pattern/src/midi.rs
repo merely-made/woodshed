@@ -1,7 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! A derived MIDI projection of the existing step pattern. This owns no clock,
-//! device, file path or second musical document. Channels in authoring data are
-//! 1–16; conversion to the wire's 0–15 happens here.
 use crate::{PatternError, SequencerPattern, Step};
 use midly::{Format, Header, MetaMessage, MidiMessage, Smf, Timing, TrackEvent, TrackEventKind};
 use serde::{Deserialize, Serialize};
@@ -14,7 +10,6 @@ pub struct MidiVoice {
     pub note: u8,
     pub velocity: u8,
     pub accent_velocity: u8,
-    /// Fraction of one step, 1–100. Note endings never cross its next onset.
     pub gate_percent: u8,
 }
 
@@ -42,9 +37,6 @@ pub struct MidiExport {
     pub notes: usize,
 }
 
-/// Export exactly one bar as a format-0 file, retaining the terminal boundary
-/// even when its last steps are rests. Each entry maps the corresponding track;
-/// only muted tracks may omit their mapping. Sample buffers are never read.
 pub fn export_midi(
     pattern: &SequencerPattern,
     mappings: &[Option<MidiVoice>],
@@ -57,8 +49,6 @@ pub fn export_midi(
     }
     let denominator = u32::from(pattern.time_signature.denominator);
     let divisions = u32::from(pattern.subdivision.divisions_per_beat);
-    // Preserve PPQ 480 where it is exact. Increase it only when the authored
-    // notated-beat subdivision needs a finer integral grid.
     let divisor = denominator * divisions;
     let needed = divisor / gcd(divisor, 4);
     let ppq = 480 / gcd(480, needed) * needed;
@@ -137,7 +127,6 @@ pub fn export_midi(
             notes += 1;
         }
     }
-    // Note-offs sort before note-ons at a shared boundary, and EndOfTrack last.
     events.push((
         length_ticks,
         3,

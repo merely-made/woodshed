@@ -1,6 +1,3 @@
-# cargo-fuzz harness for wavicle. Its own workspace so `cargo test` in the main
-# crate never pulls in libfuzzer-sys (nightly + sanitizer). Run with:
-#   cargo +nightly fuzz run decode
 [package]
 rust-version = "1.97.1"
 name = "wavicle-fuzz"

@@ -1,19 +1,9 @@
-//! The per-machine settings file (G5): one path both hosts read, merged
-//! before every save, written atomically.
-//!
-//! Each save reads the file again. If another host changed it since this one
-//! last read or wrote it, this host's change is applied onto the fresh file
-//! ([`Settings::merged`]) and the session adopts the result. A file written
-//! by a newer Ringdown is read as far as this build understands it and never
-//! written; a file this build refuses is never written either.
 use ringdown_model::Settings;
 use serde_json::Value;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// `<config dir>/merely/ringdown/settings.json`, the one place both hosts
-/// read. `None` when the platform reports no configuration directory.
 pub fn settings_path() -> Option<PathBuf> {
     directories::BaseDirs::new().map(|dirs| {
         dirs.config_dir()
@@ -25,22 +15,15 @@ pub fn settings_path() -> Option<PathBuf> {
 
 pub(crate) struct SettingsFile {
     pub path: PathBuf,
-    /// The file was there (or has been written) this session.
     pub exists: bool,
-    /// The file exists but cannot be written: refused, unreadable, or from a
-    /// newer Ringdown. Nothing is written over it.
     pub read_problem: Option<String>,
     pub write_problem: Option<String>,
-    /// The settings as this host last read or wrote them: what a save
-    /// compares the fresh file with, and its own copy against.
     base: Settings,
 }
 
-/// What reading the file found.
 enum Read {
     Missing,
     Current(Settings),
-    /// From a newer Ringdown: what this build could take from it.
     Newer(u64, Settings),
     Problem(String),
 }
@@ -67,9 +50,6 @@ fn read(path: &Path) -> Read {
 }
 
 impl SettingsFile {
-    /// Read and validate. A missing file is defaults; an unreadable or
-    /// refused one is defaults in memory and a standing problem; a newer one
-    /// is what this build can read of it, read-only.
     pub fn open(path: PathBuf) -> (Self, Settings) {
         let mut file = Self {
             path,
@@ -112,10 +92,6 @@ impl SettingsFile {
             .clone()
             .or_else(|| self.write_problem.clone())
     }
-    /// Save `settings` over whatever the file holds now: read it again, merge
-    /// this host's change in if another host changed it, write atomically.
-    /// Returns the settings now on disk when they differ from `settings`
-    /// (the other host's edits), for the session to adopt.
     pub fn save(&mut self, settings: &Settings) -> Option<Settings> {
         if self.read_problem.is_some() {
             return None;
@@ -157,7 +133,6 @@ impl SettingsFile {
     }
 }
 
-/// A file this build writes: an older version is upgraded, then validated.
 pub(crate) fn decode(bytes: &[u8]) -> Result<Settings, String> {
     let mut settings: Settings =
         serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
@@ -166,8 +141,6 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Settings, String> {
     Ok(settings)
 }
 
-/// Temp file beside `path` under a name no other writer uses (process id
-/// and a counter), flushed, then renamed over it.
 pub(crate) fn write_atomic(path: &Path, value: &impl serde::Serialize) -> Result<(), String> {
     let parent = path
         .parent()
@@ -190,7 +163,6 @@ pub(crate) fn write_atomic(path: &Path, value: &impl serde::Serialize) -> Result
     result.map_err(|error| error.to_string())
 }
 
-/// `.<name>.<pid>.<n>.tmp` in the same directory as `path`.
 pub(crate) fn temp_path(path: &Path) -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let name = path

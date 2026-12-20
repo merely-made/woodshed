@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use std::io::Write;
 use woodshed_core::{
     ROOT_NAMES, StageState, progression_scene::progression_scene, song::song_from_progression,

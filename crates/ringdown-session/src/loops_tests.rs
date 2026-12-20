@@ -1,4 +1,3 @@
-//! R7: the guitar's newest loop copied out over USB and over the app link.
 use super::*;
 use crate::loopfile::{LoopMeta, fixture};
 use crate::testing::{ScriptedAppLink, ScriptedLoop};
@@ -44,7 +43,6 @@ fn usb_copies_the_newest_loop_with_its_header_and_leaves_the_volume_alone() {
     let loops = volume.join(LOOPS);
     std::fs::create_dir_all(&loops).unwrap();
     let newest = fixture(meta(200, (7, 8), 4, 0), 44_100, &[1, -1, 2, -2]);
-    // The higher name is older: modification time decides.
     write_aged(
         &loops.join("loop0009.wav"),
         &fixture(meta(120, (4, 4), 8, 0), 44_100, &[0; 4]),
@@ -78,7 +76,6 @@ fn usb_copies_the_newest_loop_with_its_header_and_leaves_the_volume_alone() {
     );
     assert!(session.take_fetched_loops().is_empty());
 
-    // A second fetch never overwrites the first copy.
     session.fetch_guitar_loop(&out);
     assert_eq!(
         session.take_fetched_loops()[0].path,

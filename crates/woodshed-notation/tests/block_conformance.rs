@@ -1,9 +1,3 @@
-//! The real Woodshed block guest, signed into a pack, reviewed, and loaded through
-//! `block-adapter`'s host over the `block-guest` wire: the guest above its host, with no link
-//! to an app. This is the one test that proves what the three `Document`-based adapter tests
-//! used to prove across the component boundary: a returned attribute map changes only that
-//! block's source attribute. (One undo restoring a document byte for byte, and each view
-//! building a paintable leaf, are checked in Mere's app-side test.)
 #![cfg(feature = "block-guest")]
 
 use block_adapter::{BlockAdapter, BlockInput, GuestAdapter, GuestEngine, RunResult, ViewAsk};
@@ -14,7 +8,6 @@ use std::collections::BTreeMap;
 use std::process::Command;
 use std::sync::OnceLock;
 
-/// The power a block adapter is granted.
 const BLOCK_ADAPTER: &str = "power:block-adapter";
 
 fn component() -> &'static Vec<u8> {
@@ -38,8 +31,6 @@ fn component() -> &'static Vec<u8> {
     })
 }
 
-/// Review as the host does: the signature verifies, the pack inventories exactly this
-/// component, it asks for the block-adapter power alone; then the reviewer grants it.
 fn reviewed(bytes: &[u8]) -> Vec<String> {
     let author = InMemoryProvider::from_seed([42; 32]);
     let manifest = PackManifest {
@@ -67,7 +58,6 @@ fn attach(engine: &GuestEngine, bytes: &[u8]) -> GuestAdapter {
     GuestAdapter::attach(engine, bytes, &reviewed(bytes)).unwrap()
 }
 
-/// The guest's own example, as the block a pane would hold.
 fn example_block(adapter: &GuestAdapter, selected: Vec<u32>, pattern: &str) -> (BlockInput, BTreeMap<String, String>) {
     let example = adapter.claim().example.clone().expect("the guest offers an example");
     let mut attrs = example.attrs.clone();
@@ -95,7 +85,6 @@ fn the_real_pack_is_reviewed_and_claims_the_progression_class() {
     let ids: Vec<_> = claim.commands.iter().map(|c| c.id.as_str()).collect();
     assert_eq!(ids, ["group-bars", "write-notation", "export-plaintext", "backdrop-scene"]);
     assert_eq!(claim.views.iter().map(|v| v.id.as_str()).collect::<Vec<_>>(), ["chart", "tab", "score"]);
-    // Mere's size cap for a component is 16 MiB.
     assert!(bytes.len() < 16 * 1024 * 1024, "{} bytes", bytes.len());
 }
 
@@ -143,7 +132,6 @@ fn write_notation_is_atomic_and_the_three_readings_draw_with_event_regions() {
         }
         assert!(view.sheet.width > 0.0 && view.sheet.height > 0.0, "{mode} has a sheet");
     }
-    // A block with no written notation refuses with the guest's own words, not a trap.
     assert!(adapter
         .view(&block, &ViewAsk { mode: "chart".into(), width: 640.0, selected: None })
         .is_err());

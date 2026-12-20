@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Session: top-level container for everything in a hocket project.
-//!
-//! Holds transport settings, tracks (each a stack of layers), the
-//! pool of all phrases captured in this session, and a reference to
-//! the history graph (which lives in [`crate::history::History`]).
-
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -18,11 +6,6 @@ use crate::ids::{PhraseId, SessionId};
 use crate::phrase::Phrase;
 use crate::track::{PlaybackMode, Track, TrackColor};
 
-/// Time signature in beats-per-bar + beat-unit.
-///
-/// Mirrors `woodshed_audio::TimeSignature`'s shape so the engine can
-/// translate without loss. Kept local to keep `hocket-model`
-/// framework-agnostic per `CLAUDE.md`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TimeSignature {
     pub numerator: u8,
@@ -41,89 +24,38 @@ impl Default for TimeSignature {
     }
 }
 
-/// Defaults documented in `PROJECT_DESCRIPTION.md`:
-/// 4 tracks (collaborator-scaled), variable-length layers, 4 bars per
-/// phrase, 120 BPM, 4/4 — the looper-pedal profile.
 pub mod defaults {
     pub const TRACK_COUNT: usize = 4;
     pub const BARS_PER_PHRASE: u8 = 4;
     pub const BPM: f32 = 120.0;
-    /// Master clock on by default — the click is audible, captures
-    /// bar-align, and count-in applies. Turning it off mutes the click
-    /// and skips count-in (the "no metronome" looper mode).
     pub const MASTER_CLOCK_ENABLED: bool = true;
-    /// Bars of count-in before a capture begins (only when the master
-    /// clock is on).
     pub const COUNT_IN_BARS: u8 = 1;
 }
 
-/// Deeler-profile defaults: 10 mono tracks, 4 variation slots per
-/// track (`SelectOne` mode), fixed 4-bar phrases, click-driven.
-/// Matches the structure described in the Menomena / Tape Op
-/// interview about the Max/MSP patch.
 pub mod deeler_defaults {
     pub const TRACK_COUNT: usize = 10;
     pub const BARS_PER_PHRASE: u8 = 4;
     pub const BPM: f32 = 120.0;
 }
 
-/// A hocket session.
-///
-/// Counts (track count, bars per phrase) are stored explicitly rather
-/// than baked into types, so widening any of them is a session-config
-/// change, not a refactor — per "defaults, not limits."
-///
-/// `phrases` is the append-only content-addressed pool: each
-/// `PhraseId` resolves to exactly one `Phrase`. Layers in tracks hold
-/// `PhraseId`s referring into this pool. Re-recording adds a new
-/// phrase and appends a new layer; the old phrase stays in the pool
-/// (reachable via history or via any layers still referencing it).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Session {
     pub id: SessionId,
     pub bpm: f32,
     pub time_signature: TimeSignature,
-    /// Default phrase length for new captures, in bars. The engine
-    /// reads this when arming capture; per-phrase length is stored on
-    /// the `Phrase` itself so historical phrases survive a session
-    /// config change.
     pub bars_per_phrase: u8,
-    /// Playback mode for newly-added tracks in this session. Existing
-    /// tracks keep their per-track `playback_mode`; this is the value
-    /// session-profile constructors apply to the initial track set
-    /// and that future "add track" edits would inherit.
-    ///
-    /// - Looper-pedal profile: `PlaybackMode::Sum`
-    /// - Deeler profile: `PlaybackMode::SelectOne { active: None }`
     pub default_playback_mode: PlaybackMode,
-    /// When true, the session has an audible click, bar-aligned capture,
-    /// and count-in. When false, the click is muted and count-in is
-    /// skipped (the "free / no metronome" looper mode). Tempo + time
-    /// signature stay informational either way.
     pub master_clock_enabled: bool,
-    /// Bars of count-in before capture starts. Only applied when
-    /// `master_clock_enabled`.
     pub count_in_bars: u8,
     pub tracks: Vec<Track>,
-    /// Pool of all phrases captured in this session, addressable by
-    /// id. `BTreeMap` (not `HashMap`) for deterministic serialization
-    /// order.
     pub phrases: BTreeMap<PhraseId, Phrase>,
 }
 
 impl Session {
-    /// Construct a new session in the **looper-pedal profile**:
-    /// 4 tracks in `PlaybackMode::Sum`, 4 bars per phrase, 120 BPM,
-    /// 4/4. Tracks start with zero layers — capture appends them.
     pub fn new_default() -> Self {
         Self::new_with_track_count(defaults::TRACK_COUNT, PlaybackMode::Sum)
     }
 
-    /// Construct a new session in the **Deeler profile**: 10 tracks
-    /// in `PlaybackMode::SelectOne { active: None }`, 4 bars per
-    /// phrase, 120 BPM, 4/4. Matches the Menomena / Deeler workflow:
-    /// pick one of up to four (UI-conventional) variations per track,
-    /// summed across tracks not within tracks.
     pub fn new_deeler_profile() -> Self {
         Self::new_with_track_count(
             deeler_defaults::TRACK_COUNT,
@@ -131,9 +63,6 @@ impl Session {
         )
     }
 
-    /// Construct a session with a custom initial track count and
-    /// default playback mode. All initial tracks are created in
-    /// the given mode.
     pub fn new_with_track_count(
         track_count: usize,
         default_playback_mode: PlaybackMode,
@@ -159,12 +88,10 @@ impl Session {
         }
     }
 
-    /// Look up a track by id.
     pub fn track(&self, id: crate::ids::TrackId) -> Option<&Track> {
         self.tracks.iter().find(|t| t.id == id)
     }
 
-    /// Mutable lookup by id.
     pub fn track_mut(&mut self, id: crate::ids::TrackId) -> Option<&mut Track> {
         self.tracks.iter_mut().find(|t| t.id == id)
     }

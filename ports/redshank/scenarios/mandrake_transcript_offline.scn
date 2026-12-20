@@ -1,4 +1,3 @@
-# Reuse the saved local fixture with its transcript server stopped.
 wait 300
 act pane:notes
 settle 2

@@ -1,9 +1,3 @@
-//! Exact common and differing tones of two concrete pitch-class sets.
-//!
-//! Exact comparison preserves cardinality differences. Minimum motion pairs
-//! equal-sized pitch-class sets without assigning register, harmonic function,
-//! or fingering.
-
 use std::collections::BTreeSet;
 
 use crate::pitch::PitchClass;
@@ -15,10 +9,6 @@ pub struct PitchSetComparison {
     pub right_only: BTreeSet<PitchClass>,
 }
 
-/// One octave-free pitch-class movement in a minimum assignment.
-///
-/// This is a set comparison, not a registered voice-leading, fingering, or
-/// octave assignment.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PitchClassMove {
     pub from: PitchClass,
@@ -26,8 +16,6 @@ pub struct PitchClassMove {
     pub semitones: u8,
 }
 
-/// Exact held tones and a minimum-cost one-to-one assignment for equal-sized
-/// nonempty pitch-class sets.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PitchClassMotion {
     pub held: BTreeSet<PitchClass>,
@@ -43,12 +31,6 @@ pub fn compare(left: &BTreeSet<PitchClass>, right: &BTreeSet<PitchClass>) -> Pit
     }
 }
 
-/// Find the exact minimum octave-free pitch-class assignment.
-///
-/// Exact shared tones remain held. The remaining tones use a bounded subset
-/// dynamic program (`2^n`, where `n <= 12`) and circular undirected chromatic
-/// distance `0..=6`. Equal-cost assignments choose the lexicographically first
-/// sequence of target pitch classes for ascending source pitch classes.
 pub fn minimum_motion(
     left: &BTreeSet<PitchClass>,
     right: &BTreeSet<PitchClass>,
@@ -69,7 +51,6 @@ pub fn minimum_motion(
     let count = sources.len();
     let mut states = vec![None::<(u16, Vec<usize>)>; 1 << count];
     states[0] = Some((0, Vec::new()));
-    // The complete mask is a terminal state, with no remaining source.
     for mask in 0..((1 << count) - 1) {
         let Some((cost, assignment)) = states[mask].clone() else {
             continue;

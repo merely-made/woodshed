@@ -1,7 +1,3 @@
-//! Cross-catalog discovery anchored to a selected authored occurrence.
-//! Inspection and audition never author material; staging re-resolves the
-//! source so an edit or removal cannot silently stage a stale preview.
-
 use cambium::{clickable, el, text};
 use woodshed_core::history::{EngagementKind, ObservationProvenance, catalog_id_for_card};
 use woodshedding::rehearsal::CardId;
@@ -17,8 +13,6 @@ impl UiState {
             return false;
         };
         let Some(card) = self.set.cards.iter().find(|card| card.id == source) else {
-            // An occurrence-bound action must fail closed after removal;
-            // silently falling back to a formula would change what is heard.
             return subject.formula_id.starts_with("arpeggio:");
         };
         woodshed_core::harmony::KeyedCatalogRef::from_material(&card.material).is_some_and(

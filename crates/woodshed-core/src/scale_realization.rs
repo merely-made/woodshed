@@ -1,11 +1,3 @@
-//! A bounded scale realization shared by display and audition.
-//!
-//! All contacts resolve on the Card's own tuning and nut-relative physical
-//! frets. A capo raises the written scale root to concert pitch. The ascending
-//! sequence chooses one deterministic contact per distinct MIDI pitch (lowest
-//! fret, then string index); it is a simple traversal, not a fingering solver.
-//! Explicit setup errors never substitute live instrument data.
-
 use std::collections::BTreeSet;
 
 use woodshedding::{
@@ -217,8 +209,6 @@ impl StageState {
             match card.setting.mark_mode {
                 MarkMode::Off => {},
                 MarkMode::Solo if matches!(card.material, Material::ScalePattern { .. }) => {
-                    // Filter the visits by resolved pitch, preserving recipe
-                    // order/repetition rather than replacing it with board dots.
                     pitches.retain(|pitch| contacts.contains(pitch));
                 },
                 MarkMode::Solo => pitches = contacts,
@@ -239,7 +229,6 @@ impl StageState {
     }
 }
 
-/// Articulate an already ordered visit sequence without sorting or deduplication.
 pub(crate) fn ordered_card_preview(card: &Card, pitches: Vec<f32>) -> crate::CardPreviewResult {
     if pitches.is_empty() {
         return Ok((pitches, 0.0, 0.0));

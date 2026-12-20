@@ -1,8 +1,3 @@
-//! Corpus search (S4 slice 11): one query over every named catalog —
-//! scales, chords, arpeggios, progressions, exercises, practice recipes,
-//! tunings. A [`SearchHit`] names the target; the view layer applies it
-//! (jump to the lens/tab, fill the set, swap the tuning).
-
 use woodshedding::chord::catalog as chord_catalog;
 use woodshedding::exercise::catalog as exercise_catalog;
 use woodshedding::practice::catalog as practice_catalog;
@@ -10,7 +5,6 @@ use woodshedding::progression::catalog as progression_catalog;
 use woodshedding::scale::catalog as scale_catalog;
 use woodshedding::tuning::catalog as tuning_catalog;
 
-/// Where a search result points. The index is into the matching catalog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SearchHit {
     Scale(usize),
@@ -22,8 +16,6 @@ pub enum SearchHit {
     Tuning(usize),
 }
 
-/// One ranked search result: the display label, a short kind tag, and the
-/// target to jump to.
 #[derive(Clone, Debug)]
 pub struct SearchResult {
     pub label: String,
@@ -31,8 +23,6 @@ pub struct SearchResult {
     pub hit: SearchHit,
 }
 
-/// Rank a match: 0 = exact, 1 = prefix, 2 = word-start, 3 = substring.
-/// Lower is better; `None` = no match. Case-insensitive.
 fn score(name: &str, needle: &str) -> Option<u8> {
     let n = name.to_ascii_lowercase();
     if n == needle {
@@ -48,7 +38,6 @@ fn score(name: &str, needle: &str) -> Option<u8> {
     }
 }
 
-/// Explicit note-name prefix. Bare catalog names still search unchanged.
 pub fn keyed_query(query: &str) -> (Option<usize>, &str) {
     let Some((first, rest)) = query.trim().split_once(char::is_whitespace) else {
         return (None, query);
@@ -71,15 +60,11 @@ pub fn keyed_query(query: &str) -> (Option<usize>, &str) {
     (None, query)
 }
 
-/// Search every catalog for `query`, returning up to `limit` results
-/// ranked by match quality then kind order. Empty/blank query → empty.
 pub fn search_corpus(query: &str, limit: usize) -> Vec<SearchResult> {
     let needle = query.trim().to_ascii_lowercase();
     if needle.is_empty() {
         return Vec::new();
     }
-    // (score, tie-break-order, result). tie-break keeps a stable,
-    // catalog-grouped order among equal scores.
     let mut hits: Vec<(u8, usize, SearchResult)> = Vec::new();
     let mut push = |name: &str, kind: &'static str, hit: SearchHit, order: usize| {
         if let Some(s) = score(name, &needle) {
@@ -100,8 +85,6 @@ pub fn search_corpus(query: &str, limit: usize) -> Vec<SearchResult> {
     }
     for (i, c) in chord_catalog().iter().enumerate() {
         push(c.name, "chord", SearchHit::Chord(i), 1);
-        // The same catalog powers the arpeggio lens; offer it as a
-        // second target so "minor 7" can land on either.
         push(c.name, "arpeggio", SearchHit::Arpeggio(i), 6);
     }
     for (i, p) in progression_catalog().iter().enumerate() {
@@ -136,7 +119,6 @@ mod tests {
     fn finds_across_catalogs_and_ranks() {
         let r = search_corpus("dorian", 10);
         assert!(r.iter().any(|x| x.label == "Dorian" && x.kind == "scale"));
-        // Exact match ranks ahead of "Dorian #4" etc.
         assert_eq!(r[0].label.to_ascii_lowercase(), "dorian");
     }
 

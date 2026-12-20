@@ -1,5 +1,3 @@
-//! Set-owned musical arrangements. Retention is independent of the optional
-//! scene exporter and of the live Stage's navigation or graph presentation.
 use crate::{StageState, storage::PersistedSession};
 use music_domain::arrangement::validate_alignment;
 use serde::{Deserialize, Serialize};
@@ -11,7 +9,6 @@ use woodshedding::{
     tuning::Tuning,
 };
 
-/// A working Set and a retained snapshot own distinct occurrences.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SessionSet {
@@ -25,7 +22,6 @@ impl SessionSet {
             Self::Retained(id) => session.retained_sets.get(id).map(|s| &s.set),
         }
     }
-    /// Retained snapshots can be read/exported; author on a working copy.
     pub fn working_mut(self, session: &mut PersistedSession) -> Option<&mut Set> {
         match self {
             Self::Working(id) => session.working_sets.get_mut(id, &mut session.set),
@@ -34,8 +30,6 @@ impl SessionSet {
     }
 }
 
-/// Explicitly author or replace this Set's alignment. Failed validation leaves
-/// the previous attachment and the Set's instructions unchanged.
 pub fn save_progression_arrangement(
     stage: &StageState,
     set: &mut Set,
@@ -63,9 +57,6 @@ pub fn save_progression_arrangement(
     Ok(())
 }
 
-/// Re-resolve names and compare exact roles and tuning pitches. A changed or
-/// unavailable catalog leaves the authored attachment intact and refuses export.
-/// Live Stage selection and application settings cannot retarget this reading.
 pub fn saved_arrangement_stage(set: &Set) -> Result<StageState, String> {
     let saved = set
         .progression_arrangement
@@ -190,8 +181,6 @@ mod tests {
         });
         session.set.remove(0);
         session.validate_music_candidate(&[]).unwrap();
-        // A local Looper can display an unavailable selection until the
-        // player chooses another source. A newly admitted domain cannot.
         session.looper.source = crate::loop_plan::LooperSource::Set(historical);
         assert!(session.validate_music_candidate(&[]).is_err());
         let store = SessionStore::new(muniment::MemoryBackend::default());

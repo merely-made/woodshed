@@ -55,8 +55,6 @@ fn deterministic_dated_menu_skips_occupied_and_declined_cards() {
         first.iter().map(|c| &c.catalog_id).collect::<Vec<_>>(),
         build().iter().map(|c| &c.catalog_id).collect::<Vec<_>>()
     );
-    // Groups take turns, so the second stale subject may arrive first as a
-    // graph neighbor. Either way it is offered once.
     assert_eq!(first[0].catalog_id, "chord:Minor 7");
     assert_eq!(
         first
@@ -450,7 +448,6 @@ fn composed_progressions_spell_flat_keys_with_flats() {
         admitted.label()
     );
 
-    // Sharp keys keep sharps.
     let Proposal::Progression { key, .. } = &mut suggestion.proposal else {
         unreachable!()
     };

@@ -1,9 +1,3 @@
-//! Disposable, score-derived practice transport state.
-//!
-//! The saved MusicXML and its editor draft remain the musical source. This
-//! module captures a score at Run, lowers that immutable copy to the shared
-//! integer-tick schedule, and accepts only observations from the bound Set,
-//! audio session, and run epoch.
 use std::sync::{
     Arc,
     atomic::{AtomicU64, Ordering},
@@ -30,7 +24,6 @@ pub struct PracticePlayhead {
     pub bar_index: usize,
     pub event_index: usize,
     pub is_rest: bool,
-    /// Tick within the selected bar, in the shared quarter-note tick scale.
     pub bar_beat_ticks: u64,
 }
 
@@ -40,8 +33,6 @@ pub struct PracticeObservation {
     pub session: Arc<()>,
     pub run_epoch: u64,
     pub applied_revision: u64,
-    /// Device-reported position local to the active bar, so Set loops and
-    /// mixed meters do not require reconstructing a global tick position.
     pub bar_index: usize,
     pub bar_beat_ticks: u64,
     pub status: PracticeStatus,
@@ -83,8 +74,6 @@ impl Default for MusicPractice {
 }
 
 impl MusicPractice {
-    /// Capture one immutable score reading and derive its musical timing.
-    /// This does not write the draft, MusicXML, Set, or editor history.
     pub fn start(
         &mut self,
         owner: WorkingSetId,
@@ -146,8 +135,6 @@ impl MusicPractice {
         Ok(())
     }
 
-    /// Apply a temporary tempo to both practice views. The host updates its
-    /// tempo command immediately; score-content revisions remain unchanged.
     pub fn set_tempo(&mut self, tempo_bpm: f64) -> Result<(), String> {
         if !tempo_bpm.is_finite() || !(1.0..=400.0).contains(&tempo_bpm) {
             return Err("Practice tempo must be finite and within 1..=400 BPM.".into());
@@ -168,9 +155,6 @@ impl MusicPractice {
         Ok(())
     }
 
-    /// Capture the latest edited score for application at the next bar
-    /// boundary. Until the processor acknowledges this revision, playhead
-    /// projection continues to use the applied score and schedule.
     pub fn request_update(&mut self, score: &Score) -> Result<u64, String> {
         let tempo = self
             .tempo_bpm
@@ -187,9 +171,6 @@ impl MusicPractice {
         Ok(next_revision)
     }
 
-    /// Promote a processor-confirmed version to the applied schedule. The
-    /// host supplies the exact submitted score for this revision, including
-    /// when an older queued revision lands just before a newer edit.
     pub fn acknowledge_revision(
         &mut self,
         revision: u64,
@@ -225,9 +206,6 @@ impl MusicPractice {
         Ok(())
     }
 
-    /// Accept a device clock snapshot only for the current owner/session/run
-    /// and the revision confirmed by the native processor. Position is local
-    /// to its reported bar; authored rests remain visible as events.
     pub fn observe(&mut self, observation: &PracticeObservation) -> bool {
         if !matches!(
             self.status,
@@ -522,9 +500,6 @@ mod tests {
         assert_eq!(practice.applied_schedule(), Some(&applied_before));
         assert_eq!(practice.desired_score(), Some(&latest_edit));
 
-        // The processor may confirm an already submitted revision immediately
-        // before the latest edit supersedes it. The host passes that exact
-        // score snapshot; views continue projecting against its applied plan.
         practice
             .acknowledge_revision(rev1, &first_edit, 96.0)
             .unwrap();

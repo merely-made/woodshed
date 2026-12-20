@@ -18,7 +18,6 @@ fn chromatic_ascending_only_produces_24_notes_on_six_strings() {
         trill_repeats: 8,
     };
     let steps = ex.generate(&standard_guitar(), &params);
-    // 6 strings × 4 frets = 24 notes
     assert_eq!(steps.len(), 24);
 }
 
@@ -53,7 +52,6 @@ fn spider_1324_uses_finger_order_1_3_2_4() {
         trill_repeats: 8,
     };
     let steps = ex.generate(&standard_guitar(), &params);
-    // First four steps are first string with fingers 1, 3, 2, 4
     let fingers: Vec<u8> = steps.iter().take(4).map(|s| s.finger).collect();
     assert_eq!(fingers, vec![1, 3, 2, 4]);
 }
@@ -67,7 +65,6 @@ fn trill_alternates_two_frets() {
         trill_repeats: 4,
     };
     let steps = ex.generate(&standard_guitar(), &params);
-    // First string: 4 reps × 2 notes = 8 steps alternating 5, 6, 5, 6, ...
     let first_string: Vec<u8> = steps.iter().take(8).map(|s| s.fret).collect();
     assert_eq!(first_string, vec![5, 6, 5, 6, 5, 6, 5, 6]);
 }
@@ -82,7 +79,6 @@ fn ladder_produces_diagonal_pattern() {
     };
     let steps = ex.generate(&standard_guitar(), &params);
     assert_eq!(steps.len(), 6);
-    // Each step is on consecutive string + consecutive fret
     for (i, step) in steps.iter().enumerate() {
         assert_eq!(step.string_index, i);
         assert_eq!(step.fret, 1 + i as u8);
@@ -93,7 +89,6 @@ fn ladder_produces_diagonal_pattern() {
 fn x_pattern_alternates_outer_strings() {
     let ex = find("X-Pattern");
     let steps = ex.generate(&standard_guitar(), &ExerciseParams::default());
-    // First two steps should be string 0 then string 5 (outer pair)
     assert_eq!(steps[0].string_index, 0);
     assert_eq!(steps[1].string_index, 5);
 }
@@ -109,11 +104,9 @@ fn all_exercises_generate_at_least_one_step() {
 
 #[test]
 fn exercises_work_with_arbitrary_string_counts() {
-    // 4-string bass should work with chromatic.
     let bass = Tuning::find_for("Standard 4", Instrument::Bass).unwrap();
     let ex = find("Chromatic 1-2-3-4");
     let steps = ex.generate(&bass, &ExerciseParams::default());
-    // 4 strings × 4 frets × 2 directions = 32 steps
     assert_eq!(steps.len(), 32);
 }
 
@@ -134,11 +127,8 @@ fn pentatonic_box_shift_produces_two_boxes() {
         trill_repeats: 8,
     };
     let steps = ex.generate(&standard_guitar(), &params);
-    // 6 strings × 2 notes per box × 2 boxes = 24 steps ascending
     assert_eq!(steps.len(), 24);
-    // First box should contain frets at and around starting_fret.
     assert!(steps.iter().take(12).any(|s| s.fret == 5));
-    // Second box shifted by 3 frets.
     assert!(steps.iter().skip(12).any(|s| s.fret == 8));
 }
 
@@ -151,10 +141,8 @@ fn two_string_climb_uses_only_two_strings() {
         trill_repeats: 8,
     };
     let steps = ex.generate(&standard_guitar(), &params);
-    // All steps should be on string 0 or 1.
     for s in &steps {
         assert!(s.string_index < 2, "step on string {}", s.string_index);
     }
-    // 4 reps × 4 notes per rep = 16
     assert_eq!(steps.len(), 16);
 }

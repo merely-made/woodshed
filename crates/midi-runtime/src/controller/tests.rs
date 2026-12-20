@@ -59,7 +59,7 @@ fn next_mut(actions: &mut [ActionDef]) -> &mut ActionDef {
 #[test]
 fn callback_admits_without_frame_poll_and_holds_cannot_retrigger() {
     let (mut c, d, rx, _, epoch, _) = fixture();
-    c.receive(epoch, cc(127), &d); // unknown initial hold
+    c.receive(epoch, cc(127), &d);
     assert!(rx.try_recv().is_err());
     c.receive(epoch, cc(0), &d);
     c.receive(epoch, cc(127), &d);
@@ -91,8 +91,8 @@ fn source_and_receiver_changes_need_disarm_ack_and_fresh_release() {
     c.receive(epoch, cc(0), &d);
     let next = c.replace_source(true, &d);
     c.take_invalidation();
-    c.configure(&actions, true, Some(target)); // stale armed view
-    c.receive(epoch, cc(127), &d); // retired callback
+    c.configure(&actions, true, Some(target));
+    c.receive(epoch, cc(127), &d);
     c.receive(next, cc(127), &d);
     assert!(rx.try_recv().is_err());
     c.configure(&actions, false, Some(target));
@@ -125,7 +125,6 @@ fn callback_busy_refuses_instead_of_retaining_a_later_action() {
         d.last.lock().unwrap().as_ref().unwrap().outcome,
         Outcome::Refused
     );
-    // Independent status/completion updates may advance the shared report.
     *d.last.lock().unwrap() = None;
     assert!(c.take_notice().unwrap().contains("still pending"));
     assert!(c.take_notice().is_none());
@@ -184,7 +183,6 @@ fn momentary_controller_releases_on_control_up_even_after_an_edit() {
     assert_eq!(press.messages, [vec![176, 67, 127]]);
     press.report.accepted_messages = 1;
     press.finish(Outcome::Accepted, "fixture");
-    // Any edit disarms, but the held control's release still follows it.
     c.configure(&actions, false, Some(target));
     c.receive(epoch, cc(0), &d);
     let ClockCmd::Pedal(release) = rx.try_recv().unwrap() else {
@@ -208,7 +206,6 @@ fn learn_history_drains_once_and_overflow_disarms() {
     assert_eq!(batch.events.len(), 1, "clock is not a controller event");
     assert!(!batch.invalidated);
     assert!(controller.drain().events.is_empty());
-    // A stale source's events never enter history.
     controller.receive(epoch + 1, cc(0), &dispatcher);
     assert!(controller.drain().events.is_empty());
     for _ in 0..=HISTORY {
@@ -218,7 +215,6 @@ fn learn_history_drains_once_and_overflow_disarms() {
     assert!(batch.invalidated && batch.events.is_empty());
     assert!(batch.notice.unwrap().contains("overflow"));
     assert!(!controller.armed());
-    // Losing the input reports the old disconnect notice.
     controller.configure(&actions, false, Some(target));
     controller.lost(&dispatcher);
     let batch = controller.drain();
@@ -226,8 +222,6 @@ fn learn_history_drains_once_and_overflow_disarms() {
     assert!(batch.notice.unwrap().contains("disconnected"));
     assert!(!controller.active());
 }
-/// Make `effect-next` momentary, rearm, and show the control released once
-/// (a press counts only after a release was seen).
 fn momentary(
     c: &mut Controller,
     d: &Dispatcher,
@@ -252,7 +246,6 @@ fn pedal(rx: &Receiver<ClockCmd>) -> crate::Request {
 fn fast_controller_press_and_release_both_reach_the_writer() {
     let (mut c, d, rx, mut actions, epoch, target) = fixture();
     momentary(&mut c, &d, epoch, &mut actions, target);
-    // CC 127 then CC 0 before the worker drains the press.
     c.receive(epoch, cc(127), &d);
     c.receive(epoch, cc(0), &d);
     let mut press = pedal(&rx);
@@ -271,12 +264,10 @@ fn input_loss_releases_the_hold_that_input_started() {
     let mut press = pedal(&rx);
     press.report.accepted_messages = 1;
     press.finish(Outcome::Accepted, "fixture");
-    // The controller is unplugged mid-hold.
     c.lost(&d);
     assert_eq!(pedal(&rx).messages, [vec![176, 67, 0]]);
     assert!(c.holding.is_none());
     assert!(!d.held_by(next_mut(&mut actions)));
-    // Another momentary press is no longer refused as held.
     let other = next_mut(&mut actions).clone();
     assert_eq!(d.press(&other, None).0.outcome, Outcome::Queued);
 }
@@ -292,7 +283,6 @@ fn replacing_the_input_mid_press_releases_once_the_press_completes() {
     press.report.accepted_messages = 1;
     press.finish(Outcome::Accepted, "fixture");
     assert_eq!(pedal(&rx).messages, [vec![176, 67, 0]]);
-    // The new input's release of the old control sends nothing more.
     c.receive(fresh, cc(0), &d);
     assert!(rx.try_recv().is_err());
 }

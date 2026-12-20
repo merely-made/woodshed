@@ -1,9 +1,3 @@
-//! Woodshed's adapter for the shared settings projection contract.
-//!
-//! `AppSettings` remains the product-owned typed model. This adapter gives the
-//! Settings views a provider-shaped description and typed write path without
-//! moving persistence into the host contract.
-
 use surface_api::settings::{
     SettingControl, SettingMovement, SettingMutability, SettingOption, SettingScope,
     SettingSecurity, SettingSpec, SettingValue, SettingsError, SettingsProvider,
@@ -16,7 +10,6 @@ use crate::theme::ThemeMode;
 pub const APPEARANCE_REFERENCE: &str = "pelt/appearance";
 pub const ACCESSIBILITY_REFERENCE: &str = "pelt/accessibility";
 
-/// A provider over one Woodshed `AppSettings` value.
 #[derive(Clone, Debug)]
 pub struct WoodshedSettingsProvider {
     settings: AppSettings,

@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The decode driver: whole-stream lossless decode to interleaved samples.
-//!
-//! Shaped after `unpack_samples` in the reference `unpack.c` (dbry/WavPack,
-//! BSD-3-Clause; see ATTRIBUTION.md), narrowed to the lossless integer path
-//! this milestone implements. One deliberate divergence: where the reference
-//! silently mutes a block on CRC mismatch or over-magnitude samples, wavicle
-//! returns a hard error, because a silently-zeroed block would change decoded
-//! content (and any content-addressed identity over it) without a signal.
-
 use crate::bitstream::BitReader;
 use crate::block::Blocks;
 use crate::decorr::{
@@ -24,11 +9,8 @@ use crate::error::Error;
 use crate::float::{FloatInfo, float_values, float_values_nowvx};
 use crate::format::{Flags, meta};
 
-/// A fully decoded stream: interleaved samples plus the facts needed to
-/// interpret them.
 #[derive(Clone, Debug)]
 pub struct DecodedStream {
-    /// Interleaved output samples (mono: one per frame; stereo: two).
     pub samples: Vec<i32>,
     pub channels: u32,
     pub sample_rate: u32,
@@ -36,11 +18,6 @@ pub struct DecodedStream {
     pub is_float: bool,
 }
 
-/// Decode an entire `.wv` byte stream losslessly.
-///
-/// M1 scope: 16-bit integer PCM, mono or stereo (including false stereo and
-/// joint stereo). Float and extended-integer streams parse but return
-/// [`Error::NotYetImplemented`].
 pub fn decode_stream(stream: &[u8]) -> Result<DecodedStream, Error> {
     let mut out: Option<DecodedStream> = None;
 
@@ -78,8 +55,6 @@ pub fn decode_stream(stream: &[u8]) -> Result<DecodedStream, Error> {
     out.ok_or(Error::Truncated { need: 32, have: 0 })
 }
 
-/// The true sample rate from a block's `ID_SAMPLE_RATE` sub-block (3-byte LE),
-/// used when the header rate index is the non-standard marker (0xF).
 fn custom_sample_rate(block: &crate::block::Block<'_>) -> Option<u32> {
     for sub in block.sub_blocks().flatten() {
         if sub.id == meta::SAMPLE_RATE && sub.data.len() >= 3 {
@@ -91,13 +66,9 @@ fn custom_sample_rate(block: &crate::block::Block<'_>) -> Option<u32> {
     None
 }
 
-/// Decode one audio block to its output samples (already un-joint-stereoed,
-/// shifted, false-stereo-expanded, and CRC-checked).
 fn decode_block(block: &crate::block::Block<'_>) -> Result<Vec<i32>, Error> {
     let h = &block.header;
     let flags = h.flags;
-    // MONO_DATA in the reference: the stored stream is one channel either
-    // because the file is mono or because identical channels collapsed.
     let mono_data = flags.mono_stored() || flags.0 & Flags::FALSE_STEREO != 0;
 
     let mut passes: Option<Vec<DecorrPass>> = None;
@@ -105,7 +76,7 @@ fn decode_block(block: &crate::block::Block<'_>) -> Result<Vec<i32>, Error> {
     let mut wv_payload: Option<&[u8]> = None;
     let mut int32_info: Option<[u8; 4]> = None;
     let mut float_info: Option<FloatInfo> = None;
-    let mut wvx: Option<(&[u8], bool)> = None; // (payload incl. crc, new format)
+    let mut wvx: Option<(&[u8], bool)> = None;
 
     for sub in block.sub_blocks() {
         let sub = sub?;
@@ -169,7 +140,6 @@ fn decode_block(block: &crate::block::Block<'_>) -> Result<Vec<i32>, Error> {
         }
     }
 
-    // Joint-stereo un-mix and the block CRC, in the reference's one pass.
     let mut crc: u32 = 0xffffffff;
     let mute_limit = (1i64 << flags.magnitude()) + 2;
     if mono_data {
@@ -204,8 +174,6 @@ fn decode_block(block: &crate::block::Block<'_>) -> Result<Vec<i32>, Error> {
         });
     }
 
-    // Fixup, per the reference `fixup_samples`. Float takes its own path and
-    // returns; otherwise extended-integer restoration then the final shift.
     if flags.is_float() {
         let info = float_info.ok_or(Error::MissingSubBlock("float info"))?;
         match wvx {
@@ -255,7 +223,6 @@ fn decode_block(block: &crate::block::Block<'_>) -> Result<Vec<i32>, Error> {
         let dups = u32::from(info[3]) & 0x1f;
 
         if let Some((payload, is_new)) = wvx {
-            // First four bytes are the stored CRC of the restored samples.
             if payload.len() <= 4 || !payload.len().is_multiple_of(2) {
                 return Err(Error::BadSubBlock {
                     id: meta::WVX_BITSTREAM,
@@ -342,7 +309,6 @@ fn decode_block(block: &crate::block::Block<'_>) -> Result<Vec<i32>, Error> {
     finish_false_stereo(buffer, flags, frames)
 }
 
-/// FALSE_STEREO expands a mono-stored block to interleaved stereo output.
 fn finish_false_stereo(buffer: Vec<i32>, flags: Flags, frames: usize) -> Result<Vec<i32>, Error> {
     if flags.0 & Flags::FALSE_STEREO == 0 {
         return Ok(buffer);

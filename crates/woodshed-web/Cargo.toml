@@ -13,11 +13,8 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# The same views the desktop binary draws. Not a reimplementation of them,
-# which is the entire point of this crate existing.
 woodshed-views = { path = "../woodshed-views" }
 woodshed-core = { workspace = true }
-# And the same audio backend, which reaches Web Audio through CPAL.
 woodshed-playback = { workspace = true }
 cambium = { workspace = true }
 cambium-web = { workspace = true }
@@ -26,9 +23,6 @@ cambium-rootstock = { workspace = true }
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook = "0.1"
 js-sys = "0.3"
-# The browser's CSPRNG, via crypto.getRandomValues. Named here because the
-# personae vault's sealing reaches getrandom transitively and wasm has no
-# default backend. This is a real random source, not a stub.
 getrandom = { version = "0.3", features = ["wasm_js"] }
 getrandom_04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] }
 wasm-bindgen = "=0.2.129"

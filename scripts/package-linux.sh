@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Package Woodshed's native Linux alpha as an inspectable portable archive.
-#
-# This is deliberately not an installer: it neither bundles system libraries
-# nor installs desktop metadata. See the generated RELEASE-README.txt for the
-# runtime boundary the archive actually makes.
 
 set -euo pipefail
 
@@ -67,8 +62,6 @@ done
 $seen_version || die '--version is required'
 $seen_revision || die '--revision is required'
 
-# Keep release names interoperable with the existing Windows alpha convention,
-# while rejecting whitespace, a leading v, and malformed prerelease labels.
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]] || \
     die "version must be MAJOR.MINOR.PATCH with an optional prerelease: $version"
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || \
@@ -207,9 +200,6 @@ EOF
     LC_ALL=C ldd "$stage/Woodshed" | LC_ALL=C sort
 } >"$stage/RUNTIME-LIBRARIES.txt"
 
-# GNU tar plus gzip -n gives the archive envelope normalized metadata. The
-# executable itself is a normal Rust release build and is not claimed to be
-# reproducible merely because the tar/gzip wrapper is stable.
 archive_tmp="$stage_parent/$package_name.tar.gz"
 checksum_tmp="$stage_parent/$package_name.tar.gz.sha256"
 

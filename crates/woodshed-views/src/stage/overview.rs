@@ -1,4 +1,3 @@
-//! Session Overview: inspect real assets, workspace views and host activity before acting.
 use super::canvas_camera::{
     CanvasSurface, apply_canvas_command, apply_wheel, pan_by_fraction, zoom_by,
 };
@@ -127,8 +126,6 @@ pub fn overview_snapshot(ui: &UiState) -> OverviewSnapshot {
     snapshot
 }
 
-/// Canvas labels stay readable in the small projection; identity and inspector
-/// copy retain the full name. Count characters rather than slicing UTF-8 bytes.
 fn canvas_label(label: &str, narrow: bool) -> String {
     let compact = if narrow {
         label
@@ -152,8 +149,6 @@ fn canvas_label(label: &str, narrow: bool) -> String {
     }
 }
 
-/// Narrow Overview uses a two-column roster graph instead of compressing the
-/// desktop's artifact/view/activity bands into crowded horizontal lanes.
 fn narrow_positions(
     snapshot: &OverviewSnapshot,
     width: u32,
@@ -184,9 +179,6 @@ fn narrow_positions(
     (positions, height)
 }
 
-/// New take defaults must coexist with retained arrangements. Search nearby
-/// label-sized slots without changing any retained position (including takes).
-/// This is fallback presentation, never a rewrite of the stored arrangement.
 fn place_new_takes(
     nodes: &mut [GraphCanvasNode<OverviewNodeId, &'static str>],
     retained: &BTreeMap<OverviewNodeId, (f32, f32)>,
@@ -206,8 +198,6 @@ fn place_new_takes(
             .then_some(index)
         })
         .collect();
-    // The shared label is bounded to 160 px. Allow its node/target clearance
-    // and a full label on either side of a neighboring node.
     let clear = |a: (f32, f32), b: (f32, f32)| {
         (a.0 - b.0).abs() * sx >= 380.0 || (a.1 - b.1).abs() * sy >= 40.0
     };
@@ -230,8 +220,6 @@ fn place_new_takes(
                 |p: &(f32, f32)| ((p.0 - home.0) * sx).powi(2) + ((p.1 - home.1) * sy).powi(2);
             distance(a).total_cmp(&distance(b))
         });
-        // A completely packed canvas retains its existing default; this does
-        // not claim to solve arbitrary user-authored overlaps.
         let position = candidates
             .into_iter()
             .find(|&at| occupied.iter().all(|&other| clear(at, other)))
@@ -368,7 +356,6 @@ impl UiState {
     }
 
     pub fn tick_overview_dynamics(&mut self) -> bool {
-        // Keep background views and running rehearsal clocks independent.
         if self.workspace.active_panel() != Some(WorkspacePanel::Overview) {
             return false;
         }
@@ -418,7 +405,6 @@ impl UiState {
             }
         }
     }
-    /// Fit the current arrangement without changing its retained positions.
     pub fn fit_overview(&mut self) {
         apply_canvas_command(self, CanvasSurface::Overview, CanvasCommand::Fit);
     }
@@ -515,7 +501,6 @@ impl UiState {
         }
     }
 
-    /// Navigation changes the shown surface only; it never starts or pauses a process.
     pub fn open_overview_node(&mut self, id: OverviewNodeId) {
         if !overview_snapshot(self)
             .nodes
@@ -858,7 +843,6 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
                     )) as UiChild,
                 ]
             } else if let OverviewNodeId::Artifact(SessionArtifactId::LoopTake(take)) = id {
-                // Card setup is separate from Looper navigation; orphans have none.
                 ui.working_sets
                     .get(take.set, &ui.set)
                     .and_then(|set| set.card(take.card))
@@ -1276,7 +1260,6 @@ mod tests {
         ui.open_overview_node(take_node(second));
         assert_eq!(ui.section, AppSection::Looper);
         assert_eq!(ui.looper.source, LooperSource::Set(owner));
-        // Without this selection the recorder would fall back to its first row.
         assert_eq!(ui.loop_selected, Some(second));
         assert_eq!(ui.loop_notice, None);
         assert_eq!(ui.loop_captures, manifest);
@@ -1317,7 +1300,6 @@ mod tests {
                 .unwrap()
                 .contains("once the backing is admitted")
         );
-        // Looper navigation does not switch the edited Set.
         assert_eq!(ui.working_sets.active_id, loaded_owner);
     }
 
@@ -1393,7 +1375,6 @@ mod tests {
         let mut ui = loop_ready_ui();
         ui.set_viewport_width(1100.0);
         let before = overview_swatch(&ui);
-        // Version-1 positions contain every old node, but no take identity.
         let retained: BTreeMap<_, _> = before
             .graph
             .nodes
@@ -1457,7 +1438,6 @@ mod tests {
         ui.overview_roles.insert(take_node(second), "pinned".into());
         ui.overview_background.insert(take_node(second));
         ui.overview_focus = Some(take_node(second));
-        // A newly inserted take advances the retained projection.
         with_takes(&mut ui, &[first, second]);
         assert!(ui.overview_projection.borrow_mut().project(&overview_snapshot(&ui)).revision > first_revision);
         ui.reconcile_overview_dynamics();
@@ -1494,7 +1474,6 @@ mod tests {
         reopened.reconcile_overview_dynamics();
         let position = placed(&reopened);
         assert!((position.0 - 0.21).abs() < 0.001 && (position.1 - 0.67).abs() < 0.001);
-        // Removing the other take leaves this identity and placement intact.
         let mut edited = reopened;
         with_takes(&mut edited, &[second]);
         edited.reconcile_overview_dynamics();
@@ -1543,8 +1522,6 @@ mod tests {
         }));
         assert_eq!(serde_json::to_value(ui.to_persisted()).unwrap(), payload);
         assert_eq!(ui.loop_admitted.as_ref(), Some(&admitted));
-        // The host supplies only actual workspace occurrences. Correcting
-        // the process owner must not create a Looper tile that does not exist.
         assert_eq!(
             graph
                 .nodes
@@ -1694,7 +1671,6 @@ mod tests {
         ui.rehearsal_running = true;
         ui.song_playing = true;
         ui.tuner.enabled = true;
-        // Process nodes project host-observed activity, never the enabled control.
         ui.audio_availability = woodshed_core::audio::AudioAvailability {
             input: woodshed_core::audio::AudioStreamStatus::Admitted,
             tuner_active: true,

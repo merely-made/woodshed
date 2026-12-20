@@ -1,16 +1,7 @@
-//! Deterministic graph arrangements shared by the full Woodshed mere and its
-//! bounded swatches.
-//!
-//! This is product policy over a small graph-shaped input. Scenograph still
-//! owns the scene contract and can later absorb an arrangement once another
-//! product proves the same semantics. Keeping the input to node count, edges,
-//! and focus makes that promotion mechanical rather than speculative.
-
 use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 
-/// Ten useful ways to arrange either a whole mere or a selected neighborhood.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GraphArrangement {
     Grid,
@@ -69,7 +60,6 @@ impl GraphArrangement {
     }
 }
 
-/// Arrange a graph into normalized `0..=1` coordinates.
 pub fn arrange_graph(
     arrangement: GraphArrangement,
     count: usize,
@@ -208,8 +198,6 @@ fn force(count: usize, edges: &[(usize, usize)]) -> Vec<(f32, f32)> {
     let mut positions = circle(count);
     for _ in 0..36 {
         let mut delta = vec![(0.0_f32, 0.0_f32); count];
-        // A bounded repulsion window keeps whole-catalog layouts linear-ish
-        // while still breaking local clumps deterministically.
         for a in 0..count {
             for b in (a + 1)..(a + 25).min(count) {
                 let dx = positions[a].0 - positions[b].0;

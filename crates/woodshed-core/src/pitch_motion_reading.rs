@@ -1,8 +1,3 @@
-//! Anchored pitch-motion reading for the Stage catalog context.
-//!
-//! The anchor is a captured keyed catalog subject. Fixed world bounds, identity
-//! slots and distance rings keep browsing separate from layout recentering.
-
 use std::collections::BTreeSet;
 
 #[cfg(test)]
@@ -16,11 +11,6 @@ use crate::stage_context::{
     StageNodeId, StageNodeKind,
 };
 
-/// Build a bounded anchored pitch-motion neighborhood.
-///
-/// Retained identities are emitted first, then exact-motion candidates. The
-/// focus remains present when it is not foreground material, so a background
-/// click can keep its target visible while the UI changes focus.
 pub fn context(
     focus: &KeyedCatalogRef,
     node_limit: usize,
@@ -85,7 +75,6 @@ pub fn context(
 pub const CENTER: (f32, f32) = (-180.0, 0.0);
 pub const ZERO_RADIUS: f32 = 70.0;
 
-/// Scale against the complete supported catalog, independent of visible nodes.
 pub fn semitone_unit(anchor: &KeyedCatalogRef) -> Option<f32> {
     Some(620.0 / f32::from(maximum_motion(anchor)?.max(1)))
 }
@@ -176,16 +165,12 @@ fn identity_fraction(identity: &str) -> f32 {
     hash as f32 / u32::MAX as f32
 }
 
-/// A separate two-dimensional shelf, never a fabricated distance value.
 pub fn unscored_position(identity: &str) -> (f32, f32) {
     let x = identity_fraction(identity);
     let y = identity_fraction(&format!("row:{identity}"));
     (590.0 + x * 220.0, -650.0 + y * 1300.0)
 }
 
-/// Every scored subject is on the zero ring plus its exact summed distance.
-/// Catalog angles use full formula/root identity. Occurrences use their durable
-/// CardId within that angular slot, preserving positions across reorder/removal.
 pub fn subject_position(
     keyed: Option<&KeyedCatalogRef>,
     anchor: Option<&KeyedCatalogRef>,
@@ -205,8 +190,6 @@ pub fn subject_position(
     let Some((slot, unit)) = angular_slot(keyed).zip(semitone_unit(anchor)) else {
         return unscored_position(&identity);
     };
-    // A narrow jitter would leave repeated zero-cost Cards on the same pointer
-    // target. Spread occurrences around their cost ring with a stable angle.
     let offset = occurrence
         .map(|id| ((id as f64 * 0.6180339887498949).fract() * 24.0) as f32)
         .unwrap_or(0.0);

@@ -1,32 +1,16 @@
-//! The Guitar section: Ringdown's shared screens docked in Woodshed (GUI
-//! plan R3). The host fills [`GuitarUi::snapshot`] from its one session and
-//! hands [`GuitarUi::commands`] back to it after each dispatch. Nothing here
-//! sends MIDI or touches a file.
-//!
-//! Seams with the catalog and the Looper (R7): a Card may link a guitar
-//! setup and load it from the Set editor; the Guitar section asks the host to
-//! fetch the guitar's newest loop, which the host hands to Hocket; and
-//! host-targeted guitar presses drive Looper transport actions through the
-//! table in the Looper settings.
-
 use super::{UiChild, UiState};
 use cambium::{clickable, el, text};
 use ringdown_model::{ActionId, Command, Snapshot};
 use ringdown_views::ViewState;
 use woodshed_core::saved_arrangements::SessionSet;
 
-/// Transient: the projection, the surface's own view state and the queue of
-/// commands for the session. Never persisted.
 #[derive(Default)]
 pub struct GuitarUi {
     pub snapshot: Snapshot,
     pub view: ViewState,
     pub commands: Vec<Command>,
-    /// The host has a Ringdown session (the desktop always does).
     pub session: bool,
-    /// The player asked for the guitar's newest loop; the host takes it.
     pub fetch_loop: bool,
-    /// What became of the last fetch and its import into Hocket.
     pub loop_notice: Option<String>,
 }
 
@@ -40,8 +24,6 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
     Box::new(el("div", (loop_row(ui), surface)).attr("class", "guitar-screen"))
 }
 
-/// `Guitar loop`: fetch the guitar's newest loop into Hocket. The guitar's
-/// looper and Woodshed's play independently; nothing here says otherwise.
 fn loop_row(ui: &UiState) -> Option<UiChild> {
     if !ui.guitar.session {
         return None;
@@ -69,9 +51,6 @@ fn loop_row(ui: &UiState) -> Option<UiChild> {
     ))
 }
 
-/// The selected Card's guitar setup in the Set editor: link one, unlink,
-/// and `Load on guitar` while a session exists. An id no setup carries shows
-/// as missing, never as an error.
 pub(super) fn card_setup(ui: &UiState, cursor: usize) -> Option<UiChild> {
     let card = ui.set.cards.get(cursor)?;
     let setups = &ui.guitar.snapshot.setups;
@@ -105,7 +84,6 @@ pub(super) fn card_setup(ui: &UiState, cursor: usize) -> Option<UiChild> {
                     .attr("aria-label", format!("Load {} on guitar", setup.name)),
                 move |ui: &mut UiState, _| ui.guitar.commands.push(Command::LoadSetup(id.clone())),
             )));
-            // The last load's part-by-part result, while this setup is current.
             let snapshot = &ui.guitar.snapshot;
             if snapshot.current_setup.as_ref() == Some(&setup.id) {
                 if let Some(notice) = &snapshot.notice {
@@ -144,8 +122,6 @@ pub(super) fn card_setup(ui: &UiState, cursor: usize) -> Option<UiChild> {
     ))
 }
 
-/// Host-targeted guitar presses, oldest first, to the Looper transport
-/// action the player chose for each in Settings, Looper.
 pub fn route_host_events(ui: &mut UiState, events: &[ActionId]) {
     for id in events {
         match ui.app_settings.looper.guitar_events.transport(id) {
@@ -310,8 +286,6 @@ mod tests {
         assert!(ui.to_persisted().guitar_links.is_empty());
         assert_eq!(ui.guitar_links.get(owner, removed.id), Some("lead"));
 
-        // Restore the same occurrence, as a history restore would. Restaging
-        // it through Set::push would deliberately make a different Card.
         let id = removed.id;
         ui.set.cards.insert(0, removed);
         assert_eq!(ui.to_persisted().guitar_links.get(owner, id), Some("lead"));
@@ -351,7 +325,6 @@ mod tests {
                 ringdown_model::SetupId::new("lead").unwrap()
             )]
         );
-        // Linking another setup changes only the working occurrence's link.
         let owner = SessionSet::Working(host.state().working_sets.active_id);
         let card = host.state().set.cards[0].id;
         assert!(host.click_on(&Selector::class("card-guitar-link").containing("Use Clean")));
@@ -381,7 +354,6 @@ mod tests {
             0
         );
 
-        // No session: no guitar row at all.
         let mut none = rehearsal_with_card(Some("lead"));
         none.guitar.session = false;
         assert_eq!(count(&harness(none), &Selector::class("card-guitar")), 0);
@@ -425,7 +397,6 @@ mod tests {
         pedal.mapping_target = ringdown_model::MappingTarget::Host;
         ui.guitar.snapshot.actions = actions;
         let mut host = harness(ui);
-        // The host-targeted action, then the two default rows.
         assert_eq!(count(&host, &Selector::class("guitar-event")), 3);
         assert!(
             host.click_on(

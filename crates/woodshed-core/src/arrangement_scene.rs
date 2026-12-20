@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Explicit progression alignment over the Set's persistent Card identities.
 use crate::{StageState, format_role, fretboard_scene::selected_card_fretboard_scene};
 use sceno::SourceRef;
 use sceno_backdrops::{
@@ -29,7 +26,6 @@ fn scene_placement(value: &woodshedding::rehearsal::arrangement::Placement) -> P
         span: scene_span(value.span),
     }
 }
-/// Export the Set's retained musical context, independent of live navigation.
 pub fn saved_arrangement_scene(set: &Set, reading_id: &str) -> Result<SceneDocument, String> {
     if reading_id.trim().is_empty() {
         return Err("A stable reading identity is required".into());

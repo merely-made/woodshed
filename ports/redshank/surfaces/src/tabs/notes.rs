@@ -1,6 +1,3 @@
-//! The notes tab body: episode header, timeline strip, clusters and spans.
-//! Lane S2 owns this file.
-
 use super::{controls, rows};
 use crate::{
     CompactCommand, FullView, NoteSummary, NotesFilter, RedshankSurfaceState,
@@ -8,7 +5,6 @@ use crate::{
 };
 use cambium::{button, el, text};
 
-/// Rows a cluster shows before the "more in this cluster" line.
 const CLUSTER_ROWS: usize = 4;
 
 fn visible(state: &RedshankSurfaceState) -> Vec<&NoteSummary> {
@@ -91,7 +87,6 @@ fn header(state: &RedshankSurfaceState) -> FullView {
     )
 }
 
-/// Ticks, cluster chips, and span washes over the item's duration.
 fn strip(state: &RedshankSurfaceState, notes: &[&NoteSummary]) -> FullView {
     let duration = state
         .selected_item()
@@ -164,8 +159,6 @@ fn strip(state: &RedshankSurfaceState, notes: &[&NoteSummary]) -> FullView {
     )
 }
 
-/// One cluster. A shut cluster keeps its header and count chip and drops its
-/// rows; the header's collapse/expand link is the only control that opens it.
 fn cluster_block(state: &RedshankSurfaceState, group: &[&NoteSummary]) -> FullView {
     let key = cluster_key(group);
     let expanded = state.cluster_expanded(key) || group.len() == 1;
@@ -267,8 +260,6 @@ fn span_card(state: &RedshankSurfaceState, note: &NoteSummary) -> FullView {
     )
 }
 
-/// The sentence the representation card prints: what was heard, when, whether
-/// the bytes still match. Each branch says only what the receipt supports.
 pub fn representation_line(summary: &RepresentationSummary) -> String {
     let heard = match summary.retrieved_at_ms {
         Some(at) => format!("the copy heard on {}", format_date(at)),
@@ -290,7 +281,6 @@ pub fn representation_line(summary: &RepresentationSummary) -> String {
     format!("Current copy: {heard}{digest}. {evidence}")
 }
 
-/// The REPRESENTATION card, from the selected item's projected receipt.
 fn representation(state: &RedshankSurfaceState, notes: &[&NoteSummary]) -> Option<FullView> {
     let item = state.selected_item()?;
     if notes.is_empty() {
@@ -585,7 +575,6 @@ mod tests {
             assert!(!html.contains("Realign note at 0:18"));
             assert!(!html.contains("Download to realign this note"));
             assert!(!html.contains("Open aligned estimate"));
-            // An unavailable alignment keeps the explicit approximate escape.
             click(&mut runner, "Open note at approximate time 0:18");
             assert_eq!(
                 commands(&mut runner),
@@ -620,7 +609,6 @@ mod tests {
         assert!(markup.contains("All notes match this copy."));
     }
 
-    /// Each honest variant, straight off the summary.
     #[test]
     fn the_representation_card_says_only_what_the_receipt_supports() {
         let drift = representation_line(&RepresentationSummary {
@@ -646,8 +634,6 @@ mod tests {
         assert!(markup(state, panel).contains("Note positions are unverified."));
     }
 
-    /// Clusters are shut until the playhead's is seeded, and the header's own
-    /// link is what opens and shuts one.
     #[test]
     fn cluster_collapse_keeps_the_header_and_drops_the_rows() {
         let mut runner = runner(notes_state(), panel);
@@ -670,7 +656,6 @@ mod tests {
         );
     }
 
-    /// The default: the cluster the playhead sits in, and no other.
     #[test]
     fn the_playhead_cluster_is_the_one_seeded_open() {
         let mut state = notes_state();

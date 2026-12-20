@@ -1,8 +1,3 @@
-//! Derived keyed context for the Stage graph.
-//!
-//! This is a read model. It names catalog realizations around a focus but does
-//! not add cards, reorder a Set, or turn a formula relation into keyed truth.
-
 use std::collections::BTreeSet;
 
 use woodshedding::pitch::PitchClass;
@@ -10,12 +5,9 @@ use woodshedding::rehearsal::CardId;
 
 use crate::harmony::{KeyedCatalogRef, compare_pitch_sets};
 
-/// A durable subject identity rendered by the Stage scene.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum StageNodeId {
-    /// One authored occurrence in the current Set.
     Card(CardId),
-    /// A keyed catalog realization shown as derived context.
     Catalog(KeyedCatalogRef),
 }
 
@@ -28,8 +20,6 @@ impl StageNodeId {
     }
 }
 
-/// The family of a node's material. It is product meaning exposed to views;
-/// Sceno continues to carry only a generic item representation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum StageNodeKind {
     Card,
@@ -40,19 +30,15 @@ pub enum StageNodeKind {
     ChordApproach,
 }
 
-/// One quiet catalog realization in the Circle-of-Fifths reading.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StageContextNode {
     pub id: StageNodeId,
     pub keyed: KeyedCatalogRef,
     pub label: String,
     pub kind: StageNodeKind,
-    /// Distance in the selected reading: fifth steps or P/L/R transformations.
     pub relation_distance: u8,
 }
 
-/// A relation the keyed context can state without borrowing formula-graph
-/// semantics.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum StageContextRelationKind {
     SharedTones,
@@ -87,8 +73,6 @@ impl StageContextRelationKind {
     }
 }
 
-/// One real relation within the bounded context, including context-to-context
-/// links. `shared_tones` is meaningful only for the corresponding kind.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StageContextRelation {
     pub from: StageNodeId,
@@ -97,19 +81,11 @@ pub struct StageContextRelation {
     pub shared_tones: usize,
 }
 
-/// Request for the Circle-of-Fifths context around a keyed focus.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StageContextOptions {
-    /// The musical reading owns candidate selection, placement, and relations.
     pub reading: crate::settings::StageGraphReading,
-    /// The view-local focus. A `Card` is resolved to its keyed material by the
-    /// scene adapter; catalog focus can be used directly after a background
-    /// click. `None` means the adapter chooses the Set cursor.
     pub focus: Option<StageNodeId>,
-    /// Maximum number of quiet catalog nodes, excluding foreground Set cards.
     pub node_limit: usize,
-    /// Already disclosed keyed nodes. They are retained before newly discovered
-    /// neighbors so changing focus expands the reading instead of replacing it.
     pub retained: BTreeSet<KeyedCatalogRef>,
 }
 
@@ -124,21 +100,13 @@ impl Default for StageContextOptions {
     }
 }
 
-/// The derived background and its induced relations. Coordinates are assigned
-/// by the scene adapter, allowing the view to retain user-adjusted positions.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StageContextGraph {
     pub nodes: Vec<StageContextNode>,
     pub relations: Vec<StageContextRelation>,
-    /// More eligible material existed than the requested context budget.
     pub truncated: bool,
 }
 
-/// Add the focused chord's sequential catalog form to a reading's bounded
-/// context. The reading still owns geometry; an arpeggio occupies its chord's
-/// musical coordinate with a representation offset, not a new tonal location.
-/// This retains existing context order and replaces only the last fresh node
-/// when the budget is full. It never edits authored material.
 pub fn disclose_chord_arpeggio(
     graph: &mut StageContextGraph,
     focus: &KeyedCatalogRef,
@@ -196,9 +164,6 @@ pub fn disclose_chord_arpeggio(
     });
 }
 
-/// Disclose the two named degree recipes around an ordinary seven-degree
-/// scale, within the same budget as other quiet catalog context. This states
-/// recipe structure only; playable pair readiness is checked by discovery.
 pub fn disclose_scale_patterns(
     graph: &mut StageContextGraph,
     focus: &KeyedCatalogRef,
@@ -277,8 +242,6 @@ pub fn disclose_scale_patterns(
     }
 }
 
-/// Target-anchored chromatic recipe formulas; playable pair readiness is a
-/// separate query against an explicit passage and saved instrument setup.
 pub fn disclose_chord_approaches(
     graph: &mut StageContextGraph,
     focus: &KeyedCatalogRef,
@@ -361,13 +324,6 @@ pub fn disclose_chord_approaches(
     }
 }
 
-/// Build a bounded, deterministic circle-of-fifths neighborhood.
-///
-/// Major chords provide landmarks across all twelve tonics, followed by nearby
-/// relative minor chords and scales before chord extensions;
-/// `Major 7`, `Dominant 7`, and `Minor 7` expand the chord reading as room
-/// permits. Existing foreground material is excluded by `omit` so it is never
-/// duplicated as a quiet background card.
 pub fn circle_of_fifths_context(
     focus: &KeyedCatalogRef,
     node_limit: usize,
@@ -377,7 +333,6 @@ pub fn circle_of_fifths_context(
     let mut retained_candidates = Vec::new();
     let mut fresh_candidates = Vec::new();
     let mut seen = BTreeSet::new();
-    // Reducing breadth must keep the material being inspected visible.
     if !omit.contains(focus) && focus.to_material().is_some() {
         seen.insert(focus.clone());
         retained_candidates.push((0, kind_for(focus), focus.clone()));
@@ -422,8 +377,6 @@ pub fn circle_of_fifths_context(
                 "chord:Major 7" | "chord:Dominant 7" | "chord:Minor 7"
             )
         };
-        // Preserve the whole circle, then disclose basic material near focus
-        // before extensions fill the remaining budget.
         let layer = |keyed: &KeyedCatalogRef| {
             if keyed.formula_id == "chord:Major" {
                 0
@@ -475,8 +428,6 @@ fn kind_for(keyed: &KeyedCatalogRef) -> StageNodeKind {
 }
 
 fn fifth_roots(focus: PitchClass) -> Vec<(u8, PitchClass)> {
-    // Alternate clockwise and anticlockwise fifths so a bounded disclosure
-    // grows around its focus rather than filling one side of the circle first.
     let mut roots = vec![(0, focus)];
     for distance in 1..=6_u8 {
         roots.push((distance, PitchClass::new(focus.value() + 7 * distance)));

@@ -1,6 +1,3 @@
-//! The first connected catalog query: a chord occurrence's sequential form.
-//! Queries never author the Set; staging resolves the source again by identity.
-
 use woodshedding::rehearsal::{ArpeggioDirection, Card, CardId, Material, Set, Touch};
 
 use crate::{CardShapeStatus, CardShapeUnavailable, StageState, harmony::KeyedCatalogRef};
@@ -12,7 +9,6 @@ pub struct ChordArpeggioDiscovery {
     pub label: String,
     pub explanation: String,
     pub preview: Card,
-    /// Without a selected shape, sound is a formula preview, not an instrument realization.
     pub formula_preview: bool,
 }
 
@@ -63,8 +59,6 @@ impl StageState {
             direction: ArpeggioDirection::UpDown,
             inversion: 0,
         };
-        // Preserve the recipe that supplied the material. Discovery identity
-        // is separate from recipe provenance and authored occurrence identity.
         Ok(ChordArpeggioDiscovery {
             source_card_id: source.id,
             subject,
@@ -79,7 +73,6 @@ impl StageState {
         })
     }
 
-    /// Explicit authoring; always uses the source's current setup and timing.
     pub fn stage_chord_arpeggio(
         &self,
         set: &mut Set,
@@ -96,13 +89,6 @@ impl StageState {
     }
 }
 
-/// Apply the Card's arpeggio touch after pitch selection/mark filtering.
-/// This consumes actual selected-shape concert pitches where supplied; it never
-/// manufactures another voicing or shifts an exact shape to fake an inversion.
-/// Inversion starts at the requested chord tone, omitting lower pitches as the
-/// existing arpeggio transport does. It does not promise full-shape coverage.
-/// Tempo is quarter-note spacing for Manual, defaulting to 120 bpm. A timed
-/// hold distributes one whole traversal across its dwell, including its tail.
 pub fn arpeggiate_preview(card: &Card, preview: (Vec<f32>, f32, f32)) -> crate::CardPreviewResult {
     let Touch::Arpeggiate {
         direction,

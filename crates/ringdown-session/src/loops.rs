@@ -1,12 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! The guitar's newest loop, copied out for a host (GUI plan R7).
-//!
-//! Two routes: the app link's `FetchLatestLoop` (the adapter downloads and
-//! reads the header), or a copy of the newest `/Loops/*.wav` on the mounted
-//! USB volume, whose header the session reads itself ([`crate::loopfile`]).
-//! Either way the result is a new file in the host's folder plus the loop's
-//! tempo, meter and bar count, handed over by [`Session::take_fetched_loops`].
-//! The volume is only read; nothing on the guitar is written or deleted.
 use super::*;
 use crate::link::Pending;
 use crate::{loopfile, usb};
@@ -14,30 +5,19 @@ use ringdown_model::Route;
 use std::io::Write as _;
 use std::path::Path;
 
-/// The guitar's loop folder on its USB volume.
 pub const LOOPS: &str = "Loops";
 
-/// One loop copied out of the guitar.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FetchedLoop {
-    /// The new file in the host's folder.
     pub path: PathBuf,
-    /// Beats per minute, counting the meter's beat unit (eighths in 7/8).
     pub bpm: u32,
-    /// Beats per bar and beat unit.
     pub meter: (u32, u32),
     pub bars: u32,
-    /// The take stopped short of its bar count. `None` when the route did not
-    /// say (the app link reports tempo, meter and bars only).
     pub partial: Option<bool>,
     pub route: Route,
 }
 
 impl Session {
-    /// Copy the guitar's newest loop into `dir`, over the app link when it
-    /// is ready, else from the mounted USB volume. The result arrives through
-    /// [`Session::take_fetched_loops`] (at once for USB, on the answer for
-    /// the app link); a refusal is the session notice.
     pub fn fetch_guitar_loop(&self, dir: &Path) {
         let mut inner = self.0.borrow_mut();
         let result = if inner.app_ready() {
@@ -54,7 +34,6 @@ impl Session {
         inner.notice =
             Some(result.unwrap_or_else(|error| format!("Guitar loop not copied: {error}")));
     }
-    /// Loops copied since the last call, oldest first.
     pub fn take_fetched_loops(&self) -> Vec<FetchedLoop> {
         std::mem::take(&mut self.0.borrow_mut().fetched_loops)
     }
@@ -114,7 +93,6 @@ impl Inner {
         Ok(line)
     }
 
-    /// The app link's answer to a `FetchLatestLoop`.
     pub(crate) fn loop_answer(&mut self, event: AppEvent) {
         self.notice = Some(match event {
             AppEvent::LoopFetched {
@@ -163,7 +141,6 @@ fn describe(fetched: &FetchedLoop, name: &str) -> String {
     )
 }
 
-/// The newest `*.wav` in the folder by modification time, then by name.
 fn newest_wav(folder: &Path) -> Result<PathBuf, String> {
     let entries = std::fs::read_dir(folder)
         .map_err(|error| format!("{} is not readable: {error}", folder.display()))?;
@@ -193,8 +170,6 @@ fn newest_wav(folder: &Path) -> Result<PathBuf, String> {
         .ok_or_else(|| format!("No loop recordings in {}", folder.display()))
 }
 
-/// `dir/stem.wav`, or `dir/stem-2.wav` and so on when taken. Never an
-/// existing file.
 fn free_path(dir: &Path, stem: &str) -> PathBuf {
     let mut path = dir.join(format!("{stem}.wav"));
     let mut n = 2;

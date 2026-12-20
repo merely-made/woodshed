@@ -1,4 +1,3 @@
-//! A retained reading belongs to Woodshed; authored grammar and layout are shared.
 use super::{UiChild, UiState, WorkspacePanel};
 use cambium::{
     GraphCanvasEvent, GraphCanvasInput, GraphCanvasNode, GraphCanvasRelation, GraphCanvasSubgraph,
@@ -80,8 +79,6 @@ impl RelationshipReading {
     pub fn compile(&self) -> Result<CompiledRelationshipProjection, String> {
         #[cfg(test)]
         source_return_stats::record(source_return_stats::Event::Compile);
-        // This host retains the established card footprint when reopening readings.
-        // Scenomise now requires its consumer to supply representation sizes.
         ProjectionCompiler::new(ItemSizes {
             card: sceno::Size2::new(164.0, 68.0),
         })
@@ -89,7 +86,6 @@ impl RelationshipReading {
         .map_err(|e| format!("Reading refused: {e:?}"))
     }
 }
-// Cursor navigation is presentation. Every ordered Card instruction is content.
 fn revision(owner: WorkingSetId, set: &Set) -> String {
     #[cfg(test)]
     source_return_stats::record(source_return_stats::Event::Revision);
@@ -172,8 +168,6 @@ fn relationship_pair_reading(
             ))
             .or_default()
             .push(LinkAssertion {
-                // This remains the source disclosure's identity. It is not a
-                // Chartulary EdgeId or a generated pair entity.
                 id: relation.id.clone(),
                 predicate: format!("urn:woodshed:comparison:{}", relation.kind),
                 recognized_kind: Some(relation.kind.clone()),
@@ -330,8 +324,6 @@ fn open_relationship_member(
     )?;
     reading.snapshot.selected_occurrence = Some(target.from.clone());
     reading.snapshot.selected_relationship = Some(member.id.clone());
-    // Prepare in the old installation order. Keep a late source refusal until
-    // after installation, preserving the selected reading even on that refusal.
     let installation = source_return::PreparedReading::prepare(&reading)?;
     let destination = source_return::destination(&reading, source, set);
     installation.install(ui);
@@ -359,8 +351,6 @@ fn swatch_from(
     let scene = &compiled.projection.scene;
     let bounds = scene.bounds;
     let width = (bounds.size.w + 64.0).max(280.0) as u32;
-    // The scene owns arrangement coordinates; the overview fits that scene
-    // into its pane. Use the same fitted box for paint and native targets.
     let canvas_width = width.min((viewport_width.min(1100.0) - 64.0).max(280.0) as u32);
     let height = 220;
     let normalize = |x: f32, y: f32| {

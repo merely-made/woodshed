@@ -1,6 +1,3 @@
-//! The worker: one request at a time against the held connection, each
-//! answered by exactly one terminal event. Nothing is retried. `ReadConfig`
-//! is not reachable: no request names it, and the driver refuses it anyway.
 use crate::convert;
 use ringdown::link::Link;
 use ringdown::rpc::RpcError;
@@ -10,20 +7,16 @@ use ringdown_session::{AppEvent, AppRequest, MetronomeRequest, SlotOutcome, Tone
 use std::fmt::Display;
 use std::path::Path;
 
-/// A held connection to the guitar.
 #[allow(
     async_fn_in_trait,
     reason = "the worker runs on one thread; Send is not needed"
 )]
 pub trait Device {
     type Link: Link<Error: Display>;
-    /// The driver, while the connection is held.
     fn guitar(&mut self) -> Option<&mut Guitar<Self::Link>>;
-    /// Hand the guitar back.
     async fn release(self) -> Result<(), String>;
 }
 
-/// How a connection is found and opened.
 #[allow(
     async_fn_in_trait,
     reason = "the worker runs on one thread; Send is not needed"
@@ -33,8 +26,6 @@ pub trait Opener {
     async fn open(&mut self) -> Result<Self::Device, String>;
 }
 
-/// Any driver over an open link is a device: the scripted link under test,
-/// another platform's transport in time.
 impl<L: Link<Error: Display>> Device for Guitar<L> {
     type Link = L;
     fn guitar(&mut self) -> Option<&mut Guitar<L>> {
@@ -45,14 +36,10 @@ impl<L: Link<Error: Display>> Device for Guitar<L> {
     }
 }
 
-/// What a failed request means for its outcome.
 #[derive(Debug)]
 pub(crate) enum Failure {
-    /// Refused before the wire, or answered with an error: nothing applied.
     Refused(String),
-    /// No answer, or an answer that could not be read: outcome unknown.
     Unknown(String),
-    /// The link broke: outcome unknown, and the connection is gone.
     Lost(String),
 }
 pub(crate) fn failure(error: &TransportError) -> Failure {
@@ -60,7 +47,6 @@ pub(crate) fn failure(error: &TransportError) -> Failure {
         TransportError::Timeout { .. } | TransportError::Rpc(RpcError::Decode(_)) => {
             Failure::Unknown(error.to_string())
         },
-        // Earlier frames of the message already went out.
         TransportError::ChunkRejected { frame, .. } if *frame > 1 => {
             Failure::Unknown(error.to_string())
         },
@@ -79,7 +65,6 @@ impl<O: Opener> Worker<O> {
         Self { opener, held: None }
     }
 
-    /// Release a held connection; the session is gone.
     pub async fn shutdown(&mut self) {
         if let Some(device) = self.held.take() {
             let _ = device.release().await;
@@ -177,7 +162,6 @@ impl<O: Opener> Worker<O> {
         }
     }
 
-    /// The link broke under a request: drop the connection and say so.
     async fn lose(&mut self, emit: &mut impl FnMut(AppEvent)) {
         if let Some(device) = self.held.take() {
             let _ = device.release().await;
@@ -193,7 +177,6 @@ fn refused(request_id: u64, reason: String) -> Result<AppEvent, TransportError> 
     Ok(AppEvent::Refused { request_id, reason })
 }
 
-/// One request that ends in one answer. Errors are classified by the caller.
 async fn run<L: Link<Error: Display>>(
     guitar: &mut Guitar<L>,
     id: u64,
@@ -232,8 +215,6 @@ async fn run<L: Link<Error: Display>>(
         AppRequest::Metronome(request) => Ok(sent(match request {
             MetronomeRequest::Start => guitar.start_metronome(None, None, None, None).await?,
             MetronomeRequest::Stop => guitar.stop_metronome().await?,
-            // The beat unit is never written: the firmware drops most
-            // denominators while answering `true`.
             MetronomeRequest::Set { bpm, beats_per_bar } => {
                 guitar
                     .update_metronome(bpm.map(i64::from), beats_per_bar.map(i64::from), None, None)
@@ -248,11 +229,6 @@ async fn run<L: Link<Error: Display>>(
     }
 }
 
-/// Empty the slot's chain, then write the bank: the chain, the name, gain and
-/// sustain, in the order the firmware needs. `Ok` only when every write
-/// parsed. Until the first removal is answered nothing has changed, so its
-/// own failure keeps its class; after it, the slot may be partly rewritten,
-/// so any failure or `false` answer is unknown, never refused.
 async fn push<L: Link<Error: Display>>(
     guitar: &mut Guitar<L>,
     slot: u8,
@@ -293,7 +269,6 @@ fn uncertain(what: String) -> Failure {
         "{what} after the slot's chain was being rewritten; its contents are unknown"
     ))
 }
-/// A failure once the slot may have changed: a refusal becomes unknown.
 fn after_drain(failure: Failure) -> Failure {
     match failure {
         Failure::Refused(reason) => uncertain(reason),
@@ -301,7 +276,6 @@ fn after_drain(failure: Failure) -> Failure {
     }
 }
 
-/// Push each known slot in order. True when the link broke.
 async fn restore<L: Link<Error: Display>>(
     guitar: &mut Guitar<L>,
     id: u64,
@@ -340,8 +314,6 @@ async fn restore<L: Link<Error: Display>>(
     lost
 }
 
-/// The newest recording, checked against the guitar's checksum, into a new
-/// file at `to`, with the tempo, meter and bars from its header.
 async fn fetch_loop<L: Link<Error: Display>>(
     guitar: &mut Guitar<L>,
     id: u64,

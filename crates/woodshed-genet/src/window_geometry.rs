@@ -1,5 +1,3 @@
-//! Window placement: the host's geometry and the saved desktop preference.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 

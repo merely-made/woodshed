@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The model lives on this actor's thread for the lifetime of the selected settings.
 use crate::project_io::ProjectScope;
 use armillary::{ActorHandle, Correlated, Wake, spawn};
 use audio_stems::{ModelPaths, Precision, Separator, Stem, StemsError};
@@ -127,8 +123,6 @@ fn spawn_with<M: StemModel + 'static>(
                     update: Correlated::new(command.request, value),
                 })
             };
-            // A backend panic from a malformed third-party checkpoint should release
-            // the model and produce a terminal reply just like a loader error.
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 run(&command.value, &mut cache, &load, &|f| {
                     emit(StemUpdate::Progress(f))
@@ -166,7 +160,7 @@ fn run<M: StemModel>(
         .as_ref()
         .is_none_or(|(key, _)| *key != request.settings)
     {
-        *cache = None; // release the previous weights before allocating the next model
+        *cache = None;
         *cache = Some((request.settings.clone(), load(&request.settings)?));
     }
     if cancelled() {

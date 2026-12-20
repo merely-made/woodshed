@@ -1,4 +1,3 @@
-"""Run the Woodshed transport handoff in two real desktop applications."""
 import argparse
 from collections import deque
 from contextlib import ExitStack
@@ -14,6 +13,8 @@ import subprocess
 import tempfile
 import threading
 import time
+
+CLI_DESCRIPTION = """Run the Woodshed transport handoff in two real desktop applications."""
 
 
 HERE = Path(__file__).resolve().parent
@@ -51,7 +52,6 @@ def desktop_windows(pid):
 
 
 def verify_loop_phase(points):
-    # The fresh practice fixture repeats two 4/4 bars at 120 BPM.
     offsets = set()
     for point in points:
         rate = point["sample_rate"]
@@ -67,7 +67,6 @@ def verify_controls(points):
     if stages != expected:
         raise RuntimeError(f"unexpected Woodshed transport transitions: {stages}")
     standalone, mounted, pause, forward, back, gain, play, detach, returned = points
-    # Explicit seeks and pause/resume change song phase. Window handoffs must preserve it.
     for leg in ([standalone, mounted], [play, detach, returned]):
         verify_loop_phase(leg)
         if not all(p["playing"] and p["transport_revision"] == leg[0]["transport_revision"] for p in leg):
@@ -303,7 +302,6 @@ def run(args, report):
         producer.command("release")
         report["passed"] = True
         if args.leave_playing:
-            # Release the pane capability while the normal Woodshed window is in use.
             server.shutdown()
             server.server_close()
             write_result(args.receipt, report)
@@ -317,7 +315,7 @@ def write_result(directory, report):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     for name in ("woodshed", "turnstone", "turnstone-root", "receipt"):
         parser.add_argument("--" + name, type=lambda s: Path(s).resolve(), required=True)
     parser.add_argument("--leave-playing", action="store_true",

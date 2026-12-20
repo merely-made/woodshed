@@ -1,9 +1,6 @@
 use super::*;
 
 impl StageState {
-    /// Explainable immediate neighbors of the current catalog material. The
-    /// graph owns relations; core maps stable catalog identity back into the
-    /// selection handles the product already uses.
     pub fn related_material(&self, limit: usize) -> Vec<RelatedSuggestion> {
         let selected_id = match self.lens {
             Lens::Scales => woodshed_graph::scale_id(self.scale().name),
@@ -107,10 +104,6 @@ impl StageState {
                 };
                 let count = history.related_transition_count(&selected_id, &target_id);
                 if count > 0 {
-                    // Evidence is an additional relation, not a replacement.
-                    // The old boundary overwrote the theory reason here, which
-                    // is exactly the erasure P4b removes: a pair that is both
-                    // diatonic and practiced-after is both, and says so.
                     let explanation = if count == 1 {
                         "Previously practiced from here".to_string()
                     } else {

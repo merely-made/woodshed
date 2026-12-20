@@ -7,7 +7,6 @@ fn managed_ui() -> UiState {
     let mut ui = UiState::new();
     ui.practice_clock_managed = true;
     ui.stage_current(None);
-    // These fixtures isolate Run admission from the preceding Stage action.
     ui.practice_history = Default::default();
     ui.set.cards[0].timing = Timing {
         bpm: None,

@@ -1,12 +1,9 @@
-//! Acceptance-only observations and KeyPress injection at the production hook.
-//! This does not claim OS keyboard delivery or synthesize pedal/writer requests.
 use crate::{shared::Shared, sync::Ctx};
 use cambium_genet_winit_host::KeyPress;
 use std::{cell::RefCell, rc::Rc};
 use taproot::ProbeSnapshot;
 use woodshed_views::stage::UiState;
 
-/// The Guitar section's projection, as the session last published it.
 pub(super) fn observation(ui: &UiState) -> serde_json::Value {
     let guitar = &ui.guitar.snapshot;
     serde_json::json!({
@@ -35,8 +32,6 @@ pub(super) fn snapshot(mut snapshot: ProbeSnapshot, ui: &UiState) -> ProbeSnapsh
 
 pub(super) fn act(ctx: &mut Ctx<'_>, shared: &Rc<RefCell<Shared>>, label: &str) -> Option<bool> {
     let rest = label.strip_prefix("pedal-input-key ")?;
-    // Small explicit vocabulary; the production interceptor interprets keys,
-    // modifiers and repeat state. No action/binding lookup is repeated here.
     let mut parts = rest.split_whitespace();
     let text = parts.next()?;
     if text.len() != 1 || !text.bytes().all(|b| b.is_ascii_alphanumeric()) {
@@ -55,8 +50,6 @@ pub(super) fn act(ctx: &mut Ctx<'_>, shared: &Rc<RefCell<Shared>>, label: &str) 
     }
     let guitar = shared.borrow().guitar.clone();
     if crate::escape_policy(Some(&guitar), ctx.runner, &press) {
-        // This is the same consumed-key tail the native host invokes. Mesquite
-        // text injection bypasses that hook and would not test shortcuts.
         crate::sync::after_dispatch(&mut shared.borrow_mut(), ctx);
     }
     Some(true)

@@ -1,19 +1,11 @@
 use super::*;
 
-/// Shared retained-Card fretboard used in Stage and Rehearsal.
-/// It never substitutes the live catalog selection for the saved instruction.
 pub(in super::super) fn card_board(ui: &UiState) -> UiChild {
     for status in [ui.rehearsal_scale_status(), ui.rehearsal_approach_status()] {
         if let Some(Err(reason)) = status {
             return Box::new(el("div", text(reason)).attr("role", "status"));
         }
     }
-    // Current card's material on the big board — the same Sprigging paint leaf
-    // the Stage board uses. Over it, one clickable label per note: click *marks*
-    // the note (a neutral selection, an accent ring). The [Off · Solo · Mute]
-    // control below sets what marks do (Solo plays only the marked, Mute
-    // silences them), and the board dims whatever the mode excludes. This is the
-    // Selection axis of touch, made interactive.
     let Some(card) = ui.current_card() else {
         return Box::new(el("div", ()));
     };
@@ -39,8 +31,6 @@ pub(in super::super) fn card_board(ui: &UiState) -> UiChild {
             if ui.card_excluded(si, fret) {
                 class.push_str(" excluded");
             }
-            // The spoken note/role/place plus the mark state, so a screen-reader
-            // user knows what a marker is and what marking did to it.
             let mut a11y = woodshed_core::marker_a11y_label(d, string_count);
             if ui.card_marked(si, fret) {
                 a11y.push_str(", marked");
@@ -48,8 +38,6 @@ pub(in super::super) fn card_board(ui: &UiState) -> UiChild {
             if ui.card_excluded(si, fret) {
                 a11y.push_str(", muted");
             }
-            // click marks the note; hover peeks its detail card (the resolved
-            // "click marks, hover shows").
             Box::new(on_hover(
                 clickable(
                     el("div", text(d.label.clone()))
@@ -75,10 +63,6 @@ pub(in super::super) fn card_board(ui: &UiState) -> UiChild {
             )) as UiChild
         })
         .collect();
-    // The hovered marker's ephemeral detail card (reuses the Stage board's
-    // card, which is position-free now that Stage flows its pinned cards in a
-    // strip). The peek stays an overlay: this wrapper anchors it beside its
-    // marker, flipped above for markers in the lower half so it stays on-board.
     let peek: Vec<UiChild> = ui
         .hover_peek
         .and_then(|(si, fret)| {
@@ -106,8 +90,6 @@ pub(in super::super) fn card_board(ui: &UiState) -> UiChild {
         })
         .into_iter()
         .collect();
-    // The mode control: a small [Off · Solo · Mute] segmented toggle, not a loose
-    // button row. Sets what the marked set does to this card.
     let mode = ui.card_mark_mode();
     let mark_count = card.setting.marked.len();
     let seg = |m: MarkMode| -> UiChild {

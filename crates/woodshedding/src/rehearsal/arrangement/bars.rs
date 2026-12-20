@@ -1,4 +1,3 @@
-//! Pure barline derivation and grouping validation for authored arrangements.
 use super::ProgressionArrangement;
 use serde::{Deserialize, Serialize};
 
@@ -13,7 +12,6 @@ pub struct TimeSignatureChange {
     pub denominator: u8,
 }
 
-/// A contiguous, zero-based range of derived bars.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BarGroup {
@@ -29,8 +27,6 @@ pub struct Bar {
     pub complete: bool,
 }
 
-/// Derive bars from the explicit meter map. Four existing arrangement ticks
-/// make one quarter note; omitted meter deliberately yields no bars.
 pub fn bars(arrangement: &ProgressionArrangement) -> Result<Vec<Bar>, String> {
     let changes = &arrangement.time_signatures;
     if arrangement.extent == 0 || arrangement.extent > MAX_EXTENT {
@@ -45,8 +41,6 @@ pub fn bars(arrangement: &ProgressionArrangement) -> Result<Vec<Bar>, String> {
     if changes[0].start != 0 {
         return Err("Time signature map must begin at tick zero".into());
     }
-    // Validate the whole map before doing any region arithmetic. In
-    // particular, an out-of-order change must not underflow a region length.
     for (i, change) in changes.iter().enumerate() {
         if !(1..=32).contains(&change.numerator)
             || !matches!(change.denominator, 1 | 2 | 4 | 8 | 16)
@@ -67,7 +61,6 @@ pub fn bars(arrangement: &ProgressionArrangement) -> Result<Vec<Bar>, String> {
     let mut out = Vec::new();
     for (i, change) in changes.iter().enumerate() {
         let bar_ticks = u32::from(change.numerator) * 16 / u32::from(change.denominator);
-        // All supported denominators divide 16, so this is exact.
         let region_end = changes
             .get(i + 1)
             .map_or(arrangement.extent, |next| next.start);
@@ -93,8 +86,6 @@ pub fn validate_groups(arrangement: &ProgressionArrangement) -> Result<(), Strin
     bars(arrangement).map(|_| ())
 }
 
-/// Replace any existing groups wholly covered by the selected consecutive bar
-/// range with the requested partition. The arrangement is never mutated.
 pub fn regroup(
     arrangement: &ProgressionArrangement,
     selected: &[usize],

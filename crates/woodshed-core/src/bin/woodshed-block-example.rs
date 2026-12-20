@@ -1,5 +1,3 @@
-//! Emit a portable Set attachment for the Graphshell editable-bar example.
-//! The cards and saved arrangement are authored through Woodshed's real APIs.
 use woodshed_core::{
     Lens, ROOT_NAMES, StageState, saved_arrangements::save_progression_arrangement,
 };
@@ -28,8 +26,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         stage.select_card_shape_index(&mut card, 0)?;
         set.push(card);
     }
-    // A second C card preserves a separate identity and a varied authored
-    // voicing, matching the existing saved-arrangement integration fixture.
     set.duplicate(2);
     stage.select_card_shape_index(&mut set.cards[3], 1)?;
 

@@ -1,26 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Manual audio-device demonstration, separate from Hocket's desktop host.
-//! `hocket-headless --run` opens the real default input/output devices and
-//! exercises bar-aligned capture followed by queued replay. A person must
-//! listen to assess sound, timing and feedback. This is not a CI acceptance
-//! gate: missing devices and incomplete execution are failures, never skips.
-//!
-//! Demo timeline (turn your volume down — feedback risk if mic and
-//! speakers are close):
-//!
-//! 1. **0–4 s** — click loop plays. Lets you hear the bar boundaries.
-//! 2. **4 s** — arm bar-aligned capture for 1 bar with a 1-bar
-//!    count-in. The capture *waits* for the next bar boundary, then
-//!    counts one more bar of click, then captures one bar.
-//! 3. After capture completes — queue replay at the next bar
-//!    boundary. Replay loops endlessly until shutdown.
-//! 4. **~12 s** — done. Stop the replay loop.
-
 use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -32,9 +9,7 @@ const METER_PRINT_INTERVAL: Duration = Duration::from_millis(250);
 const CLICK_ONLY_PHASE: Duration = Duration::from_secs(4);
 const TOTAL_RUN: Duration = Duration::from_secs(12);
 
-/// Bars to capture (each is 2 s at 120 BPM 4/4).
 const CAPTURE_BARS: u8 = 1;
-/// Bars of click count-in before capture begins.
 const COUNT_IN_BARS: u8 = 1;
 
 const HELP: &str = "hocket-headless — manual audio-device demonstration\n\
@@ -148,7 +123,6 @@ fn demonstrate(engine: &mut Engine) -> Result<(), String> {
         }
         tick.map_err(|e| format!("engine tick error: {e}"))?;
 
-        // Promote capture to replay when complete.
         if !replay_scheduled {
             if let Some(captured) = engine.take_bar_aligned_capture() {
                 if captured.is_empty() {

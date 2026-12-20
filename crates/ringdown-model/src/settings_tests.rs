@@ -79,7 +79,6 @@ fn settings_round_trip_every_field() {
         wire["capabilities"]["guitar-1/fw-2.1"]["effect-next"]["state"],
         "confirmed"
     );
-    // An empty file is the default, which validates.
     let empty: Settings = serde_json::from_str("{}").unwrap();
     assert_eq!(empty, Settings::default());
     assert_eq!(empty.validate(), Ok(()));

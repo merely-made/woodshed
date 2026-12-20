@@ -39,8 +39,6 @@ fn inspect_controls(runtime: &PlaybackRuntime) -> (u16, Option<u16>, u8) {
         .expect("worker control facts")
 }
 
-/// A pure tone pair written as PCM, decodable by the same Symphonia path
-/// a real enclosure takes. Returns the source frame count.
 fn synthetic_source(path: &PathBuf, seconds: u32) -> u64 {
     let rate = 48_000_u32;
     let mut writer = hound::WavWriter::create(
@@ -68,8 +66,6 @@ fn synthetic_source(path: &PathBuf, seconds: u32) -> u64 {
     u64::from(frames)
 }
 
-/// Fundamental of one channel from hysteresis zero crossings, which a
-/// lossy decoder's noise floor cannot fake.
 fn fundamental(samples: &[f32], channels: usize, channel: usize) -> f32 {
     let peak = samples
         .iter()
@@ -170,7 +166,6 @@ fn dropping_the_mount_retires_a_pending_load_without_an_owner_frame() {
             resume_ms: 0,
         })
         .unwrap();
-    // The worker remains responsive while its writer is waiting for admission.
     inspect_controls(&playback);
     drop(driver);
     let state = wait_for(&playback, |s| {

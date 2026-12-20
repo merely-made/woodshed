@@ -140,8 +140,6 @@ fn playback_cursor_is_separate_from_selection_in_all_views_and_rests() {
             assert_eq!(commands.len(), baseline.len() + 3);
             assert!(matches!(&commands[0], sprigging::PaintCmd::DrawRect(rect)
                 if rect.color.a == playing.accent.a * 0.12));
-            // Existing musical glyphs and their authoring-selection colors
-            // remain identical. Playback adds only its background geometry.
             assert_eq!(
                 serde_json::to_value(&commands[3..]).unwrap(),
                 serde_json::to_value(&baseline).unwrap()
@@ -241,12 +239,12 @@ fn bundled_font_has_real_music_outlines() {
 #[test]
 fn instrument_clefs_and_written_octaves_match_conventional_staves() {
     for (name, profile, reference_midi, reference_line) in [
-        ("Guitar", (0xe050, 30, 12), 55, 32), // G3 sounds as written G4
-        ("Bass", (0xe062, 18, 12), 41, 24),   // F2 sounds as written F3
+        ("Guitar", (0xe050, 30, 12), 55, 32),
+        ("Bass", (0xe062, 18, 12), 41, 24),
         ("Double Bass", (0xe062, 18, 12), 41, 24),
-        ("Viola", (0xe05c, 24, 0), 60, 28), // C4 on alto middle line
-        ("Cello", (0xe062, 18, 0), 53, 24), // F3 on bass fourth line
-        ("Violin", (0xe050, 30, 0), 67, 32), // G4 on treble second line
+        ("Viola", (0xe05c, 24, 0), 60, 28),
+        ("Cello", (0xe062, 18, 0), 53, 24),
+        ("Violin", (0xe050, 30, 0), 67, 32),
         ("Ukulele", (0xe050, 30, 0), 67, 32),
     ] {
         assert_eq!(clef_profile(name), profile, "{name}");
@@ -321,7 +319,7 @@ fn arbitrary_string_count_and_extreme_ledger_space_are_measured() {
     assert_eq!(staff_pitch(64), (30, 0));
     assert_eq!(staff_pitch(65), (31, 0));
     assert_eq!(staff_pitch(66), (31, 1));
-    assert_eq!(staff_pitch(63), (30, -1)); // E-flat4
-    assert_eq!(staff_pitch(68), (33, -1)); // A-flat4
-    assert_eq!(staff_pitch(70), (34, -1)); // B-flat4
+    assert_eq!(staff_pitch(63), (30, -1));
+    assert_eq!(staff_pitch(68), (33, -1));
+    assert_eq!(staff_pitch(70), (34, -1));
 }

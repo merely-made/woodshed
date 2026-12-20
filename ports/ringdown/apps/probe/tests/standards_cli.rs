@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Exercise the real binary; virtual MIDI is confined to a receiving fixture.
-
 use std::{
     collections::BTreeMap,
     ffi::OsStr,
@@ -36,8 +33,6 @@ impl Drop for Scratch {
 }
 
 fn cli(args: impl IntoIterator<Item = impl AsRef<OsStr>>) -> Output {
-    // Reuse the same cases against a preserved release artifact when requested.
-    // The selected artifact must match this test binary's feature profile.
     let binary = std::env::var_os("RINGDOWN_TEST_BINARY")
         .unwrap_or_else(|| env!("CARGO_BIN_EXE_ringdown-probe").into());
     Command::new(binary).args(args).output().unwrap()

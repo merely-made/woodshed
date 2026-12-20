@@ -1,12 +1,3 @@
-//! The Stage screen over live state (S2).
-//!
-//! Header dropdowns (tuning, root, using Cambium `select`), the lens strip
-//! (Scale / Chord / Arpeggio / Progression / Exercise), a per-lens catalog
-//! sidebar, and the fretboard rendered as DOM dots. The runner state is
-//! [`UiState`]: the portable `woodshed_core::StageState` plus the
-//! view-layer dropdown state; hosts call [`UiState::sync`] after any
-//! dispatch so dropdown picks land in the core state.
-
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use cambium::{
@@ -102,15 +93,8 @@ mod tools;
 pub const NEIGHBORHOOD_LEAF_KEY: u64 = 0x5753_4e42;
 pub const SET_GRAPH_LEAF_KEY: u64 = 0x5753_5347;
 
-/// How many related suggestions the graph swatch and the pane both show, so a
-/// node and its row stay in lockstep.
 pub const RELATED_LIMIT: usize = 6;
 
-/// The Related graph as a Cambium swatch: the current material at the centre,
-/// each suggestion a kind-coloured satellite, star edges. A node's id is the
-/// suggestion's [`RelatedTarget`] (`None` = the centre), so a node links 1:1 to
-/// its pane row and clicking navigates. Built once and shared by the view (which
-/// renders it) and the host (which paints its leaf), the sanctioned pattern.
 pub fn related_mere_snapshot(ui: &UiState) -> WoodshedMereSnapshot {
     match ui.app_settings.stage.related.graph_scope {
         RelatedGraphScope::Mere => woodshed_mere(&ui.practice_history, MereScope::Whole),
@@ -130,9 +114,6 @@ pub fn related_mere_snapshot(ui: &UiState) -> WoodshedMereSnapshot {
     }
 }
 
-/// Generated source facts for an opened assertion pair, independent of the
-/// Related canvas's current lens and depth filter. A depth-one catalog
-/// neighborhood contains all source relations between the directed endpoints.
 pub fn opened_claims_mere_snapshot(ui: &UiState, from: &str) -> WoodshedMereSnapshot {
     woodshed_mere(
         &ui.practice_history,
@@ -230,12 +211,6 @@ pub fn related_swatch_from_snapshot(
     swatch
 }
 
-/// Project the full joined snapshot into a bounded disclosure tree for a small
-/// swatch. The mere retains every node and relation; this view chooses a
-/// weighted spanning neighborhood so cross-links cannot turn a 300px preview
-/// into an induced-graph hairball. Every relation between each disclosed
-/// parent/child pair survives; the canvas draws one resting stroke and the
-/// shared pair reader exposes each independent reason.
 fn swatch_projection(
     snapshot: &WoodshedMereSnapshot,
     center: Option<&str>,
@@ -321,13 +296,6 @@ pub fn related_swatch(ui: &UiState) -> GraphCanvasSwatch<String, &'static str> {
     swatch
 }
 
-/// The current Set as a numbered, selectable graph. The ordered Set remains
-/// the source document; this adapter supplies bounded layout and applies the
-/// user's relation-visibility setting for the graph-canvas component.
-///
-/// Nodes are keyed by [`CardId`], so selection, hover, and the DOM key survive
-/// reorder and removal. The visible number and the serpentine slot are read off
-/// current order and change freely under it.
 pub fn set_graph_snapshot(ui: &UiState) -> StageGraphSnapshot {
     let context = (ui.app_settings.stage.set_graph_reading != StageGraphReading::Set).then(|| {
         woodshed_core::stage_context::StageContextOptions {
@@ -351,10 +319,6 @@ pub fn set_graph_snapshot(ui: &UiState) -> StageGraphSnapshot {
         &StageSceneOptions {
             owner_scope: Some(ui.working_sets.active_id),
             arrangement: ui.app_settings.stage.set_arrangement,
-            // Availability belongs to the scene; family and per-relation
-            // visibility are view state applied below. Keeping every
-            // derivable relation here also keeps the epoch stable when the
-            // user edits which edges are present.
             sequence: true,
             context,
             pitch_motion_anchor: ui.pitch_motion_anchor.clone(),
@@ -363,9 +327,6 @@ pub fn set_graph_snapshot(ui: &UiState) -> StageGraphSnapshot {
     )
 }
 
-/// One source-qualified Stage relation as the Set inventory presents it.
-/// `visible` is presentation state; hiding it does not change Set or generated
-/// source truth.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SetGraphRelationMember {
     pub reference: StageRelationRef,
@@ -416,9 +377,6 @@ fn stage_relation_identity_wire_key(identity: &StageRelationIdentity) -> String 
         .collect::<String>()
 }
 
-/// Authored Set sequence and exact generated claims for the current Set,
-/// including members withheld from this view. Context edges have their own
-/// graph controls and are not part of this inventory.
 pub fn set_graph_relation_choices(
     snapshot: &StageGraphSnapshot,
     ui: &UiState,
@@ -473,9 +431,6 @@ pub fn set_graph_relation_choices(
                         true,
                     )
                 },
-                // Context edges have their own foreground/context controls;
-                // the Set inventory is for authored sequence and exact
-                // generated claims between Set occurrences.
                 StageRelationSource::Context { .. } => return None,
             };
             let visible = identity_visible && set_graph_relation_visible(ui, &detail.identity);
@@ -556,7 +511,6 @@ fn context_relation_visible(
         || ui.context_focus.as_ref().is_some_and(|focus| {
             from.keyed.as_ref() == Some(focus) || to.keyed.as_ref() == Some(focus)
         })
-        // The major-chord chain supplies quiet landmarks even before focus.
         || (relation.kind.as_deref() == Some("woodshed:circle-of-fifths")
             && from.keyed.as_ref().is_some_and(|keyed| keyed.formula_id == "chord:Major")
             && to.keyed.as_ref().is_some_and(|keyed| keyed.formula_id == "chord:Major"))
@@ -767,8 +721,6 @@ pub fn set_graph_swatch_from_snapshot(
         let summary = related::claims_link_reading_for_pair(ui, &key.first, &key.second)
             .and_then(|pair| pair.links.into_iter().find(|link| link.key == key))
             .map(|mut link| {
-                // Rendering counts only the source rows eligible in this
-                // appearance. Opening still reads the complete source pair.
                 for bucket in &mut link.buckets {
                     bucket
                         .assertions
@@ -817,8 +769,6 @@ pub fn set_graph_swatch_from_snapshot(
     if ui.app_settings.stage.set_graph_reading != StageGraphReading::Set {
         swatch.hit_size = 20.0;
         swatch.edge_width = 0.6;
-        // Musical labels stay beside fixed tonic slots, independently of
-        // whichever relations are currently disclosed.
         swatch.show_labels = false;
     }
     swatch.selected = ui
@@ -845,9 +795,6 @@ pub fn set_graph_swatch_from_snapshot(
             epoch: snapshot.epoch(),
             instance,
         });
-    // Focus and hover emphasis are the canvas component's own state (it reads
-    // native focus from its node buttons, so the ring is never painted where
-    // the keyboard is not). This view supplies only the Set's truth.
     swatch
 }
 
@@ -871,16 +818,11 @@ pub enum ToolPage {
     Tuner,
 }
 
-/// Fretboard layout (redesign P4): how the Stage arranges catalog and
-/// neck. All three render the same resolved positions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum BoardLayout {
-    /// Catalog sidebar beside the neck (the classic).
     #[default]
     TwoPane,
-    /// Full-width neck up top, catalog as a wrapping strip beneath.
     Hero,
-    /// The neck alone, enlarged; the catalog stays on the other layouts.
     FullCanvas,
 }
 
@@ -903,7 +845,6 @@ impl BoardLayout {
         Self::ALL.iter().copied().find(|l| l.label() == name)
     }
 
-    /// Root class suffix; descendant CSS keys sizing off it.
     fn class(self) -> &'static str {
         match self {
             BoardLayout::TwoPane => "layout-two-pane",
@@ -913,8 +854,6 @@ impl BoardLayout {
     }
 }
 
-/// Coarse layout class derived by the host from available logical width.
-/// It changes only presentation, never selected or persisted musical state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum ViewportClass {
     #[default]
@@ -924,8 +863,6 @@ pub enum ViewportClass {
 }
 
 impl ViewportClass {
-    /// These are width bands rather than device names. They preserve a usable
-    /// fretboard before the shell starts to crowd it.
     pub fn for_width(width: f32) -> Self {
         if width < 760.0 {
             Self::Narrow
@@ -945,32 +882,19 @@ impl ViewportClass {
     }
 }
 
-/// MIDI panel state (audio-depth slice 13). Port lists + connection
-/// status are host-populated; selections + toggles are view-owned and
-/// the host realizes them through the `MidiBackend` seam. Transient (not
-/// persisted — port availability is session-dependent).
 pub struct MidiUiState {
-    /// Available ports, host-populated on startup + refresh.
     pub input_ports: Vec<String>,
     pub output_ports: Vec<String>,
-    /// Dropdown selection: index 0 = "None", else `ports[idx - 1]`.
     pub input_dd: SelectState,
     pub output_dd: SelectState,
-    /// Slave the transport BPM to incoming MIDI clock.
     pub clock_slave: bool,
-    /// Send 24-PPQN clock + Start/Stop to the connected output.
     pub clock_out: bool,
-    /// Host-polled readout: BPM derived from incoming clock.
     pub clock_bpm: Option<f32>,
-    /// Host-populated connection status.
     pub connected_in: Option<String>,
     pub connected_out: Option<String>,
     pub output_notice: Option<String>,
-    /// Host-reported backend diagnostic, when MIDI setup or refresh fails.
     pub error: Option<String>,
-    /// Host-polled recent-events readout (newest last).
     pub events: Vec<String>,
-    /// One-shot: re-scan the port lists. Host consumes after dispatch.
     pub refresh_requested: bool,
 }
 
@@ -1001,9 +925,6 @@ impl MidiUiState {
         selected_port_name(&self.output_ports, self.output_dd.selected)
     }
 
-    /// Replace the available port lists while preserving selections by name.
-    /// A selected port that disappeared becomes "None"; its old index is
-    /// never applied to the replacement list.
     pub fn refresh_ports(&mut self, inputs: Vec<String>, outputs: Vec<String>) {
         self.input_dd.selected = self
             .selected_input()
@@ -1031,8 +952,6 @@ impl Default for MidiUiState {
     }
 }
 
-/// One explicit WAV-export decision. The host owns the accepted audio
-/// snapshot, chooser, destination and replacement-token lifetime.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoopExportRequest {
     ChooseDestination,
@@ -1040,9 +959,6 @@ pub enum LoopExportRequest {
     CancelReplace(u64),
 }
 
-/// A view-originated intent for the Genet host to admit and durably save.
-/// Views never mutate the owner journal directly because that would report a
-/// success before the session store accepted the new journal.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PersonalRelationIntent {
     Assert {
@@ -1071,20 +987,16 @@ pub enum PersonalRelationIntent {
     },
 }
 
-/// Runner state: the portable core slice plus view-layer widget state.
 pub struct UiState {
     comparison: comparison::Comparison,
     desk: passages::Desk,
-    /// Active subject packs, available to additional views and projections.
     pub ontology: Result<mere_ontology::Profile, String>,
-    /// Selected progression and quality; only filters the board’s visible positions.
     progression_quality: Option<(&'static str, &'static str)>,
     pub audio_pack: Option<audio_packs::PackSelection>,
     pub pack_actions: Vec<audio_pack_views::PackAction>,
     pub pack_busy: bool,
     pub suggestions: suggestions::SuggestionTray,
     pub pack_notice: String,
-    /// Host-reflected recorder projection; PCM stays shared and never enters Session.
     pub recorder_observation: looper::RecorderObservation,
     pub stage: StageState,
     pub set: Set,
@@ -1103,8 +1015,6 @@ pub struct UiState {
     pub relationship_choice_owner: Option<woodshed_core::working_sets::WorkingSetId>,
     pub relationship_label: TextInput,
     pub relationship_notice: Option<String>,
-    /// The selected canonical Surface link in the relationship editor. This
-    /// is presentation state; the retained reading remains the authority.
     pub relationship_opened_link: Option<scenograph::link::LinkKey>,
     pub relationship_opened_link_layout: Option<scenograph::link::OpenedLinkLayout>,
     pub retained_set_name: TextInput,
@@ -1113,18 +1023,14 @@ pub struct UiState {
     overview_projection: std::cell::RefCell<woodshed_core::session_overview::OverviewProjection>,
     pub overview_focus: Option<woodshed_core::session_overview::OverviewNodeId>,
     pub overview_notice: Option<String>,
-    /// In-memory scope visits name existing owners and Card occurrences only.
     pub(super) scope_navigation: contextual_navigation::Navigation,
     pub(crate) scope_navigation_hint: Option<cambium::scope_navigation::ScopeDirection>,
     panel_overflow: cambium::PopoverState,
     pub(crate) scope_navigation_notice: Option<String>,
     pub(super) scope_navigation_rejected_json: Option<String>,
-    /// Visual Card anchors are separate from the runner's Set cursor.
     pub(crate) scope_card_anchors: BTreeMap<woodshed_core::working_sets::WorkingSetId, CardId>,
     pub overview_folds: overview_folds::OverviewFolds,
     pub overview_viewport: GraphViewport,
-    /// View-local cameras for the Related graph and relationship editor.
-    /// Presentation only; not persisted.
     pub related_viewport: GraphViewport,
     pub relationship_viewport: GraphViewport,
     pub overview_positions: BTreeMap<woodshed_core::session_overview::OverviewNodeId, (f32, f32)>,
@@ -1138,43 +1044,26 @@ pub struct UiState {
     pub overview_reduced_motion: bool,
     pub overview_unrecognized_presentation_json: Option<String>,
     pub practice_history: PracticeHistory,
-    /// Session-owned assertions. The core-owned journal is the authority;
-    /// this field is only the live source handle used by the view adapters.
     pub personal_relations: Option<woodshed_core::personal_relations::PersonalRelationSource>,
     pub app_settings: AppSettings,
     pub appearance: crate::appearance::AppearanceState,
     pub appearance_notice: Option<String>,
     pub appearance_authoring_available: bool,
     pub appearance_close_app: bool,
-    /// Woodshed's bounded workspace over the existing product surfaces. The shared component
-    /// owns its tab/split mechanics; Woodshed maps the selected panel back to these views.
     pub workspace: WoodshedWorkspace,
-    /// Host decisions requested by workspace gestures. A tear-out is deliberately only a typed
-    /// request here; desktop window creation remains a host policy.
     pub workspace_effects: Vec<WorkspaceEffect>,
-    /// Rehearsal dwell transport running (transient).
     pub rehearsal_running: bool,
     pub rehearsal_pending: bool,
     pub rehearsal_epoch: u64,
-    /// The desktop host opts into device-clock-managed rehearsal after it binds
-    /// the existing OutputRuntime. Portable view fixtures keep the legacy path.
     pub practice_clock_managed: bool,
-    /// User intent; the host freezes/resumes this exact run epoch and voice.
     pub rehearsal_paused: bool,
-    /// Frozen disposable realization for the active run. It never enters Session.
     pub rehearsal_clock_program: Option<woodshed_core::PracticeProgram>,
-    /// Original owner Set order, used to reject stale/reordered source snapshots.
     pub rehearsal_clock_source_order: Vec<CardId>,
-    /// Original Set cursor passed separately from the unrotated program.
     pub rehearsal_clock_start_cursor: usize,
-    /// Host-facing non-audio intents for explicit Set cursor controls.
     pub practice_clock_commands: Vec<PracticeClockCommand>,
-    /// Device clock projection consumed by views/leaves; no view timer is used.
     pub practice_clock_projection: Option<PracticeClockProjection>,
-    /// Active device-frame measurement for the open accepted Card.
     pub rehearsal_active_frames: u64,
     pub rehearsal_sample_rate: Option<u32>,
-    /// Current device-owned live Stage event projection for fretboard leaves.
     pub stage_clock_event: Option<u32>,
     pub stage_clock_contacts: Vec<(usize, u8)>,
     pub stage_clock_beat_ticks: u64,
@@ -1182,175 +1071,81 @@ pub struct UiState {
     pub audition_notice: Option<String>,
     pending_auditions: Vec<std::sync::Arc<()>>,
     latest_audition: Option<std::sync::Arc<()>>,
-    /// Last explicit shape-selection failure, scoped to its Card occurrence.
     pub card_shape_notice: Option<(CardId, String)>,
     pub song: SongDoc,
     pub looper: LooperConfig,
-    /// References to sealed companion PCM; hosts own loading and writing it.
     pub loop_captures: woodshed_core::loop_capture::LoopCaptureManifest,
-    /// Links to the hosted Hocket takes; the host keeps this current.
     pub recorder_links: woodshed_core::loop_capture::TakeLinks,
     pub guitar_links: woodshed_core::guitar_links::GuitarLinks,
-    /// Takes Purge would drop, as the host last counted them.
     pub loop_purgeable: usize,
-    /// The person pressed Purge and has not yet confirmed or cancelled.
     pub loop_purge_confirm: bool,
-    /// Export to Hocket was pressed; the host chooses a file and writes it.
     pub loop_hocket_export: bool,
     pub loop_hocket_notice: Option<String>,
     pub loop_capture_notice: Option<String>,
-    /// Completed live custody, including takes not yet confirmed in storage.
     pub loop_retained_ids: Vec<LoopSegmentId>,
-    /// Transient export decisions drained once by the host, independently
-    /// of audio commands. No destination path enters persisted practice.
     pub loop_export_requests: Vec<LoopExportRequest>,
     pub loop_export_busy: bool,
     pub loop_export_notice: Option<String>,
-    /// Opaque host replacement token and display filename, never a path.
     pub loop_export_replace: Option<(u64, String)>,
-    /// Host-admitted snapshot, distinct from a requested edit that failed
-    /// readiness or is waiting for capture to stop. Never persisted.
     pub loop_admitted: Option<LoopPlan>,
     pub loop_notice: Option<String>,
     pub loop_selected: Option<LoopSegmentId>,
-    /// Process-local session generation. Reset/open replaces this identity so
-    /// a host cannot reuse transient PCM under repeated persisted Card ids.
     pub audio_session: std::sync::Arc<()>,
     pub song_playing: bool,
-    /// Host-polled live bar cursor during playback (timeline follow).
     pub song_bar_live: usize,
-    /// Which bar the editor targets (click a chip to select).
     pub song_edit_cursor: usize,
-    /// One-shot commands for the audio host, in the order they were asked
-    /// for. Push with [`Self::request`]; the host drains the queue each sync.
-    /// Continuous audio state (transport, tuner, record-replace) is not here:
-    /// it is realized idempotently from this struct every frame.
     pub audio_requests: Vec<AudioRequest>,
     pub section: AppSection,
     pub stage_page: StagePage,
     pub tool_page: ToolPage,
-    /// Host-observed width band. This is transient rather than a user setting.
     pub viewport: ViewportClass,
-    /// Host window width for surfaces that use the available workspace extent.
     pub viewport_width: f32,
-    /// Host-observed window height in logical px, transient. Bounds a vertical
-    /// fretboard so a tall neck scrolls inside its viewport instead of running off
-    /// the page; 0 until the host reports it (treated as "unbounded").
     pub viewport_h: f32,
-    /// Window-chrome requests the host consumes after dispatch (CSD).
     pub transport: TransportState,
     pub tuner: TunerState,
-    /// A device/stream failure reported by the host's audio backend.
     pub audio_error: Option<String>,
     pub audio_availability: woodshed_core::audio::AudioAvailability,
     pub tuning_dd: SelectState,
     pub root_dd: SelectState,
-    /// Direct arrangement picker for the expanded Set graph. The durable value
-    /// stays in `AppSettings`; this is only the dropdown's open/selected state.
     pub set_arrangement_dd: SelectState,
-    /// Corpus search field (a small always-available field in the nav row).
     pub search: TextInput,
-    /// Whether the results list shows. Focusing the field opens it; a hit or
-    /// a restored query closes it, so a saved query never covers the Stage.
-    /// Shared with the field's focus handler, which sees only its
-    /// `TextInput`. Transient.
     pub search_open: std::rc::Rc<std::cell::Cell<bool>>,
-    /// Rename buffer for the selected card's label. A text field owns a
-    /// `TextInput`, but a card stores a plain `String`, so the buffer loads on
-    /// selection change and writes back as you type — see
-    /// [`Self::sync_card_rename`]. `card_rename_for` is the card index the
-    /// buffer currently holds, which is what makes "did the selection move?"
-    /// answerable. Transient.
     pub card_rename: TextInput,
     pub card_rename_for: Option<usize>,
     pub card_rename_owner: Option<(woodshed_core::working_sets::WorkingSetId, CardId)>,
-    /// MIDI panel state (Settings tab).
     pub midi: MidiUiState,
-    /// The Guitar section: Ringdown's projection, its view state and the
-    /// commands its screens emit, which the host hands to the session.
     pub guitar: guitar::GuitarUi,
-    /// Latency-calibration state (Settings tab). `calib_active` drives host
-    /// polling; the calibration commands ride `audio_requests`.
     pub calib_status: CalibrationStatus,
     pub calib_active: bool,
-    /// Accepted round-trip latency (ms), host-reflected.
     pub latency_ms: Option<f32>,
-    /// Looper (song-mode record) state. Recording status and per-bar loop
-    /// flags are host-reflected; `song_record_replace` is a view-owned
-    /// toggle; the toggle/clear commands ride `audio_requests`.
     pub song_recording: bool,
     pub song_loop_bars: Vec<bool>,
     pub song_record_replace: bool,
-    /// Whether the document-bottom Set tray shows its Cards and editor.
     pub set_tray_expanded: bool,
-    /// Wall-clock now, Unix epoch milliseconds, refreshed by the host each
-    /// frame. The view layer reads no clock of its own (a browser host has a
-    /// different one, and the portable core has none), so every practice event
-    /// is dated from here. `None` on a host that supplies no clock, which dates
-    /// its events as unknown rather than as 1970.
     pub now_ms: Option<u64>,
-    /// Host clock sampled at the interaction boundary; deterministic tests
-    /// leave this absent and supply `now_ms` directly.
     pub event_clock: Option<fn() -> Option<u64>>,
-    /// When the rehearsal's active card became active. The span between this and
-    /// the completion is the measured practice the evidence layer rests on, so
-    /// it is a real elapsed measurement, not a per-card guess.
     pub card_started_ms: Option<u64>,
-    /// Authored instruction captured when its observed runner span opened.
     pub rehearsal_observed_card: Option<Card>,
-    // Set-graph hover and focus emphasis are owned by `cambium::graph_canvas`.
-    // They were transient paint state this struct held only to route back into
-    // the view on the next rebuild; the component keeps them now.
-    /// Whether the selected graph node is expanded into the shared Card editor.
     pub set_graph_card_expanded: bool,
-    /// Node positions moved in this view. They override the arrangement in the
-    /// Cambium adapter and never alter Set order or persisted material truth.
     pub set_graph_positions: BTreeMap<CardId, (f32, f32)>,
-    /// View-local camera for background pan and wheel zoom. Card expansion and
-    /// layout changes preserve it because neither operation changes graph truth.
     pub set_graph_viewport: GraphViewport,
-    /// A captured Set-graph gesture is in progress. The desktop host reads
-    /// this to keep pointer motion on the view-only fast path; Up clears it and
-    /// permits the ordinary backend/persistence tail once for the gesture.
     pub set_graph_drag_active: bool,
-    /// Source-qualified relations withheld from this graph view. The keys
-    /// survive dense scene epochs and affect only this presentation.
-    /// Transient until a named graph-view blueprint owns it.
     pub set_graph_hidden_relations: BTreeSet<StageRelationIdentity>,
-    /// The activated scene relation, qualified by the dense scene epoch.
     pub set_graph_relation: Option<StageRelationRef>,
-    /// Opened source-owned generated link in the Set graph. Sequence and
-    /// computed-context routes retain their separate operational identity.
     pub set_graph_opened_link: Option<scenograph::link::LinkKey>,
-    /// Note markers the user has pinned as `(string_index, fret)` to keep their
-    /// detail card open. Multi-pin, to compare. Transient (not persisted).
     pub pinned_markers: Vec<(usize, u8)>,
-    /// The marker under the pointer right now, as `(string_index, fret)`, whose
-    /// detail card peeks (hover shows, click marks). Set on hover Enter, cleared
-    /// on Leave. Transient.
     pub hover_peek: Option<(usize, u8)>,
-    /// The Related suggestion under the pointer, shared by the graph swatch and
-    /// the suggestions pane so hovering either highlights the other. Transient.
     pub related_hover: Option<RelatedTarget>,
-    /// Whether the Related graph swatch is expanded to its taller size.
     pub related_expanded: bool,
-    /// Activated relation cell in the joined-mere swatch.
     pub related_relation: Option<String>,
-    /// Directed catalog endpoints currently opened in the personal assertion
-    /// reader. `LinkKey` is derived on read; it is not a stored pair object.
     pub personal_link_pair: Option<(String, String)>,
     pub personal_link_history: bool,
     pub personal_link_layout: Option<scenograph::link::OpenedLinkLayout>,
     pub personal_relation_note: TextInput,
     pub personal_relation_intents: Vec<PersonalRelationIntent>,
-    /// View-local focus in the wider Stage context graph. Focusing a
-    /// background material does not change Set order or cursor selection.
     pub context_focus: Option<KeyedCatalogRef>,
-    /// Inspected cross-catalog discovery, anchored to an authored occurrence.
     pub arpeggio_source: Option<CardId>,
-    /// A qualified failure from the latest discovery action.
     pub discovery_notice: Option<String>,
-    /// Formula-containment exploration anchored to an authored chord occurrence.
     pub scale_source: Option<CardId>,
     pub scale_subject: Option<KeyedCatalogRef>,
     pub scale_notice: Option<String>,
@@ -1364,41 +1159,17 @@ pub struct UiState {
     pub approach_direction: Option<woodshedding::rehearsal::ApproachDirection>,
     pub approach_subject: Option<KeyedCatalogRef>,
     pub approach_notice: Option<String>,
-    /// Captured on entering Pitch motion; browsing never retargets the layout.
     pub pitch_motion_anchor: Option<KeyedCatalogRef>,
-    /// Keyed context identities already disclosed during this view session.
-    /// The scene adapter uses these as retained nodes when focus moves.
     pub context_disclosed: BTreeSet<KeyedCatalogRef>,
-    /// Manual positions for catalog nodes in the wider context graph. Staged
-    /// occurrence positions remain in `set_graph_positions`.
     pub context_positions: BTreeMap<String, (f32, f32)>,
-    /// Whether practice is written anywhere at all.
-    ///
-    /// False for a session the user chose to run with no persona: there is no
-    /// key to seal it with and no persona to seal it to, so nothing is stored
-    /// and the window closing is the end of it. The app plays exactly the same
-    /// either way, which is why the nav row says so rather than leaving it to
-    /// be discovered on the next launch.
     pub practice_saved: bool,
-    /// Live persistence outcome; never serialized as an authored preference.
     pub practice_save_notice: Option<String>,
     pub practice_close_pending: bool,
     pub practice_discard_close: bool,
-    /// The startup persona pick, while one is open. `Some` only on a machine
-    /// whose vault holds several personas with none chosen; the host seeds it
-    /// before the first frame and clears it when the choice is acted on. While
-    /// it is set, [`stage_root`] renders the gate instead of the product.
     pub persona: Option<crate::persona::PersonaPick>,
-    /// Set by the Settings row that asks to practise as somebody else. The
-    /// host takes it, reads the vault, and puts the gate up; a view cannot,
-    /// because reading the roster is vault work.
     pub persona_switch_requested: bool,
     pub pending_persona_switch: Option<crate::persona::PendingSwitch>,
-    /// What is protecting this session, reported by the store when it opened.
-    /// `None` before a store opens at all, which includes a declined gate.
     pub seal: Option<crate::persona::PracticeSeal>,
-    /// A host-owned diagnostic when the personal assertion source could not
-    /// be durably initialized or an exact action was refused.
     pub personal_relation_notice: Option<String>,
 }
 
@@ -1604,8 +1375,6 @@ impl UiState {
         }
     }
 
-    /// Apply a shared-workbench event, then route only the selected Woodshed surface. Existing
-    /// product pages remain their own renderers; this is their bounded workspace entry point.
     pub fn apply_workspace_event(&mut self, event: WorkspaceEvent) -> WorkspaceOutcome {
         let outcome = self.workspace.apply(event);
         match outcome {
@@ -1619,14 +1388,9 @@ impl UiState {
     pub fn activate_workspace_panel(&mut self, panel: WorkspacePanel) {
         self.workspace.ensure_panel(panel);
         let _ = self.apply_workspace_event(WorkspaceEvent::activate(panel));
-        // The represented section may have changed through an unrepresented legacy pill (Tools
-        // or Looper) while this panel stayed active. Selecting an already-active tab still has
-        // to return the host to the surface it names.
         self.show_workspace_panel(panel);
     }
 
-    /// Route the legacy section pills through the workspace when that section has a workspace
-    /// panel. Looper and Tools remain deliberately outside this four-panel first slice.
     pub fn select_app_section(&mut self, section: AppSection) {
         let panel = match section {
             AppSection::Stage => Some(WorkspacePanel::Practice),
@@ -1659,16 +1423,11 @@ impl UiState {
         }
     }
 
-    /// Apply one event from the epoch-qualified Set scene. Drag positions are
-    /// view-local, generated link activation opens its shared source pair, and
-    /// operational sequence/context relation ids stay epoch-qualified.
     pub fn handle_set_graph_event(
         &mut self,
         snapshot: &StageGraphSnapshot,
         event: GraphCanvasEvent<StageInstanceRef>,
     ) {
-        // Captured terminal events must release the host tail even when the
-        // scene changed during the gesture. Cancel keeps the last accepted pin.
         if let GraphCanvasEvent::Drag(drag) = &event {
             if matches!(
                 drag.phase,
@@ -1723,8 +1482,6 @@ impl UiState {
                     self.app_settings.stage.set_graph_reading,
                     StageGraphReading::Tonnetz | StageGraphReading::PitchMotion
                 ) {
-                    // Moving one chord would detach it from its three pitches.
-                    // The whole lattice remains navigable through pan/zoom.
                     self.set_graph_drag_active = false;
                     return;
                 }
@@ -1734,8 +1491,6 @@ impl UiState {
                 if drag.id.epoch != snapshot.epoch() {
                     return;
                 }
-                // A stale release must still close the host's cheap drag tail.
-                // The position remains epoch-qualified and is ignored below.
                 if let Some(card) = snapshot.card_of_ref(drag.id) {
                     self.set_graph_positions.insert(card, drag.position);
                     if !matches!(drag.phase, cambium::PointerPhase::Up) {
@@ -1823,9 +1578,6 @@ impl UiState {
         }
     }
 
-    /// Toggle one relation's presence in this graph view. The scene relation
-    /// and Set truth remain untouched. Withholding the selected relation also
-    /// clears the ephemeral activation because its hit target disappears.
     pub fn toggle_set_graph_relation(
         &mut self,
         snapshot: &StageGraphSnapshot,
@@ -1847,9 +1599,6 @@ impl UiState {
         }
     }
 
-    /// Present every derivable relation. Family visibility is restored too,
-    /// so "Show all" means all rather than only all members of an already
-    /// filtered family.
     pub fn show_all_set_graph_relations(&mut self) {
         self.set_graph_hidden_relations.clear();
         for kind in woodshedding::rehearsal::SetGraphEdgeKind::ALL {
@@ -1859,7 +1608,6 @@ impl UiState {
         }
     }
 
-    /// Withhold every currently derivable relation from this graph view.
     pub fn hide_all_set_graph_relations(&mut self, snapshot: &StageGraphSnapshot) {
         self.set_graph_hidden_relations
             .extend(
@@ -1881,9 +1629,6 @@ impl UiState {
         self.set_graph_relation = None;
     }
 
-    /// Jump to a search result: focus the target lens/tab (or fill the
-    /// set, or swap the tuning), then clear the field so the dropdown
-    /// closes.
     fn apply_search_hit(&mut self, hit: SearchHit) {
         let practice = !matches!(&hit, SearchHit::Recipe(_));
         match hit {
@@ -1937,9 +1682,6 @@ impl UiState {
         self.search_open.set(false);
     }
 
-    /// Mirror dropdown picks into the core state. Hosts call this after
-    /// every dispatch (the `select` widget mutates only its own
-    /// `SelectState`).
     pub fn sync(&mut self) {
         self.sync_music_editor();
         self.sync_arrangement_scene();
@@ -1953,8 +1695,6 @@ impl UiState {
         }
     }
 
-    /// Apply a durable Set layout and release positions pinned under the old
-    /// one. Musical order and relation truth are untouched.
     pub fn set_graph_arrangement(&mut self, arrangement: GraphArrangement) {
         self.app_settings.stage.set_arrangement = arrangement;
         self.set_arrangement_dd.selected = arrangement.index();
@@ -1965,8 +1705,6 @@ impl UiState {
         self.context_disclosed.clear();
     }
 
-    /// Change the musical arrangement and release view-local state belonging
-    /// to the previous projection.
     pub fn set_graph_reading(&mut self, reading: StageGraphReading) {
         if self.app_settings.stage.set_graph_reading == reading {
             return;
@@ -2012,44 +1750,34 @@ impl UiState {
         self.app_settings.fretboard.board_layout = layout.label().to_string();
     }
 
-    /// The neck window shown now, `(from, to)`, both resolved: `to` reflects the
-    /// instrument's full neck when no explicit end is set. `sync_neck` keeps
-    /// `self.stage`'s frets in step with the settings, so these read from it.
     pub fn neck_from(&self) -> u8 {
         self.stage.fret_start
     }
     pub fn neck_to(&self) -> u8 {
         self.stage.fret_count
     }
-    /// Whether the end auto-tracks the instrument's full neck (no explicit end).
     pub fn neck_is_full(&self) -> bool {
         self.app_settings.fretboard.neck_end.is_none()
     }
 
-    /// The largest fret the range may reach — matches `apply_neck`'s clamp.
     const NECK_MAX: i32 = 30;
 
-    /// Nudge the window's first fret, kept in `0..=to`.
     pub fn nudge_neck_start(&mut self, delta: i32) {
         let to = self.neck_to() as i32;
         let next = (self.app_settings.fretboard.neck_start as i32 + delta).clamp(0, to);
         self.app_settings.fretboard.neck_start = next as u8;
     }
 
-    /// Nudge the window's last fret, kept in `from..=NECK_MAX`. Setting it makes
-    /// the end explicit (it stops auto-tracking the instrument).
     pub fn nudge_neck_end(&mut self, delta: i32) {
         let from = self.app_settings.fretboard.neck_start as i32;
         let next = (self.neck_to() as i32 + delta).clamp(from, Self::NECK_MAX);
         self.app_settings.fretboard.neck_end = Some(next as u8);
     }
 
-    /// Reset the end to the instrument's full neck (auto-tracking).
     pub fn set_neck_full(&mut self) {
         self.app_settings.fretboard.neck_end = None;
     }
 
-    /// Pin or unpin a marker's detail card (multi-pin, so clicking toggles).
     pub fn toggle_pin(&mut self, string_index: usize, fret: u8) {
         let key = (string_index, fret);
         if let Some(i) = self.pinned_markers.iter().position(|&p| p == key) {
@@ -2067,10 +1795,6 @@ impl UiState {
         self.pinned_markers.clear();
     }
 
-    /// Mark or unmark a board position on the card under the Rehearsal cursor.
-    /// Marking is a neutral selection; [`Self::card_mark_mode`] decides what it
-    /// does to playback. The board is the material editor ("click edits, hover
-    /// shows").
     pub fn toggle_card_mark(&mut self, string_index: usize, fret: u8) {
         if self.set.cards.is_empty() {
             return;
@@ -2085,15 +1809,12 @@ impl UiState {
         }
     }
 
-    /// The card under the Rehearsal cursor, if any.
     fn current_card(&self) -> Option<&Card> {
         self.set
             .cards
             .get(self.set.cursor.min(self.set.cards.len().saturating_sub(1)))
     }
 
-    /// A foreground Card owned by the running Set inherits the same captured
-    /// setup as its runner. Other editors and catalog auditions use live Stage.
     pub fn current_card_stage(&self) -> &StageState {
         if self.is_current_set_rehearsing() {
             self.rehearsal_stage.as_ref().unwrap_or(&self.stage)
@@ -2102,20 +1823,17 @@ impl UiState {
         }
     }
 
-    /// Whether a board position is marked on the card under the cursor.
     pub fn card_marked(&self, string_index: usize, fret: u8) -> bool {
         self.current_card()
             .is_some_and(|c| c.setting.marked.contains(&(string_index, fret)))
     }
 
-    /// The mark mode of the card under the cursor (Off if there is no card).
     pub fn card_mark_mode(&self) -> MarkMode {
         self.current_card()
             .map(|c| c.setting.mark_mode)
             .unwrap_or_default()
     }
 
-    /// Set the mark mode of the card under the cursor.
     pub fn set_card_mark_mode(&mut self, mode: MarkMode) {
         if self.set.cards.is_empty() {
             return;
@@ -2124,7 +1842,6 @@ impl UiState {
         self.set.cards[cursor].setting.mark_mode = mode;
     }
 
-    /// Clear every mark on the card under the cursor.
     pub fn clear_card_marks(&mut self) {
         if self.set.cards.is_empty() {
             return;
@@ -2133,9 +1850,6 @@ impl UiState {
         self.set.cards[cursor].setting.marked.clear();
     }
 
-    /// Whether a position is silenced (and dimmed) by the current mark mode:
-    /// Solo excludes the unmarked, Mute excludes the marked. With nothing
-    /// marked the mode is inert.
     pub fn card_excluded(&self, string_index: usize, fret: u8) -> bool {
         let Some(card) = self.current_card() else {
             return false;
@@ -2151,9 +1865,6 @@ impl UiState {
         }
     }
 
-    /// What a Stage-board marker click does: in draw mode it appends the marker
-    /// to the hand-drawn path; otherwise it pins the detail card (the prior
-    /// behaviour). Resolved at click time so toggling Draw needs no rebuild.
     pub fn board_marker_click(&mut self, string_index: usize, fret: u8) {
         if self.write_contact(string_index, fret) {
             return;
@@ -2179,9 +1890,6 @@ impl UiState {
         (!self.set.cards.is_empty()).then(|| self.set.cursor.min(self.set.cards.len() - 1))
     }
 
-    /// Push the neck-window settings (start + end, or the instrument default)
-    /// into the stage each frame, so the board's extent tracks the settings and
-    /// the current instrument with no special-casing of tuning/settings changes.
     pub fn sync_neck(&mut self) {
         self.stage.apply_neck(
             self.app_settings.fretboard.neck_start,
@@ -2189,10 +1897,6 @@ impl UiState {
         );
     }
 
-    /// Keep the rename buffer and the selected card's label in step. The buffer
-    /// is authoritative while the selection holds still (so typing renames the
-    /// card); moving to another card reloads it from that card. The host calls
-    /// this each frame.
     pub fn sync_card_rename(&mut self) {
         let Some(cursor) = self.selected_card_index() else {
             self.card_rename_for = None;
@@ -2200,12 +1904,10 @@ impl UiState {
         };
         let owner = (self.working_sets.active_id, self.set.cards[cursor].id);
         if self.card_rename_for != Some(cursor) || self.card_rename_owner != Some(owner) {
-            // Selection moved: adopt this card's label.
             self.card_rename = TextInput::new(self.set.cards[cursor].label.clone());
             self.card_rename_for = Some(cursor);
             self.card_rename_owner = Some(owner);
         } else if self.card_rename.text() != self.set.cards[cursor].label {
-            // Typed: the buffer is the rename.
             self.set.cards[cursor].label = self.card_rename.text().to_string();
         }
     }
@@ -2312,8 +2014,6 @@ impl UiState {
         self.set.cards[cursor].setting.fret_window = None;
     }
 
-    /// Update the transient layout band after a host resize. Returns whether a
-    /// view rebuild is required.
     pub fn set_viewport_width(&mut self, width: f32) -> bool {
         let next = ViewportClass::for_width(width);
         let resized = (self.viewport_width - width).abs() >= 16.0;
@@ -2329,9 +2029,6 @@ impl UiState {
         }
     }
 
-    /// Record the host's window height (logical px), which bounds a vertical
-    /// board's scroll viewport. Rebuild only on a meaningful change, so a resize
-    /// drag does not rebuild every pixel.
     pub fn set_viewport_height(&mut self, height: f32) -> bool {
         if (self.viewport_h - height).abs() >= 16.0 {
             self.viewport_h = height;
@@ -2341,10 +2038,6 @@ impl UiState {
         }
     }
 
-    /// Pitches + shape for the on-demand "♪ Hear" preview, resolved from
-    /// context: the current rehearsal card on the Rehearsal tab, else the
-    /// active Stage lens. Empty pitches = nothing to voice. The host calls
-    /// this when it drains an [`AudioRequest::PreviewVoicing`].
     pub fn preview_voicing(&self) -> woodshed_core::CardPreviewResult {
         if self.section == AppSection::Rehearsal && !self.set.cards.is_empty() {
             let cursor = self.set.cursor.min(self.set.cards.len() - 1);
@@ -2378,7 +2071,6 @@ impl UiState {
         self.request_observed_preview((pitches, duration_s, strum_s), subject, None, provenance);
     }
 
-    /// Resolve retained sound at the interaction, retaining its source through admission.
     pub fn request_card_preview(&mut self) {
         let Some(card) = self.current_card().cloned() else {
             return;
@@ -2403,13 +2095,10 @@ impl UiState {
         }
     }
 
-    /// Both mounts consume the same retained Card projector and paint leaf.
     pub fn selected_card_board_visible(&self) -> bool {
         !self.set.cards.is_empty() && self.section == AppSection::Rehearsal
     }
 
-    /// Ask the audio host to do one thing. Requests are kept in order and
-    /// drained by the host each sync; asking twice does it twice.
     pub fn request(&mut self, request: AudioRequest) {
         self.audio_requests.push(request);
     }
@@ -2435,16 +2124,12 @@ impl UiState {
         }
     }
 
-    /// Save the hand-drawn path as a card in the set — draw → save → practice.
-    /// The drawing is kept, so you can refine and save a variant. No history
-    /// record: a drawn path is not a catalog subject.
     pub fn save_drawn_path(&mut self) {
         if let Some(card) = self.stage.card_from_drawn_path() {
             self.set.push(card);
         }
     }
 
-    /// Request this instruction; its observation opens only on host admission.
     pub fn record_rehearsal_cursor(&mut self) {
         self.rehearsal_epoch = self.rehearsal_epoch.wrapping_add(1);
         self.rehearsal_pending = true;
@@ -2522,8 +2207,6 @@ impl UiState {
         self.finish_rehearsal_observation(EngagementKind::Completed);
     }
 
-    /// The managed host freezes and resumes this run at its device clock. The
-    /// legacy view-fixture path retains its older toggle behavior.
     pub fn toggle_rehearsal(&mut self) {
         if self.practice_clock_managed {
             self.toggle_managed_rehearsal();
@@ -2540,9 +2223,6 @@ impl UiState {
         }
     }
 
-    /// Selection, removal and instruction edits close the old event-time
-    /// snapshot before the replacement instruction begins. No edit is credited
-    /// retroactively to the instruction it replaced.
     fn sync_rehearsal_observation(&mut self) {
         if !self.rehearsal_running {
             return;
@@ -2576,7 +2256,6 @@ impl UiState {
         }
     }
 
-    /// Snapshot the persistable subset (the W0.2 seam's payload).
     pub fn to_persisted(&self) -> PersistedSession {
         let mut session = PersistedSession::capture(
             &self.stage,
@@ -2618,8 +2297,6 @@ impl UiState {
         session
     }
 
-    /// Restore a persisted session (indices clamp; unknown theme names
-    /// fall back to the default).
     pub fn apply_persisted(
         &mut self,
         session: &PersistedSession,
@@ -2754,10 +2431,6 @@ impl UiState {
             == StageGraphReading::PitchMotion)
             .then(|| self.pitch_motion_anchor_choice())
             .flatten();
-        // The one bounded migration for sessions written before occurrence
-        // identity: Cards gain ids, the legacy single-boolean edge toggle
-        // becomes a relation set. Both persist on the next save, and both
-        // are idempotent for sessions written after.
         self.set.ensure_card_ids();
         self.app_settings.stage.adopt_legacy_relation_visibility();
         self.section = session.section;
@@ -2799,7 +2472,6 @@ impl UiState {
     }
 }
 
-/// Boxed heterogeneous child view over [`UiState`].
 pub type UiChild = Box<dyn AnyView<UiState, (), GenetCtx, GenetElement>>;
 
 fn pill(section: AppSection, active: bool) -> UiChild {
@@ -2812,13 +2484,8 @@ fn pill(section: AppSection, active: bool) -> UiChild {
     ))
 }
 
-/// A compact projection of the shared workspace tree. The component's surface renderer can
-/// replace this strip later; today this keeps the shared root visibly driven by the same typed
-/// tab events without replacing Stage, Rehearsal, or Settings themselves.
 fn workspace_strip(ui: &UiState) -> UiChild {
     let active = ui.workspace.active_panel();
-    // Reserve the compass, current scope, row padding and overflow trigger.
-    // Buttons are 30px plus a 4px gap. Leave room for the resize deadband.
     let panels = WorkspacePanel::ALL;
     let count = if ui.viewport_width <= 0.0 {
         panels.len()
@@ -3101,14 +2768,6 @@ fn sidebar(ui: &UiState) -> UiChild {
     Box::new(el("div", items).attr("class", "side"))
 }
 
-/// Render a transport lens's board (Arpeggio / Exercise / Progression) on the
-/// painted leaf, so it shares the crisp neck, orientation, marker style, and
-/// scroll viewport that Scale / Chord use. `controls` sits above the neck (a
-/// transport deck or the progression's chord cards); `caption` reads below. The
-/// leaf itself is fed by the host from `lens_markers`; here we place it and draw
-/// the label overlay from the same markers, so paint and labels agree. The
-/// transport's current step is drawn bright by the leaf (its `active`) and its
-/// label is brightened to match.
 fn leaf_section_board(
     ui: &UiState,
     markers: &[woodshed_core::LensMarker],
@@ -3134,14 +2793,10 @@ fn leaf_section_board(
             let class = if m.is_current {
                 "fret-label step"
             } else if m.is_trail {
-                // The Exercise's fading trail: dimmed to match its faint marker.
                 "fret-label excluded"
             } else {
                 "fret-label"
             };
-            // A spoken marker: its note, then where it sits (guitar-numbered
-            // strings, 1 = highest). The painted neck is invisible to the DOM, so
-            // this is how the notes reach assistive tech and a semantic driver.
             let a11y = format!(
                 "{}, string {}, fret {}",
                 m.label,
@@ -3353,30 +3008,16 @@ fn arpeggio_board_view(ui: &UiState) -> UiChild {
     leaf_section_board(ui, &ui.stage.lens_markers().0, deck, caption, aria)
 }
 
-/// Every fretboard sits in a `.board-viewport`: an overflow container that also
-/// serves as its overlay's containing block, so the leaf and its absolute
-/// label/card layers clip and scroll as one. Shared by all four board lenses.
 fn board_viewport_class(_orientation: Orientation) -> &'static str {
     "board-viewport"
 }
 
-/// The viewport's inline size + which axis scrolls. A horizontal neck runs along
-/// x: the flex column bounds its width, so `overflow-x:auto` scrolls the excess
-/// frets while its short height is pinned exactly — a wide range fits the pane and
-/// scrolls instead of pushing the layout. A vertical neck runs along y, where the
-/// row gives no natural height bound, so the host-reported window height bounds
-/// it: a tall neck is capped and `overflow-y:auto` scrolls it internally, while a
-/// neck shorter than the cap keeps its own height. `avail_h` is the window's
-/// logical height (0 = not yet reported → the board keeps its natural height).
 fn board_viewport_style(orientation: Orientation, w: u32, h: u32, avail_h: f32) -> String {
     match orientation {
         Orientation::Horizontal => {
             format!("height:{h}px; overflow-x:auto; overflow-y:hidden;")
         },
         Orientation::Vertical => {
-            // The board's share of the window, leaving room for the header, lens
-            // strip, deck, and caption. Below the cap the neck uses its own height,
-            // so a short neck shows no needless scrollbar.
             let cap = (avail_h * 0.60).round() as u32;
             if avail_h > 0.0 && cap > 0 && h > cap {
                 format!("width:{w}px; height:{cap}px; overflow-y:auto; overflow-x:hidden;")
@@ -3387,10 +3028,6 @@ fn board_viewport_style(orientation: Orientation, w: u32, h: u32, avail_h: f32) 
     }
 }
 
-/// A pinned marker's detail card. Cards flow in a wrapping strip under the
-/// board (never overlapping each other or the neck — the old marker-anchored
-/// popovers stacked illegibly when adjacent markers were pinned). Shows note +
-/// octave, scale degree + interval, the string/fret, Play, and an unpin ×.
 fn note_card(d: &woodshed_core::FretDot, string_count: usize) -> UiChild {
     let title = format!("{}{}", d.label, d.octave);
     let sub = if d.degree.is_empty() {
@@ -3398,7 +3035,6 @@ fn note_card(d: &woodshed_core::FretDot, string_count: usize) -> UiChild {
     } else {
         format!("{} · {}", d.degree, d.interval_name)
     };
-    // Guitar-style numbering: string 1 is the highest (largest index).
     let pos = format!("string {} · fret {}", string_count - d.string_index, d.fret);
     let freq = d.frequency;
     let (si, fret) = (d.string_index, d.fret);
@@ -3443,11 +3079,6 @@ pub(super) fn board(ui: &UiState) -> UiChild {
     let dot_list = ui.comparison_dots();
     let [card, candidate] = ui.layers();
     let string_count = state.string_count();
-    // The board is painted by a Sprigging leaf (crisp strings/wires/nut/inlays
-    // and coloured markers). Over it sit two CSS layers: the note labels (each a
-    // click target that pins its detail card — multi-pin, so clicking toggles)
-    // and the pinned cards. Positions come from the leaf's own marker geometry so
-    // overlay and paint align.
     let geom = BoardGeom {
         string_count,
         fret_start: state.fret_start,
@@ -3463,9 +3094,6 @@ pub(super) fn board(ui: &UiState) -> UiChild {
             let (px, py) = geom.note_pos(si, fret);
             let lx = px - mw / 2.0;
             let ly = py - mh / 2.0;
-            // While drawing, a marker on the path shows its step number instead
-            // of its note name, so the order reads without playing it. A path may
-            // revisit a note, so its indices join ("2,5").
             let steps: Vec<String> = state
                 .authored_path
                 .iter()
@@ -3501,9 +3129,6 @@ pub(super) fn board(ui: &UiState) -> UiChild {
             } else {
                 "fret-label"
             };
-            // A marker is a real, named button in the accessibility tree: the
-            // paint gives no semantics, so the spoken note/role/place rides here
-            // as an aria-label (also what a semantic driver resolves it by).
             let mut a11y = woodshed_core::marker_a11y_label(d, string_count);
             if card.contains(&(si, fret)) {
                 a11y.push_str(", selected Card")
@@ -3528,9 +3153,6 @@ pub(super) fn board(ui: &UiState) -> UiChild {
             )) as UiChild
         })
         .collect();
-    // Pinned cards flow in a wrapping strip below the neck — never overlapping
-    // each other (adjacent pins used to stack their popovers) and never hiding
-    // the board.
     let cards: Vec<UiChild> = ui
         .pinned_markers
         .iter()
@@ -3546,29 +3168,16 @@ pub(super) fn board(ui: &UiState) -> UiChild {
         el(
             "div",
             (
-                // The board sits in a scroll viewport: the leaf keeps its natural
-                // size (a wide neck is wider than the pane), and the viewport —
-                // an overflow container that is also the overlay's containing
-                // block — clips and scrolls the leaf and its absolute label
-                // layer together. So an arbitrary fret range fits the pane and
-                // the neck scrolls, instead of the board pushing the layout wide.
                 el(
                     "div",
                     (
                         custom_leaf::<UiState, ()>(FRETBOARD_LEAF_KEY, w, h),
-                        // The overlay layer spans the whole board, not just its
-                        // auto content box: a lifted layer fully inside the
-                        // viewport clip has that clip dropped (so its markers would
-                        // escape), but a full-board box spills the clip and keeps
-                        // it, so the labels clip and scroll with the leaf.
                         el("div", labels)
                             .attr("class", "label-layer")
                             .attr("style", format!("width:{w}px; height:{h}px")),
                     ),
                 )
                 .attr("class", board_viewport_class(geom.orientation))
-                // Names the neck as a region so assistive tech announces which
-                // board this is before the player steps through its notes.
                 .attr(
                     "aria-label",
                     format!(
@@ -3634,8 +3243,6 @@ pub(super) fn board(ui: &UiState) -> UiChild {
                             ),
                             |ui: &mut UiState, _| ui.stage.toggle_draw_mode(),
                         ),
-                        // Path-editing tools: appear once you're drawing or have
-                        // a drawn path. Retrograde, rotate the start, undo, clear.
                         (state.draw_mode || !state.authored_path.is_empty()).then(|| {
                             el(
                                 "div",
@@ -3652,13 +3259,6 @@ pub(super) fn board(ui: &UiState) -> UiChild {
                                         el("div", text("Rotate")).attr("class", "draw-tool"),
                                         |ui: &mut UiState, _| ui.stage.rotate_path(),
                                     ),
-                                    // Move the shape a whole octave, which keeps
-                                    // every note's pitch class — so it stays on
-                                    // the material's tones. The spider's move.
-                                    // Shown only when it fits: on the default
-                                    // 12-fret neck an octave rarely does, and a
-                                    // button that silently no-ops is worse than
-                                    // no button.
                                     state.can_shift_path(-12).then(|| {
                                         clickable(
                                             el("div", text("8ve -")).attr("class", "draw-tool"),
@@ -3675,8 +3275,6 @@ pub(super) fn board(ui: &UiState) -> UiChild {
                                         el("div", text("Clear")).attr("class", "draw-tool"),
                                         |ui: &mut UiState, _| ui.stage.clear_path(),
                                     ),
-                                    // Save closes the loop: the drawn path
-                                    // becomes a card you can rehearse.
                                     clickable(
                                         el("div", text("Save")).attr("class", "draw-tool save"),
                                         |ui: &mut UiState, _| ui.save_drawn_path(),
@@ -3713,8 +3311,6 @@ pub(super) fn board(ui: &UiState) -> UiChild {
     )
 }
 
-/// Expanding an occurrence reveals its retained realization on the Stage board;
-/// collapsing it returns to catalog exploration without modifying either owner.
 fn stage_board(ui: &UiState) -> UiChild {
     if ui.selected_card_board_visible() {
         rehearsal::card_board(ui)
@@ -3723,8 +3319,6 @@ fn stage_board(ui: &UiState) -> UiChild {
     }
 }
 
-/// Read-only material context for a Card scope visit. The Card is resolved by
-/// its owner and stable occurrence id; the live Stage catalog remains separate.
 fn card_context_view(ui: &UiState) -> Option<UiChild> {
     let visit = ui.current_scope_visit()?;
     let contextual_navigation::WoodshedScopePlace::CardOccurrence { owner, card: id } = visit.place
@@ -3865,14 +3459,9 @@ fn tab_content(ui: &UiState) -> UiChild {
         AppSection::Tools => tools::screen(ui),
         AppSection::Settings => settings::screen(ui),
     };
-    // Flowing screens share a bounded page viewport. Their local components
-    // own only their internal layout, not window-height or page-scroll policy.
     Box::new(el("div", content).attr("class", "workspace-screen"))
 }
 
-/// The corpus search field + its results dropdown — a small always-on
-/// field in the nav row (no toolbar reorganization). Typing recomputes
-/// the results; clicking one jumps to its lens/tab.
 fn search_view(ui: &UiState) -> UiChild {
     let open = ui.search_open.clone();
     let field = map_state(
@@ -3928,9 +3517,6 @@ fn search_view(ui: &UiState) -> UiChild {
             .attr("class", "search-list")
             .attr("style", "position: absolute; top: 100%; right: 0;")
     });
-    // The field renders its buffer as element content, so it has no native
-    // placeholder; overlay a hint while the query is empty. It is pointer-transparent
-    // (see `.search-hint`), so clicking the hint still focuses the field.
     let hint = query
         .is_empty()
         .then(|| el("div", text("Search catalog")).attr("class", "search-hint"));
@@ -3941,12 +3527,7 @@ fn search_view(ui: &UiState) -> UiChild {
     )
 }
 
-/// Shared product root. Desktop hosts add CSD chrome and resize affordances;
-/// browser hosts supply neither. Boxed so hosts can name the runner view type.
 pub fn stage_root(ui: &UiState) -> UiChild {
-    // The persona gate stands in front of everything, because everything behind
-    // it is unread: the practice session is sealed to a persona nobody has
-    // named yet. See `crate::persona`.
     if let Some(pick) = &ui.persona {
         return crate::persona::persona_gate(pick);
     }
@@ -4174,7 +3755,6 @@ mod evidence_tests {
         ));
         assert_eq!(ui.set.cards.len(), before);
 
-        // A later board change cannot redirect the focused audition.
         ui.stage.select_chord(
             ui.stage
                 .chords()
@@ -4878,7 +4458,6 @@ mod evidence_tests {
         ui.now_ms = Some(1_000);
         ui.toggle_rehearsal();
         ui.admit_previews_for_test();
-        // Nine seconds of playing, per the host's clock.
         ui.now_ms = Some(10_000);
         ui.complete_rehearsal_cursor();
 
@@ -4909,7 +4488,6 @@ mod evidence_tests {
 
     #[test]
     fn a_backwards_clock_yields_no_measurement() {
-        // A system time change mid-session must not produce a wrapped span.
         let mut ui = staged_set();
         ui.now_ms = Some(10_000);
         ui.toggle_rehearsal();
@@ -4923,8 +4501,6 @@ mod evidence_tests {
 
     #[test]
     fn completion_consumes_the_observed_span() {
-        // The host explicitly starts the next card after completion. A second
-        // completion without a new start cannot manufacture another span.
         let mut ui = staged_set();
         ui.now_ms = Some(1_000);
         ui.toggle_rehearsal();
@@ -4944,8 +4520,6 @@ mod evidence_tests {
     }
 }
 
-/// The audio-request queue's semantics, which a boolean flag per request
-/// could not provide.
 #[cfg(test)]
 mod audio_request_tests {
     use super::*;
@@ -4957,8 +4531,6 @@ mod audio_request_tests {
         ui.request(AudioRequest::SongRewind);
         ui.request(AudioRequest::PreviewNote(880.0));
 
-        // A flag would have kept one note and lost the other, and would have
-        // had no way to say the rewind happened between them.
         assert_eq!(
             ui.audio_requests,
             [

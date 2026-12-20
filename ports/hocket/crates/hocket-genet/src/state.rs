@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Standalone application services around the reusable Hocket recorder.
-//! Recorder gestures, capture custody, history edits and waveforms live in
-//! hocket-recorder; this wrapper supplies native audio, project actors, identity,
-//! clipboard, updater, appearance and window policy.
-
 mod packs;
 mod stems;
 
@@ -52,16 +41,10 @@ enum ProjectStatus {
     Error(String),
 }
 
-/// A persona switch waiting for confirmation, and what it costs.
 #[derive(Clone, Debug)]
 pub struct PersonaSwitch {
-    /// The family persona this would become.
     pub profile: String,
-    /// The contact token that stops naming this application once it does.
-    /// Shown so the confirmation is about a concrete thing the user has
-    /// already given people, not an abstraction.
     pub losing_token: String,
-    /// The exact family contact token whose acceptance is being confirmed.
     pub gaining_token: String,
 }
 
@@ -71,9 +54,6 @@ struct PendingProject {
     saved_revision: Option<ProjectRevision>,
 }
 
-/// A save acknowledges the whole retained document, including inactive branches.
-/// The store is append-only and content-addressed: its count also detects new
-/// buffers not yet referenced by a history head, without cloning PCM per frame.
 struct ProjectRevision {
     bundle: ProjectBundle,
     media_count: usize,
@@ -127,46 +107,17 @@ pub struct AppState {
     stems_worker: ActorHandle<crate::stems_io::StemRequest>,
     stems_path: PathBuf,
     project_worker: ActorHandle<ProjectRequest>,
-    /// What the app is actually doing about updates. Host-local presentation
-    /// state: it never enters a project or a hand-off.
     update_status: crate::update::UpdateStatus,
-    /// The user's update policy, channel and cadence.
     update_settings: crate::update::UpdateSettings,
-    /// The update actor, so the status chip can act rather than only report.
     update_worker: ActorHandle<crate::update::worker::UpdateCommand>,
-    /// Durable host identity. Its secret and unlock state never enter a project.
     identity: Result<LocalIdentity, String>,
-    /// The OS clipboard, through genet's shared service. `None` on a headless
-    /// host with no clipboard. Host-local: it carries tokens and, later, audio,
-    /// never project state.
     clipboard: Option<SystemClipboard>,
-    /// The last loop copied as audio. The OS clipboard carries only its text
-    /// label until custom formats arrive as a capability, so audio pastes
-    /// within this running Hocket come from here. Host-local, never project state.
     copied_audio: Option<Vec<u8>>,
-    /// The peer this session will be handed to, set by pasting their contact
-    /// token or by accepting an incoming hand-off (which addresses the reply
-    /// back to its sender). Host-local; a recipient is not project state.
     recipient: Option<Ed25519PublicKey>,
-    /// A persona switch staged for confirmation, and what it will cost.
-    ///
-    /// Staged rather than applied on the click, for the same reason an
-    /// incoming hand-off is: joining the family persona changes the contact
-    /// token peers already hold, and that is not something to discover after
-    /// the fact.
     persona_switch: Option<PersonaSwitch>,
-    /// Said once after a switch: the token has changed and needs re-sharing.
-    /// Cleared when the user copies it, because copying is the act the notice
-    /// is asking for.
     reshare_notice: bool,
-    /// A received, authenticated hand-off staged for review. It is not applied
-    /// to the live session until the musician accepts it; discarding drops it.
     incoming: Option<ReceivedHandoff>,
-    /// Host-local export intent. It changes only the rendered file, never the
-    /// project graph or its syncable history.
     export_length: ExportLength,
-    /// Per-launch device catalog and selections. Device IDs belong to the host,
-    /// not to a project that might travel to another machine.
     audio_devices: AudioDevices,
     pub(crate) audio_input_select: SelectState,
     pub(crate) audio_output_select: SelectState,
@@ -176,7 +127,6 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// A new, empty looper-pedal session. Captures append real playable layers.
     pub fn new(
         project_worker: ActorHandle<ProjectRequest>,
         stems_worker: ActorHandle<crate::stems_io::StemRequest>,
@@ -251,9 +201,6 @@ impl AppState {
             update_settings,
             update_worker,
             identity,
-            // Native project receipts exercise the real token controls while
-            // keeping audio devices disabled. Appearance-only receipts retain
-            // their clipboard isolation unless explicitly opted in.
             clipboard: if receipt
                 && std::env::var("HOCKET_RECEIPT_CLIPBOARD").as_deref() != Ok("1")
             {
@@ -275,7 +222,6 @@ impl AppState {
             audio_status,
         };
         state.set_meter_ballistics(MeterBallistics::default());
-        // Apply the initial click + tempo to the engine.
         state.resync_tempo();
         state
     }
@@ -346,13 +292,6 @@ impl AppState {
         }
     }
 
-    /// Where this identity lives: shared with the rest of the Merely family, or
-    /// Hocket's own, and why.
-    ///
-    /// Separate from [`Self::identity_status_label`], which answers "which key
-    /// is this" with a fingerprint. This answers "is it the same person the
-    /// other applications know", which is the question a musician handing off a
-    /// session actually has.
     pub fn identity_home_label(&self) -> String {
         match &self.identity {
             Ok(identity) => identity.home().summary(),
@@ -360,8 +299,6 @@ impl AppState {
         }
     }
 
-    /// The local identity's contact token (full public key as hex), if the
-    /// identity is available. A peer needs this to address a hand-off here.
     pub fn contact_token(&self) -> Option<String> {
         self.identity
             .as_ref()
@@ -369,12 +306,7 @@ impl AppState {
             .map(LocalIdentity::contact_token)
     }
 
-    /// Copy the contact token to the OS clipboard through genet's shared
-    /// service, reporting the outcome honestly (including an unavailable
-    /// clipboard or identity).
     pub fn copy_contact_token(&mut self) {
-        // Copying is what the re-share notice is asking for, so doing it
-        // answers the notice rather than leaving it up to nag.
         self.reshare_notice = false;
         let Some(token) = self.contact_token() else {
             self.project_status = ProjectStatus::Error("identity unavailable".to_string());
@@ -391,11 +323,6 @@ impl AppState {
         }
     }
 
-    /// Render the current loop mix as `audio/wav` with a plain-text label. The
-    /// OS clipboard receives the label (genet's system clipboard carries no
-    /// custom formats); the audio is kept for pasting within this running
-    /// Hocket. Pasting into another application waits for custom clipboard
-    /// formats as a capability through the family's capability door.
     pub fn copy_audio(&mut self) {
         if self.is_recording() {
             self.project_status =
@@ -431,13 +358,10 @@ impl AppState {
                 Ok(()) => ProjectStatus::AudioCopied,
                 Err(error) => ProjectStatus::Error(format!("copy audio: {error}")),
             },
-            // The audio is still held for pasting in this Hocket.
             None => ProjectStatus::AudioCopied,
         };
     }
 
-    /// Read `audio/wav` from the clipboard, decode it, and append it as a new
-    /// layer on the armed track (the paste counterpart of a capture).
     pub fn paste_audio(&mut self) {
         if self.is_recording() {
             self.project_status =
@@ -449,8 +373,6 @@ impl AppState {
                 ProjectStatus::Error("arm a track to paste audio into".to_string());
             return;
         };
-        // A clipboard that carries audio wins; otherwise the loop this Hocket
-        // copied last.
         let from_clipboard = self
             .clipboard
             .as_mut()
@@ -483,19 +405,14 @@ impl AppState {
         self.project_status = ProjectStatus::AudioPasted;
     }
 
-    /// The current recipient's short fingerprint for display, if one is set.
     pub fn recipient_fingerprint(&self) -> Option<String> {
         self.recipient.as_ref().map(key_fingerprint)
     }
 
-    /// Whether a hand-off can be sent now: a recipient and a usable identity.
     pub fn can_hand_off(&self) -> bool {
         self.recipient.is_some() && self.identity.is_ok()
     }
 
-    /// Read a contact token from the clipboard and set it as the hand-off
-    /// recipient. The pasted token is the peer's public key; parsing it is the
-    /// only validation the address needs.
     pub fn paste_recipient(&mut self) {
         let text = match &mut self.clipboard {
             Some(clipboard) => match clipboard.get_text() {
@@ -522,10 +439,6 @@ impl AppState {
         }
     }
 
-    /// Build a signed hand-off for the current recipient and write it to a
-    /// `.hocket` file the user picks. The envelope carries a complete snapshot;
-    /// the file is a cleartext transfer artifact, not an encrypted channel, so
-    /// it should travel over a carrier the peers already trust.
     pub fn hand_off(&mut self) {
         if self.is_project_io_active() {
             return;
@@ -547,8 +460,6 @@ impl AppState {
             },
         };
         let mut bundle = self.recorder.project_bundle();
-        // Peers receive normal rendered layers; the local editable draft is
-        // project metadata and does not require an optional engine at the peer.
         bundle.audio_pack = None;
         let envelope =
             match HandoffEnvelope::create(&bundle, &self.recorder.store, recipient, identity) {
@@ -570,10 +481,6 @@ impl AppState {
         self.submit_project(ProjectCommand::WriteHandoff { path, envelope });
     }
 
-    /// Offer to join the family persona, staged for confirmation.
-    ///
-    /// Reads the cost off the identity rather than describing it in the
-    /// abstract: the token that stops working is the one on screen.
     pub fn offer_persona_switch(&mut self) {
         let (profile, gaining_token, losing_token) = match self.identity.as_ref() {
             Ok(identity) => match identity.family_offer() {
@@ -601,7 +508,6 @@ impl AppState {
         });
     }
 
-    /// The family persona this identity could join, when there is one.
     pub fn family_to_join(&self) -> Option<String> {
         self.identity
             .as_ref()
@@ -609,21 +515,14 @@ impl AppState {
             .and_then(|identity| identity.family_to_join().map(str::to_string))
     }
 
-    /// The staged switch, for the confirmation card.
     pub fn persona_switch(&self) -> Option<&PersonaSwitch> {
         self.persona_switch.as_ref()
     }
 
-    /// Back out. Nothing has changed, which is the point of staging.
     pub fn decline_persona_switch(&mut self) {
         self.persona_switch = None;
     }
 
-    /// Do it: speak as the family persona from now on.
-    ///
-    /// The re-share notice goes up on success, because the switch has just
-    /// invalidated the token every peer holds and saying so is the only thing
-    /// that makes the change recoverable for them.
     pub fn confirm_persona_switch(&mut self) {
         let Some(staged) = self.persona_switch.as_ref() else {
             return;
@@ -641,9 +540,6 @@ impl AppState {
                 self.persona_switch = None;
                 self.retire_project_work();
                 self.reshare_notice = true;
-                // The addressed reply belonged to the old identity's
-                // conversation; keeping it would send the next hand-off as
-                // somebody the peer no longer recognises.
                 self.recipient = None;
             },
             Err(error) => {
@@ -654,25 +550,20 @@ impl AppState {
         }
     }
 
-    /// Whether the token needs re-sharing after a switch.
     pub fn needs_reshare(&self) -> bool {
         self.reshare_notice
     }
 
-    /// Whether a hand-off is staged for review.
     pub fn has_incoming(&self) -> bool {
         self.incoming.is_some()
     }
 
-    /// The staged hand-off's sender fingerprint, for the review card.
     pub fn incoming_sender_fingerprint(&self) -> Option<String> {
         self.incoming
             .as_ref()
             .map(|received| key_fingerprint(&received.sender))
     }
 
-    /// A one-line summary of the staged hand-off: whether it continues this
-    /// session or opens a new one, and its track, layer, and media counts.
     pub fn incoming_summary(&self) -> Option<String> {
         self.incoming.as_ref().map(|received| {
             let session = &received.bundle.session;
@@ -692,9 +583,6 @@ impl AppState {
         })
     }
 
-    /// Open a `.hocket` hand-off addressed to this identity. Reading and
-    /// authenticating it run off the kernel thread; the result stages for
-    /// review via [`apply_project_update`](Self::apply_project_update).
     pub fn choose_handoff_to_open(&mut self) {
         if self.is_project_io_active() {
             return;
@@ -715,15 +603,10 @@ impl AppState {
         self.submit_project(ProjectCommand::ReadHandoff { path, recipient });
     }
 
-    /// Discard the staged hand-off without applying it.
     pub fn discard_incoming(&mut self) {
         self.incoming = None;
     }
 
-    /// Accept the staged hand-off into the live session. When it continues this
-    /// session, its branch is integrated and its head checked out, preserving
-    /// the local branch; when it is a new session, it is adopted wholesale. The
-    /// sender becomes the reply recipient either way.
     pub fn accept_incoming(&mut self) {
         if self.incoming.is_none() || self.preservation.is_some() {
             return;
@@ -733,7 +616,6 @@ impl AppState {
     }
 
     fn adopt_incoming(&mut self) {
-        // Keep the original staged payload on failure so acceptance is retryable.
         if let Some(received) = self.incoming.as_ref() {
             if let Err(error) = received.bundle.validate() {
                 self.project_status = ProjectStatus::Error(format!("accept: {error}"));
@@ -776,8 +658,6 @@ impl AppState {
                 },
             }
         } else {
-            // A new session from a peer: adopt it wholesale, like opening a
-            // project, but with no file yet so it reads as unsaved.
             self.stop_all();
             self.retire_project_work();
             self.recorder.replace_project(
@@ -896,7 +776,6 @@ impl AppState {
         self.save_project_at(path);
     }
 
-    /// Shared dialog outcome seam: cancellation never grants preservation.
     fn save_project_at(&mut self, path: Option<PathBuf>) {
         self.continue_after_save = false;
         if self.is_recording() || self.is_project_io_active() {
@@ -971,23 +850,14 @@ impl AppState {
         });
     }
 
-    /// The current update status, for the view.
     pub fn update_status(&self) -> &crate::update::UpdateStatus {
         &self.update_status
     }
 
-    /// Apply a status the update worker reported.
     pub fn apply_update_status(&mut self, status: crate::update::UpdateStatus) {
         self.update_status = status;
     }
 
-    /// Do whatever the current update status invites, if anything.
-    ///
-    /// One entry point rather than three buttons: the chip already says what
-    /// state the app is in, so the click means "carry on from here" — fetch
-    /// the offered version, restart into the staged one, or re-check after a
-    /// failure. Statuses with nothing to act on return without sending a
-    /// command, so a stray click cannot invent work.
     pub fn advance_update(&mut self) {
         use crate::update::UpdateStatus;
         use crate::update::worker::UpdateCommand;
@@ -1004,15 +874,12 @@ impl AppState {
                 }
                 None
             },
-            // A failure is worth one more try; the reason stays visible until
-            // the retry reports something new.
             UpdateStatus::Failed { .. } | UpdateStatus::Idle | UpdateStatus::UpToDate { .. } => {
                 Some(UpdateCommand::Check {
                     settings: self.update_settings,
                     user_asked: true,
                 })
             },
-            // In flight, off, or impossible here: nothing to advance.
             UpdateStatus::Checking
             | UpdateStatus::Downloading { .. }
             | UpdateStatus::Disabled
@@ -1023,8 +890,6 @@ impl AppState {
         }
     }
 
-    /// What clicking the update chip would do, for its label and aria text.
-    /// `None` when the chip is not actionable.
     pub fn update_action_label(&self) -> Option<&'static str> {
         self.update_status.action_label()
     }
@@ -1036,8 +901,6 @@ impl AppState {
         if pending.request != reply.update.request || pending.scope != reply.scope {
             return;
         }
-        // A matching old terminal reply may retire its own pending slot, but
-        // never changes the replacement session or releases a newer request.
         let pending = self.pending_project.take().expect("matched pending request");
         if reply.scope != self.project_scope() {
             return;
@@ -1084,8 +947,6 @@ impl AppState {
                 self.loaded_project = Some((path, loaded));
                 if self.preservation.is_none() {
                     self.preservation = Some(Preservation::Open);
-                    // Completion admission checks the live capture and full
-                    // revision, even if dispatch originally observed a clean host.
                     self.retry_preservation();
                 }
             },
@@ -1097,8 +958,6 @@ impl AppState {
                 self.project_status = ProjectStatus::HandedOff(path);
             },
             ProjectUpdate::HandoffReceived { received } => {
-                // Stage the authenticated hand-off for review. It does not touch
-                // the live session until the musician accepts it.
                 self.project_status =
                     ProjectStatus::HandoffReceived(key_fingerprint(&received.sender));
                 self.incoming = Some(received);
@@ -1149,8 +1008,6 @@ impl AppState {
         }
     }
 
-    /// Appearance permission is handled by the caller; it never grants project
-    /// permission. A discard approval is valid only for the exact revision.
     pub fn request_project_close(&mut self) -> bool {
         if !self.is_recording() && !self.is_project_io_active()
             && self.close_approval.as_ref().is_some_and(|r| r.matches(&self.recorder))
@@ -1172,8 +1029,6 @@ impl AppState {
     }
 
     pub fn wait_for_appearance_close(&mut self) {
-        // Do not keep pumping an approved project close while the appearance
-        // confirmation is open: its Cancel must remain effective.
         self.close_approval = None;
     }
 
@@ -1181,7 +1036,6 @@ impl AppState {
         self.preservation = None;
         self.continue_after_save = false;
         self.close_approval = None;
-        // Loaded Open and hand-off payloads deliberately survive cancellation.
     }
 
     pub fn retry_loaded_project(&mut self) {
@@ -1206,8 +1060,6 @@ impl AppState {
     }
 
     fn resolve_preservation(&mut self, discard: bool) {
-        // A busy capture owns a usable stop token. Neither discard nor an Open
-        // reply may retire it, and admitted worker work must also finish first.
         if self.is_recording() || self.is_project_io_active() || (!discard && self.is_dirty()) {
             return;
         }
@@ -1242,8 +1094,6 @@ impl AppState {
                 self.reconcile_all_playback();
             },
             Preservation::Restart => {
-                // Re-enter the ordinary close path so an appearance draft must
-                // resolve too. Dispatching the updater is done by that guard.
                 self.preservation = Some(Preservation::Restart);
                 self.close_approval = Some(ProjectRevision::current(&self.recorder));
             },
@@ -1280,7 +1130,6 @@ impl AppState {
         audio_device_options(&self.audio_devices.outputs)
     }
 
-    /// Service the host adapter and device-free recorder controller.
     pub fn tick(&mut self) {
         let now = Instant::now();
         let delta = now
@@ -1355,8 +1204,6 @@ fn ensure_extension(mut path: PathBuf, extension: &str) -> PathBuf {
     path
 }
 
-/// Six-byte hex fingerprint of a public key, for compact display. Matches
-/// `LocalIdentity::fingerprint`'s form so the same key reads the same anywhere.
 fn key_fingerprint(key: &Ed25519PublicKey) -> String {
     key.to_bytes()
         .iter()

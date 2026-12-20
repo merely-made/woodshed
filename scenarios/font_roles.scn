@@ -1,4 +1,3 @@
-# Copied owned sealed raw Set profile. Font changes never record or edit Cards.
 settle 5
 ui-zoom 1.0
 assert snap appearance-device-free == true

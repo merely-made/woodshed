@@ -1,4 +1,3 @@
-//! Explicit Set-to-notation drafting shared by hosts. No Card timing is inferred from dwell.
 use crate::card_shapes::{CardShapeStatus, ShapeContext};
 use crate::{
     notation::{
@@ -8,9 +7,6 @@ use crate::{
 };
 use std::collections::{HashMap, HashSet};
 
-/// Preserve an authored meter/alignment, or explicitly draft each Card as one
-/// 4/4 bar. The caller labels that second action so it cannot imply playback
-/// timing was recovered. Every Card must resolve before a score is returned.
 pub fn score_from_set(
     stage: &ShapeContext,
     set: &Set,

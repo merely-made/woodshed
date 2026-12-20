@@ -1,5 +1,3 @@
-# One real mixed Set, driven by the existing output processor. Checkpoints
-# compare current source/history to the isolated sealed store.
 settle 90
 ui-zoom 1
 assert snap practice-saved == true
@@ -15,8 +13,6 @@ wait 6000
 assert snap p5clock-card-index == 0
 act p6-checkpoint set-loop
 
-# The focused Run button activates via Space. Loop edits retain that paused
-# device position, then Card mode repeats only the focused occurrence.
 key Space
 settle 3
 assert snap p5clock-paused == true
@@ -47,8 +43,6 @@ wait 2000
 click .rehearsal-run
 settle 3
 
-# Tab and Enter select Next while paused. Direct filmstrip selection is also
-# an epoch-fenced seek and must not start or credit the chosen Card yet.
 key Tab
 key Tab
 key Enter
@@ -69,8 +63,6 @@ assert snap rehearsal-running == false
 assert text start Run again
 capture 03_edit_stops_old_source
 
-# Reps -> Manual is a visible Card edit. A fresh explicit Run admits it;
-# Manual waits for Next, including across pause and compact layout.
 click .rehearsal-run
 act p6-await-manual
 wait 10000

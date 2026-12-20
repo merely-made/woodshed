@@ -1,6 +1,3 @@
-//! A scale formula supplies the grammar for a bounded practice recipe.
-//! Inspect and Hear retain the source occurrence; only Stage authors a Card.
-
 use cambium::{clickable, el, text};
 use woodshed_core::harmony::KeyedCatalogRef;
 use woodshed_core::history::{EngagementKind, ObservationProvenance, catalog_id_for_card};
@@ -18,8 +15,6 @@ impl UiState {
             .is_some_and(|inspected| inspected == subject)
     }
 
-    /// Formula-only graph focus uses the configured Stage scale as its source,
-    /// then applies the same readiness check as an occurrence-bound recipe.
     pub(super) fn context_scale_pattern_preview(
         &mut self,
         subject: &KeyedCatalogRef,
@@ -468,8 +463,6 @@ mod tests {
         assert_eq!(ui.scale_pattern, Some(ScalePattern::Fourths));
         ui.audition_context_focus();
         assert_eq!(ui.set.cards.len(), 1);
-        // Closing the inspector cannot make a later context Stage action lose
-        // the matching authored occurrence's saved setup when it refocuses.
         ui.pattern_source = None;
         ui.pattern_subject = None;
         ui.scale_pattern = None;

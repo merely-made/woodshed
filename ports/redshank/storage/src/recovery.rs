@@ -1,5 +1,3 @@
-//! Explicit, separate recovery snapshots. The failed store is read-only here.
-
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File, OpenOptions},
@@ -12,19 +10,6 @@ use redshank_model::{MediaSource, NoteBody, RedshankModel};
 use crate::{JsonDirectoryStore, ModelStore, StoreError, sync_directory};
 
 impl JsonDirectoryStore {
-    /// Save an independent recovery data directory without admitting any writes
-    /// to this store. `destination` must not exist, its parent must exist, and
-    /// it must be outside this store (including through a symlink).
-    ///
-    /// Local and cached library audio is copied and its paths are rewritten in
-    /// the saved model. Desktop voice blobs retain their identities in the new
-    /// directory. Network sources and inline transcripts/target evidence are
-    /// preserved. Unresolvable host blobs or missing audio refuse publication.
-    ///
-    /// The model generation is published last. A failed copy may leave an
-    /// incomplete destination, which is never reused or overwritten by this
-    /// method. The returned canonical root can be opened independently with
-    /// `REDSHANK_DATA_DIR`; this method does not change the active store.
     pub fn save_recovery_copy(
         &self,
         destination: &Path,
@@ -46,8 +31,6 @@ impl JsonDirectoryStore {
                 "The recovery copy must be outside the original Redshank data directory",
             ));
         }
-        // Unlike create_dir_all, this refuses existing directories, files and
-        // dangling symlinks. The newly owned directory is the only write root.
         fs::create_dir(&destination)?;
         sync_directory(&parent)?;
 
@@ -106,7 +89,6 @@ impl JsonDirectoryStore {
                 sync_directory(&path)?;
             }
         }
-        // No published state exists before all the snapshot's media is flushed.
         JsonDirectoryStore::new(&destination).save(&snapshot)?;
         Ok(destination)
     }
@@ -122,8 +104,6 @@ fn copy_media(
     destination: &Path,
     media: &mut BTreeMap<(bool, PathBuf), PathBuf>,
 ) -> Result<String, StoreError> {
-    // Relative references have the same working-directory meaning as playback.
-    // Resolve symlinks to deduplicate files without following directory trees.
     let source = fs::canonicalize(source)?;
     let key = (cached, source.clone());
     let target = if let Some(target) = media.get(&key) {
@@ -366,8 +346,6 @@ mod tests {
             b"voice note bytes"
         );
         assert_eq!(fs::read_dir(copied_root.join("voice")).unwrap().count(), 1);
-        // A fresh root can be loaded after the original directory and external
-        // local file are unavailable; every local reference belongs to the copy.
         fs::rename(&root, base.path().join("original-unavailable")).unwrap();
         fs::remove_file(local).unwrap();
         assert_eq!(
@@ -505,8 +483,6 @@ mod tests {
         .enumerate()
         {
             let mut model = RedshankModel::default();
-            // Voice annotations remain recoverable even if their target item
-            // is no longer present in the library; the blob is still required.
             model.annotations.insert(
                 AnnotationId("voice".into()),
                 Annotation {

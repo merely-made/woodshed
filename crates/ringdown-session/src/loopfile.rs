@@ -1,30 +1,9 @@
-// SPDX-License-Identifier: MPL-2.0
-//! The guitar's loop header, read from a copy on the USB volume (GUI plan R7).
-//!
-//! A loop is a RIFF/WAVE file whose `JUNK` chunk starts with the label
-//! `HyVibe loop file` and carries six 32-bit little-endian values:
-//!
-//! ```text
-//! version, tempo_bpm, beats_per_bar, beat_unit, bars, partial
-//! ```
-//!
-//! This mirrors the documented reading in the private `ringdown::loopfile`
-//! without depending on it: `tempo_bpm` counts `beat_unit` notes (eighths
-//! when the unit is 8), the meter is `beats_per_bar`/`beat_unit`, and a
-//! non-zero `partial` marks a take that stopped short of its bar count. The
-//! chunk list is walked, padding odd chunks, rather than assuming the
-//! vendor's layout.
-
-/// The label the guitar writes at the start of its `JUNK` chunk.
 pub const JUNK_LABEL: &[u8] = b"HyVibe loop file";
-/// Count of 32-bit values after [`JUNK_LABEL`].
 pub const META_VALUES: usize = 6;
 
-/// The guitar's six values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LoopMeta {
     pub version: u32,
-    /// Beats per minute, counting `beat_unit` notes.
     pub tempo_bpm: u32,
     pub beats_per_bar: u32,
     pub beat_unit: u32,
@@ -42,11 +21,6 @@ fn u32_at(data: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(bytes.try_into().ok()?))
 }
 
-/// Read the six values from the start of a loop file.
-///
-/// # Errors
-/// Refuses bytes that are not RIFF/WAVE, and a WAV without the guitar's
-/// label (a file copied in from elsewhere has no tempo to land on).
 pub fn parse(data: &[u8]) -> Result<LoopMeta, String> {
     if data.len() < 12 || &data[0..4] != b"RIFF" || &data[8..12] != b"WAVE" {
         return Err("not a RIFF/WAVE file".into());
@@ -84,8 +58,6 @@ fn meta(body: &[u8]) -> Option<LoopMeta> {
     })
 }
 
-/// A mono 16-bit loop as the guitar writes it, for tests and fixtures:
-/// `RIFF`/`WAVE`, the labelled `JUNK`, `fmt `, then `data`.
 pub fn fixture(meta: LoopMeta, sample_rate: u32, samples: &[i16]) -> Vec<u8> {
     let data_bytes = u32::try_from(samples.len() * 2).unwrap_or(u32::MAX);
     let junk = (JUNK_LABEL.len() + META_VALUES * 4) as u32;
@@ -126,8 +98,6 @@ pub fn fixture(meta: LoopMeta, sample_rate: u32, samples: &[i16]) -> Vec<u8> {
 mod tests {
     use super::*;
 
-    /// The first 92 bytes of the reference `loop0031.wav` (200 BPM, 7/8,
-    /// 4 bars), as recorded in `ringdown::loopfile`'s own test.
     const LOOP0031: [u8; 92] = [
         0x52, 0x49, 0x46, 0x46, 0x54, 0x50, 0x0b, 0x00, 0x57, 0x41, 0x56, 0x45, 0x4a, 0x55, 0x4e,
         0x4b, 0x28, 0x00, 0x00, 0x00, 0x48, 0x79, 0x56, 0x69, 0x62, 0x65, 0x20, 0x6c, 0x6f, 0x6f,
@@ -153,8 +123,6 @@ mod tests {
             }
         );
         assert!(!meta.is_partial());
-        // The fixture writer lays the header out the same way (the sizes
-        // differ: it carries no audio).
         assert_eq!(fixture(meta, 44_100, &[])[8..88], LOOP0031[8..88]);
     }
 

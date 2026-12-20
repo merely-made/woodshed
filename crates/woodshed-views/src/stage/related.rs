@@ -187,9 +187,6 @@ fn queue_relation_action(ui: &mut UiState, event: OpenedLinkEvent, expected_revi
 }
 
 fn endpoint_preview(ui: &UiState, catalog_id: &str) -> Option<(Vec<f32>, f32, f32)> {
-    // StageState intentionally has no Clone: its transient shape cache is
-    // mutable interior state. Resolve the endpoint in a fresh snapshot carrying
-    // the live tuning/root/window instead of cloning that cache.
     let mut stage = woodshed_core::StageState::new();
     stage.tuning_idx = ui.stage.tuning_idx;
     stage.root_idx = ui.stage.root_idx;
@@ -230,8 +227,6 @@ fn activate_related_relation(ui: &mut UiState, relation_id: String) {
     ui.personal_relation_notice = None;
 }
 
-/// The relation kinds beyond the one the row already shows, so multiplicity is
-/// visible rather than silently ranked away. Empty when there is only one.
 fn also_label(item: &RelatedSuggestion) -> String {
     if item.relation_count() < 2 {
         return String::new();
@@ -252,9 +247,6 @@ pub(super) fn panel(ui: &UiState) -> UiChild {
         RELATED_LIMIT,
     );
 
-    // The suggestions as a structured pane: one row each, columns for kind /
-    // name+why / actions. Hovering a row (or its graph node) highlights the
-    // other through `related_hover`; the copy navigates, Stage stages, × hides.
     let rows: Vec<UiChild> = suggestions
         .iter()
         .map(|item| {
@@ -284,10 +276,6 @@ pub(super) fn panel(ui: &UiState) -> UiChild {
                                                 .attr("class", "related-name"),
                                             el("div", text(item.reason().to_string()))
                                                 .attr("class", "related-why"),
-                                            // A pair related several ways says
-                                            // so. The row shows one reason for
-                                            // room, not because the others were
-                                            // ranked away.
                                             el("div", text(also_label(item)))
                                                 .attr("class", "related-also"),
                                         ),
@@ -381,10 +369,6 @@ pub(super) fn panel(ui: &UiState) -> UiChild {
         Box::new(el("div", rows).attr("class", "related-list"))
     };
 
-    // The swatch. The note clock is a fixed face: it follows the hovered row and
-    // needs no camera. The interactive graph: click a node to navigate, hover to link it to
-    // its row, Expand to grow the canvas. Node click/hover route through the same
-    // dispatch the pane uses, so the two stay in sync.
     let swatch_shown = ui.workspace.active_panel()
         == Some(crate::workspace::WorkspacePanel::Related)
         && ui.app_settings.stage.related.show_neighborhood;

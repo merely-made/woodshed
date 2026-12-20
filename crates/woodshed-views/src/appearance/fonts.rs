@@ -1,5 +1,3 @@
-//! Product role mapping over Tabard's portable requests and authored defaults.
-
 use std::collections::BTreeMap;
 
 use tabard::Theme;
@@ -14,8 +12,6 @@ pub const FRET_LABELS: &str =
      .note-clock-label";
 pub const CODE: &str = "code, pre, .machine-text";
 
-/// Current Woodshed text stays sans-serif until a role is explicitly authored
-/// or requested. Code has its ordinary semantic monospace default.
 pub fn defaults(theme: &Theme, available: &[String]) -> BTreeMap<FontRole, FontFamily> {
     FontRole::ALL
         .into_iter()
@@ -64,9 +60,6 @@ pub fn role_stylesheet(theme: &Theme) -> String {
         ));
         css.push_str(&theme.typography.role_css(role, selector));
     }
-    // Positioned instrument markers retain their fixed sizes and hit geometry.
-    // Their family follows the label role; authored size/leading is supported
-    // on ordinary labels above, not on these positioned overlays.
     css.push_str(&format!(
         "{FRET_LABELS} {{ font-family: var(--tabard-font-label, sans-serif); }}\n"
     ));

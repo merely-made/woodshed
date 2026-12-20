@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -165,8 +162,6 @@ fn worker_exact_duration_resume_reaches_ended_without_output() {
     assert_eq!(ended.position_ms, 1_000);
     assert_eq!(ended.duration_ms, Some(1_000));
     runtime.command(PlaybackCommand::Seek(1_000)).unwrap();
-    // A worker barrier prevents the already-ended snapshot from satisfying
-    // the next assertion before the new seek has actually been processed.
     inspect_controls(&runtime);
     let sought = wait_for(&runtime, |snapshot| snapshot.state == PlaybackState::Ended);
     assert_eq!(sought.state, PlaybackState::Ended);
@@ -320,8 +315,6 @@ fn local_snapshot_survives_in_place_writes_and_truncation() {
     let path = directory.path().join("source.bin");
     let original = vec![0x5a; 192_000];
     fs::write(&path, &original).unwrap();
-    // Keep a writer open before snapshotting: changing only the reader's
-    // handle or pathname does not protect against this writer.
     let mut writer = OpenOptions::new().write(true).open(&path).unwrap();
     let (mut snapshot, receipt) = backend::snapshot_local(&path).unwrap();
     writer.write_all(&vec![0xa5; original.len()]).unwrap();
@@ -387,8 +380,6 @@ fn local_decoder_plays_the_receipted_audio_after_source_mutation() {
         if replace_path {
             fs::rename(&path, directory.path().join("retired.wav")).unwrap();
         }
-        // A much shorter invalid source tests future reads beyond any
-        // bytes the decoder buffered while opening the WAV header.
         fs::write(&path, b"not the receipted audio").unwrap();
         assert_eq!(decode_all(&mut decoder), expected_audio);
         assert_eq!(receipt.byte_length, Some(original.len() as u64));

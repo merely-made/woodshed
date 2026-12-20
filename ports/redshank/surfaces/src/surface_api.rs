@@ -1,19 +1,3 @@
-//! Mounting the compact dock inside a second host.
-//!
-//! The standalone host owns its runner and calls `drain_commands` on its own
-//! state each frame. An embedding host admits the dock through Mere's
-//! contributed-surface seam, which erases the runner behind
-//! [`RetainedSurfaceSession`]; that trait carries no state access at all, so
-//! the two facts a host must exchange every frame — the projection in, the
-//! commands out — travel through a shared [`CompactDock`] handle instead.
-//!
-//! This is why the session is a small [`RetainedSurfaceSession`] of its own
-//! rather than a `RunnerSurfaceSession`: that wrapper's action type is `()`
-//! (the dock queues commands in its state, it does not bubble them) and its
-//! viewport hook fires only when the viewport changes, so neither of its two
-//! product closures can carry a per-frame pump. Everything else — the
-//! fourteen erased methods — is the same one-line delegation.
-
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
@@ -33,20 +17,13 @@ use crate::{
     CompactCommand, CompactPlayerState, CompactView, Mode, Seed, TransportState, compact_surface,
 };
 
-/// Redshank's provider identity in a host's surface registry.
 pub const PROVIDER_ID: &str = "redshank";
-/// The compact Player/Capture dock's surface identity.
 pub const COMPACT_SURFACE_ID: &str = "redshank.compact";
-/// The versioned source kind an embedding host's episode payload must name.
-/// A host's own schema id has to equal this or its registry refuses the
-/// provider: the descriptor is the stated admission truth.
 pub const EPISODE_SOURCE_KIND: &str = "redshank.episode.v1";
 
-/// The wrapper the hosted dock's root carries, so a host can size it.
 pub const HOSTED_DOCK_CSS: &str = ".rs-hosted-dock { justify-content: flex-start; padding: 0; overflow: auto; }\n\
      .rs-hosted-dock .rs-dock { border-top: none; }\n";
 
-/// Stable data-only descriptor for the compact listening dock.
 pub fn compact_descriptor() -> SurfaceDescriptor {
     SurfaceDescriptor {
         provider_id: ProviderId::from(PROVIDER_ID),
@@ -56,7 +33,6 @@ pub fn compact_descriptor() -> SurfaceDescriptor {
     }
 }
 
-/// The stylesheet an embedding host must lay the dock out under.
 pub fn compact_stylesheet() -> String {
     let mut sheet = crate::theme::sheet();
     sheet.push_str(HOSTED_DOCK_CSS);
@@ -70,9 +46,6 @@ pub fn compact_stylesheet() -> String {
     sheet
 }
 
-/// The host's half of one mounted dock: it writes the projection and drains
-/// the commands. Clones share one dock, so the host keeps a clone and the
-/// admitted session keeps the other.
 #[derive(Clone, Default)]
 pub struct CompactDock {
     projection: Rc<RefCell<CompactPlayerState>>,
@@ -87,23 +60,18 @@ impl CompactDock {
         }
     }
 
-    /// Replace what the dock shows. The session applies it on the next frame.
     pub fn project(&self, state: CompactPlayerState) {
         *self.projection.borrow_mut() = state;
     }
 
-    /// What the host last projected.
     pub fn projection(&self) -> CompactPlayerState {
         self.projection.borrow().clone()
     }
 
-    /// Queue a command as the dock itself would. Hosts use this for the
-    /// affordances they supply beside the dock (a note editor, say).
     pub fn request(&self, command: CompactCommand) {
         self.commands.borrow_mut().push_back(command);
     }
 
-    /// Take every command the listener has issued since the last drain.
     pub fn drain(&self) -> Vec<CompactCommand> {
         self.commands.borrow_mut().drain(..).collect()
     }
@@ -115,7 +83,6 @@ impl CompactDock {
 
 type DockRunner<Logic> = GenetAppRunner<CompactPlayerState, Logic, CompactView, ()>;
 
-/// One admitted compact dock, erased for a host's retained-surface registry.
 struct CompactDockSession<Logic>
 where
     Logic: FnMut(&CompactPlayerState) -> CompactView,
@@ -130,9 +97,6 @@ impl<Logic> CompactDockSession<Logic>
 where
     Logic: FnMut(&CompactPlayerState) -> CompactView,
 {
-    /// Move queued commands out to the host and pull the host's newest
-    /// projection in. The dock keeps no state the host does not own, so the
-    /// projection simply replaces it.
     fn pump(&mut self) -> Vec<SurfaceEffect> {
         if *self.runner.state() == *self.dock.projection.borrow() {
             return Vec::new();
@@ -206,8 +170,6 @@ where
         self.runner.wheel_target(hit)
     }
 
-    /// The host's per-frame hook: it runs on every laid-out frame, not only
-    /// on a resize, so the pump rides it.
     fn sync_viewport(&mut self, viewport: SurfaceViewport) -> Vec<SurfaceEffect> {
         let resized = self.viewport != Some(viewport);
         self.viewport = Some(viewport);
@@ -242,10 +204,6 @@ where
     }
 }
 
-/// Erase one compact dock behind Cambium's retained-session contract.
-///
-/// The seed and mode choose the scope class the dock's tokens resolve
-/// against; the host's own chrome keeps its own theme.
 pub fn compact_session(
     dom: DomHandle,
     dock: CompactDock,

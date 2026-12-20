@@ -1,4 +1,3 @@
-# Isolated copied v1 arrangement; real test Keeper; deterministic PCM, no mic.
 settle 5
 ui-zoom 0.8
 click .workspace-panel Overview

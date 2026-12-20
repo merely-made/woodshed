@@ -1,7 +1,3 @@
-//! Host key presses forwarded to the Ringdown session (GUI plan R3). The
-//! session decides arming, learning and dispatch; this file only turns a
-//! native key press into a shortcut, keeps text editing and app chords with
-//! the app, and runs the session's frame poll.
 use crate::{shared::Shared, sync::Ctx};
 use cambium_genet_winit_host::{Key, KeyPress, NamedKey, Runner};
 use layout_dom_api::{LayoutDom as _, LocalName, Namespace};
@@ -12,7 +8,6 @@ use woodshed_views::stage::{UiChild, UiState};
 use crate::sync::Logic;
 
 fn shortcut(press: &KeyPress) -> Option<Shortcut> {
-    // Preserve native editing, window and application command chords.
     if press.modifiers.ctrl || press.modifiers.meta {
         return None;
     }
@@ -63,7 +58,6 @@ fn editing(runner: &Runner<UiState, Logic, UiChild>) -> bool {
     }
     false
 }
-/// True when the session consumed the press.
 pub(crate) fn keyboard(
     guitar: &Session,
     runner: &mut Runner<UiState, Logic, UiChild>,
@@ -107,8 +101,6 @@ pub(crate) fn keyboard(
     let Some(key) = shortcut(press) else {
         return false;
     };
-    // The native host reports no key-up: a fresh press taps, OS autorepeat is
-    // consumed and never sent, and releasing the key permits the next press.
     guitar.key(
         &key,
         if press.repeat {
@@ -119,9 +111,6 @@ pub(crate) fn keyboard(
     )
 }
 
-/// Once per frame: the session observes the receiver, drains controller
-/// history for learning and projects its outcomes. Live controller actions
-/// were already admitted on the input callback; nothing is replayed here.
 pub(crate) fn poll(shared: &mut Shared, ctx: &mut Ctx<'_>) -> bool {
     crate::guitar::poll(shared, ctx)
 }
@@ -143,7 +132,6 @@ mod tests {
             alt: false,
         }
     }
-    /// A session on a recording bench: `effect-next` sends CC 67 on `n`.
     fn bench_session() -> (Session, Bench) {
         let bench = Bench::new();
         let session = Session::open(bench.handle.clone(), crate::guitar::settings_path(None));

@@ -1,5 +1,3 @@
-//! One shared time axis: long passages page in groups of cells. The heavy
-//! line belongs to the downbeat, not the first event in the destination.
 use super::*;
 
 const PAGE: u32 = 12;
@@ -121,8 +119,6 @@ pub(super) fn score(d: &Draft, a: &diagrams::Shape, b: &diagrams::Shape) -> UiCh
     let mut rows = vec![strip(head)];
     let count = a.count.max(b.count);
     let mut parts = Vec::new();
-    // The top row is string 1. Include all matching authored lanes, even if
-    // the same part occurs twice; the resolver explains conflicts at Save.
     for s in (0..count).rev() {
         let part = Part::String(s);
         let before = parts.len();

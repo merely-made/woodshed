@@ -1,5 +1,3 @@
-//! View-local selection folds over Woodshed's typed session overview.
-//! Member stand-ins preserve source identity; neither owner facts nor layout seeds change.
 use super::{UiChild, UiState, overview};
 use cambium::{GraphCanvasSwatch, clickable, el, text};
 use incipit::curation::{FoldId, FoldRecord, FoldRule, FoldStandIn};
@@ -20,7 +18,6 @@ pub struct OverviewFolds {
     pub(super) redo: Vec<Vec<FoldRecord>>,
 }
 
-/// Admission bounds retained presentation, never rewrites the source model.
 pub(super) fn admit_records(records: Vec<FoldRecord>) -> Vec<FoldRecord> {
     let mut admitted: Vec<FoldRecord> = Vec::new();
     for record in records.into_iter().take(MAX_FOLDS) {
@@ -54,7 +51,6 @@ impl OverviewFolds {
 }
 
 impl UiState {
-    /// A normal graph/roster activation expands a stand-in, or toggles deliberate selection.
     pub(super) fn activate_overview_fold(&mut self, id: &OverviewNodeId) -> bool {
         let snapshot = overview::overview_snapshot(self);
         let present: BTreeSet<_> = snapshot.nodes.iter().map(|n| n.id.wire_key()).collect();
@@ -156,7 +152,6 @@ impl UiState {
     }
 }
 
-/// The complete active fold set maps each source endpoint once, including fold-to-fold cells.
 pub(super) fn project(
     mut swatch: GraphCanvasSwatch<OverviewNodeId, &'static str>,
     state: &OverviewFolds,

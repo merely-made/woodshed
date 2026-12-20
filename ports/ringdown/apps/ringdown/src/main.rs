@@ -1,16 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Ringdown's desktop app (GUI plan R4): the shared guitar-remote screens in
-//! one window on the shared Cambium desktop host.
-//!
-//! The process has one MIDI owner (`midi_runtime::MidiHost`) and one Ringdown
-//! session borrowing its pedal handle, exactly as Woodshed's Guitar section
-//! does. The app adds only what has no other home here: the MIDI port pickers
-//! on the Connection screen, key forwarding, the text seam, the diagnostics
-//! save dialog, and the Patterns screen's host work (kit actions, audition,
-//! file and folder choosers). Default builds carry no private protocol crate;
-//! the research feature `hyvibe-rpc` installs the private app link, which
-//! adds the Tones screen and the tone-slot and metronome pads.
-
 mod app;
 mod audition;
 mod keys;
@@ -70,8 +57,6 @@ fn fail(message: &str) -> ! {
     std::process::exit(2);
 }
 
-/// Save a diagnostics export the session froze, through the platform's save
-/// dialog, to a new file only.
 fn save_diagnostics(state: &AppState) {
     use std::io::Write as _;
     let Some(bytes) = state.session.take_diagnostics_export() else {
@@ -109,8 +94,6 @@ fn hooks() -> HostHooks<AppState, Logic, Child> {
                 state.after_commands();
             });
         }),
-        // The volume tick below: poll, which rescans only while Patterns or
-        // Connection is shown.
         after_wake: Box::new(|ctx| {
             ctx.runner.update(|state| {
                 state.poll();
@@ -132,11 +115,8 @@ fn main() {
     let settings = args
         .settings
         .or_else(ringdown_session::settings_path)
-        // No platform directory: the session reports the unwritable path.
         .unwrap_or_default();
     let session = Session::open(midi.pedal(), settings);
-    // Nothing connects until the player asks on Connection (or a screen asks
-    // under One link at a time with switching by screen).
     #[cfg(feature = "hyvibe-rpc")]
     session.set_app_link(Box::new(ringdown_app_link::AppLinkWorker::spawn()));
     let mut state = Some(AppState::new(session, Some(midi)));
@@ -150,7 +130,6 @@ fn main() {
     run(
         options,
         move |_window, _commands, wake| {
-            // An idle window still notices the guitar's volume come and go.
             let tick = wake.callback();
             let _ = std::thread::Builder::new()
                 .name("ringdown-usb-tick".into())

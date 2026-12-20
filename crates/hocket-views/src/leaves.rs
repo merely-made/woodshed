@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Real waveform and meter leaves for reusable recorder mounts.
-//! Media projection stays in the portable Recorder. Hosts own the registry;
-//! this module qualifies keys by mount and reconciles only its own leaves.
-
 use std::collections::HashSet;
 use std::hash::{Hash, Hasher};
 
@@ -25,8 +15,6 @@ use sprigging::RenderedLeaves;
 
 use hocket_recorder::Recorder;
 
-// Mount ownership is explicit; callers give each simultaneously mounted
-// recorder a distinct id and retain the same id while rebuilding that mount.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct RecorderMount(u64);
 
@@ -76,18 +64,10 @@ pub(crate) fn hash_ids(parts: &[&[u8]]) -> u64 {
         })
 }
 
-// --- the waveform leaf --------------------------------------------------
-
-/// A filled, mirrored amplitude envelope. Peaks are `0..1` column samples; the
-/// leaf paints a closed polygon from the top envelope across and back along the
-/// mirrored bottom, filled with the owner's colour. Resolution-independent and
-/// tile-cached — the payoff over the CSS-bar stand-in.
 pub struct WaveformLeaf {
     peaks: Vec<WaveformPeak>,
     color: ColorF,
     intrinsic: Size,
-    /// Content signature (owner colour + peak fingerprint). Repaint only when it
-    /// moves — a stable take paints once, then the retention gate holds.
     sig: u64,
     dirty: bool,
 }
@@ -103,8 +83,6 @@ impl WaveformLeaf {
         }
     }
 
-    /// Re-seed from new content only when the signature moved — the peak Vec is
-    /// computed lazily so an unchanged take costs nothing on the redraw path.
     fn update(&mut self, peaks: impl FnOnce() -> Vec<WaveformPeak>, color: ColorF, sig: u64) {
         if sig != self.sig {
             self.peaks = peaks();
@@ -128,8 +106,6 @@ impl Leaf for WaveformLeaf {
         let y = |sample: f32| mid - sample.clamp(-1.0, 1.0) * amplitude;
         let x_at = |i: usize| (i as f32 / (n - 1).max(1) as f32) * s.width;
 
-        // Accepted PCM always has a visible baseline, even when its true
-        // amplitude envelope is smaller than one pixel. Do not normalize it.
         cx.fill_rect(0.0, mid, s.width, 1.0, self.color);
         if self
             .peaks
@@ -140,7 +116,6 @@ impl Leaf for WaveformLeaf {
             return;
         }
 
-        // Maximum envelope left-to-right, then minimum right-to-left.
         let mut path = Path::new().move_to(0.0, y(self.peaks[0].max));
         for i in 1..n {
             path = path.line_to(x_at(i), y(self.peaks[i].max));
@@ -157,10 +132,6 @@ impl Leaf for WaveformLeaf {
     }
 }
 
-// --- reconcile the same leaves from either display authority ------------
-
-/// Each mount owns only its registered keys. The waveform leaf retains its
-/// accepted peak envelope, so unchanged lazy projections never run again.
 pub struct RecorderLeaves {
     mount: RecorderMount,
     keys: HashSet<u64>,
@@ -334,7 +305,6 @@ fn ensure_meter(registry: &mut LeafRegistry<u64>, key: u64, level: f32, peak: f3
                 height: 46.0,
             },
         );
-        // Match the sheet: teal fill on a dim track, amber peak tick.
         m.track_color = ColorF {
             r: 0.16,
             g: 0.14,

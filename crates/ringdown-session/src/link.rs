@@ -1,6 +1,3 @@
-//! The app link in the session (GUI plan R6): routes under the link policy,
-//! app-link pads, answers to requests and setup loading. Every request is
-//! sent once; an unknown outcome is reported and never retried.
 use super::*;
 use crate::app_link::{GuitarStatus, MetronomeRequest};
 use crate::tones::Tones;
@@ -10,11 +7,8 @@ use ringdown_model::{
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-/// A pedal lost this soon after an app-link connect, under Hold both links,
-/// raises the policy suggestion on Connection.
 pub const PEDAL_LOSS_WINDOW: Duration = Duration::from_secs(5);
 
-/// What an outstanding request was for, so its answer lands in the right place.
 pub(crate) enum Pending {
     Connect,
     Release,
@@ -25,7 +19,6 @@ pub(crate) enum Pending {
         slot: u8,
         revision: u64,
     },
-    /// One live write; `key` is its coalescing key (one in flight per key).
     Live {
         slot: u8,
         revision: u64,
@@ -37,7 +30,6 @@ pub(crate) enum Pending {
     Loop,
 }
 
-/// A connect waiting for the other Bluetooth link to let go.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Deferred {
     App,
@@ -87,7 +79,6 @@ impl Part {
     }
 }
 
-/// An answer, in the four words the screens use.
 pub(crate) enum Answer {
     Applied,
     Refused(String),
@@ -115,7 +106,6 @@ pub(crate) struct App {
     pub deferred: Option<Deferred>,
     pub setup_run: Option<SetupRun>,
     pub tones: Tones,
-    /// Moves the session's clock forward under test.
     #[cfg(test)]
     pub skew: Duration,
 }
@@ -144,9 +134,6 @@ impl Default for App {
 }
 
 impl Session {
-    /// Copy the guitar's newest loop recording to `to` (a new file) over the
-    /// app link. The host chooses the path; R7 hands the take to Hocket.
-    /// False without a ready link: nothing is sent.
     pub fn fetch_latest_loop(&self, to: PathBuf) -> bool {
         let mut inner = self.0.borrow_mut();
         if !inner.app_ready() {
@@ -159,7 +146,6 @@ impl Session {
     }
 }
 
-/// The app-link actions a profile lacks, appended in their seed order.
 pub(crate) fn add_app_actions(profile: &mut ringdown_model::Profile) {
     for action in ringdown_model::Profile::app_link_actions() {
         if profile.action(&action.id).is_none() {
@@ -168,7 +154,6 @@ pub(crate) fn add_app_actions(profile: &mut ringdown_model::Profile) {
     }
 }
 
-/// The active profile is the seed nobody edited (app actions aside).
 pub(crate) fn is_untouched_seed(profile: &ringdown_model::Profile) -> bool {
     let app: Vec<ActionId> = ringdown_model::Profile::app_link_actions()
         .into_iter()
@@ -183,7 +168,6 @@ pub(crate) fn is_untouched_seed(profile: &ringdown_model::Profile) -> bool {
             .eq(seed.actions.iter())
 }
 
-/// `name`, or `name (2)`, `name (3)`… when a profile already has it.
 pub(crate) fn unique_profile_name(settings: &Settings, name: &str) -> String {
     let taken = |candidate: &str| settings.profiles.iter().any(|p| p.name == candidate);
     let mut candidate = name.to_owned();
@@ -209,7 +193,6 @@ impl Inner {
     pub(crate) fn app_ready(&self) -> bool {
         self.app.link.is_some() && self.app.route.phase == Phase::Ready
     }
-    /// Send one request; `None` without a link.
     pub(crate) fn app_request(&mut self, request: AppRequest, pending: Pending) -> Option<u64> {
         let link = self.app.link.as_mut()?;
         self.app.next_id += 1;
@@ -221,9 +204,6 @@ impl Inner {
     pub(crate) fn install_app_link(&mut self, link: Box<dyn AppLink>) {
         self.app.link = Some(link);
         self.app.route = RouteState::off(Route::App);
-        // The nine tone slots and the metronome join every profile once, as
-        // data the player can map, hide, relabel or remove. Later installs
-        // add nothing, so a removed app action stays removed.
         if self.settings.app_actions_seeded {
             return;
         }
@@ -252,7 +232,6 @@ impl Inner {
                 self.app_request(AppRequest::Release, Pending::Release);
             },
             RouteRequest::Connect(_) | RouteRequest::Reopen(_) => {
-                // Reopen is an explicit release and connect; nothing replays.
                 if matches!(request, RouteRequest::Reopen(_)) && active(self.app.route.phase) {
                     self.app_request(AppRequest::Release, Pending::Release);
                 }
@@ -275,8 +254,6 @@ impl Inner {
         self.app.connected_at = Some(self.now());
         self.app_request(AppRequest::Connect, Pending::Connect);
     }
-    /// A pedal connect or output choice. Under One link at a time a held app
-    /// link is released first and the request waits for it.
     pub(crate) fn pedal_route(&mut self, request: RouteRequest) {
         let connects = matches!(
             request,
@@ -322,8 +299,6 @@ impl Inner {
         }
     }
 
-    /// Once per frame: answers, the policy's waits, the pedal-loss notice
-    /// and live writes that came due.
     pub(crate) fn poll_app(&mut self) {
         let Some(link) = self.app.link.as_mut() else {
             return;
@@ -418,7 +393,6 @@ impl Inner {
         }
     }
 
-    /// A pad, key or controller on an app-link action.
     pub(crate) fn trigger_app(&mut self, action: &ActionDef) {
         if !self.app_ready() {
             return self.refuse(action, "App link not connected; nothing sent");
@@ -460,9 +434,6 @@ impl Inner {
         self.last_report = Some(report);
     }
 
-    /// Validate first, then apply each part over a route that exists, in
-    /// order, stopping at the first unknown outcome. The pattern is a
-    /// reminder; nothing selects it remotely.
     pub(crate) fn load_setup(&mut self, id: &SetupId) {
         let Some(setup) = self.settings.setups.iter().find(|s| &s.id == id).cloned() else {
             self.notice = Some(format!("Setup `{id}` is missing"));

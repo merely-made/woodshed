@@ -1,4 +1,3 @@
-# Separate compact startup, not a resized screenshot alone.
 settle 5
 ui-zoom 1.0
 assert snap appearance-device-free == true

@@ -1,31 +1,3 @@
-//! Sample bank — loads PCM buffers from `.wav` files and serves them
-//! to [`Sound::Sample`] instances by id.
-//!
-//! # Why a bank
-//!
-//! The sequencer's [`SequencerPattern`] is a small, serializable data
-//! structure: it carries sample *ids* (e.g. `"kick"`, `"snare"`), not
-//! the audio data itself. The bank lives outside the pattern, gets
-//! populated once at startup (or whenever new kits load), and is the
-//! source of truth for resolving id → PCM buffer.
-//!
-//! This separation lets us:
-//! - serialize patterns to JSON without pulling megabytes of PCM into
-//!   the file,
-//! - swap kits without touching the pattern (load a new bank under the
-//!   same ids and rehydrate),
-//! - share buffers cheaply across voices via `Arc`.
-//!
-//! # WAV format support
-//!
-//! Today the loader handles standard PCM `.wav` (16/24/32-bit integer
-//! and 32-bit float). Multi-channel input is downmixed to mono by
-//! averaging channels — drum samples are almost always mono in
-//! practice, and a single-channel buffer matches the engine's
-//! sample-by-sample mixer cleanly. Other container formats (FLAC,
-//! OGG, MP3) are intentionally out of scope here; layer `symphonia`
-//! in later when needed.
-
 use std::collections::HashMap;
 #[cfg(feature = "filesystem")]
 use std::path::Path;
@@ -33,12 +5,10 @@ use std::path::Path;
 use crate::sequencer::SequencerPattern;
 use crate::sound::{SampleBuffer, Sound};
 
-/// Errors from sample loading.
 #[derive(Debug)]
 pub enum SampleError {
     Io(std::io::Error),
     Wav(hound::Error),
-    /// The WAV file uses a sample format we don't yet support.
     UnsupportedFormat(String),
 }
 
@@ -66,8 +36,6 @@ impl From<hound::Error> for SampleError {
     }
 }
 
-/// A keyed collection of loaded PCM buffers. Cheap to clone (buffers
-/// are `Arc`-shared internally).
 #[derive(Clone, Debug, Default)]
 pub struct SampleBank {
     entries: HashMap<String, SampleBuffer>,
@@ -78,12 +46,10 @@ impl SampleBank {
         Self::default()
     }
 
-    /// Insert a pre-built buffer under the given id.
     pub fn insert(&mut self, id: impl Into<String>, buffer: SampleBuffer) {
         self.entries.insert(id.into(), buffer);
     }
 
-    /// Look up a buffer by id.
     pub fn get(&self, id: &str) -> Option<&SampleBuffer> {
         self.entries.get(id)
     }
@@ -100,8 +66,6 @@ impl SampleBank {
         self.entries.keys().map(|s| s.as_str())
     }
 
-    /// Load a WAV file and store it under `id`. The file is decoded
-    /// into a mono `f32` buffer; multi-channel input is averaged.
     #[cfg(feature = "filesystem")]
     pub fn load_wav(
         &mut self,
@@ -113,9 +77,6 @@ impl SampleBank {
         Ok(())
     }
 
-    /// Walk every [`Sound::Sample`] inside the pattern and attach a
-    /// buffer from this bank where the id matches. Returns the number
-    /// of voices that were successfully attached.
     pub fn rehydrate_pattern(&self, pattern: &mut SequencerPattern) -> usize {
         let mut attached = 0;
         for track in pattern.tracks.iter_mut() {
@@ -126,8 +87,6 @@ impl SampleBank {
         attached
     }
 
-    /// Build a `Sound::Sample` referencing this bank's `id`, with the
-    /// buffer pre-attached if the id exists.
     pub fn build_sound(&self, id: &str) -> Sound {
         match self.get(id) {
             Some(buf) => Sound::sample_with_buffer(id, buf.clone()),
@@ -136,15 +95,11 @@ impl SampleBank {
     }
 }
 
-/// Decode a `.wav` file at `path` to a mono `f32` buffer.
 #[cfg(feature = "filesystem")]
 fn load_wav_to_buffer(path: &Path) -> Result<SampleBuffer, SampleError> {
     decode_wav(hound::WavReader::open(path)?, None)
 }
 
-/// The pack boundary checks declared frame count before collecting decoded PCM.
-/// File and embedded sources share this decoder; legacy host loading keeps its
-/// existing format/downmix behavior through the unbounded entry above.
 pub(crate) fn decode_pack_wav(
     bytes: &[u8],
     max_frames: usize,
@@ -175,8 +130,6 @@ fn decode_wav<R: std::io::Read>(
     let channels = spec.channels.max(1) as usize;
     let sample_rate = spec.sample_rate;
 
-    // Decode all samples into a flat interleaved Vec<f32>, then
-    // downmix to mono by averaging channels per frame.
     let mut interleaved: Vec<f32> = match (spec.sample_format, spec.bits_per_sample) {
         (hound::SampleFormat::Float, 32) => {
             reader.samples::<f32>().collect::<Result<Vec<_>, _>>()?
@@ -209,8 +162,6 @@ fn decode_wav<R: std::io::Read>(
                     "Pack WAV must contain finite normalized PCM between -1 and 1".into(),
                 ));
             }
-            // Signed integer PCM has one extra negative code point. Preserve
-            // legacy loading above, but admit full negative scale as -1 here.
             *sample = sample.clamp(-1.0, 1.0);
         }
     }
@@ -281,8 +232,6 @@ mod tests {
         bank.insert("kick", fake_buffer(0.7, 50));
         bank.insert("snare", fake_buffer(0.4, 40));
 
-        // Build a pattern with three tracks: kick (loadable), snare
-        // (loadable), ghost (unknown).
         let track_with = |sound: Sound, name: &str| Track {
             name: name.to_string(),
             steps: vec![Step::Active { accent: false }],
@@ -304,7 +253,6 @@ mod tests {
         let attached = bank.rehydrate_pattern(&mut pattern);
         assert_eq!(attached, 2, "should attach kick + snare, skip ghost");
 
-        // Verify buffers actually got attached.
         match &pattern.tracks[0].sound {
             Sound::Sample { buffer, .. } => assert_eq!(buffer.len(), 50),
             _ => panic!(),
@@ -324,7 +272,6 @@ mod tests {
         let bank = SampleBank::new();
         let mut pattern =
             SequencerPattern::metronome(120.0, TimeSignature::default(), Subdivision::QUARTER);
-        // No samples in this pattern, so nothing should attach.
         let attached = bank.rehydrate_pattern(&mut pattern);
         assert_eq!(attached, 0);
     }
@@ -332,8 +279,6 @@ mod tests {
     #[test]
     #[cfg(feature = "filesystem")]
     fn load_wav_round_trip() {
-        // Write a tiny WAV to a temp dir, then read it back through
-        // the loader and verify the buffer matches.
         let tmp = std::env::temp_dir().join("woodshed_sample_test.wav");
         let spec = hound::WavSpec {
             channels: 1,
@@ -343,7 +288,6 @@ mod tests {
         };
         {
             let mut writer = hound::WavWriter::create(&tmp, spec).unwrap();
-            // Write a short ramp.
             for i in 0..8_i16 {
                 writer.write_sample(i * 1000).unwrap();
             }
@@ -355,8 +299,6 @@ mod tests {
         let buf = bank.get("ramp").unwrap();
         assert_eq!(buf.len(), 8);
         assert_eq!(buf.sample_rate_hz, 48_000);
-        // First sample should be ~0 (we wrote 0 * 1000 = 0), last
-        // should be ~7000/i16::MAX ≈ 0.2136.
         assert!(buf.data[0].abs() < 1e-3);
         assert!((buf.data[7] - 7000.0 / i16::MAX as f32).abs() < 1e-3);
 
@@ -375,7 +317,6 @@ mod tests {
         };
         {
             let mut writer = hound::WavWriter::create(&tmp, spec).unwrap();
-            // Two frames of (L=1000, R=3000) → mono average 2000.
             for _ in 0..2 {
                 writer.write_sample(1000_i16).unwrap();
                 writer.write_sample(3000_i16).unwrap();
@@ -386,7 +327,6 @@ mod tests {
         let mut bank = SampleBank::new();
         bank.load_wav("stereo", &tmp).unwrap();
         let buf = bank.get("stereo").unwrap();
-        // Two mono frames now, each averaging the L/R pair.
         assert_eq!(buf.len(), 2);
         let expected = 2000.0 / i16::MAX as f32;
         assert!((buf.data[0] - expected).abs() < 1e-3);

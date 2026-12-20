@@ -335,7 +335,6 @@ fn primed_input_survives_in_block_seek_arm_and_replays_without_edit() {
     assert!(r.capture_busy());
     r.service().unwrap();
     render(&mut r, 1);
-    // Return still belongs to this admitted owner until control collects it.
     assert!(r.set_song(song(1)).is_err());
     r.service().unwrap();
     assert!(!r.capture_busy());
@@ -424,8 +423,6 @@ fn fractional_and_eighth_meter_count_in_and_capture_end_on_exact_frames_without_
         r.service().unwrap();
         render(&mut r, measure);
         assert_eq!(r.snapshot().cursor.sample_in_bar, 0);
-        // Existing schedule: a queued Arm starts at the first bar wrap, not
-        // at the end of count-in. Capture exactly the following block.
         render(&mut r, frames);
         assert!(r.snapshot().recording);
         producer.push_samples(&vec![0.25; frames]);

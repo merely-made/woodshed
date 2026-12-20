@@ -320,7 +320,6 @@ fn two_personas_share_pcm_only_through_distinct_artifacts_and_cannot_clobber_cip
     );
     assert!(second.try_read_capture(NAMESPACE, &reference).is_err());
     assert!(first.try_read_capture(OTHER_NAMESPACE, &reference).is_err());
-    // Even a directly addressed write must preserve the immutable blob.
     assert!(
         ready(backend(directory.path()).put(
             &pcm_key(NAMESPACE, &digest).unwrap(),

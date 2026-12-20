@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use hocket_model::SessionId;
 
@@ -44,8 +38,6 @@ fn next_bar_layer_is_audible_in_the_first_render_after_the_due_poll() {
 
 #[test]
 fn sounding_source_hands_off_to_both_stems_together_even_if_reservations_straddle_a_bar() {
-    // A free-length loop lasts longer than a bar. Its value identifies its
-    // position, including the wrap back to the start.
     let length = 7512;
     let ramp = |frame: usize| 0.1 + (frame % length) as f32 / length as f32 * 0.4;
     let pcm: Vec<_> = (0..length).map(ramp).collect();
@@ -99,8 +91,6 @@ fn sounding_source_hands_off_to_both_stems_together_even_if_reservations_straddl
     host.render(&vec![0.0; frames], &mut before).unwrap();
     let source_position = 1024 + frames;
     assert!((before[before.len() - 1] - ramp(source_position - 1) * 0.5).abs() < 1e-5);
-    // Move the second reservation to the following bar, as can happen
-    // when the stream advances while the UI owner submits the group.
     audio
         .engine()
         .unwrap()
@@ -115,7 +105,6 @@ fn sounding_source_hands_off_to_both_stems_together_even_if_reservations_straddl
     host.render(&vec![0.0; length], &mut after).unwrap();
     for (i, channels) in after.as_chunks::<2>().0.iter().enumerate().skip(256) {
         let position = (source_position + i) % length;
-        // The 24 kHz stem interpolates the last odd frame across the loop seam.
         if position + 1 != length {
             assert!(
                 (channels[0] - ramp(position)).abs() < 0.0001,
@@ -146,8 +135,6 @@ fn whole_group_refusal_at_voice_limit_preserves_sounding_source_and_history() {
         track_id: track,
         layer_index: source.layer_index,
     };
-    // Start the accepted source now so a failed reservation can be checked
-    // against actual rendered PCM, independently of the bar duration.
     audio
         .play_layer(source_key, vec![0.125; 64], 48_000, 1.0, false)
         .unwrap();

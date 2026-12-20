@@ -1,5 +1,3 @@
-//! Standalone microphone input for products which acquire it on demand.
-
 use std::fmt;
 
 use crate::cpal::{
@@ -7,7 +5,6 @@ use crate::cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},
 };
 
-/// A running input stream. Dropping it stops the device.
 pub struct InputStream {
     _stream: cpal::Stream,
     sample_rate: u32,
@@ -31,8 +28,6 @@ impl InputStream {
 
 #[derive(Default)]
 pub struct InputRequest<'a> {
-    /// The input ID from the host's device selection. Missing, stale and
-    /// unparsable IDs follow the system default.
     pub device_id: Option<&'a str>,
 }
 
@@ -71,18 +66,12 @@ fn resolve_input_id<D>(
         .or_else(default)
 }
 
-/// The selected device and its actual configuration, held together so callers
-/// can prepare rate-dependent state on the control thread before playback.
 pub struct ConfiguredInput {
     device: cpal::Device,
     supported: cpal::SupportedStreamConfig,
 }
 
 impl InputRequest<'_> {
-    /// Select the device and read its capture format without starting a stream.
-    ///
-    /// # Errors
-    /// Returns a device or configuration error if the input cannot be prepared.
     pub fn resolve(self) -> Result<ConfiguredInput, InputError> {
         let host = cpal::default_host();
         let device = resolve_input_id(
@@ -102,12 +91,10 @@ impl InputRequest<'_> {
     }
 }
 
-/// Whether the system default input reports a configuration.
 pub fn default_input_available() -> bool {
     InputRequest::default().resolve().is_ok()
 }
 
-/// Name reported by the system default input device.
 pub fn default_input_name() -> Option<String> {
     device_name(&cpal::default_host().default_input_device()?)
 }
@@ -116,12 +103,6 @@ fn device_name(device: &cpal::Device) -> Option<String> {
     device.description().ok().map(|d| d.name().to_owned())
 }
 
-/// Start capture with interleaved f32 callbacks. For rate-dependent setup,
-/// resolve the request first and open that same configured device.
-/// Both callbacks run on backend threads and must return promptly.
-///
-/// # Errors
-/// Returns the device, configuration, format, build or start failure.
 pub fn open_input<F, E>(
     request: InputRequest<'_>,
     on_frames: F,
@@ -139,11 +120,6 @@ impl ConfiguredInput {
         self.supported.sample_rate()
     }
 
-    /// Start capture on this device. Frames are interleaved. Converted input
-    /// can arrive in multiple whole-frame batches within one backend callback.
-    ///
-    /// # Errors
-    /// Returns a format, build or start error if capture cannot begin.
     pub fn open<F, E>(self, on_frames: F, mut on_error: E) -> Result<InputStream, InputError>
     where
         F: FnMut(&[f32], usize) + Send + 'static,
@@ -206,8 +182,6 @@ fn float_frames<F: FnMut(&[f32], usize)>(mut receive: F, channels: usize) -> imp
     move |samples| receive(samples, channels)
 }
 
-// Cover 2048 stereo frames even if the first callback is unusually short.
-// This floor costs 16 KiB per converted stream, independent of channel count.
 const MIN_CONVERSION_SAMPLES: usize = 4096;
 
 fn converted_frames<T, F>(mut receive: F, channels: usize) -> impl FnMut(&[T])
@@ -218,8 +192,6 @@ where
 {
     let mut scratch = Vec::new();
     move |samples| {
-        // CPAL can vary the number of frames. Size once, then deliver a
-        // larger buffer in frame-aligned batches without growing scratch.
         if scratch.capacity() == 0 {
             scratch.reserve_exact(samples.len().max(MIN_CONVERSION_SAMPLES).max(channels));
         }

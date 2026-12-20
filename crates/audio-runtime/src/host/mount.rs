@@ -7,7 +7,6 @@ use firewheel::{
 };
 use std::collections::BTreeSet;
 
-/// A product's graph nodes and output bus. Dropping this handle retires them.
 pub struct AudioMount {
     host: AudioHost,
     id: MountId,
@@ -40,10 +39,6 @@ impl AudioMount {
         self.attached && self.generation == self.host.generation()
     }
 
-    /// Run a control-thread operation inside this mount.
-    ///
-    /// # Errors
-    /// Returns `Stale` for retired handles and `Busy` for nested borrows on the same host.
     pub fn with<R>(&self, f: impl FnOnce(&mut MountCx<'_>) -> R) -> Result<R, MountError> {
         if !self.is_current() {
             return Err(MountError::Stale);
@@ -74,7 +69,6 @@ impl AudioMount {
         }))
     }
 
-    /// Retire this mount while keeping access to its host. Safe to repeat.
     pub fn unmount(&mut self) {
         if !self.is_current() {
             return;
@@ -96,7 +90,6 @@ impl Drop for AudioMount {
     }
 }
 
-/// The graph operations available to a mounted product during one callback.
 pub struct MountCx<'a> {
     runtime: &'a mut AudioRuntime,
     nodes: &'a mut BTreeSet<NodeID>,
@@ -105,10 +98,6 @@ pub struct MountCx<'a> {
 }
 
 impl MountCx<'_> {
-    /// Add a node to this mount's ownership.
-    ///
-    /// # Errors
-    /// Returns a graph error if Firewheel rejects the node.
     pub fn add_node<T: AudioNode + 'static>(
         &mut self,
         node: T,
@@ -123,10 +112,6 @@ impl MountCx<'_> {
         Ok(id)
     }
 
-    /// Retire an explicitly added node.
-    ///
-    /// # Errors
-    /// Returns a graph error for a foreign node, a bus, or a Firewheel error.
     pub fn remove_node(&mut self, id: NodeID) -> Result<(), MountError> {
         if !self.nodes.contains(&id) {
             return Err(MountError::Graph(
@@ -141,10 +126,6 @@ impl MountCx<'_> {
         Ok(())
     }
 
-    /// Connect product nodes, the shared input as a source, or this bus as a destination.
-    ///
-    /// # Errors
-    /// Returns a graph error for foreign nodes, invalid ports or a graph cycle.
     pub fn connect(
         &mut self,
         from: NodeID,
@@ -190,14 +171,11 @@ impl MountCx<'_> {
         self.channels.num_outputs.get()
     }
 
-    /// Whether the backend can currently supply physical or offline input frames.
     #[must_use]
     pub fn input_ok(&self) -> bool {
         self.runtime.input_channels() > 0 && self.runtime.input_ok()
     }
 
-    /// Firewheel access for node state, events, parameter queues and memo updates.
-    /// Use this mount's methods for graph topology so its nodes can be retired.
     pub fn context(&mut self) -> &mut FirewheelContext {
         self.runtime.context_mut()
     }

@@ -1,5 +1,3 @@
-//! Recorder requests and preservation against the real shared backend.
-
 use std::sync::Arc;
 
 use woodshed_core::audio::AudioBackend as _;

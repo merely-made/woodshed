@@ -1,11 +1,3 @@
-//! Sign the block-guest component into the pack a host reviews.
-//!
-//! `build_block_pack --component FILE.wasm --seed-file FILE --out PACK.json` where the seed
-//! file holds the 32-byte author seed as 64 hex digits. The author's key is the author's to
-//! hold; this tool never generates or stores one. Build the component first:
-//! `cargo build -p woodshed-notation --target wasm32-wasip2 --profile block-guest --features block-guest`.
-//! The pack asks for `power:block-adapter` and nothing else.
-
 use eidetic::pack::{PackManifest, PackPart, PackPartRole, sign_pack};
 use eidetic::{ManifestId, TrustEnvelope};
 use personae::{IdentityProvider, InMemoryProvider};

@@ -1,8 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Audition on the computer's speakers (GUI plan R4/R5). The app opens its
-//! one `AudioHost` only when the Patterns screen first auditions, mounts a
-//! sampler on its own bus and plays the selected pattern once for as many
-//! bars as the guitar file holds. Nothing here touches MIDI or the guitar.
 use audio_runtime::firewheel::node::NodeID;
 use audio_runtime::firewheel::nodes::sampler::{RepeatMode, SamplerNode};
 use audio_runtime::{AudioHost, AudioMount, MountNeeds, RuntimeConfig};
@@ -21,10 +16,6 @@ impl Audition {
         self.until.is_some()
     }
 
-    /// Play `bars` of the selection, opening the device on first use.
-    ///
-    /// # Errors
-    /// The device or the graph refused, in words for the screen.
     pub fn play(&mut self, kit: &audio_packs::PackSelection, bars: u8) -> Result<(), String> {
         self.stop();
         if self.host.is_none() {
@@ -84,7 +75,6 @@ impl Audition {
         self.until = None;
     }
 
-    /// Service the device once per frame. True while audio is playing.
     pub fn service(&mut self) -> Result<bool, String> {
         let Some(host) = &self.host else {
             return Ok(false);

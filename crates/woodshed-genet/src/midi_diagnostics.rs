@@ -1,6 +1,3 @@
-//! Desktop file-dialog coordination for the MIDI diagnostics export. The
-//! Ringdown session owns the controls and freezes the bytes; this only saves
-//! them to a new file the player chooses. No MIDI writer.
 use crate::{shared::Shared, sync::Ctx};
 use ringdown_session::Session;
 use std::{
@@ -73,7 +70,6 @@ impl DiagnosticExport {
     }
 }
 
-/// Finish a completed dialog, then start one for an export the session froze.
 pub fn after_dispatch(shared: &mut Shared) {
     shared.midi_diagnostics.poll(&shared.guitar);
     if let Some(bytes) = shared.guitar.take_diagnostics_export() {

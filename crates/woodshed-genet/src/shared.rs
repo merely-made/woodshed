@@ -1,15 +1,3 @@
-//! What woodshed owns that the host does not.
-//!
-//! The host owns the window, the surface, the retained layout, the paint pass,
-//! hit testing, input routing, and the accessibility tree. Everything left is
-//! woodshed's, and it lives here: the audio and MIDI seams, the session store,
-//! the theme the sheet was generated from, the leaf-rebuild signatures, and the
-//! self-drive lane.
-//!
-//! It is held in an `Rc<RefCell<Shared>>` captured by the host hooks, because
-//! the hooks are plain closures and the application state proper (`UiState`)
-//! lives inside the host's runner, reachable only through a hook's context.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -22,9 +10,6 @@ use crate::scenario::Observed;
 use crate::storage::{HostBackend, StoreBinding, open_store_as};
 use woodshed_playback::CpalBackend;
 
-/// Presented-frame timings gathered only while a Set-graph drag is active.
-/// The scenario receipt reads these, but the counters are also useful when a
-/// headed debug run needs to say which phase consumed its frame budget.
 #[derive(Default)]
 pub struct DragFrameMetrics {
     pending: Option<(std::time::Instant, bool)>,
@@ -226,51 +211,26 @@ fn micros(elapsed: std::time::Duration) -> u64 {
     elapsed.as_micros().min(u64::MAX as u128) as u64
 }
 
-/// The application's own state, beside the host's.
 pub struct Shared {
     pub(crate) wav_practice: crate::practice_wav::Playback,
-    /// The W0.1 audio seam: cpal on desktop, Web Audio on the web host.
     pub backend: Option<CpalBackend>,
-    /// The MIDI seam: midir on desktop, Web MIDI on the web host.
     pub midi: MidiHost,
-    /// The one Ringdown session (GUI plan R3), borrowing `midi`'s pedal
-    /// handle. The Guitar section, key forwarding and stdio share it.
     pub guitar: ringdown_session::Session,
-    /// Named slots over a host backend: files on desktop, OPFS on the web host.
-    /// Which backend is decided at startup by [`open_store_as`] — sealed to the
-    /// chosen persona when the family vault opens, plain files otherwise.
-    ///
-    /// `None` only while the persona gate is up. Opening the store is what
-    /// derives the sealing key, so it cannot happen before the persona is
-    /// settled: doing it early would mint a `default` persona beside the ones
-    /// the user has and seal this session to a stranger. Nothing reads or
-    /// writes practice through this while it is `None`, which is the point.
     pub storage: Option<SessionStore<HostBackend>>,
-    /// Frozen application root and admitted cryptographic store capability.
     pub data_root: Option<std::path::PathBuf>,
     pub theme_library: Option<std::path::PathBuf>,
     pub store_binding: Option<StoreBinding>,
-    /// What is protecting the store, for Settings to report. Seeded onto the
-    /// first `UiState` beside the gate, then kept current by a switch.
     pub seal: Option<woodshed_views::persona::PracticeSeal>,
-    /// The roster the startup gate asks about, handed to the first `UiState`
-    /// and taken from here. `None` on every machine the convention decides for.
     pub pending_roster: Option<Roster>,
 
-    /// Theme the current sheet was generated from; a change re-skins.
     pub theme: ThemeMode,
     pub appearance_sheet: Option<String>,
-    /// The accessibility skin the current sheet was generated with; a change
-    /// re-skins alongside the theme.
     pub reduce_motion: bool,
     pub text_scale: String,
 
-    /// The song last pushed through the backend seam (push on change).
     pub last_song: Option<woodshed_core::song::SongDoc>,
     pub last_loop_plan: Option<woodshed_core::loop_plan::LoopPlan>,
     pub last_audio_session: Option<std::sync::Arc<()>>,
-    /// Rebuild signatures, recorder leaves and painted cameras for the
-    /// custom-paint leaves; the same cache the browser host keeps.
     pub leaf_sync: woodshed_views::leaf_sync::LeafSync,
     pub capture_persistence: crate::capture_persistence::CapturePersistence,
     pub wav_export: crate::wav_export::WavExport,
@@ -278,29 +238,18 @@ pub struct Shared {
     pub suggest: crate::suggest::SuggestHost,
     pub midi_diagnostics: crate::midi_diagnostics::DiagnosticExport,
 
-    /// Semantic transitions since the driver last drained them.
     pub events: Vec<String>,
-    /// The last sampled observation, for diffing into `events`.
     pub observed: Observed,
-    /// Dispatch-tail diagnostics used by the headed interaction receipts.
-    /// View-only graph motion must outnumber the one full sync at release.
     pub view_only_dispatches: u64,
     pub full_dispatch_syncs: u64,
-    /// Per-presented-frame drag timings and the live origin used by the
-    /// frame-spaced scenario pointer verbs.
     pub drag_frame_metrics: DragFrameMetrics,
     pub scenario_drag_origin: Option<(f32, f32)>,
-    /// Exact Set serialization captured by a Claims audition scenario probe.
     pub scenario_claims_set_before_audition: Option<String>,
 }
 
 impl Shared {
-    /// Everything that can be built before the window exists.
     pub fn boot() -> Rc<RefCell<Self>> {
-        // Asked before the store opens, not after: see `crate::persona`.
         let pending_roster = crate::persona::pending_roster();
-        // Opened here only when nobody needs asking; behind a gate the store
-        // (and so the seal) arrives later, from `persona::settle`.
         let opened = pending_roster.is_none().then(|| open_store_as(None));
         let (storage, seal, binding) = match opened {
             Some(opened) => (Some(opened.storage), Some(opened.seal), opened.binding),
@@ -357,9 +306,6 @@ impl Shared {
         }))
     }
 
-    /// The current theme's sheet with the accessibility preferences applied
-    /// (reduced motion, text scale). Regenerated on a theme or preference
-    /// change; the host relayouts under whatever this returns.
     pub fn accessible_sheet(&self) -> String {
         if let Some(sheet) = &self.appearance_sheet {
             return sheet.clone();
@@ -371,7 +317,6 @@ impl Shared {
         )
     }
 
-    /// Compare the resolved sheet, including authored definitions and editor state.
     pub fn reskin_sheet(&mut self, sheet: String) -> Option<String> {
         if self.appearance_sheet.as_ref() == Some(&sheet) {
             return None;

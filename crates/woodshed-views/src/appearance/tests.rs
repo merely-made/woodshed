@@ -119,8 +119,6 @@ fn failed_library_save_cannot_apply_unsaved_theme_and_preserves_selection() {
     let mut state = AppearanceState::load(dir.library()).unwrap();
     let mut settings = AppearanceSettings::default();
     state.begin_edit(&settings).unwrap();
-    // The store must refuse an external writer, and no saved registration
-    // becomes available for the application to select on that failure.
     fs::write(dir.library(), "external edit").unwrap();
     state.workshop.save();
     assert!(state.apply_workshop(&mut settings).is_err());

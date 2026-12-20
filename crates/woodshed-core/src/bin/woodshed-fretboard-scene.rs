@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Export a real Stage chord lens, using Woodshed's catalog and tuning model.
 use std::io::Write;
 use woodshed_core::{
     Lens, ROOT_NAMES, StageState, fretboard_scene::stage_fretboard_scene, tunings,

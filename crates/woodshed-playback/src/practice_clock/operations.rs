@@ -48,8 +48,6 @@ impl PracticeClockHost {
                 }
             }
             if bound.retiring {
-                // The processor must acknowledge retirement before a successor
-                // can acquire this lane, including repeated session-local IDs.
                 output.drain_program_transitions();
                 if snapshot.epoch == bound.epoch
                     && matches!(
@@ -134,8 +132,6 @@ impl PracticeClockHost {
         }
         let bound = self.active.as_mut().expect("started or retained program");
         let rate = output.sample_rate();
-        // Validate the retained source before processing even an already queued
-        // Started transition. Tempo edits preserve occurrence identity.
         let live_source = if let Some(kind) = bound.live {
             let live = PracticeProgram {
                 cards: vec![ui.stage.live_clock_card(kind, ui.transport.bpm)],
@@ -165,8 +161,6 @@ impl PracticeClockHost {
                 }
             },
             Err(reason) => {
-                // Live controls replace their derived phrase; authored Card
-                // edits require a new explicit Run and get no replacement credit.
                 if bound.live.is_none() {
                     refuse(
                         ui,
@@ -190,8 +184,6 @@ impl PracticeClockHost {
             }
         };
         if bound.loop_mode != desired_loop {
-            // Loop policy is transport intent, not a mutation of retained Cards.
-            // Use an epoch-fenced command with no restart or new observation.
             if output.set_program_loop(bound.epoch, desired_loop).is_ok() {
                 bound.loop_mode = desired_loop;
             }
@@ -306,8 +298,6 @@ impl PracticeClockHost {
                 && !ui.pair_running()
                 && snapshot.card_index < ui.rehearsal_set().cards.len()
             {
-                // Cursor projection is independent of admission. A paused seek
-                // can select the next Card before that Card has sounded.
                 ui.rehearsal_set_mut().cursor = snapshot.card_index;
             }
             ui.observe_practice_clock(observation(bound.view_epoch, owner, snapshot, rate));

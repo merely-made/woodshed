@@ -1,98 +1,38 @@
-//! LLT2 — the transport this firmware actually uses.
-//!
-//! Where [`crate::llt`] wraps JSON text in JSON frames, LLT2 compresses the
-//! message with [`crate::compress`] and carries the result in **binary** frames.
-//! The vendor's client picks between them by firmware version: both the audio
-//! and connectivity processors at 1.2.2 or newer means LLT2, anything older
-//! means LLT. See [`selects_llt2`].
-//!
-//! # Frame layout
-//!
-//! A compressed message that fits one write is sent **bare** — no header at
-//! all — exactly as LLT sends short messages unwrapped. Only when it exceeds
-//! the write length is it split:
-//!
-//! ```text
-//! byte 0      transfer type ('J' for a JSON message)
-//! byte 1      reserved, always zero
-//! byte 2      object id, low byte
-//! byte 3      frame number, low byte      (1-based)
-//! byte 4      frame number, high byte
-//! bytes 5-8   total compressed length, 32-bit little-endian — FIRST FRAME ONLY
-//! next 2      this frame's payload length, 16-bit little-endian
-//! remainder   payload
-//! ```
-//!
-//! So the header is **11 bytes on the first frame and 7 thereafter**, and each
-//! frame carries `min(remaining, write_len - header)` bytes.
-//!
-//! The device acknowledges each frame with a six-byte reply whose first five
-//! bytes echo the header and whose sixth is an [`crate::llt::LltCode`].
-//!
-//! # Provenance
-//!
-//! `sendMessage` defeated the decompiler entirely — it emits
-//! "Method not decompiled" — so this was read from a second pass in fallback
-//! mode, off the raw instruction stream. The layout above is transcribed from
-//! the actual `add`/`shift`/`and` sequence rather than from readable Java, and
-//! the receive side is corroborated by `onDeviceMessageReceived`, which
-//! decompiled cleanly and checks exactly these five header bytes.
-//!
-//! **Unverified against hardware.** No LLT2 exchange has been performed with
-//! the instrument yet.
-
 use alloc::vec::Vec;
 
 use crate::compress;
 use crate::handshake::Version;
 use crate::llt::LltCode;
 
-/// Transfer type for a JSON message: ASCII `'J'`.
 pub const TRANSFER_TYPE_JSON: u8 = 74;
 
-/// Header length on the first frame, which carries the total size.
 pub const FIRST_FRAME_HEADER: usize = 11;
 
-/// Header length on every later frame.
 pub const LATER_FRAME_HEADER: usize = 7;
 
-/// Length of the device's acknowledgement.
 pub const ACK_LEN: usize = 6;
 
-/// The firmware version at which the vendor's client switches to LLT2.
 pub const LLT2_MIN_VERSION: Version = Version {
     major: 1,
     minor: 2,
     patch: 2,
 };
 
-/// The largest compressed message the vendor's client will send.
 pub const MAX_COMPRESSED_SIZE: usize = 16_384;
 
-/// The largest uncompressed message the vendor's client will compress.
 pub const MAX_UNCOMPRESSED_SIZE: usize = 131_072;
 
-/// Whether a device with these firmware versions expects LLT2 rather than LLT.
-///
-/// **Both** processors must be new enough; the vendor's client requires it of
-/// each independently, so a mixed pair falls back to the older transport.
 pub fn selects_llt2(stm: Version, esp: Version) -> bool {
     stm >= LLT2_MIN_VERSION && esp >= LLT2_MIN_VERSION
 }
 
-/// What to write for one message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outbound2 {
-    /// The compressed message fits a single write. Send these bytes as they
-    /// are — there is no frame header on this path.
     Bare(Vec<u8>),
-    /// The message was split. Send each frame in order, waiting for
-    /// [`LltCode::Ok`] before the next.
     Framed(Vec<Vec<u8>>),
 }
 
 impl Outbound2 {
-    /// The writes to perform, in order.
     pub fn frames(&self) -> &[Vec<u8>] {
         match self {
             Outbound2::Bare(b) => core::slice::from_ref(b),
@@ -100,32 +40,20 @@ impl Outbound2 {
         }
     }
 
-    /// Whether the message needed splitting.
     pub fn is_framed(&self) -> bool {
         matches!(self, Outbound2::Framed(_))
     }
 }
 
-/// The device's acknowledgement of one frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ack2 {
-    /// Transfer type, echoed from the frame.
     pub transfer_type: u8,
-    /// Object id, low byte.
     pub object_id: u8,
-    /// Which frame is being acknowledged.
     pub frame: u16,
-    /// The device's verdict.
     pub code: LltCode,
 }
 
 impl Ack2 {
-    /// Parse an acknowledgement, returning `None` if these bytes are not one.
-    ///
-    /// Used to demultiplex: a compressed reply and an acknowledgement arrive on
-    /// the same characteristic, and a compressed document always begins with
-    /// the start nibble in the high half of its first byte, so a frame whose
-    /// first byte is a transfer type cannot be confused with one.
     pub fn parse(data: &[u8]) -> Option<Ack2> {
         if data.len() < ACK_LEN {
             return None;
@@ -138,29 +66,20 @@ impl Ack2 {
         })
     }
 
-    /// Whether this acknowledges the given transfer and frame.
     pub fn answers(&self, object_id: u8, frame: u16) -> bool {
         self.object_id == object_id && self.frame == frame
     }
 }
 
-/// Things that can go wrong preparing an LLT2 message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Llt2Error {
-    /// The JSON could not be compressed.
     Compress(compress::EncodeError),
-    /// The compressed message exceeds what the vendor's client will send.
     TooLarge {
-        /// Compressed size in bytes.
         size: usize,
-        /// The limit that was exceeded.
         limit: usize,
     },
-    /// The write length cannot hold a header plus at least one payload byte.
     WriteLenTooSmall {
-        /// The smallest workable write length.
         needed: usize,
-        /// What was offered.
         got: usize,
     },
 }
@@ -191,10 +110,6 @@ impl From<compress::EncodeError> for Llt2Error {
     }
 }
 
-/// Compress `json` and prepare it for transmission.
-///
-/// `object_id` is the JSON-RPC `id`; only its low byte reaches the wire, which
-/// is the device's own limit rather than a simplification made here.
 pub fn prepare(json: &str, object_id: u8, write_len: usize) -> Result<Outbound2, Llt2Error> {
     if json.len() > MAX_UNCOMPRESSED_SIZE {
         return Err(Llt2Error::TooLarge {
@@ -215,8 +130,6 @@ pub fn prepare(json: &str, object_id: u8, write_len: usize) -> Result<Outbound2,
         return Ok(Outbound2::Bare(compressed));
     }
 
-    // Every frame must carry at least one payload byte, and the first frame has
-    // the largest header, so that is the binding constraint.
     let needed = FIRST_FRAME_HEADER + 1;
     if write_len < needed {
         return Err(Llt2Error::WriteLenTooSmall {
@@ -259,21 +172,10 @@ pub fn prepare(json: &str, object_id: u8, write_len: usize) -> Result<Outbound2,
     Ok(Outbound2::Framed(frames))
 }
 
-/// Decode a reply, whether it arrived bare or as a single compressed blob.
-///
-/// Returns `None` when the bytes are not a compressed document, which is how a
-/// caller tells a reply from an acknowledgement.
 pub fn decode_reply(data: &[u8]) -> Option<alloc::string::String> {
     compress::decode(data)
 }
 
-/// Reassemble a framed reply, should the device ever send one.
-///
-/// Not observed from hardware: the vendor's client cannot reassemble inbound
-/// frames at all, so if the device does chunk a reply it must do so by a
-/// mechanism its own app never exercises. Provided because the frame layout is
-/// symmetric and reassembly is cheap, but treat a success here as a discovery
-/// rather than a routine path.
 pub fn reassemble(frames: &[Vec<u8>]) -> Option<alloc::string::String> {
     let mut body = Vec::new();
     for (i, frame) in frames.iter().enumerate() {
@@ -329,7 +231,6 @@ mod tests {
 
         assert!(selects_llt2(new, new));
         assert!(selects_llt2(newer, new));
-        // The reference instrument: STM 1.2.3, ESP 1.3.0.
         assert!(selects_llt2(
             Version {
                 major: 1,
@@ -343,7 +244,6 @@ mod tests {
             }
         ));
 
-        // Both processors must qualify, not just one.
         assert!(!selects_llt2(old, new));
         assert!(!selects_llt2(new, old));
         assert!(!selects_llt2(old, old));
@@ -353,8 +253,6 @@ mod tests {
     fn a_short_message_is_sent_bare() {
         let out = prepare("{\"id\":1}", 1, 514).unwrap();
         assert!(!out.is_framed());
-        // Bare means bare: the bytes are the compressed document itself, with
-        // no header in front of them.
         let bytes = &out.frames()[0];
         assert_eq!(compress::decode(bytes).unwrap(), "{\"id\":1}");
     }
@@ -394,10 +292,6 @@ mod tests {
         let declared = u32::from_le_bytes([frames[0][5], frames[0][6], frames[0][7], frames[0][8]]);
         assert_eq!(declared, compressed_len);
 
-        // Payload accounting proves the later frames use the shorter header:
-        // if they did not, the reassembled body would be corrupt, which the
-        // round-trip in the other tests already covers, so check the header
-        // length arithmetic directly here.
         let first_payload = usize::from(frames[0][9]) | (usize::from(frames[0][10]) << 8);
         assert_eq!(frames[0].len(), FIRST_FRAME_HEADER + first_payload);
         let second_payload = usize::from(frames[1][5]) | (usize::from(frames[1][6]) << 8);
@@ -460,9 +354,6 @@ mod tests {
         assert!(Ack2::parse(&raw).is_none());
     }
 
-    /// The two inbound shapes must not be confusable. A compressed document
-    /// always starts with the start nibble in the high half of byte zero, so
-    /// its first byte is below 0x10; a transfer type is `'J'`.
     #[test]
     fn a_compressed_reply_is_not_mistaken_for_an_ack() {
         let compressed = compress::encode("{\"id\":1,\"result\":true}").unwrap();

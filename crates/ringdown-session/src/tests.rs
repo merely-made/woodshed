@@ -23,8 +23,6 @@ fn enabled(number: u8) -> Binding {
         ..Default::default()
     }
 }
-/// A session on a recording bench with `effect-next` bound to CC 67 and
-/// mapped to the `n` key.
 fn session() -> (Session, Bench, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let bench = Bench::new();
@@ -44,7 +42,6 @@ fn session() -> (Session, Bench, tempfile::TempDir) {
 fn pads_always_work_and_keys_need_arming() {
     let (session, mut bench, _dir) = session();
     assert!(!session.snapshot().armed);
-    // A key while disarmed passes through to the host and sends nothing.
     assert!(!session.key(&key("n"), KeyEdge::Tap));
     session.send(Command::Trigger {
         action: id("effect-next"),
@@ -64,12 +61,10 @@ fn pads_always_work_and_keys_need_arming() {
     assert!(session.snapshot().armed);
     assert!(session.key(&key("n"), KeyEdge::Tap));
     assert_eq!(bench.drain(), [vec![0xb0, 67, 127], vec![0xb0, 67, 0]]);
-    // Autorepeat is consumed and sends nothing.
     for _ in 0..16 {
         assert!(session.key(&key("n"), KeyEdge::Repeat));
     }
     assert!(bench.drain().is_empty());
-    // An unmapped key is not the session's.
     assert!(!session.key(&key("q"), KeyEdge::Tap));
 }
 
@@ -88,8 +83,6 @@ fn any_edit_disarms_and_learning_sends_nothing() {
         kind: LearnKind::Key,
     });
     assert!(!session.snapshot().armed);
-    // The mapped key of another action is refused while learning, and the
-    // learned key is captured without sending anything.
     assert!(session.key(&key("n"), KeyEdge::Tap));
     assert!(session.snapshot().learning.is_some());
     assert!(session.key(&key("p"), KeyEdge::Tap));
@@ -101,9 +94,7 @@ fn any_edit_disarms_and_learning_sends_nothing() {
         .find(|a| a.id == id("effect-previous"))
         .unwrap();
     assert_eq!(previous.mapping.keyboard, Some(key("p")));
-    // Controller and binding learning from a live input send nothing.
     bench.open_input();
-    // Opening the input is a lifetime change the next frame observes.
     session.poll();
     session.send(Command::Learn {
         action: id("effect-previous"),
@@ -165,7 +156,6 @@ fn momentary_key_down_and_up_send_two_admissions() {
     assert!(bench.drain().is_empty());
     assert!(session.key(&key("n"), KeyEdge::Up));
     assert_eq!(bench.drain(), [vec![0xb0, 67, 0]]);
-    // A second key-up has nothing held.
     assert!(session.key(&key("n"), KeyEdge::Up));
     assert!(bench.drain().is_empty());
 }
@@ -186,7 +176,6 @@ fn a_held_key_releases_on_key_up_whatever_happened_since() {
         assert!(session.key(&key("n"), KeyEdge::Up));
         assert_eq!(bench.drain(), [vec![0xb0, 67, 0]]);
     };
-    // An edit disarms between Down and Up.
     press(&session, &mut bench);
     session.send(Command::RenameAction {
         action: id("effect-previous"),
@@ -194,12 +183,10 @@ fn a_held_key_releases_on_key_up_whatever_happened_since() {
     });
     assert!(!session.snapshot().armed);
     up(&session, &mut bench);
-    // A host gate suspends inputs.
     press(&session, &mut bench);
     session.suspend_inputs(true);
     up(&session, &mut bench);
     session.suspend_inputs(false);
-    // Learning starts.
     press(&session, &mut bench);
     session.send(Command::Learn {
         action: id("effect-previous"),
@@ -207,7 +194,6 @@ fn a_held_key_releases_on_key_up_whatever_happened_since() {
     });
     up(&session, &mut bench);
     session.send(Command::CancelLearn);
-    // The action is removed.
     press(&session, &mut bench);
     session.send(Command::RemoveAction(id("effect-next")));
     up(&session, &mut bench);
@@ -226,7 +212,6 @@ fn a_key_up_before_the_press_completes_still_releases() {
         press: Press::Momentary,
     });
     session.send(Command::Arm(true));
-    // Down and Up inside one frame: the press still holds the one slot.
     assert!(session.key(&key("n"), KeyEdge::Down));
     assert!(session.key(&key("n"), KeyEdge::Up));
     assert_eq!(
@@ -240,7 +225,6 @@ fn a_key_up_before_the_press_completes_still_releases() {
 #[test]
 fn duplicate_mappings_refuse_arming() {
     let (session, _bench, _dir) = session();
-    // The edit itself is refused, so the list stays valid on disk...
     session.send(Command::SetKeyboard {
         action: id("effect-previous"),
         key: Some(key("n")),
@@ -260,7 +244,6 @@ fn duplicate_mappings_refuse_arming() {
             .count()
             == 1
     );
-    // ...and a file edited by hand into a duplicate cannot be armed.
     let dir = tempfile::tempdir().unwrap();
     let mut settings = Settings::default();
     for action in &mut settings.profiles[0].actions {
@@ -274,8 +257,6 @@ fn duplicate_mappings_refuse_arming() {
     let problem = session.snapshot().settings_problem.unwrap();
     assert!(problem.contains("refused"), "{problem}");
     session.send(Command::Arm(true));
-    // Defaults in memory have no mapping, so arming is refused too, and the
-    // refused file is never overwritten.
     assert!(!session.snapshot().armed);
     session.send(Command::RenameAction {
         action: id("effect-next"),
@@ -307,7 +288,6 @@ fn output_loss_disarms_and_cancels_the_held_press() {
             .unwrap()
             .contains("Output connection changed")
     );
-    // The release never reaches the replacement and the press is not repeated.
     assert!(!session.key(&key("n"), KeyEdge::Up));
     session.send(Command::Release {
         action: id("effect-next"),
@@ -360,10 +340,7 @@ fn legacy_import_adds_each_persona_once_even_with_a_file() {
     let session = Session::open(bench.handle.clone(), path.clone());
     assert!(session.import_legacy("Ana", old.profile()));
     assert!(path.exists());
-    // Once per persona: a second call changes nothing and says it is done.
     assert!(session.import_legacy("Ana", Profile::seed()));
-    // Another persona's bindings join as their own profile, even though a
-    // file exists now; the active profile stays.
     let mut other = Profile::seed();
     other.name = "ignored".into();
     assert!(session.import_legacy("Ben", other));
@@ -373,7 +350,6 @@ fn legacy_import_adds_each_persona_once_even_with_a_file() {
     assert_eq!(names, ["Default", "Ana", "Ben"]);
     assert_eq!(snapshot.active_profile, 1);
     assert_eq!(snapshot.pads.len(), 11);
-    // The pad is the old Trigger button: same gate, same bytes.
     reopened.send(Command::Trigger {
         action: id("effect-next"),
         source: Source::Pad,
@@ -391,7 +367,6 @@ fn legacy_import_joins_a_file_the_app_wrote_and_waits_when_it_cannot_write() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings.json");
     let bench = Bench::new();
-    // The app opened first and wrote its seed with a mapping of its own.
     let app = Session::open(bench.handle.clone(), path.clone());
     app.send(Command::SetKeyboard {
         action: id("effect-previous"),
@@ -406,7 +381,6 @@ fn legacy_import_joins_a_file_the_app_wrote_and_waits_when_it_cannot_write() {
     let snapshot = woodshed.snapshot();
     assert_eq!(snapshot.profile_names, ["Default", "Ana"]);
     assert_eq!(snapshot.active_profile, 0, "an edited profile stays active");
-    // A settings file that cannot be written: the host keeps its copy.
     let blocked = dir.path().join("blocked");
     std::fs::write(&blocked, b"a file, not a directory").unwrap();
     let session = Session::open(bench.handle.clone(), blocked.join("settings.json"));
@@ -424,8 +398,6 @@ fn legacy_import_joins_a_file_the_app_wrote_and_waits_when_it_cannot_write() {
 
 #[test]
 fn pad_click_sends_the_bytes_the_old_trigger_button_sent() {
-    // The old button admitted `legacy::Bindings::action_def` through
-    // `PedalHandle::trigger`; the import yields the same action definition.
     let legacy = ringdown_model::legacy::Bindings {
         effect_next: Binding {
             enabled: true,

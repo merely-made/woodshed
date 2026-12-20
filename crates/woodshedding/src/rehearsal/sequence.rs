@@ -1,7 +1,6 @@
 use super::*;
 
 impl Set {
-    /// Build a Set from ordered cards, minting an occurrence id for each.
     pub fn from_cards(cards: impl IntoIterator<Item = Card>, loop_mode: LoopMode) -> Self {
         let mut set = Self {
             loop_mode,
@@ -13,7 +12,6 @@ impl Set {
         set
     }
 
-    /// Assign identities only to cards in pre-identity local saves.
     pub fn ensure_card_ids(&mut self) {
         let _ = self.admit_card_ids();
     }
@@ -35,12 +33,10 @@ impl Set {
         Ok(())
     }
 
-    /// An authored candidate must already carry unambiguous Card identities.
     pub fn validate_card_ids(&self) -> Result<(), String> {
         self.check_card_ids(false)
     }
 
-    /// Refuse ambiguous assigned IDs before filling missing legacy values.
     pub fn admit_card_ids(&mut self) -> Result<(), String> {
         self.check_card_ids(true)?;
         for card in &mut self.cards {
@@ -51,9 +47,6 @@ impl Set {
         Ok(())
     }
 
-    /// Copy instructions under fresh occurrence identities, remapping musical
-    /// alignment too. Missing references receive reserved identities, so a
-    /// later insertion cannot accidentally resolve them to unrelated material.
     pub fn copy_instructions_from(&mut self, source: &Set) -> Result<(), String> {
         let mut source = source.clone();
         source.admit_card_ids()?;
@@ -98,7 +91,6 @@ impl Set {
         Ok(())
     }
 
-    /// Position of the occurrence `id` in current Set order.
     pub fn index_of(&self, id: CardId) -> Option<usize> {
         if !id.is_assigned() {
             return None;
@@ -110,13 +102,10 @@ impl Set {
         self.cards.get(index).map(|card| card.id)
     }
 
-    /// The occurrence on the stage, by identity.
     pub fn cursor_id(&self) -> Option<CardId> {
         self.id_at(self.cursor.min(self.cards.len().saturating_sub(1)))
     }
 
-    /// Put the cursor on `id`. Returns false if it is no longer in the Set,
-    /// leaving the cursor where it was.
     pub fn select_id(&mut self, id: CardId) -> bool {
         match self.index_of(id) {
             Some(index) => {
@@ -135,10 +124,6 @@ impl Set {
         self.index_of(id).map(|index| &mut self.cards[index])
     }
 
-    /// Project the ordered Set as numbered Card nodes joined by typed `Next`
-    /// edges. Nodes are addressed by [`CardId`]; the visible number is derived
-    /// from current order. Consumers may filter edge kinds
-    /// ([`SetGraph::with_relations`]) without changing Set truth.
     pub fn graph(&self) -> SetGraph {
         let nodes: Vec<SetGraphNode> = self
             .cards
@@ -163,15 +148,11 @@ impl Set {
         SetGraph { nodes, edges }
     }
 
-    /// Stage a card as a new occurrence. The id is minted here, so staging the
-    /// same material twice yields two distinct occurrences.
     pub fn push(&mut self, card: Card) {
         let id = CardId::fresh();
         self.cards.push(Card { id, ..card });
     }
 
-    /// Insert a copy of the card at `idx` right after it. The copy is a new
-    /// occurrence with its own id; the original keeps its own.
     pub fn duplicate(&mut self, idx: usize) {
         if let Some(c) = self.cards.get(idx).cloned() {
             let id = CardId::fresh();
@@ -179,7 +160,6 @@ impl Set {
         }
     }
 
-    /// Remove the card at `idx`, keeping the cursor on a valid slot.
     pub fn remove(&mut self, idx: usize) {
         if idx >= self.cards.len() {
             return;
@@ -190,8 +170,6 @@ impl Set {
         }
     }
 
-    /// Swap the card at `idx` with its neighbor in `dir` (-1 up, +1 down),
-    /// keeping the cursor following the moved card if it was the cursor.
     pub fn move_card(&mut self, idx: usize, dir: i32) {
         let target = idx as i32 + dir;
         if idx >= self.cards.len() || target < 0 || target as usize >= self.cards.len() {

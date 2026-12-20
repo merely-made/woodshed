@@ -1,4 +1,3 @@
-# Capture an authored arpeggio; saved instructions survive removal of its source.
 settle 3
 act mere-arpeggio-example
 click .workspace-panel Overview

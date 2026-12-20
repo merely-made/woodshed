@@ -24,7 +24,6 @@ fn tone(value: f32, frames: usize) -> Vec<f32> {
     vec![value; frames]
 }
 
-/// Apply a planned commit to `backend` as one batch, like the host does.
 fn commit(recorder: &HostedRecorder, backend: &MemoryBackend) {
     let ops = recorder.plan_commit(backend, &BTreeMap::new()).unwrap();
     pollster::block_on(backend.apply(&ops)).unwrap();
@@ -60,7 +59,6 @@ fn prefixed_backend_keeps_to_its_prefix() {
             .unwrap(),
         b"x"
     );
-    // The prefixed delete did not reach the unprefixed key.
     assert!(
         pollster::block_on(inner.get("media/outside.wv"))
             .unwrap()
@@ -160,7 +158,6 @@ fn clear_keeps_audio_and_links_until_purge() {
         recorder.bundle().history.nodes.len()
     );
 
-    // Clearing the last take and purging leaves nothing to keep.
     recorder.clear(card(1), 6);
     recorder.purge(7);
     assert!(recorder.links().is_empty());
@@ -219,7 +216,6 @@ fn guitar_loops_take_their_own_track() {
     let session = &recorder.bundle().session;
     assert_eq!(session.tracks.len(), 2);
     assert_eq!(session.tracks[1].name, GUITAR_TRACK);
-    // No session-wide clock edits.
     assert_eq!(session.bpm, empty_session().bpm);
     assert_eq!(recorder.links().guitar_active, Some(second));
     assert_eq!(

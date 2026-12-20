@@ -1,4 +1,3 @@
-//! Native-host ownership exercised with a device-free sample feed and real I/O.
 use super::*;
 use std::fs;
 use std::path::Path;

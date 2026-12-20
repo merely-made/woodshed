@@ -1,5 +1,3 @@
-# Current shared recorder over an isolated sealed compressed-capture fixture.
-# Normal root output; input remains unopened. Export takes the real host worker.
 settle 5
 ui-zoom 1.0
 click .pill Looper

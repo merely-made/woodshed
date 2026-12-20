@@ -1,4 +1,3 @@
-# First play, warm replay and edits through the shipping song backend.
 settle 3
 ui-zoom 0.8
 act song-cache-example

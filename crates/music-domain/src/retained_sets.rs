@@ -1,8 +1,3 @@
-//! Explicit retained snapshots of this session's working Set.
-//!
-//! These are artifacts, not separate sessions or live aliases. Opening a copy
-//! mints new working occurrences while the retained instructions stay unchanged.
-
 use serde::{Deserialize, Serialize};
 use woodshedding::rehearsal::Set;
 
@@ -24,7 +19,6 @@ pub struct RetainedSets {
 }
 
 impl RetainedSets {
-    /// Save an independent instruction snapshot under a fresh artifact identity.
     pub fn save_snapshot(&mut self, set: &Set, name: impl Into<String>) -> SavedSetId {
         let id = SavedSetId::fresh();
         let name = name.into();
@@ -59,9 +53,6 @@ impl RetainedSets {
         self.entries.iter().find(|entry| entry.id == id)
     }
 
-    /// Replace the working contents with fresh occurrences of this snapshot.
-    /// Unknown identity leaves the working Set untouched. Transport and views
-    /// belong to the caller; this operation cannot start a rehearsal.
     pub fn restore_into(&self, id: SavedSetId, working: &mut Set) -> bool {
         let Some(saved) = self.get(id) else {
             return false;

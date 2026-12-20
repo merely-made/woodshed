@@ -1,4 +1,3 @@
-//! Bounded proposals for a player's next practice material.
 use crate::{pitch::PitchClass, progression::ChordRole};
 use serde::{Deserialize, Serialize};
 
@@ -29,8 +28,6 @@ pub struct Suggestion {
 }
 
 impl Suggestion {
-    /// Check hand-built proposals as well as decoded documents. Menu membership
-    /// and catalog validity require context and are checked during admission.
     pub fn check_bounds(&self) -> Result<(), String> {
         if self.reason.is_empty() || self.reason.len() > REASON_MAX_BYTES {
             return Err(format!(
@@ -63,8 +60,6 @@ impl Suggestion {
     }
 }
 
-// A single closed object on the wire. Flattening nested structs in serde
-// would give up unknown-field rejection.
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum Wire {
@@ -81,9 +76,6 @@ enum Wire {
     },
 }
 
-// The decision grammar emits sorted object members, including the role objects.
-// Keep that order in the ledger and replay serializers without changing the
-// existing ChordRole format used by other musical documents.
 impl Serialize for Suggestion {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;

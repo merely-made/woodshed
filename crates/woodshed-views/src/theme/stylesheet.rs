@@ -41,25 +41,15 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
         display: flex; flex-direction: column;
         background-color: {bg}; color: {text};
         font-family: sans-serif; font-size: 14px; padding: 8px 16px 16px 16px; }}
-/* A screen that wants a bounded, internally-scrolling layout (.stage-screen)
-   inherits its height through this flex chain rather than a percentage (which
-   would double-count the chrome); it carries its own min-height: 0. Other
-   screens keep intrinsic heights (a blanket min-height: 0 here let a wrapped
-   header row collapse under its second line). */
 .desktop-frame {{ width: 100%; height: 100%; box-sizing: border-box;
                   display: flex; flex-direction: column; background-color: {bg};
                   color: {text}; font-family: sans-serif; font-size: 14px;
                   padding: 8px 16px 0 16px; }}
 .desktop-frame .root {{ width: 100%; height: auto; min-height: 0; flex-grow: 1;
                         background-color: transparent; padding: 0 0 16px 0; }}
-/* The title bar is a window-drag surface: the host reads `--app-region` off
-   the cascade, so the whole bar drags and no element needs a drag handler.
-   Double-click to maximize and the right-click system menu come with it. */
 .chrome {{ --app-region: drag; display: flex; margin-bottom: 10px; }}
 .chrome-title {{ color: {text_header}; font-size: 15px; font-weight: 700; padding: 4px 8px 4px 0; }}
-/* Spacer: pushes the buttons right and gives the bar its grabbable middle. */
 .chrome-drag {{ flex-grow: 1; height: 26px; }}
-/* The buttons sit inside the bar, so they carve themselves back out of it. */
 .chrome-btn {{ --app-region: no-drag; color: {text_dim}; padding: 2px 12px; border-radius: 6px;
               font-size: 15px; }}
 .chrome-btn:hover {{ background-color: {surface_2}; color: {text}; }}
@@ -87,11 +77,6 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
                      background-color: {surface_2}; color: {text}; padding: 0 12px;
                      border-radius: 10px; border: 1px solid {surface_2}; font-size: 13px; }}
 .search-wrap [role=textbox]:focus {{ border: 1px solid {tertiary}; }}
-/* The field renders its text as element content and carries no browser input
-   value semantics, so there is no ::placeholder to style. The hint is a sibling
-   overlaid on the empty field, and pointer-events: none keeps a click on it
-   landing in the field. Padding matches the field's 6px/12px plus its 1px border
-   so the hint sits exactly where the typed text will appear. */
 .search-hint {{ position: absolute; top: 0; left: 0; padding: 0 13px; line-height: 32px;
                color: {text_disabled}; font-size: 13px; pointer-events: none; }}
 .search-list {{ background-color: {surface_2}; border-radius: 8px; padding: 4px;
@@ -106,9 +91,6 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
         font-size: 13px; }}
 .lens-active {{ background-color: {surface_2}; color: {tertiary}; font-weight: 600; }}
 .body {{ display: flex; }}
-/* Stage owns page overflow, including the Set tray. Its wide body keeps a
-   text-relative usable floor and each column scrolls independently. The tray
-   cannot shrink the board to zero when it grows beyond the viewport. */
 .stage-screen {{ display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; min-width: 0; overflow-y: auto; }}
 .stage-screen > * {{ flex-shrink: 0; }}
 .workspace-screen {{ flex: 1 1 0; min-height: 0; min-width: 0; overflow: auto; }}
@@ -117,16 +99,9 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .side-item {{ padding: 5px 10px; color: {text_dim}; border-radius: 6px; }}
 .side-active {{ background-color: {surface_2}; color: {text}; }}
 .board {{ background-color: {surface}; border-radius: 10px; padding: 14px; }}
-/* The board is a Sprigging paint leaf (crisp neck + markers); note labels ride
-   as a thin text layer over it, each positioned at the leaf's marker centre. */
 .fretboard-stack {{ position: relative; }}
-/* The board's scroll viewport: relative so it is the overlay's containing block
-   (its absolute label/card layers then clip and scroll with the leaf), and the
-   overflow axis + size come from an inline style so orientation picks which way
-   the neck scrolls. A neck that already fits shows no scrollbar. */
 .board-viewport {{ position: relative; min-width: 0; }}
 .rehearsal-board-viewport {{ max-width: 100%; }}
-/* Adjustable neck range: From/To steppers + a Full (auto-track) toggle. */
 .neck-control {{ display: flex; align-items: center; margin-top: 10px; }}
 .neck-label {{ color: {text_dim}; font-size: 13px; margin-right: 8px; }}
 .neck-label-gap {{ margin-left: 18px; }}
@@ -145,15 +120,9 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
               cursor: pointer; }}
 .fret-label.pinned {{ border: 1.5px solid {tertiary}; border-radius: 4px;
                      box-sizing: border-box; }}
-/* Marked note: label brightened to match its leaf selection ring. Excluded note
-   (what the current mode silences): faded to match its dim marker, still a click
-   target. */
 .fret-label.marked {{ color: {text_header}; }}
 .fret-label.excluded {{ opacity: 0.4; }}
-/* The Rehearsal hover peek still overlays its board. */
 .card-layer {{ position: absolute; top: 0; left: 0; }}
-/* Pinned marker detail cards: a wrapping strip under the neck, so cards flow
-   beside each other instead of stacking over the board (or each other). */
 .note-card-strip {{ display: flex; flex-wrap: wrap; margin-top: 10px; }}
 .note-card {{ background-color: {surface_2};
              border: 1px solid {surface_hover}; border-radius: 8px;
@@ -176,32 +145,21 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .run-btn {{ padding: 4px 12px; border-radius: 6px; background-color: {surface_2};
            color: {tertiary}; font-size: 12px; cursor: pointer; margin-right: 12px; }}
 .run-btn:hover {{ background-color: {surface_hover}; color: {text_header}; }}
-/* The Path toggle, lit when the touch's trail is shown. */
 .run-btn.path-on {{ background-color: {surface_hover}; color: {tertiary}; }}
-/* Draw mode, lit with a ring outline to read as "you're authoring the path". */
 .run-btn.draw-on {{ background-color: {surface_hover}; color: {tertiary};
                    box-shadow: inset 0 0 0 1px {tertiary}; }}
-/* A drawn marker's step number, shown while drawing in place of its note name:
-   brighter than a name so the order pops out of the board. */
 .fret-label.step {{ color: {text_header}; font-weight: 600; }}
-/* Path-editing tools (undo / reverse / rotate / clear): quiet inline actions. */
 .draw-tools {{ display: flex; align-items: center; margin-right: 12px; }}
 .draw-tool {{ padding: 3px 8px; border-radius: 5px; color: {text_dim};
              font-size: 12px; cursor: pointer; }}
 .draw-tool:hover {{ background-color: {surface_2}; color: {text}; }}
-/* Save is the loop-closer, so it reads as the affirmative action. */
 .draw-tool.save {{ color: {tertiary}; }}
 .draw-tool.save:hover {{ background-color: {surface_hover}; color: {text_header}; }}
-/* Rename field for the selected card. The inner input needs its own box (like
-   .search-wrap [role=textbox]): a text field renders its buffer as element content, so
-   without padding/display it has no hit area to click into and never focuses. */
 .card-rename {{ width: 260px; margin-right: 12px; box-sizing: border-box; }}
 .card-rename [role=textbox] {{ display: block; width: 260px; box-sizing: border-box;
                      background-color: {surface_2}; color: {text}; padding: 6px 12px;
                      border-radius: 8px; border: 1px solid {surface_2}; font-size: 13px; }}
 .card-rename [role=textbox]:focus {{ border: 1px solid {tertiary}; }}
-/* Segmented mode control [Off · Solo · Mute]: a structured toggle, not a loose
-   button row. The active segment is lit. */
 .mode-seg {{ display: flex; margin-right: 12px; border-radius: 6px; }}
 .seg {{ padding: 4px 12px; font-size: 12px; color: {text_dim}; cursor: pointer;
        background-color: {surface_2}; }}
@@ -210,20 +168,15 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .side-strip {{ margin-top: 12px; }}
 .side-strip .side {{ width: 100%; display: flex; flex-wrap: wrap; margin-right: 0; }}
 .side-strip .side-item {{ margin-right: 6px; margin-bottom: 6px; }}
-/* The panel may give ground down to 300px before the board starts scrolling,
-   so a mid-width window keeps all three columns on screen. */
 .related-panel {{ width: 380px; flex: 0 1 380px; min-width: 300px; margin-left: 16px; background-color: {surface}; border-radius: 10px; padding: 14px; box-sizing: border-box; }}
 .related-workspace > .related-panel {{ width: 100%; min-width: 0; margin-left: 0; }}
 .related-heading {{ color: {text}; font-size: 15px; font-weight: 700; }}
 .related-subtitle, .related-empty, .related-why {{ color: {text_dim}; font-size: 12px; }}
 .related-subtitle {{ margin-top: 2px; margin-bottom: 10px; }}
-/* Graph swatch and suggestions pane sit side by side (wrap when the panel is
-   narrow). */
 .related-body {{ display: flex; align-items: flex-start; flex-wrap: wrap; }}
 .related-graph-col {{ flex: 0 0 auto; background-color: {surface_2}; border-radius: 8px; padding: 4px; margin-right: 10px; margin-bottom: 10px; }}
 .related-camera-controls {{ display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 2px 2px; }}
 .related-camera-controls .t-btn {{ background-color: {surface_hover}; min-height: 28px; padding: 6px 10px; }}
-/* The note clock: names laid over its painted face, then the two materials. */
 .note-clock-face {{ position: relative; }}
 .note-clock-labels {{ position: absolute; top: 0; left: 0; }}
 .note-clock-label {{ position: absolute; display: flex; align-items: center; justify-content: center;
@@ -247,8 +200,6 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
                         box-sizing: border-box; padding: 7px 9px; background-color: {surface_2};
                         color: {text}; border: 1px solid {surface_2}; border-radius: 6px; }}
 .claims-reason-field [role=textbox]:focus {{ border-color: {tertiary}; }}
-/* Cambium graph-canvas-swatch: the painted leaf shows the nodes and emphasis;
-   the buttons are transparent hit targets. A small quiet Expand button. */
 .graph-canvas-swatch-node {{ background-color: transparent; border-width: 0; cursor: pointer; }}
 .graph-canvas-swatch-relation {{ background-color: transparent; border-width: 0; padding: 0; cursor: pointer; }}
 .graph-canvas-swatch-expand {{ background-color: {surface}; color: {text_dim}; border-width: 0; border-radius: 4px; font-size: 10px; padding: 2px 5px; cursor: pointer; }}
@@ -338,8 +289,6 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .set-graph-node-card .set-editor-label {{ padding-right: 100px; width: 100%; }}
 .set-graph-node-card .card-rename {{ margin-bottom: 3px; width: 100%; }}
 .graph-card-collapse {{ position: absolute; right: 8px; top: 8px; z-index: 2; }}
-/* The swatch paints node labels past its own box, so a control beside it gets
-   overdrawn (seen in the P4a receipt). Give the controls their own row. */
 .set-graph-relation {{ width: 100%; color: {text_dim}; font-size: 11px; }}
 .set-graph-controls {{ width: 100%; display: flex; gap: 8px; }}
 .set-relation-inventory {{ width: 100%; border-top-width: 1px; border-top-color: {surface_2}; padding-top: 8px; }}
@@ -395,8 +344,6 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .viewport-narrow .settings-shell {{ display: block; }}
 .viewport-narrow .settings-nav {{ width: 100%; display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }}
 .viewport-narrow .settings-page-nav .side-item {{ flex: 1 1 150px; box-sizing: border-box; }}
-/* Suggestions pane: one structured row each. A row (or its graph node) lights
-   the other via `.hovered`. */
 .related-row {{ display: flex; align-items: center; border-top-width: 1px; border-top-color: {surface_2}; padding: 6px 4px; border-radius: 6px; }}
 .related-row.hovered {{ background-color: {surface_2}; }}
 .related-copy {{ display: flex; align-items: center; flex: 1; min-width: 0; cursor: pointer; }}
@@ -404,8 +351,6 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .related-copy-text {{ min-width: 0; }}
 .related-name {{ color: {text}; font-size: 13px; }}
 .related-why {{ margin-top: 1px; }}
-/* The relations this pair carries beyond the one shown above. Quiet, because
-   it is a completeness cue rather than the headline. */
 .related-also {{ color: {tertiary}; font-size: 10px; margin-top: 1px; }}
 .related-actions {{ display: flex; align-items: center; margin-left: 6px; }}
 .related-stage {{ color: {tertiary}; font-size: 12px; padding: 4px 7px; border-radius: 5px; cursor: pointer; }}
@@ -490,17 +435,11 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .select-option:hover {{ background-color: {surface_hover}; }}
 .film-card:hover {{ border: 1px solid {secondary}; }}
 .prog-card:hover {{ background-color: {surface_hover}; }}
-/* CSS transitions (genet transition_events): subtle hover/active fades
-   on the interactive chrome. The host ticks the animation clock each
-   frame while any transition runs. */
 .t-btn, .chrome-btn, .side-item, .select-box, .select-option,
 .search-item, .prog-card {{ transition: background-color 0.12s ease, color 0.12s ease; }}
 .pill, .lens {{ transition: background-color 0.14s ease, color 0.14s ease; }}
 .film-card, .recipe-tile, .bar-chip {{ transition: border-color 0.14s ease, background-color 0.14s ease; }}
 .search-wrap [role=textbox] {{ transition: border-color 0.12s ease; }}
-/* The persona gate (P1): the whole product root, replaced by one question,
-   because nothing behind it has been read yet. Centred rather than anchored:
-   there is no trigger control to point back at. */
 .persona-gate {{ align-items: center; justify-content: center; }}
 .persona-card {{ width: 380px; background-color: {surface}; border-radius: 14px;
                 padding: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }}
@@ -509,14 +448,7 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .persona-vault {{ color: {text_dim}; font-size: 12px; padding-bottom: 12px; }}
 .persona-notice {{ color: {secondary}; font-size: 12px; padding-top: 10px; }}
 .persona-hint {{ color: {text_disabled}; font-size: 12px; padding-top: 12px; }}
-/* The nav-row notice for a session nobody is saving. Coloured as a flag rather
-   than an error: practising without a persona is a choice the user made, not a
-   fault, so it states itself and stays out of the way. */
 .unsaved {{ color: {secondary}; font-size: 12px; padding: 7px 10px 0 0; }}
-/* Cambium's command surface, styled here because woodshed emits its own sheet
-   rather than importing a component stylesheet. The picker is the only
-   configuration woodshed uses so far; a palette or context menu would want the
-   other two root classes. */
 .command-picker {{ display: flex; flex-direction: column; background-color: {surface_2};
                   border-radius: 10px; padding: 4px; }}
 .command-items {{ display: flex; flex-direction: column; }}
@@ -525,16 +457,12 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .command-item.selected {{ background-color: {surface_hover}; }}
 .command-label {{ color: {text}; flex-grow: 1; font-size: 14px; }}
 .command-shortcut {{ color: {text_dim}; font-size: 12px; padding: 2px 0 0 8px; }}
-/* Responsive shell. The host selects a width band so the same product view
-   stays legible on a small desktop window and future browser canvas. */
 .viewport-medium .recipe-grid {{ grid-template-columns: repeat(2, 260px); }}
 .viewport-medium .transport {{ flex-wrap: wrap; }}
 .viewport-medium .t-btn {{ margin-bottom: 6px; }}
 .viewport-narrow .pills {{ flex-wrap: wrap; margin-bottom: 8px; }}
 .viewport-narrow .pill {{ padding: 8px 12px; margin-bottom: 6px; }}
 .viewport-narrow .nav-spacer {{ display: none; }}
-/* Narrow drops search to its own row; cap it so it reads as a field, not a
-   full-width empty strip (a 2x-DPI desktop is ~640 logical px, always narrow). */
 .viewport-narrow .search-wrap {{ width: 100%; max-width: 340px; margin: 0 0 8px 0; }}
 .viewport-narrow .search-wrap [role=textbox], .viewport-narrow .search-list {{ width: 100%; }}
 .viewport-narrow .header-row, .viewport-narrow .transport,

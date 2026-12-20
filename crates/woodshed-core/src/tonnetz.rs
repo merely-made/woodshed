@@ -1,11 +1,3 @@
-//! A finite, deterministic Tonnetz reading for the 24 major and minor triads.
-//!
-//! The lattice is deliberately a 4 by 3 fundamental patch, not an infinite
-//! plane or a solver. Its `+1` pitch offset places C major at the interior
-//! cell `(1, 1)`, so its P/L/R edges are literal in the initial reading.
-//! Boundary pitch vertices repeat geometrically; adjacency wraps through triad
-//! identity, while positions stay in their canonical patch.
-
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use woodshedding::pitch::PitchClass;
@@ -17,7 +9,6 @@ const PARALLEL: &str = "woodshed:tonnetz-parallel";
 const RELATIVE: &str = "woodshed:tonnetz-relative";
 const LEADING_TONE: &str = "woodshed:tonnetz-leading-tone";
 
-/// The centroid of the triad's canonical triangle in world coordinates.
 pub fn position(keyed: &KeyedCatalogRef) -> Option<(f32, f32)> {
     let triangle = triangle(keyed)?;
     Some((
@@ -26,7 +17,6 @@ pub fn position(keyed: &KeyedCatalogRef) -> Option<(f32, f32)> {
     ))
 }
 
-/// The canonical triangle vertices, each carrying its sounding pitch class.
 pub fn triangle(keyed: &KeyedCatalogRef) -> Option<[(f32, f32, PitchClass); 3]> {
     let (major, root) = triad_kind(keyed)?;
     let base = if major {
@@ -46,7 +36,6 @@ pub fn triangle(keyed: &KeyedCatalogRef) -> Option<[(f32, f32, PitchClass); 3]> 
     }))
 }
 
-/// The classical P/L/R neighbors, returned as stable relation slugs.
 pub fn neighbors(keyed: &KeyedCatalogRef) -> Vec<(KeyedCatalogRef, &'static str)> {
     let Some((major, root)) = triad_kind(keyed) else {
         return Vec::new();
@@ -76,13 +65,6 @@ pub fn neighbors(keyed: &KeyedCatalogRef) -> Vec<(KeyedCatalogRef, &'static str)
     }
 }
 
-/// Bounded P/L/R discovery for a context adapter.
-///
-/// Unsupported focus falls back to C major. The shared context record's
-/// relation distance carries real P/L/R BFS depth.
-/// Relations intentionally remain empty: the scene adapter derives P/L/R
-/// routes over the final displayed set so omitted staged focus cards still
-/// participate and each route has one canonical owner.
 pub fn context(
     focus: &KeyedCatalogRef,
     node_limit: usize,
@@ -116,7 +98,6 @@ pub fn context(
             }
         }
     };
-    // The actual seed is first when it is supported; C major is the fallback.
     let seed = distances
         .iter()
         .find_map(|(keyed, depth)| (*depth == 0).then_some(keyed.clone()))

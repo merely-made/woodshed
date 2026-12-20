@@ -1,4 +1,3 @@
-//! Focused behavioral regressions for exact arrangement observations.
 use super::*;
 fn fixture() -> UiState {
     let mut ui = UiState::new();
@@ -24,7 +23,6 @@ fn fixture() -> UiState {
         ui.set.push(c);
     }
     ui.set.duplicate(2);
-    // The scene gestures below address the numbered legacy chart fixture.
     for (index, card) in ui.set.cards.iter_mut().enumerate() {
         card.id = CardId(index as u128 + 1);
     }
@@ -239,7 +237,6 @@ fn preview_rebuilds_for_theme_and_valid_candidate_without_saving() {
     let saved = value(&ui.set);
     let original = document(&ui);
     let ground = ui.arrangement_editor.surfaces.borrow().theme.ground;
-    // Pick a different built-in regardless of the default theme.
     for theme in ["Slate", "Ember"] {
         ui.app_settings.appearance.theme = theme.into();
         ui.app_settings.appearance.theme_choice = None;
@@ -279,7 +276,6 @@ fn explicit_save_refuses_external_attachment_conflict_and_reload_adopts_it() {
         .alignment
         .name = "External saved title".into();
     let external = value(&ui.set);
-    // Save itself must detect the conflict, without a preceding refresh.
     ui.save_arrangement();
     assert_eq!(value(&ui.set), external);
     assert_eq!(ui.arrangement_editor.drafts[&owner].snapshot(), local);
@@ -364,7 +360,6 @@ fn same_owner_save_and_reload_preserve_distinct_voicing_selection() {
         );
         assert!(!ui.arrangement_editor.dirty());
     }
-    // Equal data in another working owner must not inherit presentation state.
     let other = ui.set.clone();
     ui.working_sets
         .create(&mut ui.set, "Same material, other owner", other);
@@ -437,7 +432,6 @@ fn identical_set_in_different_owner_cannot_accept_previous_capture() {
         .create(&mut ui.set, "Identical second Set", same);
     assert_ne!(first, second);
     assert_eq!(value(&ui.set), saved);
-    // No intervening sync: terminal delivery must check owner itself.
     pointer(&mut ui, cambium::PointerPhase::Up, target);
     assert!(ui.arrangement_editor.gesture.is_none());
     assert_eq!(ui.arrangement_editor.drafts[&first].snapshot(), original);

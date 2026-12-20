@@ -1,30 +1,3 @@
-//! The Stage projection: one Set, as a `sceno` scene.
-//!
-//! Woodshed owns the musical facts and their typed relations; `sceno` owns
-//! placement, footprints, representation, and routing. This module is the
-//! adapter between the two, the analog of mere's `cartography` graph adapter,
-//! and it is the only place in woodshed that knows the scene contract exists.
-//!
-//! Three properties are deliberate.
-//!
-//! **A staged card is an instance, not a source.** The material is interned
-//! once; staging the same chord twice yields one [`SourceRef`] and two
-//! [`ProjectedItem`]s. That is the contract's source-versus-instance
-//! separation used as intended, and it is why a Set that drills one voicing
-//! four times does not carry four copies of it.
-//!
-//! **Independent reasons retain independent source records.** A chord pair
-//! that shares tones and voice-leads emits two [`RoutedRelation`] contributions,
-//! each with its original kind and weight. Their canonical link key lets a
-//! renderer draw one resting stroke while the opened reader keeps both reasons.
-//!
-//! **Relations here are formula-level, and therefore key-agnostic.**
-//! `woodshed-graph` relates catalog formulas (`Major 7` extends `Major`
-//! whatever the tonic). Staged cards carry roots, so the Stage layer is where
-//! keyed relations (diatonic in, dominant of, resolves to) would eventually be
-//! derived. The Set reading preserves those formula relations. The optional
-//! musical context adds separate keyed shared-tone and chord-in-scale facts.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use sceno::{
@@ -44,47 +17,22 @@ use crate::stage_context::{
     StageContextOptions, StageNodeId, StageNodeKind, circle_of_fifths_context,
 };
 
-/// The adapter name every Stage source ref carries, so a viewer with no
-/// woodshed access still knows which product minted the id.
 pub const ADAPTER: &str = "woodshed.stage";
 
-/// The relation kind for Set order. Namespaced because the scene's `kind` is
-/// an open string shared with every other adapter.
 pub const SEQUENCE_KIND: &str = "woodshed:sequence";
 
-/// The emphasis channel practice recency rides on. `"heat"` is the name
-/// mere's cartography already uses for freshness, and a host that shades by
-/// heat needs no woodshed-specific code.
 pub const RECENCY_CHANNEL: &str = "heat";
 
-/// How the Stage projection is realized. Defaults render a legible lane
-/// without a solver; a caller that runs one can overwrite the transforms.
 #[derive(Clone, Debug)]
 pub struct StageSceneOptions {
-    /// Footprint stamped on each card item. The contract deleted `measure`,
-    /// so the host's measured extent belongs here.
     pub card_size: Size2,
-    /// The owning working Set qualifies otherwise equal local Card identities.
     pub owner_scope: Option<crate::working_sets::WorkingSetId>,
-    /// Gap between card centres along the lane.
     pub spacing: f32,
-    /// Per-occurrence practice recency in `0..=1`, emitted on
-    /// [`RECENCY_CHANNEL`]. Supplied by the caller because this crate owns no
-    /// history; the evidence layer is the consumer's.
     pub recency: BTreeMap<CardId, f32>,
-    /// Which catalog relation families to draw. `None` draws every one.
-    /// Filtering is a view operation: it drops projected relations and never
-    /// touches Set truth.
     pub relation_kinds: Option<Vec<RelationKind>>,
-    /// Whether Set order is drawn as relations.
     pub sequence: bool,
-    /// Product-selected arrangement. It changes placement only; occurrence and
-    /// relation identity are assigned after the arrangement is resolved.
     pub arrangement: GraphArrangement,
-    /// Optional quiet keyed catalog context. It is derived from the Set and
-    /// focus only; it cannot change authored cards or their sequence.
     pub context: Option<StageContextOptions>,
-    /// Captured keyed subject used as the stable radial anchor for Pitch motion.
     pub pitch_motion_anchor: Option<KeyedCatalogRef>,
 }
 
@@ -104,28 +52,14 @@ impl Default for StageSceneOptions {
     }
 }
 
-/// One Set projected into the scene contract, with the occurrence identities
-/// the scene itself cannot carry.
-///
-/// `sceno` addresses items by position ([`InstanceId`] is an index), so the
-/// mapping back to [`CardId`] rides here rather than inside the scene. That
-/// keeps the scene product-free while leaving a woodshed host able to answer
-/// "which card did I just click".
 #[derive(Clone, Debug)]
 pub struct StageGraphSnapshot {
     pub snapshot: SceneSnapshot,
-    /// Staged occurrence identities in Set order. Kept for existing consumers;
-    /// context items are addressed through [`Self::node_of`].
     pub cards: Vec<CardId>,
-    /// Product meaning per dense scene instance, including quiet context.
     pub nodes: Vec<StageSceneNode>,
-    /// Relation source metadata aligned with the scene's dense relation table.
-    /// Sceno owns routes; this adapter retains the exact source member that
-    /// produced each route.
     pub relation_sources: Vec<StageRelationSource>,
 }
 
-/// Product meaning recovered from a generic scene item.
 #[derive(Clone, Debug)]
 pub struct StageSceneNode {
     pub id: StageNodeId,
@@ -136,8 +70,6 @@ pub struct StageSceneNode {
     pub foreground: bool,
 }
 
-/// Generic relation disclosure for a scene containing catalog context. The
-/// established [`StageRelationDetail`] remains the occurrence-only Set API.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StageSceneRelationDetail {
     pub reference: StageRelationRef,
@@ -147,21 +79,14 @@ pub struct StageSceneRelationDetail {
     pub label: String,
 }
 
-/// Exact source of one projected relation. Occurrence IDs locate a claim in
-/// this Set display; they do not replace the generated claim's own identity.
 #[derive(Clone, Debug, PartialEq)]
 pub enum StageRelationSource {
-    /// Authored Set order, independent from all catalog claims.
     SetSequence { from: CardId, to: CardId },
-    /// One exact generated catalog/computed/evidence claim between two Set
-    /// occurrences. `relation` retains its source-owned identity and original
-    /// assertion direction even if the display route is inverse.
     Generated {
         from_occurrence: CardId,
         to_occurrence: CardId,
         relation: MaterialRelation,
     },
-    /// A computed musical-context relation, keyed by its exact displayed nodes.
     Context {
         kind: String,
         from: StageNodeId,
@@ -169,8 +94,6 @@ pub enum StageRelationSource {
     },
 }
 
-/// Presentation identity for one displayed relation member. Visibility may
-/// hide this exact member without changing the Set or generated source claim.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum StageRelationIdentity {
     SetSequence {
@@ -221,25 +144,18 @@ impl StageRelationSource {
     }
 }
 
-/// Epoch-qualified item identity used by Cambium callbacks. A stale event from
-/// a previous dense projection cannot name a new occupant of the same slot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct StageInstanceRef {
     pub epoch: SceneEpoch,
     pub instance: InstanceId,
 }
 
-/// Epoch-qualified relation identity. Cambium currently carries relation ids as
-/// strings, so [`Self::key`] is the lossless adapter at that boundary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct StageRelationRef {
     pub epoch: SceneEpoch,
     pub relation: RelationId,
 }
 
-/// Human-facing disclosure for one routed Stage relation. The route remains
-/// in Scenograph; this record restores the Woodshed meaning the product UI is
-/// responsible for explaining.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StageRelationDetail {
     pub reference: StageRelationRef,
@@ -308,9 +224,6 @@ impl StageGraphSnapshot {
         })
     }
 
-    /// Exact octave-free pitch motion between two current scene instances.
-    /// This query is independent of relation visibility and layout. Stale
-    /// references, unresolved material, and differing tone counts are unavailable.
     pub fn pitch_motion(
         &self,
         from: StageInstanceRef,
@@ -338,9 +251,6 @@ impl StageGraphSnapshot {
             .flatten()
     }
 
-    /// Exact source-qualified presentation identity for a relation in this
-    /// snapshot. Generated claim identity remains independent from its Set
-    /// occurrence endpoints.
     pub fn relation_identity(&self, reference: StageRelationRef) -> Option<StageRelationIdentity> {
         self.relation_source(reference)
             .map(StageRelationSource::identity)
@@ -353,10 +263,6 @@ impl StageGraphSnapshot {
             .flatten()
     }
 
-    /// Explain one relation using the owning Woodshed layer. Set sequence is
-    /// authored Set truth; catalog relations recover their typed reason and
-    /// authority from `woodshed-graph` rather than asking the scene to carry
-    /// product vocabulary.
     pub fn relation_detail(&self, reference: StageRelationRef) -> Option<StageRelationDetail> {
         let source = self.relation_source(reference)?.clone();
         let identity = source.identity();
@@ -440,7 +346,6 @@ impl StageGraphSnapshot {
             .collect()
     }
 
-    /// Explain a context relation whose source is a computed keyed reading.
     pub fn scene_relation_detail(
         &self,
         reference: StageRelationRef,
@@ -506,12 +411,6 @@ impl StageGraphSnapshot {
         })
     }
 
-    /// Every reason two staged occurrences are related, in display order.
-    ///
-    /// This is what selecting a fanned edge should show: all applicable
-    /// reasons with their own authorities, rather than the one that ranked
-    /// highest. Returns empty for a pair with no catalog identity on either
-    /// side (a hand-drawn Path relates to nothing yet).
     pub fn reasons(&self, from: CardId, to: CardId, set: &Set) -> Vec<MaterialRelation> {
         let subject = |id: CardId| {
             set.cards
@@ -526,17 +425,10 @@ impl StageGraphSnapshot {
     }
 }
 
-/// Catalog identity includes articulation where it names a sequential form;
-/// authored paths keep their occurrence identity as the source.
 fn source_id(card: &Card) -> String {
     crate::history::catalog_id_for_card(card).unwrap_or_else(|| format!("path:{}", card.id.0))
 }
 
-/// A stable wire slug per relation family.
-///
-/// Written out rather than derived from `RelationKind::label`, because that
-/// label is display text a future edit may reword, and this string crosses a
-/// wire to viewers that match on it.
 fn relation_slug(kind: RelationKind) -> &'static str {
     match kind {
         RelationKind::ContainsMaterial => "woodshed:contains",
@@ -558,12 +450,6 @@ fn relation_slug(kind: RelationKind) -> &'static str {
     }
 }
 
-/// Project a Set into the portable scene contract.
-///
-/// Placement is a lane along x in Set order, which is honest for material
-/// whose order is authoritative and gives the scene real bounds without a
-/// solver. A caller running `scenomise` may overwrite the transforms; the
-/// relations and identities do not change when it does.
 pub fn stage_scene(set: &Set, options: &StageSceneOptions) -> StageGraphSnapshot {
     let mut scene = Scene::new();
     let graph = set.graph();
@@ -574,8 +460,6 @@ pub fn stage_scene(set: &Set, options: &StageSceneOptions) -> StageGraphSnapshot
         .context
         .as_ref()
         .is_some_and(|c| c.reading == StageGraphReading::PitchMotion);
-    // Equal materials share a cost ring. Rank their stable IDs within that
-    // material, so reordering the Set preserves separate pointer targets.
     let mut motion_ordinals = BTreeMap::new();
     if pitch_motion {
         let mut ordered: Vec<_> = set
@@ -612,7 +496,6 @@ pub fn stage_scene(set: &Set, options: &StageSceneOptions) -> StageGraphSnapshot
     );
     let span = options.spacing * (graph.nodes.len() as f32).sqrt().ceil().max(1.0);
 
-    // Items, in Set order, one per staged occurrence.
     for node in &graph.nodes {
         let Some(card) = set.cards.iter().find(|c| c.id == node.id) else {
             continue;
@@ -686,8 +569,6 @@ pub fn stage_scene(set: &Set, options: &StageSceneOptions) -> StageGraphSnapshot
             .position(|c| *c == id)
             .map(|i| InstanceId(i as u32))
     };
-    // Set order, straight from the Set's own graph so sequence truth stays
-    // woodshedding's.
     let mut relations = Vec::new();
     let mut relation_sources = Vec::new();
     if options.sequence {
@@ -718,8 +599,6 @@ pub fn stage_scene(set: &Set, options: &StageSceneOptions) -> StageGraphSnapshot
         }
     }
 
-    // One source contribution per reason and displayed pair. The typed key
-    // coalesces resting strokes without dropping the other source reasons.
     for (i, from_card) in cards.iter().enumerate() {
         let Some(from_material) = set.cards.iter().find(|c| c.id == *from_card) else {
             continue;
@@ -778,10 +657,6 @@ pub fn stage_scene(set: &Set, options: &StageSceneOptions) -> StageGraphSnapshot
         }
     }
 
-    // Quiet context is a separate keyed reading. Its positions derive from
-    // tonic slots on a fixed circle around the current focus, rather than from
-    // the number of disclosed nodes, so expanding breadth cannot renormalize
-    // material already on screen.
     if let Some(context_options) = &options.context {
         let focused = context_options
             .focus
@@ -843,8 +718,6 @@ pub fn stage_scene(set: &Set, options: &StageSceneOptions) -> StageGraphSnapshot
                 &omitted,
                 &context_options.retained,
             );
-            // Disclosed sequential forms survive focus changes just like other
-            // retained catalog subjects; their chord-relative positions are stable.
             for retained in &context_options.retained {
                 if let Some(Material::ChordApproach { name, root, .. }) = retained.to_material() {
                     let target = KeyedCatalogRef {
@@ -975,10 +848,6 @@ pub fn stage_scene(set: &Set, options: &StageSceneOptions) -> StageGraphSnapshot
             }
         }
     }
-    // Keyed relations are a reading over every displayed keyed realization,
-    // including non-focused staged cards. Formula relations above remain
-    // intact; this adds only the tonic-aware facts and deduplicates the routes
-    // already emitted by the bounded context builder.
     if options.context.is_some() {
         let mut seen = BTreeSet::new();
         for route in &relations {
@@ -1410,8 +1279,6 @@ fn context_source(nodes: &[StageSceneNode], relation: &RoutedRelation) -> StageR
     }
 }
 
-/// Fixed Circle-of-Fifths slots. Relative major/minor share a tonic position:
-/// A minor aligns with C major, and their distinct formula ids remain visible.
 fn context_position(
     reading: StageGraphReading,
     keyed: &KeyedCatalogRef,
@@ -1451,8 +1318,6 @@ fn context_position(
         return context_position(reading, &scale, pitch_motion_anchor)
             .map(|point| Vec2::new(point.x + offset, point.y - 240.0));
     }
-    // A sequential realization occupies its chord's musical slot, with a
-    // representation offset so the two identities remain individually selectable.
     if let Some(name) = keyed.formula_id.strip_prefix("arpeggio:") {
         let chord = KeyedCatalogRef {
             formula_id: woodshed_graph::chord_id(name),
@@ -1494,9 +1359,6 @@ fn circle_context_position(keyed: &KeyedCatalogRef) -> Vec2 {
     Vec2::new(angle.cos() * radius, angle.sin() * radius)
 }
 
-/// A dense projection starts a fresh, content-addressed epoch whenever any
-/// table occupant or route changes. Woodshed does not emit diffs yet, so this
-/// coarse lifetime is safer than reinterpreting an `InstanceId` after reorder.
 fn dense_epoch(scene: &Scene, cards: &[CardId]) -> SceneEpoch {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     let mut write = |bytes: &[u8]| {
@@ -1564,7 +1426,6 @@ fn dense_epoch(scene: &Scene, cards: &[CardId]) -> SceneEpoch {
     SceneEpoch(hash.max(1))
 }
 
-/// World bounds covering every placed card.
 fn lane_bounds(scene: &Scene, card: Size2) -> Rect {
     let mut bounds: Option<Rect> = None;
     for item in &scene.items {
@@ -1892,9 +1753,6 @@ mod tests {
 
     #[test]
     fn independent_reasons_keep_one_link_key_in_the_scene() {
-        // Major and Major 7 both share tones and stand in an extension
-        // relation, which is the multi-reason case the contract exists to
-        // carry without a channel map.
         let set = set_of(&[("plain", chord("Major")), ("seventh", chord("Major 7"))]);
         let snapshot = stage_scene(&set, &StageSceneOptions::default());
 

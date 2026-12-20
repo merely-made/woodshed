@@ -1,10 +1,3 @@
-//! Control-side custody of completed Set takes and their sealed companions.
-//!
-//! A companion is immutable and verified before the session can refer to it.
-//! Session replacement is the commit point; failed publication retains both
-//! the previous session and the live take. Unavailable references are retained
-//! until an explicit Clear, rather than silently saving an empty capture bank.
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -27,25 +20,14 @@ use woodshed_playback::{CaptureSnapshot, CpalBackend};
 mod codec_worker;
 use codec_worker::{CodecWorker, PreparedTake};
 
-/// Durable custody of completed Set takes. The hosted Hocket session owns
-/// their audio; the Woodshed session holds the links. Legacy companion refs
-/// migrate into the hosted session on the first sealed save after open.
 #[derive(Default)]
 pub struct CapturePersistence {
-    /// Legacy refs not yet migrated; after a save only unavailable ones stay.
     manifest: LoopCaptureManifest,
-    /// Committed hosted state, plus an accepted guitar loop while
-    /// `guitar_dirty` is set.
     hosted: HostedRecorder,
-    /// The links as last stored with the session.
     committed: TakeLinks,
-    /// Live snapshots that match the committed hosted active takes.
     buffers: Vec<CaptureSnapshot>,
-    /// Hydrated legacy takes awaiting migration.
     legacy_buffers: Vec<CaptureSnapshot>,
-    /// Legacy refs whose companions could not be read.
     unavailable: Vec<LoopCaptureRef>,
-    /// Cards whose active hosted take has no audio, until explicitly cleared.
     hosted_unavailable: Vec<LoopSegmentId>,
     blocked: Option<String>,
     last_attempt: Option<Instant>,
@@ -78,8 +60,6 @@ fn timing_of(take: &CaptureSnapshot) -> TakeTiming {
     }
 }
 
-/// The frame count the clock implies at `rate`, as the output runtime would
-/// schedule it.
 fn clock_frames(
     legacy_clock: bool,
     bpm: f32,
@@ -108,7 +88,6 @@ fn now_ms() -> u64 {
         })
 }
 
-/// The Card's label for its Hocket track name.
 fn card_label(ui: &UiState, id: LoopSegmentId) -> String {
     ui.working_sets
         .get(id.set, &ui.set)
@@ -124,8 +103,6 @@ impl CapturePersistence {
         self.worker.set_wake(wake);
     }
 
-    /// Includes a finished codec result awaiting custody publication. Failed
-    /// publication keeps live PCM and this reservation until retry or reset.
     pub fn is_busy(&self) -> bool {
         self.worker.is_busy() || self.awaiting_commit
     }
@@ -219,7 +196,6 @@ impl CapturePersistence {
         }
         for reference in &manifest.takes {
             if state.hosted.links().active_phrase(reference.id).is_some() {
-                // Already linked in Hocket; the ref drops on the next save.
                 continue;
             }
             let samples = storage
@@ -281,8 +257,6 @@ impl CapturePersistence {
         Ok(state)
     }
 
-    /// Without output, every take is retained as unavailable so a save
-    /// cannot read the missing live buffers as Clears.
     fn restore_without_audio(
         storage: Option<&SessionStore<HostBackend>>,
         manifest: &LoopCaptureManifest,
@@ -313,8 +287,6 @@ impl CapturePersistence {
         state
     }
 
-    /// The person explicitly cleared the Card: drop an unavailable reference
-    /// and let the next save deselect its hosted take.
     pub fn forget(&mut self, id: LoopSegmentId) {
         self.unavailable.retain(|reference| reference.id != id);
         self.hosted_unavailable.retain(|card| *card != id);
@@ -322,17 +294,14 @@ impl CapturePersistence {
         self.cleared = true;
     }
 
-    /// Drop cleared and replaced takes (and undo) on the next save.
     pub fn request_purge(&mut self) {
         self.purge_requested = true;
     }
 
-    /// Takes the next Purge would drop.
     pub fn purgeable(&self) -> usize {
         self.hosted.purgeable()
     }
 
-    /// Frames retained outside the hosted bundle, or live and not yet in it.
     fn pending_frames(&self, takes: &[CaptureSnapshot]) -> usize {
         let unavailable: usize = self
             .unavailable
@@ -359,8 +328,6 @@ impl CapturePersistence {
         if self.unavailable_ids().any(|id| plan.index_of(id).is_some()) {
             return Err("Clear the unavailable captured Card loop before recording this Set. Its saved reference is retained.".into());
         }
-        // A take can continue through every loaded segment, so reserve the
-        // entire plan rather than just the Card where recording starts.
         let mut reserved = 0usize;
         for segment in &plan.segments {
             let frames = clock_frames(
@@ -381,8 +348,6 @@ impl CapturePersistence {
             .hosted
             .held_frames()
             .saturating_add(self.pending_frames(&takes))
-            // Unavailable legacy references are retained until cleared, so
-            // they keep their share of the budget.
             .saturating_add(
                 self.unavailable
                     .iter()
@@ -422,7 +387,6 @@ impl CapturePersistence {
             .collect()
     }
 
-    /// Active hosted Cards whose live take is gone: cleared since the last save.
     fn clears(&self, takes: &[CaptureSnapshot]) -> Vec<LoopSegmentId> {
         self.hosted
             .active_ids()
@@ -472,7 +436,6 @@ impl CapturePersistence {
         if !takes.iter().all(|take| cards.insert(take.id)) {
             return Err("Loop capture repeats a Set/Card identity.".into());
         }
-        // Frame admission must finish before any worker request.
         if !self.purge_requested
             && self
                 .hosted
@@ -492,11 +455,7 @@ impl CapturePersistence {
         takes: Vec<CaptureSnapshot>,
         ui: &mut UiState,
     ) -> Result<(), String> {
-        // New or replaced live PCM must remain available until its hosted take
-        // and the current session links are confirmed together.
         let required = self.new_takes(&takes);
-        // A legacy take still has its verified companion, so a failed
-        // migration need not hold close; only new live audio does.
         self.awaiting_commit = self.guitar_dirty
             || required.iter().any(|take| {
                 !self
@@ -505,14 +464,10 @@ impl CapturePersistence {
                     .any(|legacy| same_take(legacy, take))
             });
         if let Err(error) = self.admit(sealed, &takes) {
-            // Drain a finished preparation even if the custody seal changed;
-            // keep its cached bytes, but never publish under the rejected seal.
             let _ = self.worker.prepare(&ui.audio_session, &takes, Vec::new());
             self.last_attempt = Some(Instant::now());
             return Err(error);
         }
-        // Temporarily separate the lane/cache from the transaction borrow. A
-        // default lane starts no thread, and the original is always restored.
         let mut worker = std::mem::take(&mut self.worker);
         let prepared = worker.prepare(&ui.audio_session, &takes, required);
         let result = match prepared {
@@ -524,8 +479,6 @@ impl CapturePersistence {
                 result
             },
             Ok(false) => {
-                // Ordinary edits remain durable while the committed links are
-                // the only fully verified set of references.
                 let mut session = ui.to_persisted();
                 session.loop_captures = self.manifest.clone();
                 session.recorder_links = self.committed_links();
@@ -544,13 +497,10 @@ impl CapturePersistence {
         result
     }
 
-    /// The links as last committed: an uncommitted guitar loop is not yet
-    /// in storage, so the session must not name it.
     fn committed_links(&self) -> TakeLinks {
         self.committed.clone()
     }
 
-    // Exact CPU/fixture helper: production always uses the bounded worker.
     #[cfg(test)]
     fn persist(
         &mut self,
@@ -627,8 +577,6 @@ impl CapturePersistence {
                     now,
                 )?;
             }
-            // Only refs that could not be read stay legacy; the rest migrated
-            // above or were cleared.
             let mut manifest = LoopCaptureManifest {
                 takes: self.unavailable.clone(),
                 ..self.manifest.clone()
@@ -645,7 +593,6 @@ impl CapturePersistence {
                 let ops = self.hosted.plan_commit(storage.backend(), &pre_encoded)?;
                 storage.try_save_batch(&json, ops)
             } else {
-                // Hocket's bundle is unchanged; only the session moves.
                 storage.try_save(&json)
             }
             .map_err(|error| error.to_string())?;
@@ -673,8 +620,6 @@ impl CapturePersistence {
         Ok(())
     }
 
-    /// Export the hosted takes, including an unsaved guitar loop, as a
-    /// standalone `.hock` file.
     pub(crate) fn export_hock(&self, path: &std::path::Path) -> Result<(), String> {
         if let Some(error) = &self.blocked {
             return Err(format!("{error} The saved session is retained."));
@@ -682,7 +627,6 @@ impl CapturePersistence {
         self.hosted.export_hock(path)
     }
 
-    /// Hydrated legacy takes still wait to move into Hocket.
     #[cfg(test)]
     fn needs_migration(&self) -> bool {
         !self.legacy_buffers.is_empty()
@@ -698,8 +642,6 @@ impl CapturePersistence {
         self.guitar_dirty
     }
 
-    /// Land a loop copied off the guitar on the hosted Guitar loop track. It
-    /// is stored with the next save, under the same seal as Card takes.
     pub fn accept_guitar_loop(
         &mut self,
         fetched: &ringdown_session::FetchedLoop,
@@ -713,8 +655,6 @@ impl CapturePersistence {
     }
 }
 
-/// Reset before hydrating incoming session-local ids. Backpressure keeps the
-/// incoming session unadmitted until the reset and restoration can finish.
 pub fn begin_session(shared: &mut Shared, ui: &UiState) -> Result<Option<Option<String>>, String> {
     if shared
         .last_audio_session
@@ -772,7 +712,6 @@ pub fn pending(shared: &Shared, ui: &UiState) -> bool {
                 })))
 }
 
-/// Used by dispatch, and by completion service without another user action.
 pub fn persist(shared: &mut Shared, ui: &mut UiState) {
     if ui.practice_discard_close {
         return;
@@ -806,7 +745,6 @@ pub fn persist(shared: &mut Shared, ui: &mut UiState) {
     crate::session::refresh_save_status(storage, ui);
 }
 
-/// Facts used by every host transition that can retire outgoing practice.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Preservation {
     Ready,
@@ -814,8 +752,6 @@ pub(crate) enum Preservation {
     Blocked(String),
 }
 
-/// Preserve the outgoing owner before a caller opens incoming custody or exits.
-/// Explicit discard belongs to the caller; it must bypass this write path.
 pub(crate) fn preserve_request(shared: &mut Shared, ui: &mut UiState) -> Preservation {
     if shared.storage.is_none() {
         return Preservation::Blocked("This practice has no writable store. Cancel to keep working, or explicitly discard the outgoing changes.".into());
@@ -858,7 +794,6 @@ pub(crate) fn preserve_request(shared: &mut Shared, ui: &mut UiState) -> Preserv
     Preservation::Ready
 }
 
-/// Native close uses the same preservation result as persona replacement.
 pub fn close_request(shared: &mut Shared, ui: &mut UiState) -> bool {
     if ui.practice_discard_close {
         ui.practice_close_pending = false;
@@ -1063,8 +998,6 @@ mod tests {
             buffer: SampleBuffer::new(seconds_samples.clone(), rate),
         });
         state.persist(&storage, true, takes, &mut ui).unwrap();
-        // The readable legacy take moved into Hocket with its clock; only the
-        // unreadable reference stays legacy, and its companion is untouched.
         assert!(!state.needs_migration());
         assert_eq!(ui.loop_captures.takes, vec![missing.clone()]);
         assert_eq!(
@@ -1083,7 +1016,6 @@ mod tests {
             seconds_link.timing.clock.as_deref(),
             Some(woodshed_core::loop_capture::SECONDS_CLOCK)
         );
-        // Migrated companions are left in place for one release.
         assert_eq!(ready(inner.get(&bars_key)).unwrap().unwrap(), bars_blob);
         assert!(ready(inner.get(&missing_key)).unwrap().is_none());
         let reopened = woodshed_core::storage::decode_session(&storage.load().unwrap())
@@ -1199,7 +1131,6 @@ mod tests {
         let mut relabeled = takes[0].clone();
         relabeled.seconds = Some(seconds + 0.25);
         assert!(!same_take(&takes[0], &relabeled));
-        // Reordering authorship never rewrites the capture clock or media.
         ui.set.cards.swap(0, 1);
         restored.persist(&storage, true, takes, &mut ui).unwrap();
         assert_eq!(ui.recorder_links, links);
@@ -1212,7 +1143,6 @@ mod tests {
         restored
             .persist(&storage, true, backend.capture_snapshot(), &mut ui)
             .unwrap();
-        // Clear silences the Card; Hocket keeps the phrase and its audio.
         assert!(ui.recorder_links.active.is_empty());
         assert_eq!(ui.recorder_links.links, vec![link]);
         let after_clear = woodshed_core::storage::decode_session(&storage.load().unwrap())
@@ -1322,8 +1252,6 @@ mod tests {
         manifest
     }
 
-    /// The audio of the session's only active take, read back from Hocket's
-    /// stored bundle the way a fresh open would.
     fn stored_take(
         store: &SessionStore<HostBackend>,
         session: &woodshed_core::storage::PersistedSession,
@@ -1369,7 +1297,6 @@ mod tests {
         state
             .persist(&storage, true, backend.capture_snapshot(), &mut ui)
             .unwrap();
-        // The legacy take now lives in Hocket with the ref's own clock.
         assert!(ui.loop_captures.is_empty());
         let links = ui.recorder_links.clone();
         assert_eq!((links.links.len(), links.active.len()), (1, 1));
@@ -1378,7 +1305,6 @@ mod tests {
         let (samples, rate, _) = state.hosted().active(old.takes[0].id).unwrap();
         assert_eq!(rate, old.takes[0].sample_rate);
         assert_eq!(bits(samples), bits(&take.buffer.data));
-        // Hocket's bundle is sealed like the session.
         let prefix = crate::hosted_recorder::session_prefix(links.session);
         let manifest = ready(inner.get(&format!("{prefix}manifest.cbor")))
             .unwrap()
@@ -1421,10 +1347,7 @@ mod tests {
         let old = seed_legacy(&storage, &mut ui, &[first.clone(), second.clone()]);
         let missing_key =
             woodshed_core::loop_capture::pcm_key(LEGACY_NAMESPACE, &old.takes[1].digest).unwrap();
-        // Different PCM is needed for distinct content addresses.
         assert_eq!(old.takes[0].digest, old.takes[1].digest);
-        // Preserve the first take's bytes but publish a missing address for the
-        // second owner; later recovery supplies that exact original raw blob.
         let mut mixed = old.clone();
         let mut samples = second.buffer.data.as_ref().clone();
         samples[0] = 0.0625;
@@ -2011,8 +1934,6 @@ mod tests {
         assert!(!state.worker.is_busy());
         assert_eq!(storage.load().unwrap(), "previous session");
 
-        // Past the frame budget, a new take is refused before any encoding,
-        // with a notice that names Purge.
         let other = LoopSegmentId {
             set: take.id.set,
             card: woodshedding::rehearsal::CardId(take.id.card.0 + 1000),
@@ -2108,7 +2029,6 @@ mod tests {
             self.inner.scan(start, end).await
         }
         async fn apply(&self, ops: &[WriteOp]) -> Result<(), StoreError> {
-            // All or nothing, like a transactional backend.
             if ops.iter().any(|op| match op {
                 WriteOp::Put { key, .. } | WriteOp::Delete { key } => key.starts_with(self.key),
             }) {
@@ -2137,8 +2057,6 @@ mod tests {
                     .persist(&storage, true, vec![take.clone()], &mut ui)
                     .is_err()
             );
-            // Atomic failure: neither the Hocket bundle nor the session moved,
-            // the in-memory links rolled back and the live take is kept.
             assert_eq!(good.load().unwrap(), previous);
             assert!(ready(inner.list("hocket/")).unwrap().is_empty());
             assert!(ui.recorder_links.is_empty());
@@ -2338,7 +2256,6 @@ mod tests {
                 .is_err()
         );
         assert!(ui.loop_captures.is_empty());
-        // Publication may have committed even though its verification failed.
         let published = woodshed_core::storage::decode_session(&raw.load().unwrap())
             .unwrap()
             .session;
@@ -2403,7 +2320,6 @@ mod tests {
         crate::session::restore(shared.borrow().storage.as_ref().unwrap(), &mut reopened);
         assert_eq!(reopened.set.cards[0].label, "Practice with no output");
         assert_eq!(reopened.loop_captures, original);
-        // The removed occurrence's reference has its own explicit Clear action.
         host.update(|ui| ui.loop_notice = Some("Prior capture refusal".into()));
         host.layout_at(1280.0, 960.0);
         assert!(host.click_on(
@@ -2447,8 +2363,6 @@ mod tests {
             .set_loop_plan(&ui.requested_loop_plan().unwrap())
             .unwrap();
         let wakes = completion_wake(&mut shared.capture_persistence);
-        // A later practice edit must be captured at publication, not replaced
-        // by a session JSON prepared when recording began.
         ui.set.cards[1].label = "Current edit at completion".into();
         assert!(pending(&shared, &ui));
         crate::drive::frame(&mut shared, &mut ui);
@@ -2517,7 +2431,6 @@ mod tests {
             .unwrap();
         let links = ui.recorder_links.clone();
         assert_eq!(links.active.len(), 1);
-        // Damage the stored Hocket media itself, not a substitute catalog.
         let media: Vec<String> = ready(storage.backend().list("hocket/"))
             .unwrap()
             .into_iter()
@@ -2691,8 +2604,6 @@ mod tests {
         }
     }
 
-    /// CPU-only qualification of an explicitly copied Keeper profile. The
-    /// caller owns the isolated vault/socket and all supplied filesystem paths.
     #[test]
     #[ignore = "requires an isolated unlocked Keeper and copied application data root"]
     fn sealed_profile_compression_probe() {
@@ -2814,8 +2725,6 @@ mod tests {
             assert!(persistence.worker.prepared().is_empty());
             assert!(!persistence.needs_migration());
         }
-        // This read traverses Custodied::get and rechecks the real unlocked
-        // identity; a cached PracticeSeal flag alone cannot certify publication.
         let final_json = storage
             .load()
             .expect("actual custody must still permit sealed readback");
@@ -2883,8 +2792,6 @@ mod tests {
             [37; 32],
         )));
         let (expected_ui, mut expected) = fixture();
-        // Each process mints new occurrences. Keep the original target as an
-        // independent test witness outside the sealed storage under test.
         let witness = directory.with_file_name("expected-capture-identity.json");
         let mut ui = if matches!(mode.as_str(), "seed" | "seed-legacy") {
             std::fs::write(&witness, serde_json::to_vec(&expected.id).unwrap()).unwrap();
@@ -2921,7 +2828,6 @@ mod tests {
             state
                 .persist(&storage, true, backend.capture_snapshot(), &mut ui)
                 .unwrap();
-            // The legacy reference moves into Hocket's bundle as a linked take.
             assert!(ui.loop_captures.is_empty());
             assert_eq!(ui.recorder_links.active.len(), 1);
             let published = woodshed_core::storage::decode_session(&storage.load().unwrap())
@@ -2999,7 +2905,6 @@ mod tests {
                 );
             } else {
                 assert_eq!(mode, "clear");
-                // Clock edit is refused until explicit clear even after reopen.
                 ui.looper.inherited_bpm += 5.0;
                 assert!(
                     backend
@@ -3071,8 +2976,6 @@ mod tests {
         )
         .unwrap();
         assert!(state.unavailable.is_empty());
-        // A legacy take is pending migration into Hocket's bundle, so the
-        // restored state already differs from what is stored.
         assert!(state.changed(&backend.capture_snapshot()));
         let mut takes = backend.capture_snapshot();
         assert!(takes[0].legacy_clock);
@@ -3164,8 +3067,6 @@ mod tests {
         assert_eq!(ready(inner.get(&old_key)).unwrap().unwrap(), encrypted_blob);
     }
 
-    /// Read-only accepted fixture intake. Never opens a device, vault or the
-    /// real practice store; only writes exports to a caller-owned new folder.
     #[test]
     #[ignore = "requires accepted fixture JSON/WAV and an owned output directory"]
     fn canonical_clock_gold_fixture_probe() {
@@ -3190,8 +3091,6 @@ mod tests {
         let samples: Vec<_> = (0..reference.frames)
             .map(|frame| [0.000125, -0.00025, -0.0, 0.0005][frame % 4])
             .collect();
-        // This is the exact deterministic take from the original fixture,
-        // checked against its content-address before exporting anything.
         let raw = woodshed_core::loop_capture::encode_pcm(reference.sample_rate, &samples).unwrap();
         assert_eq!(
             woodshed_core::loop_capture::pcm_digest(&raw),

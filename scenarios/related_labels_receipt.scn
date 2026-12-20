@@ -1,11 +1,8 @@
-# Shared Cambium label placement receiving proof. Geometry comes from the
-# retained native layout, not the label resolver's own estimates.
 settle 90
 ui-zoom 1
 resize 1180 1000
 act relationship-example
 settle 5
-# The camera belongs to the Graph reading; the swatch opens on the note clock.
 click .pill Settings
 click .side-item Stage
 click .side-item Related reading: Note clock
@@ -57,8 +54,6 @@ capture 06_related_compact_ui_zoom
 ui-zoom 1
 resize 1180 1000
 settle 6
-# Exercise an actual node target after labels move. Text remains transparent
-# to input and the selected material becomes the next graph's centre.
 click .graph-canvas-swatch-node @aria-label=Major Pentatonic
 settle 6
 assert snap related-label-geometry-available == true

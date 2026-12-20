@@ -1,12 +1,3 @@
-//! Rooted chord-to-scale formula containment, with explicit Set authoring.
-//!
-//! These queries describe catalog formulas. A selected chord shape and capo
-//! are retained as instrument context, but do not reinterpret the material's
-//! root or establish which scale fingering is suitable for a player.
-//! Audition resolves the preview Card through the shared scale realization.
-//! Its saved setup determines concert pitches and physical contacts; the
-//! ascending traversal is not a fingering solver or synchronized note events.
-
 use woodshedding::pitch::PitchClass;
 use woodshedding::rehearsal::{Card, CardId, MarkMode, Material, Set, Touch};
 
@@ -58,11 +49,6 @@ fn source_subject(source: &Card) -> Result<KeyedCatalogRef, ScaleDiscoveryUnavai
 }
 
 impl StageState {
-    /// Enumerate exact containment across all known scale formulas and roots.
-    /// The limit is a disclosure budget; it never changes the Set or source.
-    /// Discovery prefers the same root, then the named Major/Minor scales,
-    /// then fewer added tones and deterministic name/root order. The named
-    /// preference aids a bounded list; it is not a musical quality judgment.
     pub fn chord_scale_discoveries(
         &self,
         source: &Card,
@@ -103,8 +89,6 @@ impl StageState {
             .collect()
     }
 
-    /// Revalidate an explicitly chosen keyed scale against the current chord.
-    /// Formula roots govern the relation, independently of selected-shape sound.
     pub fn chord_scale_discovery(
         &self,
         source: &Card,
@@ -152,7 +136,6 @@ impl StageState {
         })
     }
 
-    /// Explicitly append a fresh occurrence after revalidating the live source.
     pub fn stage_chord_scale(
         &self,
         set: &mut Set,

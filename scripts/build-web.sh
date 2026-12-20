@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Build Woodshed's browser target: woodshed-web for wasm32, through
-# wasm-bindgen, then wasm-opt when it is installed.
-#
-#   scripts/build-web.sh [out-dir]     (default: target/web/pkg)
-#
-# Honors CARGO_TARGET_DIR. The profile is `web-release` in Cargo.toml.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)

@@ -1,22 +1,12 @@
 use super::*;
 
-/// Resolve a raw frequency (Hz) to a `pitch_detector::note::NoteDetectionResult`-
-/// shaped tuple — the rest of the analyzer expects that shape.
-/// Mirrors pitch-detector's note-resolution math: nearest 12-TET
-/// note at A=440, cents offset signed in [-50, +50], `in_tune` if
-/// |cents| < [`IN_TUNE_CENTS_TOLERANCE`].
 pub(super) fn freq_to_note_detection_result(
     freq_hz: f64,
 ) -> pitch_detector::note::NoteDetectionResult {
-    // Semitones above A4 (440 Hz). MIDI note number = round(s) + 69.
     let semis = 12.0 * (freq_hz / 440.0).log2();
     let midi = (semis.round() as i32) + 69;
-    // Reference frequency of the nearest 12-TET note.
     let nearest_hz = 440.0 * 2.0_f64.powf((midi as f64 - 69.0) / 12.0);
-    // Cents offset of the actual freq from the nearest note.
     let cents = 1200.0 * (freq_hz / nearest_hz).log2();
-    // MIDI → (name, octave). C4 = MIDI 60, so pitch-class = midi % 12,
-    // octave = midi / 12 - 1.
     let pc = midi.rem_euclid(12) as usize;
     let octave = (midi / 12) - 1;
     let note_name = match pc {
@@ -33,8 +23,6 @@ pub(super) fn freq_to_note_detection_result(
         10 => PdNoteName::ASharp,
         _ => PdNoteName::B,
     };
-    // Adjacent note names — used by pitch-detector's hint logic; we
-    // fill them in by stepping pc ±1 mod 12.
     let prev_pc = (pc + 11) % 12;
     let next_pc = (pc + 1) % 12;
     let to_pd = |pc: usize| match pc {
@@ -68,8 +56,6 @@ impl TunerHandle {
         self.inner.lock().unwrap().snapshot.clone()
     }
 
-    /// Set the RMS amplitude threshold below which detection is
-    /// suppressed.
     pub fn set_threshold(&self, threshold_rms: f64) {
         self.inner.lock().unwrap().threshold_rms = threshold_rms;
     }
@@ -94,9 +80,6 @@ impl TunerHandle {
         self.inner.lock().unwrap().target_hint.clone()
     }
 
-    /// Enable or disable pitch detection. When disabled the FFT
-    /// pipeline is skipped entirely — useful when the user is on a
-    /// non-tuner tab.
     pub fn set_enabled(&self, enabled: bool) {
         self.inner.lock().unwrap().enabled = enabled;
     }
@@ -120,10 +103,6 @@ impl PitchAnalyzer {
                 threshold_rms: DEFAULT_SILENCE_RMS_THRESHOLD,
                 detector_kind: DetectorKind::Fft,
                 target_hint: None,
-                // Enabled by default so a tuner-only app "just works"
-                // without an explicit handshake. UIs that want to gate
-                // by tab visibility should call `handle.set_enabled(false)`
-                // after construction.
                 enabled: true,
             })),
             buffer: Vec::with_capacity(ANALYSIS_WINDOW * 2),
@@ -134,7 +113,6 @@ impl PitchAnalyzer {
         }
     }
 
-    /// Clone-able handle into this analyzer's shared state.
     pub fn handle(&self) -> TunerHandle {
         TunerHandle {
             inner: Arc::clone(&self.state),
@@ -144,7 +122,6 @@ impl PitchAnalyzer {
 
 impl Analyzer for PitchAnalyzer {
     fn process(&mut self, samples: &[f32], sample_rate_hz: f32, _at: Instant) {
-        // Read the live config and the enable flag in one lock.
         let (enabled, threshold, kind, hint) = {
             let s = self.state.lock().unwrap();
             (
@@ -155,8 +132,6 @@ impl Analyzer for PitchAnalyzer {
             )
         };
         if !enabled {
-            // Keep the buffer drained-ish so when we re-enable we
-            // don't analyze stale audio.
             if self.buffer.len() > ANALYSIS_WINDOW {
                 let to_drop = self.buffer.len() - ANALYSIS_WINDOW;
                 self.buffer.drain(..to_drop);
@@ -177,9 +152,6 @@ impl Analyzer for PitchAnalyzer {
 
         let raw = if rms >= threshold {
             let range = MIN_DETECT_FREQ..MAX_DETECT_FREQ;
-            // pitch-detector v0.3 only implements HintedNoteDetector for
-            // HannedFftDetector, so when a target hint is set we route
-            // through FFT regardless of selected kind.
             let result = match (kind, hint) {
                 (_, Some(name)) => self.fft_detector.detect_note_with_hint_and_range(
                     name,
@@ -193,13 +165,6 @@ impl Analyzer for PitchAnalyzer {
                 (DetectorKind::Cepstrum, None) => {
                     detect_note_in_range(signal, &mut self.cepstrum_detector, sample_rate, range)
                 },
-                // McLeod returns a raw frequency + clarity; we
-                // resolve to note name / cents locally since
-                // pitch-detector's NoteDetectionResult builder
-                // isn't on this code path. `freq_to_note` mirrors
-                // pitch-detector's internal math: nearest 12-TET
-                // note at A=440, cents offset signed (-50..+50),
-                // `in_tune` if |cents| < tolerance.
                 (DetectorKind::McLeod, None) => MCLEOD.with(|cell| {
                     cell.borrow_mut()
                         .get_pitch(
@@ -230,9 +195,6 @@ impl Analyzer for PitchAnalyzer {
             None
         };
 
-        // Octave-error correction: if the new raw detection is a
-        // small-integer multiple/fraction of the prior stable freq,
-        // suspect harmonic confusion and suppress unless it persists.
         let prior_stable = compute_stable(&self.history);
         let suspect = matches!(
             (&raw, &prior_stable),
@@ -269,7 +231,6 @@ impl Analyzer for PitchAnalyzer {
         s.snapshot.note = stable;
         drop(s);
 
-        // Drain by HOP_SIZE so successive analyses overlap.
         let to_drop = HOP_SIZE.min(self.buffer.len());
         self.buffer.drain(..to_drop);
     }
@@ -283,8 +244,6 @@ pub(super) fn compute_rms(signal: &[f64]) -> f64 {
     (sum_sq / signal.len() as f64).sqrt()
 }
 
-/// True if `raw` looks like a harmonic-confusion artifact of `reference`:
-/// approximately a 2×, 3×, or 4× multiple, or a 1/2, 1/3, 1/4 fraction.
 pub(super) fn is_harmonic_of(raw_freq: f64, reference_freq: f64) -> bool {
     if reference_freq < 1.0 || raw_freq < 1.0 {
         return false;
@@ -294,8 +253,6 @@ pub(super) fn is_harmonic_of(raw_freq: f64, reference_freq: f64) -> bool {
     near(2.0) || near(3.0) || near(4.0) || near(0.5) || near(1.0 / 3.0) || near(0.25)
 }
 
-/// Majority-stable detection across recent history, with promotion of
-/// a sub-multiple fundamental when the consensus is its harmonic.
 pub(super) fn compute_stable(history: &VecDeque<DetectedNote>) -> Option<DetectedNote> {
     if history.len() < 2 {
         return None;
@@ -319,7 +276,6 @@ pub(super) fn compute_stable(history: &VecDeque<DetectedNote>) -> Option<Detecte
     let consensus = best?;
     let consensus_freq = consensus.actual_freq_hz;
 
-    // Fundamental-bias promotion.
     if consensus_freq > 1.0 {
         for entry in history {
             let f = entry.actual_freq_hz;

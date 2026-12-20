@@ -1,8 +1,3 @@
-//! A derived backing lane over an explicitly owned working Set.
-//!
-//! Cards remain the authority. Plans are disposable playback snapshots; they
-//! are never saved as a second copy of the Set or converted into SongDoc.
-
 use std::collections::BTreeSet;
 
 pub use audio_primitives::timing::EventTime;
@@ -13,7 +8,6 @@ use crate::{StageState, working_sets::WorkingSetId};
 
 pub use music_domain::capture::LoopSegmentId;
 
-/// Existing saves continue opening their authored backing song.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LooperSource {
     #[default]
@@ -21,13 +15,11 @@ pub enum LooperSource {
     Set(WorkingSetId),
 }
 
-/// Explicit clock policy for Cards, whose Timing does not contain a meter.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LooperConfig {
     pub source: LooperSource,
     pub inherited_bpm: f32,
-    /// Quarter-note beats per bar; the denominator is explicitly 4.
     pub beats: u8,
     pub one_shot: bool,
     pub click: bool,
@@ -57,16 +49,9 @@ pub struct LoopSegment {
     pub label: String,
     pub bpm: f32,
     pub beats: u8,
-    /// Positive for Bars holds; zero when `seconds` supplies the exact duration.
     pub bars: u8,
-    /// Absolute authored duration, independent of BPM and meter. `None` for Bars.
     pub seconds: Option<f64>,
-    /// Resolved pitches for the existing block-Chord path; phrase segments
-    /// carry their ordered pitches in `phrase`.
     pub pitches_hz: Vec<f32>,
-    /// Ordered articulation for phrase-backed Cards. `None` retains the
-    /// existing once-per-measure Bars block-chord backing behavior. Seconds
-    /// always carry a phrase; an empty phrase is deliberate block-Chord mute.
     pub phrase: Option<LoopPhrase>,
 }
 
@@ -78,7 +63,6 @@ pub struct LoopPhrase {
 #[derive(Clone, Debug, PartialEq)]
 pub struct LoopEvent {
     pub envelope: Option<crate::practice_clock::Envelope>,
-    /// Relative onset in the segment's explicit clock unit.
     pub time: EventTime,
     pub pitches_hz: Vec<f32>,
     pub strum_seconds: f64,
@@ -109,9 +93,6 @@ pub struct LoopReadiness {
 }
 
 impl LoopPlan {
-    /// Lower Cards the backing renderer can represent without changing their
-    /// authored material or articulation. Unsupported Cards fail admission
-    /// together, without dropping or rounding any of them.
     pub fn lower(
         owner: WorkingSetId,
         name: &str,
@@ -191,8 +172,6 @@ impl LoopPlan {
                 Hold::Seconds(seconds) => (0, Some(f64::from(seconds))),
                 _ => unreachable!("hold admitted above"),
             };
-            // Keep the existing block-chord path intact, including deliberate
-            // mute: a resolved empty marked pitch list is a clocked silent bar.
             let (pitches_hz, phrase) = if legacy_block_chord && seconds.is_none() {
                 let resolved = stage.card_voicing(card).and_then(|unmarked| {
                     stage
@@ -222,10 +201,6 @@ impl LoopPlan {
                 }
                 (pitches_hz, None)
             } else {
-                // P5 refuses eventless marks. Preserve the established explicit
-                // block mute by validating its unmarked P5 realization before
-                // retaining a clocked empty phrase; unresolved material must
-                // still fail rather than turning into silence.
                 let mut realization_card = card.clone();
                 let silent_block = legacy_block_chord
                     && seconds.is_some()
@@ -285,8 +260,6 @@ impl LoopPlan {
                     .into_iter()
                     .map(|event| LoopEvent {
                         envelope: None,
-                        // Scale only P5's four-quarter Bars grid to the explicit
-                        // Looper meter. Seconds retain P5's absolute positions.
                         time: if seconds.is_some() {
                             EventTime::Seconds(event.at)
                         } else {

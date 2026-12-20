@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
 use crate::PackError;
 use audio_pattern::{SequencerPattern, Sound, midi::MidiVoice};
 use serde::{Deserialize, Serialize};
@@ -17,7 +16,6 @@ pub struct PackDefinition {
     pub requires: Vec<String>,
     pub parameters: BTreeMap<String, ParameterMetadata>,
     pub voices: BTreeMap<String, SampleVoice>,
-    /// The existing pattern schema is authoritative, including its sound fields.
     pub patterns: BTreeMap<String, SequencerPattern>,
 }
 
@@ -151,7 +149,6 @@ impl PackDefinition {
                     }
                 }
             }
-            // Admission includes MIDI-map validity, even if the first use is audio.
             audio_pattern::midi::export_midi(pattern, &self.mappings(pattern))?;
         }
         Ok(())
@@ -182,7 +179,6 @@ fn valid_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
 }
 
-/// Portable relative file spelling. Interpret the same references on all hosts.
 pub(crate) fn pack_path(path: &str) -> bool {
     !path.is_empty()
         && path.len() <= 240

@@ -12,15 +12,11 @@ impl Leaf for FretboardLeaf {
         }
         let g = self.geom();
         let orient = self.orientation;
-        // Content spans (with pad): across the strings, and along the neck.
         let cross0 = PAD;
         let cross1 = PAD + g.cross_len();
         let neck0 = PAD;
         let neck1 = PAD + g.neck_len();
 
-        // Inlays: faint marks on the neck's centre line (single) or paired
-        // (octaves), at absolute frets so a windowed board still anchors to the
-        // real 5/7/12 dots. `to_xy` places them for whichever orientation.
         {
             let ir = 2.5;
             let mid = g.cross_len() / 2.0;
@@ -41,8 +37,6 @@ impl Leaf for FretboardLeaf {
             }
         }
 
-        // Strings: run the length of the neck at each string's cross position,
-        // thickness per string (low string thick).
         for i in 0..self.string_count {
             let c = PAD + g.string_cross(i);
             let th = string_thickness(i, self.string_count);
@@ -56,8 +50,6 @@ impl Leaf for FretboardLeaf {
             }
         }
 
-        // Fret wires cross the neck at each drawn cell's far edge; the window's
-        // start edge is a thick bright nut (open-anchored) or a plain boundary.
         {
             let mut cross_line = |along: f32, thick: f32, color: ColorF| {
                 let a = PAD + along;
@@ -81,8 +73,6 @@ impl Leaf for FretboardLeaf {
             cross_line(g.open_off(), nt, nc);
         }
 
-        // Touch path trail: a translucent line threaded through the markers in
-        // visit order, under the markers so they stay legible.
         if self.show_path && self.path.len() >= 2 {
             let pts: Vec<(f32, f32)> = self
                 .path
@@ -98,9 +88,6 @@ impl Leaf for FretboardLeaf {
             }
         }
 
-        // Note markers: quiet rects, root warmer. Labels are drawn by the CSS
-        // overlay that sits over this leaf at the same marker centres. The marker
-        // box swaps extents with orientation so it fits its cell either way.
         let (mw, mh) = g.marker_size();
         let radius = mw.min(mh) * 0.56;
         for d in &self.dots {
@@ -136,8 +123,6 @@ impl Leaf for FretboardLeaf {
                     cx.fill_path(path, color);
                 },
             }
-            // An outline ring tracking the marker's silhouette (a halo, not a
-            // second marker), inflated by `inflate`.
             let ring_at = |inflate: f32| match self.marker_style {
                 MarkerStyle::Circle => sprigging::Path::circle(x, y, radius + inflate),
                 MarkerStyle::Diamond => {
@@ -158,13 +143,9 @@ impl Leaf for FretboardLeaf {
                     5.0,
                 ),
             };
-            // Colorblind aid: a neutral outline on the root, so it is identifiable
-            // by shape, not by its warm colour alone. The mark ring takes over
-            // when a note is also marked.
             if self.distinguish_root && d.is_root && !d.marked {
                 cx.stroke_path(ring_at(2.0), sprigging::round_stroke(C_ROOT_RING, 2.0));
             }
-            // Selection ring for a marked note.
             if d.marked {
                 cx.stroke_path(ring_at(3.0), sprigging::round_stroke(C_MARK, 2.0));
             }
@@ -177,12 +158,6 @@ impl Leaf for FretboardLeaf {
         self.dirty
     }
 
-    /// The painted neck is an opaque graphic to the DOM, so it speaks for itself:
-    /// it announces as a graphics object with a structural summary. The specific
-    /// board's identity (material, note count) rides as the author's `aria-label`
-    /// on the enclosing region and outranks this fallback; the markers over the
-    /// leaf are their own named buttons, so a screen reader navigates the notes
-    /// while this describes the surface they sit on.
     fn accessibility(&self, node: &mut accesskit::Node) {
         node.set_role(accesskit::Role::GraphicsObject);
         if node.label().is_none() {

@@ -1,5 +1,3 @@
-//! Multiple editable Sets. The active contents stay in the existing working
-//! Set slot; this bank stores only inactive contents and active identity.
 use serde::{Deserialize, Serialize};
 use woodshedding::rehearsal::Set;
 
@@ -17,8 +15,6 @@ pub struct WorkingSets {
     pub active_id: WorkingSetId,
     pub active_name: String,
     pub inactive: Vec<WorkingSet>,
-    /// Slot occupied by the separately stored active Set in creation order.
-    /// Legacy banks used ascending counter IDs for their display order.
     #[serde(default)]
     active_position: Option<usize>,
 }
@@ -43,7 +39,6 @@ pub struct WorkingSetSummary {
     pub active: bool,
 }
 impl WorkingSets {
-    /// Owner of a legacy session that predates the working Set bank.
     pub fn legacy() -> Self {
         Self {
             active_id: legacy_active_id(),
@@ -79,8 +74,6 @@ impl WorkingSets {
         assert!(self.activate(id, current));
         id
     }
-    /// Navigation swaps owners, preserving every occurrence and transport cursor.
-    /// An unknown identity leaves both owners untouched.
     pub fn activate(&mut self, id: WorkingSetId, current: &mut Set) -> bool {
         if id == self.active_id {
             return true;
@@ -169,7 +162,6 @@ impl WorkingSets {
         }
         summaries
     }
-    /// Duplication is an explicit copy; its Card occurrences receive fresh IDs.
     pub fn duplicate(
         &mut self,
         id: WorkingSetId,

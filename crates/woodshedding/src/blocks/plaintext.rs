@@ -1,15 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! A readable, intentionally lossy bar-line export.
 use super::{arrangement, source};
 use crate::rehearsal::{Material, arrangement::bars};
 use std::collections::BTreeMap;
 
-/// A readable, intentionally lossy chart. It never becomes the edit source:
-/// exact durations, voicings, identities and settings remain in the Set JSON.
 pub fn plaintext(attrs: &BTreeMap<String, String>) -> Result<String, String> {
     let (_, set) = source(attrs)?;
     let arr = arrangement(&set)?;

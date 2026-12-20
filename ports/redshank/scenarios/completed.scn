@@ -1,4 +1,3 @@
-# Fixture: completed. Replay is the primary action; the dock does not grow.
 settle 30
 assert snap transport ~ COMPLETED
 capture completed

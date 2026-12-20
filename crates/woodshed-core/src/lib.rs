@@ -1,14 +1,3 @@
-//! Woodshed's portable state/logic core.
-//!
-//! Pure state over the `woodshedding` theory crate — no UI, no host, no
-//! audio dependency, so the same core feeds the desktop host, the web host,
-//! and tests. This is the genet-host plan's W1.1 split.
-//!
-//! S2 ships the Stage slice ([`StageState`]) with the lens model: tuning +
-//! root + active lens, with the Scales and Chords lenses resolving to
-//! fretboard dots. Arpeggios / Progressions / Exercises are placeholders
-//! until their engines migrate from woodshed-xilem's `AppState` (S4).
-
 pub mod arpeggio;
 pub mod arrangement;
 pub mod audio;
@@ -86,7 +75,6 @@ use woodshedding::rehearsal::{
 use woodshedding::scale::{ScaleFormula, catalog as scale_catalog};
 use woodshedding::tuning::{Tuning, TuningSpec, catalog as tuning_catalog};
 
-/// The fretboard lens strip (redesign-plan vocabulary).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
 pub enum Lens {
     #[default]
@@ -116,24 +104,17 @@ impl Lens {
         }
     }
 
-    /// True when the lens resolves dots on the board today. All five do
-    /// as of S4 slice 3; kept for the S4 tab placeholders' sake.
     pub fn implemented(self) -> bool {
         true
     }
 }
 
-/// Root pitch-class names, indexed by semitones above A.
 pub const ROOT_NAMES: [&str; 12] = [
     "A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#",
 ];
 
-/// Midi of root index 0 (A3) — the octave is irrelevant to position
-/// resolution (pitch-class matching) but midi space needs one.
 const ROOT_BASE_MIDI: i32 = 57;
 
-/// Scale-degree label for an interval measured in semitones from the root
-/// ("1", "b3", "5"). Empty for anything outside an octave slot.
 pub fn degree_label(semitones: i32) -> &'static str {
     match semitones.rem_euclid(12) {
         0 => "1",
@@ -152,7 +133,6 @@ pub fn degree_label(semitones: i32) -> &'static str {
     }
 }
 
-/// Interval name from the root ("Root", "Minor 3rd") for a semitone distance.
 pub fn interval_name(semitones: i32) -> &'static str {
     match semitones.rem_euclid(12) {
         0 => "Root",
@@ -171,23 +151,15 @@ pub fn interval_name(semitones: i32) -> &'static str {
     }
 }
 
-/// One rendered fretboard dot: a position resolved against the current
-/// tuning, ready for a view layer to place.
 #[derive(Clone, Debug)]
 pub struct FretDot {
     pub string_index: usize,
     pub fret: u8,
-    /// True when this position is the root (unison from the named root).
     pub is_root: bool,
-    /// Note name without octave ("A", "C#") — the dot label.
     pub label: String,
-    /// Pitch octave, for the detail card.
     pub octave: i8,
-    /// Scale degree relative to the root ("1", "b3"), empty if unknown.
     pub degree: String,
-    /// Interval name from the root ("Root", "Minor 3rd"), empty if unknown.
     pub interval_name: String,
-    /// The note's frequency in Hz, for the card's play button (0.0 if unknown).
     pub frequency: f32,
 }
 
@@ -207,15 +179,8 @@ impl FretDot {
     }
 }
 
-/// A spoken label for a fretboard marker, for assistive tech (and rich enough
-/// for a semantic driver to resolve): the note with its octave, its role in the
-/// material, and where it sits. E.g. "A2, root, string 6, fret 5" or
-/// "C#3, Major 3rd, string 2, open". The marker overlay carries this as an
-/// `aria-label`, so the neck is navigable note-by-note even though the strings
-/// and frets themselves are painted (and thus invisible to the DOM).
 pub fn marker_a11y_label(dot: &FretDot, string_count: usize) -> String {
     let mut parts: Vec<String> = Vec::new();
-    // A resolved pitch carries an octave; an exercise finger (no pitch) does not.
     let note = if dot.frequency > 0.0 {
         format!("{}{}", dot.label, dot.octave)
     } else {
@@ -229,7 +194,6 @@ pub fn marker_a11y_label(dot: &FretDot, string_count: usize) -> String {
     } else if !dot.interval_name.is_empty() {
         parts.push(dot.interval_name.clone());
     }
-    // Guitar-style numbering: string 1 is the highest (largest index).
     let string_no = string_count.saturating_sub(dot.string_index);
     parts.push(if dot.fret == 0 {
         format!("string {string_no}, open")
@@ -239,95 +203,45 @@ pub fn marker_a11y_label(dot: &FretDot, string_count: usize) -> String {
     parts.join(", ")
 }
 
-/// The Stage state: what the fretboard is showing right now.
 pub struct StageState {
     pub box_choice: Option<comparisons::Choice>,
     pub lens: Lens,
-    /// Index into [`tunings`].
     pub tuning_idx: usize,
-    /// Index into [`ROOT_NAMES`] (semitones above A).
     pub root_idx: usize,
-    /// Index into the scale catalog (Scales lens).
     pub scale_idx: usize,
-    /// Index into the chord catalog (Chords lens; chord-tone view — the
-    /// voicing browser migrates in S4).
     pub chord_idx: usize,
-    /// Highest fret shown (inclusive, from the nut at 0).
-    /// The neck window's last fret. The board shows `fret_start ..= fret_count`;
-    /// [`Self::apply_neck`] sets both from the settings and the instrument.
     pub fret_count: u8,
-    /// The neck window's first fret. 0 includes the open strings and the nut;
-    /// a higher start is a window onto the middle of the neck (8-16, 2-22).
     pub fret_start: u8,
 
-    // === Arpeggio lens (S4 slice 1) ===
-    /// Index into the *chord* catalog — the arpeggio's quality.
     pub arpeggio_idx: usize,
-    /// Which generated position shape is active.
     pub arpeggio_position_idx: usize,
-    /// Transport cursor through the walk.
     pub arpeggio_step_idx: usize,
-    /// True while the step-through transport is auto-advancing.
     pub arpeggio_playing: bool,
-    /// Scale-run transport (Scale/Chord lens): step through the board's notes at
-    /// tempo, sounding and highlighting each. The keystone of touch-as-behavior;
-    /// transient (not persisted).
     pub scale_run_playing: bool,
     pub scale_run_step: usize,
-    /// The note sounding right now during a run, for the board highlight.
     pub scale_run_active: Option<(usize, u8)>,
-    /// Whether to draw the touch's path as a trail over the markers (the touch
-    /// editor: show the treatment, not just name it). Transient.
     pub path_shown: bool,
-    /// Draw mode: clicking a marker appends it to `authored_path` instead of
-    /// pinning its detail card, so the player draws the touch's path by hand.
-    /// Transient.
     pub draw_mode: bool,
-    /// The hand-drawn path, an ordered visit list of `(string, fret)`. When
-    /// non-empty it *is* the run's path (the trail and the stepping run follow
-    /// it), overriding the derived pitch-order. Transient (persisting it as a
-    /// saved exercise is the next step). Duplicates allowed — a path may revisit
-    /// a note.
     pub authored_path: Vec<(usize, u8)>,
     pub arpeggio_direction: ArpeggioDirection,
-    /// Inversion: which chord tone the run starts on (0 = root),
-    /// clamped to the tone count.
     pub arpeggio_inversion: u8,
 
-    // === Progression lens (S4 slice 2) ===
-    /// Index into the progression catalog; `None` = nothing selected
-    /// (cold-start state, prompts the user to pick from the list).
     pub progression_idx: Option<usize>,
-    /// Which chord card is expanded onto the board.
     pub progression_expanded: usize,
 
-    // === Exercise lens (S4 slice 3) ===
     pub exercise_idx: usize,
-    /// Lowest fret of the four-fret hand position.
     pub exercise_starting_fret: u8,
-    /// Transport cursor through the step sequence.
     pub exercise_step_idx: usize,
-    /// True while auto-advancing.
     pub exercise_playing: bool,
-    /// Two-entry transient cache for selected-shape comparison, audition, and
-    /// controls in the same frame. It is derived from the card + live setup and
-    /// never participates in persistence.
     card_shape_cache: RefCell<Vec<card_shapes::CardShapeCache>>,
 }
 
-/// How many trailing steps the exercise board keeps visible behind the
-/// current one (the fading-motion presentation from woodshed-xilem).
 pub const EXERCISE_TRAIL: usize = 3;
 
-/// The tuning catalog (all instruments; instrument filtering arrives with
-/// the instrument picker in S4).
 pub fn tunings() -> &'static [TuningSpec] {
     tuning_catalog()
 }
 
-/// Roman-numeral label for a progression role ("I", "ii", "V7", "♭VII").
-/// Ported from woodshed-xilem `format_role`, plus the degree-alteration
-/// prefix (the theory crate supplies the symbol; the old app dropped it).
 pub fn format_role(role: &ChordRole) -> String {
     let lowercase = matches!(
         role.quality,
@@ -378,9 +292,6 @@ pub fn format_role(role: &ChordRole) -> String {
     format!("{}{numeral}{suffix}", role.alteration.symbol())
 }
 
-/// Voicing shape for `count` tones as `(duration secs, strum offset ms)`.
-/// A scale becomes an ascending cascade (a wide per-note offset, so you
-/// hear it climb); a chord strums tight (all tones near-together).
 fn voicing_shape(count: usize, scale_like: bool) -> (f32, f32) {
     if scale_like {
         ((count as f32 * 0.13 + 0.4).min(3.0), 130.0)
@@ -389,9 +300,6 @@ fn voicing_shape(count: usize, scale_like: bool) -> (f32, f32) {
     }
 }
 
-/// Pitch class (0..=11) of an equal-tempered frequency, via its nearest MIDI
-/// note. Used to fold board positions and voicing pitches onto pitch classes
-/// for the Mute mode (drop a note by its class, at any octave).
 fn pc_from_hz(hz: f32) -> u8 {
     if hz <= 0.0 {
         return 0;
@@ -408,8 +316,6 @@ impl Default for StageState {
 
 impl StageState {
     pub fn new() -> Self {
-        // Default: the catalog's first tuning (standard 6-string guitar),
-        // A root, minor pentatonic — the guitarist's hello-world.
         let scale_idx = scale_catalog()
             .iter()
             .position(|s| s.name == "Minor Pentatonic")
@@ -421,8 +327,6 @@ impl StageState {
             box_choice: None,
             scale_idx,
             chord_idx: 0,
-            // Overwritten by apply_neck from the settings + instrument; the
-            // literal only covers a StageState built before that runs.
             fret_count: 22,
             fret_start: 0,
             arpeggio_idx: 0,
@@ -498,19 +402,11 @@ impl StageState {
         }
     }
 
-    /// Set the neck window shown on the board from the settings. `end` of `None`
-    /// means the current instrument's full standard neck. The window is
-    /// `fret_start ..= fret_count` (inclusive); a start of 0 includes the open
-    /// strings. Restores an old woodshed capability: pick the fret range
-    /// (0-12, 8-16, 2-22). Callers re-apply this on a tuning change too, so the
-    /// full-neck default tracks the instrument.
     pub fn apply_neck(&mut self, start: u8, end: Option<u8>) {
         let specs = tunings();
         let standard = specs[self.tuning_idx.min(specs.len() - 1)]
             .instrument
             .standard_fret_count();
-        // Cap generously (24-fret basses, 24-position bowed necks) but bound the
-        // painted board.
         let end = end.unwrap_or(standard).clamp(1, 30);
         self.fret_start = start.min(end);
         self.fret_count = end;
@@ -526,7 +422,6 @@ impl StageState {
         self.tuning().string_count()
     }
 
-    // === Voicing (S4 slice 12: "hear the theory") ===
 }
 
 #[cfg(test)]

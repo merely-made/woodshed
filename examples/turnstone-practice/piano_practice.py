@@ -1,4 +1,3 @@
-"""Mark an original piano take in Turnstone, detach its playing transport and reopen it in Woodshed."""
 import argparse
 from contextlib import ExitStack
 import hashlib
@@ -15,6 +14,8 @@ from piano_take import write_take
 from practice import HERE, custody_fixture, lesson_server, woodshed
 from receive import Handoff, launch, serve, until, write_result
 from wav_preview import WavPreview
+
+CLI_DESCRIPTION = """Mark an original piano take in Turnstone, detach its playing transport and reopen it in Woodshed."""
 
 
 def serve_until_closed(stack, server):
@@ -170,7 +171,6 @@ def run(args, report):
             report["wav_sha256"] = hashlib.sha256(take.read_bytes()).hexdigest()
             (args.receipt / "phrase.json").write_text(json.dumps(imported, indent=2, ensure_ascii=False), encoding="utf-8")
             export_region(take, clip, args.receipt / "marked-phrase.wav")
-            # Neither input path survives, and the local web source closes before restart.
             source.unlink()
             (producer.mailbox / "practice-clip.wav").unlink()
 
@@ -211,7 +211,7 @@ def run(args, report):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     for name in ("woodshed", "turnstone", "turnstone-root", "receipt", "keeper"):
         parser.add_argument("--" + name, type=lambda value: Path(value).resolve(), required=name in ("woodshed", "receipt"))
     parser.add_argument("--manual", action="store_true", help="mark the passage in your open Turnstone window")

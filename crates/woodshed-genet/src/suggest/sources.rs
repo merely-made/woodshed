@@ -13,9 +13,6 @@ pub(super) struct Sources {
         bool,
         woodshed_suggest_model::ModelSource,
     )>,
-    /// The last folder, placement and GPU allowance that failed to open, with the reason.
-    /// Asking again reports it without probing the GPU; a settings change
-    /// resets the worker's sources and allows a fresh attempt.
     #[cfg(feature = "model-suggestions")]
     failed: Option<(
         std::path::PathBuf,

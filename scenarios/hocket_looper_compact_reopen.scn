@@ -1,4 +1,3 @@
-# Fresh process on the same profile, compact mount; storage and input retained.
 settle 5
 ui-zoom 0.85
 click .pill Looper

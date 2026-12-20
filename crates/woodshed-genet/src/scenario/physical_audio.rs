@@ -1,5 +1,3 @@
-//! Scenario-only, observed physical-audio dwell. Script `wait` is a frame cap;
-//! only this monotonic clock AND device-frame progress establish duration.
 use super::{Ctx, Product, Shared};
 use serde::Serialize;
 use serde_json::json;
@@ -137,7 +135,7 @@ impl State {
                             && self.baseline.is_none()
                             && !now.recording =>
                         {
-                            return Ok(false); // explicit one-click reservation; opening time never counts
+                            return Ok(false);
                         },
                         _ => {
                             return Err(
@@ -153,7 +151,7 @@ impl State {
                                 .into(),
                         );
                     }
-                    return Ok(false); // armed/count-in time never counts as capture dwell
+                    return Ok(false);
                 }
                 if now.recording_bar != Some(self.target) || now.cursor_bar != self.target {
                     return Err(
@@ -351,7 +349,6 @@ pub(super) fn act(product: &mut Product, ctx: &mut Ctx<'_>, label: &str) -> Opti
                 .borrow_mut()
                 .take()
                 .ok_or("no physical dwell was started")?;
-            // Recheck health at assertion, not merely a previously latched pass.
             if matches!(dwell.state.result, Some(Ok(()))) {
                 dwell.state.result = None;
             }

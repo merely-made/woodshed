@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
 use crate::{SequencerPattern, Sound};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -12,9 +11,6 @@ impl std::fmt::Display for PatternError {
 impl std::error::Error for PatternError {}
 
 impl SequencerPattern {
-    /// Admission for one-bar authored patterns. Existing constructors and wire
-    /// representations retain their semantics; untrusted consumers opt into this
-    /// checked boundary before preparing audio or MIDI.
     pub fn validate(&self) -> Result<(), PatternError> {
         let invalid = |message: &str| PatternError(message.into());
         if !self.bpm.is_finite() || !(1.0..=1000.0).contains(&self.bpm) {

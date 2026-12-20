@@ -12,7 +12,6 @@ fn replacement_plan(first_hz: f64, next_hz: f64) -> ProgramPlan {
             amplitude: 0.3,
         }];
         if bar == 1 {
-            // Simultaneous chord followed by another gated event, then silence.
             let mut chord = card.events[0].clone();
             chord.frequency_hz = 250.0;
             card.events.push(chord);
@@ -177,8 +176,6 @@ fn shortened_replacement_without_next_ordinal_restarts_edited_program_once() {
     assert_eq!(r.snapshot().program.card_count, 1);
     assert_eq!(r.snapshot().program.card_index, 0);
     assert_eq!(r.snapshot().program.status, ProgramStatus::Playing);
-    // Replacement loop_mode is not a transport command: the original Once
-    // mode completes after playing the edited version from its start.
     render(&mut r, 400);
     assert_eq!(r.snapshot().program.status, ProgramStatus::Complete);
 }
@@ -201,8 +198,6 @@ fn observer_pressure_fences_replacement_and_clear_cancels_it_without_callback_al
     r.drain_program_transitions();
     render(&mut r, 10);
     assert_eq!(r.snapshot().program.revision, 1);
-    // A new epoch plus observer pressure also exercises session clear's
-    // dedicated cancellation fence rather than applying the pending version.
     r.drain_program_transitions();
     let next = start_replacement_fixture(&mut r, plan.clone());
     render(&mut r, 260);
@@ -230,7 +225,6 @@ fn observer_deferred_seek_or_stop_cancels_pending_replacement_before_acknowledge
         assert_eq!(r.snapshot().program.status, ProgramStatus::WaitingObserver);
         let prepared = r.prepare_program(plan).unwrap();
         r.replace_program_at_boundary(epoch, 1, prepared).unwrap();
-        // Commands can have been accepted before the host observed pressure.
         r.send(if stop {
             Command::ProgramStop { epoch }
         } else {
@@ -281,7 +275,6 @@ fn batch_program_tempo_preserves_phase_and_updates_added_pending_segments_in_one
     for bpm in [f64::NAN, f64::INFINITY, 0.0, -1.0] {
         assert!(r.set_program_tempo_all(epoch, bpm).is_err());
     }
-    // A complete 256-segment program still needs exactly one tempo command.
     let plan = program_with_card_count(256, ProgramEnd::DeviceFrames(1), 120.0);
     let mut other = runtime();
     let next_epoch = start_replacement_fixture(&mut other, plan);
@@ -300,7 +293,6 @@ fn card_repeat_replacement_keeps_current_ordinal_and_applies_edited_segment() {
     render(&mut r, 30);
     let mut edited = replacement_plan(180.0, 200.0);
     edited.cards[0].token = 88;
-    // Replacement loop_mode/start_index are not independent transport changes.
     edited.loop_mode = ProgramLoop::Once;
     edited.start_index = 2;
     let prepared = r.prepare_program(edited).unwrap();

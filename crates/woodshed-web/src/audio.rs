@@ -1,9 +1,3 @@
-//! Sound in a tab: the desktop's audio backend over Web Audio.
-//!
-//! A browser refuses sound until the person has clicked or typed, so the
-//! output opens on the first such gesture rather than at boot. What the views
-//! asked for before then waits in their queue and is heard once it opens.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -17,10 +11,8 @@ use woodshed_playback::{
 };
 use woodshed_views::stage::UiState;
 
-/// Gestures that can start audio. The browser decides which of them count.
 const GESTURES: [&str; 4] = ["pointerdown", "mousedown", "pointerup", "keydown"];
 
-/// Requests kept while the output is still closed.
 const WAITING_REQUESTS: usize = 8;
 
 #[derive(Default)]
@@ -31,8 +23,6 @@ pub(crate) struct WebAudio {
 }
 
 impl WebAudio {
-    /// Open the output on the first gesture the browser accepts, then stop
-    /// listening. The wake runs a frame, which picks up whatever is waiting.
     pub(crate) fn open_on_gesture(audio: &Rc<RefCell<Self>>, wake: &HostWake) {
         let Some(window) = web_sys::window() else {
             return;
@@ -65,8 +55,6 @@ impl WebAudio {
         }));
         if let Some(callback) = slot.borrow().as_ref() {
             for name in GESTURES {
-                // Capture phase, so the output is open before the canvas
-                // handles the same press.
                 let _ = window.add_event_listener_with_callback_and_bool(
                     name,
                     callback.as_ref().unchecked_ref(),
@@ -76,7 +64,6 @@ impl WebAudio {
         }
     }
 
-    /// Realize the view state and its queued requests.
     pub(crate) fn push(&mut self, ui: &mut UiState) {
         ui.sync();
         let Some(backend) = self.backend.as_mut() else {
@@ -94,7 +81,6 @@ impl WebAudio {
         for request in std::mem::take(&mut ui.audio_requests) {
             match realize_request(ui, backend, request) {
                 None | Some(AudioRequest::LoopPurgeTakes) => {},
-                // What is left is recording, and a tab has no microphone yet.
                 Some(_) => {
                     ui.loop_notice = Some("Recording is not available in the browser yet.".into());
                 },
@@ -103,7 +89,6 @@ impl WebAudio {
         publish_state(ui, backend, self.last_song.as_ref());
     }
 
-    /// Observe the runtime once per frame. Returns whether it needs another.
     pub(crate) fn frame(&mut self, ui: &mut UiState) -> bool {
         let Some(backend) = self.backend.as_mut() else {
             return false;

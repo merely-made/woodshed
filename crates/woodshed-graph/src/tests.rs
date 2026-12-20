@@ -10,7 +10,6 @@ fn the_graph_holds_the_whole_catalog() {
         + progression::catalog().len()
         + exercise::catalog().len();
     assert_eq!(graph.graph().node_count(), expected);
-    // A well-known object is present, found by its stable id.
     assert!(graph.graph().get(&chord_id("Major 7")).is_some());
     assert!(graph.graph().get(&arpeggio_id("Major 7")).is_some());
     assert!(graph.graph().get(&scale_id("Major")).is_some());
@@ -20,7 +19,6 @@ fn the_graph_holds_the_whole_catalog() {
 fn a_progression_contains_its_chords() {
     let graph = build_catalog_graph("woodshed:catalog");
     let g = graph.graph();
-    // ii-V-I calls for a minor 7, a dominant 7, and a major 7.
     let prog = g
         .key_of(&progression_id("ii-V-I (Jazz)"))
         .expect("the ii-V-I progression is in the catalog");
@@ -47,7 +45,6 @@ fn a_major_seventh_fits_the_major_scale() {
         .out_edges_of_class(cmaj7, &fits)
         .map(|(_, target)| g.node(target).unwrap().id.clone())
         .collect();
-    // 1-3-5-7 sits inside the major scale.
     assert!(
         scales.contains(&scale_id("Major")),
         "Major 7 fits the Major scale"
@@ -67,7 +64,6 @@ fn a_user_forks_the_catalog_to_add_a_personal_chord() {
     let catalog = build_catalog_graph("woodshed:catalog");
     let before = catalog.graph().node_count();
 
-    // A user forks the shared catalog into their own graph and adds a chord.
     let mut mine = catalog.fork(LogId::new("mark:private"));
     let author = Author::new("mark");
     mine.insert_node(
@@ -83,12 +79,10 @@ fn a_user_forks_the_catalog_to_add_a_personal_chord() {
         relation(FITS_IN_SCALE),
     );
 
-    // The fork has the addition and knows it descends from the catalog.
     assert!(mine.graph().get(&chord_id("Mark's Cluster")).is_some());
     let provenance = mine.provenance().expect("a fork carries provenance");
     assert_eq!(provenance.source, Some(LogId::new("woodshed:catalog")));
 
-    // The shared catalog is untouched.
     assert_eq!(catalog.graph().node_count(), before);
     assert!(catalog.graph().get(&chord_id("Mark's Cluster")).is_none());
 }
@@ -98,9 +92,6 @@ fn the_catalog_projects_names_but_keeps_private_relations_private() {
     let graph = build_catalog_graph("woodshed:catalog");
     let quads = periplus::rdf::to_quads(graph.graph());
 
-    // woodshed's relations (Contains, FitsInScale) are its private family, so
-    // every projected triple is a curated literal; not one music relation
-    // leaks into RDF.
     assert!(
         quads
             .iter()
@@ -108,7 +99,6 @@ fn the_catalog_projects_names_but_keeps_private_relations_private() {
                 || q.predicate == periplus::rdf::SCHEMA_KEYWORDS),
         "only schema.org literals project; the app ring stays private"
     );
-    // A known chord's title reaches RDF as schema:name.
     assert!(quads.iter().any(|q| q.predicate == periplus::rdf::SCHEMA_NAME
         && matches!(&q.object, periplus::rdf::Term::Literal { value, .. } if value == "Major 7")));
 }
@@ -117,10 +107,6 @@ fn the_catalog_projects_names_but_keeps_private_relations_private() {
 fn a_practice_session_records_lineage_over_the_same_node_ids() {
     use hodograph::{EntryPrivacy, Stemma, TransitionKind};
 
-    // The lineage is keyed by the SAME identities as the chartulary graph, so
-    // the two layers integrate by shared id, not by coupling. The consumer
-    // decides what a "visit" is (here, a practice engagement) and records it;
-    // the graph spine does not auto-feed stemma.
     let mut lineage: Stemma<String, String, String, ()> = Stemma::new();
     let session = lineage.ensure_owner("practice:2026-07-08".to_string(), None);
 
@@ -143,7 +129,6 @@ fn a_practice_session_records_lineage_over_the_same_node_ids() {
 
     assert_eq!(lineage.visit_count(), 3, "three practice engagements");
     assert_eq!(lineage.entry_count(), 3);
-    // The lineage entry is the graph node, by identity.
     assert!(lineage.entry_id_by_key(&chord_id("Major 7")).is_some());
 }
 
@@ -162,7 +147,6 @@ fn a_neighbor_explains_both_directions() {
         .expect("the chord appears in the progression");
     assert!(progression.kinds().contains(&RelationKind::AppearsIn));
 
-    // The same fact from the scale's end names the inverse kind.
     let from_scale = related_neighbors(&scale_id("Major"), 64);
     let back = from_scale
         .iter()
@@ -191,8 +175,6 @@ fn chord_and_arpeggio_are_distinct_related_identities() {
 
 #[test]
 fn one_pair_keeps_every_applicable_relation() {
-    // Major and Major 7 are related several ways at once. Ranking picks the
-    // order; it must not pick a winner and drop the rest.
     let relations = relations_between(&chord_id("Major"), &chord_id("Major 7"));
     let kinds: Vec<RelationKind> = relations.iter().map(|r| r.kind).collect();
     assert!(kinds.contains(&RelationKind::ExtendedBy), "{kinds:?}");
@@ -203,7 +185,6 @@ fn one_pair_keeps_every_applicable_relation() {
         "several relations survive ranking: {kinds:?}"
     );
 
-    // Each carries its own measurement, rather than one blended score.
     let shared = relations
         .iter()
         .find(|r| r.kind == RelationKind::SharesTones)
@@ -399,7 +380,6 @@ fn relations_carry_the_authority_that_produced_them() {
         }]
     );
 
-    // Authored by a progression...
     let together = relations_between(&chord_id("Minor 7"), &chord_id("Dominant 7"));
     let authored = together
         .iter()
@@ -408,7 +388,6 @@ fn relations_carry_the_authority_that_produced_them() {
     assert_eq!(authored.authority, RelationAuthority::Catalog);
     assert!(authored.explanation.starts_with("Adjacent in"));
 
-    // ...versus derived from the formulas.
     let computed = relations_between(&chord_id("Major"), &chord_id("Major 7"));
     assert!(
         computed
@@ -466,19 +445,13 @@ fn ranking_prefers_multiplicity_without_merging_it() {
         .expect("closely related chord");
     assert!(major_7.score > 60);
     assert!(major_7.relations.len() > 1, "multiplicity is retained");
-    // The score reflects the strongest relation plus a bounded bonus, so it
-    // can never exceed a scale of 100 or reorder by count alone.
     let best = major_7.relations.iter().map(|r| r.weight).max().unwrap();
     assert!(major_7.score >= best && major_7.score <= best.saturating_add(8));
-    // Neighbors arrive strongest-first.
     assert!(neighbors.windows(2).all(|w| w[0].score >= w[1].score));
 }
 
 #[test]
 fn deterministic_relations_need_no_history() {
-    // Nothing in this crate reads practice history: every relation it
-    // produces is Catalog or Computed. The Evidence kinds exist for the
-    // consumer that owns the history to add to the same records.
     let neighbors = related_neighbors(&chord_id("Major 7"), 128);
     assert!(!neighbors.is_empty());
     assert!(neighbors.iter().flat_map(|n| &n.relations).all(|r| {

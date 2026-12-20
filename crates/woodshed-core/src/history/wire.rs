@@ -1,7 +1,5 @@
 use super::*;
 
-/// The flat log woodshed persisted before adopting the lineage. Read-only: it
-/// exists so a saved session migrates, and it is never written again.
 #[derive(Deserialize)]
 struct FlatLog {
     events: Vec<PracticeEvent>,
@@ -10,8 +8,6 @@ struct FlatLog {
 impl Serialize for PracticeHistory {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut snapshot = self.lineage.to_snapshot();
-        // Membership and owner bindings are unordered in the lineage. The other
-        // arrays carry positional references or record the order actually played.
         for owner in &mut snapshot.owners {
             owner.owned_visits.sort_unstable();
         }
@@ -35,8 +31,6 @@ impl<'de> Deserialize<'de> for PracticeHistory {
         let object = value
             .as_object()
             .ok_or_else(|| D::Error::custom("Expected practice history object"))?;
-        // A recognized current key commits to current decoding, even if an
-        // `events` field is also present. Corruption must reach host quarantine.
         if ["entries", "visits", "owners"]
             .iter()
             .any(|key| object.contains_key(*key))
@@ -67,10 +61,6 @@ impl<'de> Deserialize<'de> for PracticeHistory {
             })
         } else {
             let flat: FlatLog = serde_json::from_value(value).map_err(D::Error::custom)?;
-            // Replay in recorded order. Each engagement keeps its kind,
-            // time, and measured span exactly; the edges are rebuilt from
-            // the order actually walked, which is what the flat log's
-            // `from_id` recorded in every flow that produced one.
             let mut history = Self::default();
             for event in flat.events {
                 history.record_observation(

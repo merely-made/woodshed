@@ -1,4 +1,3 @@
-# Retained context is session material; owner mutations remain explicit.
 settle 3
 act mere-example
 click .workspace-panel Overview

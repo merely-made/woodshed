@@ -19,9 +19,7 @@ fn add_bar_appends_and_inherits_settings() {
     let idx = s.add_bar();
     assert_eq!(idx, 1);
     assert_eq!(s.len(), 2);
-    // New bar should inherit the tempo, not snap back to default.
     assert_eq!(s.bar(1).unwrap().bpm, 140.0);
-    // But audio buffer should NOT carry forward.
     assert!(s.bar(1).unwrap().audio_buffer.is_none());
 }
 
@@ -29,10 +27,9 @@ fn add_bar_appends_and_inherits_settings() {
 fn insert_bar_shifts_cursor_right_when_needed() {
     let mut s = Song::new();
     s.add_bar();
-    s.add_bar(); // 3 bars
+    s.add_bar();
     s.cursor.bar_idx = 2;
     s.insert_bar(1, bar_at(100.0, 4)).unwrap();
-    // Cursor was at 2; we inserted at 1; cursor should be at 3.
     assert_eq!(s.cursor.bar_idx, 3);
     assert_eq!(s.len(), 4);
 }
@@ -41,10 +38,9 @@ fn insert_bar_shifts_cursor_right_when_needed() {
 fn remove_bar_adjusts_cursor() {
     let mut s = Song::new();
     s.add_bar();
-    s.add_bar(); // 3 bars
+    s.add_bar();
     s.cursor.bar_idx = 2;
     s.remove_bar(1).unwrap();
-    // Removed bar 1, cursor was at 2 → now at 1.
     assert_eq!(s.cursor.bar_idx, 1);
     assert_eq!(s.len(), 2);
 }
@@ -61,7 +57,7 @@ fn remove_last_remaining_bar_errors() {
 #[test]
 fn copy_paste_round_trips() {
     let mut s = Song::new();
-    s.add_bar(); // 2 bars
+    s.add_bar();
     s.bar_mut(0).unwrap().bpm = 90.0;
     s.bar_mut(0).unwrap().label = "Verse".into();
     let clip = s.copy_bar(0).unwrap();
@@ -74,12 +70,11 @@ fn copy_paste_round_trips() {
 fn move_bar_repositions_without_changing_count() {
     let mut s = Song::new();
     s.add_bar();
-    s.add_bar(); // 3 bars
+    s.add_bar();
     s.bar_mut(0).unwrap().label = "A".into();
     s.bar_mut(1).unwrap().label = "B".into();
     s.bar_mut(2).unwrap().label = "C".into();
     s.move_bar(0, 2).unwrap();
-    // Order should now be B, C, A.
     assert_eq!(s.bar(0).unwrap().label, "B");
     assert_eq!(s.bar(1).unwrap().label, "C");
     assert_eq!(s.bar(2).unwrap().label, "A");
@@ -90,31 +85,25 @@ fn move_bar_repositions_without_changing_count() {
 fn pending_changes_apply_at_bar_boundary() {
     let mut s = Song::new();
     s.add_bar();
-    s.add_bar(); // 3 bars
+    s.add_bar();
     s.playing = true;
     s.queue(PendingChange::SeekTo { bar_idx: 2 });
     assert_eq!(s.cursor.bar_idx, 0);
 
-    // Cross a boundary.
     let bar_samples = s.current_bar().duration_samples(48_000.0);
     s.advance(bar_samples + 100, 48_000.0);
 
-    // Cursor should have crossed to next bar AND applied SeekTo
-    // moving us to bar 2. The SeekTo applies during the
-    // on_bar_boundary call as we cross.
     assert_eq!(s.cursor.bar_idx, 2);
 }
 
 #[test]
 fn loop_wraps_at_end() {
     let mut s = Song::new();
-    s.add_bar(); // 2 bars
+    s.add_bar();
     s.playing = true;
     let bar0_samples = s.bar(0).unwrap().duration_samples(48_000.0);
     let bar1_samples = s.bar(1).unwrap().duration_samples(48_000.0);
     s.advance(bar0_samples + bar1_samples + 100, 48_000.0);
-    // After crossing both bars, looped back to bar 0 with ~100
-    // samples in.
     assert_eq!(s.cursor.bar_idx, 0);
     assert!(s.cursor.sample_in_bar <= 200);
 }
@@ -122,7 +111,7 @@ fn loop_wraps_at_end() {
 #[test]
 fn one_shot_stops_at_end() {
     let mut s = Song::new();
-    s.add_bar(); // 2 bars
+    s.add_bar();
     s.one_shot = true;
     s.playing = true;
     let total =
@@ -141,10 +130,8 @@ fn pending_clear_drops_unapplied() {
     assert_eq!(s.pending.len(), 2);
     s.clear_pending();
     assert!(s.pending.is_empty());
-    // And the change should NOT apply on the next boundary.
     let bar_samples = s.current_bar().duration_samples(48_000.0);
     s.advance(bar_samples + 100, 48_000.0);
-    // Just rolled into bar 1 normally (next bar), not by SeekTo.
     assert_eq!(s.cursor.bar_idx, 1);
 }
 
@@ -181,22 +168,18 @@ fn bar_length_multiplies_duration() {
 #[test]
 fn multi_measure_bar_advances_after_full_block() {
     let mut s = Song::new();
-    s.add_bar(); // 2 bars
+    s.add_bar();
     s.bar_mut(0).unwrap().length = 2;
     s.playing = true;
     let block0 = s.bar(0).unwrap().duration_samples(48_000.0);
-    // One measure in (half the block) shouldn't cross the boundary.
     s.advance((block0 / 2).saturating_sub(10), 48_000.0);
     assert_eq!(s.cursor.bar_idx, 0, "still inside the length-2 block");
-    // Past the full block, we land in bar 1.
     s.advance(block0, 48_000.0);
     assert_eq!(s.cursor.bar_idx, 1);
 }
 
 #[test]
 fn bar_length_serde_default_for_legacy() {
-    // A Bar JSON predating the `length` field must read back as a
-    // single-measure bar, not a zero-length one.
     let mut v = serde_json::to_value(Bar::default()).unwrap();
     v.as_object_mut().unwrap().remove("length");
     let b: Bar = serde_json::from_value(v).unwrap();

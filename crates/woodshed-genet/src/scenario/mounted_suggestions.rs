@@ -1,5 +1,3 @@
-//! Execute the shipped suggestion scripts against the windowless desktop host.
-//! Captures are portable paint, independent of compositor presentation.
 use super::{Probe, Snapshot, note_events};
 use crate::{
     shared::Shared,
@@ -222,8 +220,6 @@ impl Driveable for Mounted {
             .expect("capture mounted desktop paint");
         assert!(!frame.envelope.commands.is_empty());
         if let Some(output) = &self.output {
-            // Font resources repeat across frames. Stream the portable bundle to
-            // gzip only for an explicit retained receipt.
             use std::{
                 io::{BufWriter, Write},
                 process::{Command, Stdio},

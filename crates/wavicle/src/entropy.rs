@@ -1,22 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The median-adaptive entropy decoder (WavPack's Rice variation).
-//!
-//! Portions derived from WavPack (dbry/WavPack, `read_words.c`,
-//! `entropy_utils.c`, and the median macros in `wavpack_local.h`), Copyright
-//! (c) David Bryant / Conifer Software, BSD-3-Clause; see ATTRIBUTION.md.
-//!
-//! Residuals are coded against three adaptive per-channel medians that split
-//! the distribution at 5/7, 10/49, and 20/343. A unary `ones_count` selects
-//! the zone, `read_code` picks the position inside it, and the medians nudge
-//! after every sample (INC/DEC with divisors 128/64/32). Runs of zeros get
-//! their own escape when both channels' first medians collapse. This module
-//! implements only the lossless path (`error_limit == 0`).
-
 use crate::bitstream::BitReader;
 use crate::error::Error;
 
@@ -25,22 +6,16 @@ const DIV0: u32 = 128;
 const DIV1: u32 = 64;
 const DIV2: u32 = 32;
 
-/// One channel's three medians, stored *16 like the reference.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Medians {
     pub median: [u32; 3],
 }
 
 impl Medians {
-    /// `GET_MED`: the current breakpoint, minimum 1.
     fn get(&self, i: usize) -> u32 {
         (self.median[i] >> 4) + 1
     }
 
-    // The reference medians are uint32_t; these updates wrap on overflow the
-    // same way. Overflow does not arise for real (decorrelated) residuals, but
-    // matching C's wrapping keeps encoder and decoder state bit-identical in
-    // every case rather than panicking in a debug build.
     fn inc0(&mut self) {
         let d = (self.median[0].wrapping_add(DIV0) / DIV0).wrapping_mul(5);
         self.median[0] = self.median[0].wrapping_add(d);
@@ -67,7 +42,6 @@ impl Medians {
     }
 }
 
-/// Decoder state shared across one block's samples (both channels).
 #[cfg(feature = "decode")]
 pub struct WordsDecoder {
     pub c: [Medians; 2],
@@ -78,9 +52,6 @@ pub struct WordsDecoder {
 
 #[cfg(feature = "decode")]
 impl WordsDecoder {
-    /// Initialize from an `ID_ENTROPY_VARS` payload: three little-endian u16
-    /// log2 medians per channel (6 bytes mono, 12 stereo), expanded via
-    /// `wp_exp2s`.
     pub fn from_entropy_vars(data: &[u8], mono: bool) -> Result<Self, Error> {
         let need = if mono { 6 } else { 12 };
         if data.len() != need {
@@ -103,9 +74,6 @@ impl WordsDecoder {
         })
     }
 
-    /// The reference `get_words_lossless`: decode `nframes` frames (each one
-    /// sample mono, two interleaved stereo) into `buffer`. Returns the number
-    /// of frames actually produced (short only on a truncated stream).
     pub fn get_words_lossless(
         &mut self,
         bs: &mut BitReader<'_>,
@@ -215,9 +183,6 @@ fn count_bits(v: u32) -> u32 {
     if v == 0 { 0 } else { 32 - v.leading_zeros() }
 }
 
-/// The median-adaptive entropy *encoder*, the exact mirror of [`WordsDecoder`]
-/// (`send_words_lossless` + `flush_word`). Starts from all-zero state, which is
-/// what a fresh single block's `ID_ENTROPY_VARS` records.
 #[cfg(feature = "encode")]
 pub struct WordsEncoder {
     c: [Medians; 2],
@@ -241,8 +206,6 @@ impl WordsEncoder {
         }
     }
 
-    /// The starting medians are all zero, so `ID_ENTROPY_VARS` for a fresh
-    /// single block is six (mono) or twelve (stereo) zero bytes.
     pub fn entropy_vars(mono: bool) -> Vec<u8> {
         vec![0u8; if mono { 6 } else { 12 }]
     }
@@ -293,8 +256,6 @@ impl WordsEncoder {
         }
     }
 
-    /// Encode `nframes` frames (mono: one sample each; stereo: two interleaved)
-    /// into `bw`. The residuals in `buffer` are consumed as-is.
     pub fn send_words_lossless(
         &mut self,
         bw: &mut crate::bitstream::BitWriter,
@@ -403,8 +364,6 @@ impl WordsEncoder {
         }
     }
 
-    /// Final flush after the last sample, matching the reference `pack_samples`
-    /// which calls `flush_word` once more before closing the bitstream.
     pub fn finish(&mut self, bw: &mut crate::bitstream::BitWriter) {
         self.flush_word(bw);
     }
@@ -417,8 +376,6 @@ impl Default for WordsEncoder {
     }
 }
 
-/// `wp_exp2s` from `entropy_utils.c`: expand a signed 16.8-style log2 value
-/// back to a 32-bit integer, table-driven.
 #[cfg(feature = "decode")]
 pub fn wp_exp2s(log: i32) -> i32 {
     let magnitude = log.unsigned_abs();
@@ -462,18 +419,13 @@ mod tests {
 
     #[test]
     fn exp2s_matches_reference_anchor_points() {
-        // wp_exp2s(0) = (0x00|0x100) >> 9 = 0; log 0x100 (1.0) -> 1<<... :
-        // value = 0x100, log=1 -> 0x100 >> 8 = 1.
         assert_eq!(wp_exp2s(0), 0);
         assert_eq!(wp_exp2s(0x100), 1);
-        // Negation mirrors through the reference's ~(exp2s(-log) - 1) = -exp2s.
         assert_eq!(wp_exp2s(-0x100), -1);
     }
 
     #[test]
     fn extreme_history_logs_and_median_updates_keep_reference_wrapping() {
-        // This signed-16-bit history log expands to INT32_MIN. Negating it
-        // must use the same modulo arithmetic as the reference integer path.
         assert_eq!(wp_exp2s(-0x2000), i32::MIN);
         assert_eq!(wp_exp2s(0x2000), i32::MIN);
         let mut medians = Medians {
@@ -490,13 +442,11 @@ mod tests {
 
     #[test]
     fn large_escaped_residual_range_is_bounded_without_arithmetic_panics() {
-        // Start with nonzero medians so no zero-run prefix is needed. The
-        // escape decodes raw_ones=64; its residual interval wraps uint32_t.
         let mut bits = vec![1u8; 16];
         bits.push(0);
         bits.extend([1; 6]);
         bits.push(0);
-        bits.extend([0, 0, 0, 0, 1]); // Elias count 48 + LIMIT_ONES = 64
+        bits.extend([0, 0, 0, 0, 1]);
         bits.extend([0; 64]);
         let mut bytes = vec![0u8; bits.len().div_ceil(8)];
         for (i, bit) in bits.into_iter().enumerate() {

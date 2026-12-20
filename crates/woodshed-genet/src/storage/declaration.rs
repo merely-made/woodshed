@@ -1,5 +1,3 @@
-//! Application custody needs; the resident owner grants them separately.
-
 use ostiary::declaration::{
     AppDeclaration, CustodyOperation, CustodyUse, NamePattern, SaltPattern, SaltUse,
 };

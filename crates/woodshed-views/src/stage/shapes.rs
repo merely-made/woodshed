@@ -1,5 +1,3 @@
-//! Explicit selected chord shapes, shared by Stage's editor and Rehearsal.
-
 use cambium::{clickable, el, text};
 use woodshed_core::CardShapeStatus;
 use woodshedding::rehearsal::Material;
@@ -38,7 +36,6 @@ impl UiState {
         self.hover_peek = None;
     }
 
-    /// The scale setup and written/concert key are distinct from a fingering.
     pub fn rehearsal_scale_status(&self) -> Option<Result<String, String>> {
         let card = self.current_card()?;
         if !matches!(
@@ -75,7 +72,6 @@ impl UiState {
         }).map_err(|reason| format!("Approach unavailable: {reason}")))
     }
 
-    /// Native neck paint and retained note labels must use the same Card setup.
     pub fn rehearsal_board_geometry(&self) -> BoardGeom {
         let resolved = self.current_card().and_then(|card| {
             if matches!(
@@ -323,7 +319,7 @@ mod scale_tests {
             .position(|scale| scale.name == "Major")
             .unwrap();
         ui.stage.select_scale(major);
-        ui.stage.set_root(5); // D, indexed from A.
+        ui.stage.set_root(5);
         ui.root_dd.selected = 5;
         ui.stage.apply_neck(0, Some(2));
         ui.app_settings.fretboard.neck_start = 0;

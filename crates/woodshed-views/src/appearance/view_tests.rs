@@ -1,5 +1,3 @@
-//! Authoring and appearance selection through mounted, focusable controls.
-
 use super::*;
 use crate::stage::{UiChild, UiState};
 use cambium_genet_winit_host::{Harness, HostHooks, Init, KeyPress, NamedKey};
@@ -255,8 +253,6 @@ fn saving_an_applied_identity_retains_active_css_until_explicit_apply() {
     );
     click(&mut host, action("back-to-woodshed"));
     assert_eq!(appearance_stylesheet(host.state()), initial);
-    // Font Apply changes only application family requests; a same-ID saved
-    // library edit still requires the separate Theme Apply boundary.
     host.update(|ui| {
         *ui.appearance.font_editor.field_mut(FontRole::Label) =
             cambium::TextInput::new("monospace");

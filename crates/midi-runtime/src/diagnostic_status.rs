@@ -1,8 +1,5 @@
-//! The diagnostics readout and export, reached through the pedal handle so the
-//! Ringdown session and any host read the same process-wide history.
 use super::*;
 
-/// Transient diagnostics readout; capture preference/history never enter settings.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DiagnosticsStatus {
     pub available: bool,
@@ -15,7 +12,6 @@ pub struct DiagnosticsStatus {
     pub recent_events: Vec<String>,
 }
 
-/// The last readout and the history revision it was built from.
 pub(crate) type Cache = ((bool, Option<u64>), DiagnosticsStatus);
 
 impl PedalHandle {
@@ -70,10 +66,6 @@ impl PedalHandle {
         *cache = Some((revision, status.clone()));
         status
     }
-    /// Freeze the same observation the scripting `status` command returns.
-    ///
-    /// # Errors
-    /// Refuses before any history was recorded, or if encoding fails.
     pub fn diagnostics_export(&self) -> Result<Vec<u8>, String> {
         let status = self.status();
         if status["diagnostics"].is_null() {

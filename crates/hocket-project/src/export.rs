@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Offline WAV export of Hocket's current audible loop mix.
-//!
-//! Export is intentionally loop-first: the default path renders one complete
-//! shared cycle. It refuses unequal loop lengths rather than guessing a song
-//! duration. A caller can instead select an explicit number of musical bars,
-//! which repeats free loops until that duration is filled.
-
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -24,10 +11,6 @@ pub struct RenderedMix {
     pub samples: Vec<f32>,
 }
 
-/// The duration policy for an offline mix.
-///
-/// `OneCycle` preserves loop-first semantics. `Bars` is explicit and derives
-/// its frame count from the session tempo and time signature.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum ExportLength {
     OneCycle,
@@ -91,8 +74,6 @@ impl From<hound::Error> for ExportError {
     }
 }
 
-/// Render one full shared loop cycle from the current audible session state.
-/// Track mute, layer mute, SelectOne, layer gain, and host-local solo all apply.
 pub fn render_one_cycle(
     session: &Session,
     media: &impl MediaStore,
@@ -101,7 +82,6 @@ pub fn render_one_cycle(
     render_mix(session, media, solo, ExportLength::OneCycle)
 }
 
-/// Render the requested offline mix duration.
 pub fn render_mix(
     session: &Session,
     media: &impl MediaStore,
@@ -147,8 +127,6 @@ fn frames_for_bars(session: &Session, sample_rate: u32, bars: u8) -> Result<usiz
     Ok(frames)
 }
 
-/// Render a caller-selected duration. Shorter loop buffers repeat to fill the
-/// requested frame count, which is useful for future free-capture export UI.
 pub fn render_mix_for_frames(
     session: &Session,
     media: &impl MediaStore,
@@ -159,8 +137,6 @@ pub fn render_mix_for_frames(
     render_sources_for_frames(sources, frames)
 }
 
-/// Write a stereo floating-point WAV. Hocket captures mono today, so the
-/// offline mix is duplicated to L/R until pan or stereo devices exist.
 pub fn write_stereo_wav(path: impl AsRef<Path>, mix: &RenderedMix) -> Result<(), ExportError> {
     let spec = hound::WavSpec {
         channels: 2,
@@ -178,9 +154,6 @@ pub fn write_stereo_wav(path: impl AsRef<Path>, mix: &RenderedMix) -> Result<(),
     Ok(())
 }
 
-/// Encode the stereo WAV to bytes in memory (the clipboard form of the file
-/// [`write_stereo_wav`] writes): 32-bit float stereo, the mono mix duplicated to
-/// L/R. This is what "copy audio" places on the clipboard.
 pub fn encode_stereo_wav_bytes(mix: &RenderedMix) -> Result<Vec<u8>, ExportError> {
     let spec = hound::WavSpec {
         channels: 2,
@@ -201,9 +174,6 @@ pub fn encode_stereo_wav_bytes(mix: &RenderedMix) -> Result<Vec<u8>, ExportError
     Ok(buffer.into_inner())
 }
 
-/// Decode a WAV (any channel count, float or integer) into a mono mix, for
-/// pasting audio in as a layer. Interleaved channels are averaged to mono,
-/// matching Hocket's mono capture.
 pub fn decode_wav_bytes(bytes: &[u8]) -> Result<RenderedMix, ExportError> {
     let mut reader = hound::WavReader::new(std::io::Cursor::new(bytes))?;
     let spec = reader.spec();
@@ -343,8 +313,6 @@ mod tests {
         let decoded = decode_wav_bytes(&bytes).unwrap();
 
         assert_eq!(decoded.sample_rate, 48_000);
-        // Encode duplicates the mono mix to L/R; decode averages L/R back to
-        // mono, so the round trip is an identity on the samples.
         assert_eq!(decoded.samples.len(), mix.samples.len());
         for (before, after) in mix.samples.iter().zip(&decoded.samples) {
             assert!((before - after).abs() < 1e-6, "{before} vs {after}");

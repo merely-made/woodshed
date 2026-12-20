@@ -1,4 +1,3 @@
-# Open a live document tile in Turnstone's native Workbench.
 settle 20
 key escape
 open ${WOODSHED_LESSON_URL}
@@ -25,7 +24,6 @@ settle 30
 assert maximized
 assert snap browser-current-engine == genet.scripted
 assert snap browser-current-content == live
-# Client pixels in the 1024x600 native scenario window.
 click-at 300 502
 settle 25
 capture 00_selection_required

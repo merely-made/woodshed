@@ -1,4 +1,3 @@
-//! Musical instructions on an ordered pair of occurrences. Only the enclosing Set owns them.
 use crate::{
     identity::{CardId, LineId, VersionId},
     rehearsal::Set,
@@ -53,7 +52,6 @@ pub enum Span {
 pub struct Version {
     pub id: VersionId,
     pub name: String,
-    /// Subdivisions per quarter. Event offsets run from the start of the edit.
     pub grid: u16,
     pub span: Span,
     pub replace_all: bool,

@@ -1,4 +1,3 @@
-//! Durable identities shared by authored music records and their references.
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -53,8 +52,6 @@ identity!(WorkingSetId);
 identity!(SavedSetId);
 identity!(BarId);
 
-// Counter IDs in existing standalone stores and exported references keep their
-// original representation. UUIDs use the same lossless text on native and web.
 mod wire {
     use serde::{Deserialize, Deserializer, Serializer};
     use uuid::Uuid;

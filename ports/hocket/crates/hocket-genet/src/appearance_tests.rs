@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! CPU acceptance through the production Cambium host's dispatch and layout.
 use crate::{AppState, Child, Logic, Runtime, hooks};
 use cambium_genet_winit_host::{CloseRequest, Harness, Init};
 use std::{cell::RefCell, rc::Rc, sync::Arc};

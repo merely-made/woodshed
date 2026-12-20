@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Patterns over USB (GUI plan R5): the session-owned kit selection, the
-//! guitar's `/Drums` folder and the explicit Send and Export clicks.
 use super::*;
 use crate::guitar_export::{self, GuitarFile};
 use crate::usb::{self, Disk, StdDisk, Target};
@@ -9,20 +6,17 @@ use ringdown_model::{DrumFile, GuitarExport, PatternsView, Phase, Route, RouteSt
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-/// How often a visible Patterns or Connection screen looks for the volume.
 pub const USB_POLL: Duration = Duration::from_secs(2);
 
 pub(crate) struct Patterns {
     kit: Option<PackSelection>,
     notice: Option<String>,
-    /// A confirmed-replace question: the file and the bytes to write.
     replace: Option<(String, Vec<u8>)>,
     watch: bool,
     last_scan: Option<Instant>,
     volume: Option<PathBuf>,
     route: RouteState,
     files: Vec<DrumFile>,
-    /// The volume a file was written to since it was last found missing.
     wrote_to: Option<PathBuf>,
     pub(crate) disk: Box<dyn Disk>,
 }
@@ -47,8 +41,6 @@ impl Default for Patterns {
 }
 
 impl Session {
-    /// The host shows (or hides) a screen that needs the volume: Patterns or
-    /// Connection. While shown, `poll` looks for it every two seconds.
     pub fn watch_usb(&self, visible: bool) {
         let mut inner = self.0.borrow_mut();
         let starting = visible && !inner.patterns.watch;
@@ -57,7 +49,6 @@ impl Session {
             inner.scan_usb();
         }
     }
-    /// The session-owned kit selection the Patterns screen draws.
     pub fn kit(&self) -> Option<PackSelection> {
         self.0.borrow().patterns.kit.clone()
     }
@@ -86,10 +77,6 @@ impl Session {
             .borrow_mut()
             .kit_edit(revision, |kit| kit.edit(revision, edit));
     }
-    /// The file Send and Export write, for a host that auditions or inspects.
-    ///
-    /// # Errors
-    /// No kit is loaded, or the pattern cannot be exported.
     pub fn guitar_file(&self) -> Result<GuitarFile, String> {
         let inner = self.0.borrow();
         let kit = inner.patterns.kit.as_ref().ok_or("Load a kit first")?;
@@ -140,7 +127,6 @@ impl Inner {
         }
     }
 
-    /// Look for the volume and list `/Drums`. Reads only.
     pub(crate) fn scan_usb(&mut self) {
         let p = &mut self.patterns;
         p.last_scan = Some(Instant::now());
@@ -224,7 +210,6 @@ impl Inner {
                 None => Err("Load a kit first".into()),
             },
             Command::SetUsbVolume(path) => {
-                // A place, not an action edit: inputs stay armed.
                 self.settings.usb_volume_override = path;
                 self.patterns.replace = None;
                 self.save();
@@ -271,9 +256,6 @@ impl Inner {
             Target::New(target) => self.write_drum(&target, &file.bytes, false),
         }
     }
-    /// Write one file into `/Drums` and record it. A replacement is checked
-    /// against the manifest again first: the file may have changed since the
-    /// question was asked.
     fn write_drum(&mut self, name: &str, bytes: &[u8], replacing: bool) -> Result<(), String> {
         self.scan_usb();
         let volume = self
@@ -282,7 +264,6 @@ impl Inner {
             .clone()
             .filter(|_| self.patterns.route.phase == Phase::Ready)
             .ok_or_else(|| format!("The {} volume is gone; nothing written", usb::LABEL))?;
-        // FAT names ignore case, so a rename onto another case replaces.
         let existing = self
             .patterns
             .files

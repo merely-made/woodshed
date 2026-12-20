@@ -373,8 +373,6 @@ fn host_session_restores_the_workspace_policy() {
 
 #[test]
 fn legacy_four_panel_workspace_and_session_restore_without_a_retained_library() {
-    // Freeze the pre-overview workspace wire contract rather than deriving
-    // this fixture from today's list of product panels.
     let tabs = [
         (
             "practice",

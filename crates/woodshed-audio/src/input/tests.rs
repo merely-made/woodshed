@@ -13,7 +13,6 @@ fn stream_failure_latches_across_observers_and_wakes_without_analyzer_polling() 
         counter.fetch_add(1, Ordering::SeqCst);
     }));
     assert!(observer.failure().is_none());
-    // This is the same report path invoked by CPAL's error callback.
     health.report_failure("native input disconnected");
     health.report_failure("later duplicate status");
     assert_eq!(
@@ -64,8 +63,6 @@ fn builder_prepares_capture_from_explicit_source_configuration() {
             .validate_output_rate(48_000)
             .is_ok()
     );
-    // Physical build supplies its own configuration, never retaining a
-    // harness/provisional rate; repeated preparation updates the handle.
     builder.prepare_analyzers(44_100);
     assert_eq!(handle.source_rate(), 44_100);
 }
@@ -245,8 +242,6 @@ fn quiet_playing_passes_threshold() {
     );
 }
 
-// === New tests for the analyzer pipeline ===
-
 #[test]
 fn pitch_analyzer_handle_starts_with_empty_snapshot() {
     let a = PitchAnalyzer::new();
@@ -269,8 +264,6 @@ fn pitch_analyzer_set_enabled_round_trips() {
 
 #[test]
 fn pitch_analyzer_disabled_does_not_publish_a_detection() {
-    // Feed a strong A4 sine to a disabled analyzer; snapshot should
-    // stay empty.
     let mut a = PitchAnalyzer::new();
     let h = a.handle();
     h.set_enabled(false);
@@ -292,16 +285,12 @@ fn pitch_analyzer_enabled_detects_a4_from_sine() {
     let mut a = PitchAnalyzer::new();
     let h = a.handle();
     let sr = 48_000.0_f32;
-    // Feed enough samples to fill the analysis window + smoothing
-    // history. ANALYSIS_WINDOW * 4 gives ~3 detection passes which
-    // is enough for compute_stable to publish a result.
     let samples: Vec<f32> = (0..ANALYSIS_WINDOW * 4)
         .map(|i| {
             let t = i as f32 / sr;
             (t * 440.0 * std::f32::consts::TAU).sin() * 0.5
         })
         .collect();
-    // Feed in small batches like cpal would deliver.
     for chunk in samples.chunks(512) {
         a.process(chunk, sr, Instant::now());
     }

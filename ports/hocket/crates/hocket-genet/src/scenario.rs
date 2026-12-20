@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Hocket observations over Mesquite's shared scenario/capture lifecycle.
-//! Set HOCKET_SCENARIO and HOCKET_CAPTURE_DIR; isolate profile paths for any
-//! explicit appearance writes. Mesquite owns input text, retained clicks,
-//! resizing, captures, presentation evidence, completion and bounded waits.
-
-//! `HOCKET_PRESENTATION_TIMEOUT_SECS` optionally allows 10–60 seconds to
-//! bring a background acceptance window forward. The default is ten seconds;
-//! scenario progress still requires presented frames.
-
 use crate::{AppState, Child, Logic};
 use cambium_genet_winit_host::AppCtx;
 type Ctx<'a> = AppCtx<'a, AppState, Logic, Child>;
@@ -221,8 +206,6 @@ impl mandrake::Product for Product {
         result.is_ok()
     }
     fn viewport(&self, ctx: &Ctx<'_>) -> Option<mandrake::Viewport> {
-        // Mesquite compares the recorder, excluding the appearance controls.
-        // Geometry is the same retained host rect used for native input.
         if ctx.runner.state().appearance.editor_open {
             return None;
         }

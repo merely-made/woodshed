@@ -168,8 +168,6 @@ struct SaveRequest {
     request: Option<apparatus_core::RecordRef>,
 }
 
-/// Serial persistence is kept off the UI and audio threads. At most one save
-/// is in flight; the next request contains the latest complete model.
 struct Persistence {
     requests: Option<mpsc::Sender<SaveRequest>>,
     replies: mpsc::Receiver<IoReply>,
@@ -178,8 +176,6 @@ struct Persistence {
     durable: u64,
     in_flight: Option<u64>,
     failed: bool,
-    // Separate from transient save failure: neither an edit nor close/retry
-    // can authorize replacement of a store that failed restoration.
     recovery_error: Option<String>,
     diagnostics: diagnostics::Diagnostics,
 }
@@ -206,8 +202,6 @@ impl Persistence {
                     "Not saved: listener recovery failed ({detail}). Changes stay in memory; \
                      existing state is preserved. Save a recovery copy to a new directory to retain this session."
                 );
-                // There is no storage worker or save sender in this session.
-                // Other asynchronous listening replies still use this channel.
                 (
                     RedshankModel::default(),
                     Self {
@@ -418,10 +412,7 @@ struct PendingNoteOpen {
 }
 
 struct Desktop {
-    /// The one fetch handle: streaming, downloads and feeds share its policy.
     fetch: Arc<dyn Fetch>,
-    /// The last logical size the layout rule ran at; it runs again only on resize,
-    /// so a SetLayout choice survives until the window changes shape.
     last_size: Option<(f32, f32)>,
     session: Session,
     runtime: PlaybackRuntime,
@@ -432,19 +423,15 @@ struct Desktop {
     cache_removals_in_flight: usize,
     voice_capture: LocalVoiceCapture,
     voice_session: Option<VoiceSession>,
-    /// A capture is holding the output ducked; lifted once no capture is open.
     ducked: bool,
     voice_save_revision: Option<u64>,
     voice_removals: Vec<PendingVoiceRemoval>,
     voice_removals_in_flight: usize,
     feed_pending: Option<String>,
-    /// Actual refresh failures, separate from successful parser diagnostics.
     feed_failures: std::collections::BTreeMap<String, String>,
     transcript_pending: Option<PendingTranscript>,
-    /// A span being auditioned; playback pauses once it passes the stop.
     span_stop_ms: Option<u64>,
     pending_note_open: Option<PendingNoteOpen>,
-    /// Progress and span stopping wait for this exact seek request.
     pending_note_seek: Option<u64>,
     next_note_seek: u64,
     alignment_pending: Option<AnnotationId>,
@@ -458,13 +445,10 @@ struct Desktop {
     receipt: Option<HeadedReceipt>,
     last_progress: Instant,
     last_projection: Instant,
-    /// The item the last projection was for; a change reseeds the open cluster.
     projected_item: Option<ItemId>,
 }
 
 impl Desktop {
-    /// Product work that a scenario's `wait` must not outrun. Listening itself
-    /// remains interactive and is not a reason to wait forever.
     fn scenario_busy(&self) -> bool {
         let snapshot = self.runtime.snapshot();
         self.dialog_pending
@@ -597,7 +581,6 @@ impl Desktop {
         Ok(())
     }
 
-    /// Facts the projection cannot derive from the model or the snapshot.
     fn host_facts(&self) -> HostFacts {
         HostFacts {
             now_ms: now_ms(),
@@ -633,8 +616,6 @@ impl Desktop {
                 .note_alignments
                 .insert(id.clone(), redshank_surfaces::NoteAlignment::Running);
         }
-        // The notes the listener is inside open first; every other cluster is
-        // shut. Seeded once per selection so a later collapse sticks.
         if self.projected_item != self.session.selected {
             self.projected_item = self.session.selected.clone();
             state.seed_expanded_clusters();
@@ -647,7 +628,6 @@ impl Desktop {
             .map_err(|error| error.to_string())
     }
 
-    /// Lower the output to the settings' duck level for a capture.
     fn duck(&mut self) -> Result<(), String> {
         self.send(PlaybackCommand::Duck(
             self.session.model.settings.duck_volume_percent,
@@ -656,9 +636,6 @@ impl Desktop {
         Ok(())
     }
 
-    /// Lift the duck once no capture is open. Captures end in many places
-    /// (save, cancel, item removal, a durable save landing, close), so the
-    /// lift is decided from the state after each batch rather than at each.
     fn settle_duck(&mut self, state: &RedshankSurfaceState) {
         if self.ducked
             && state.text_capture.is_none()
@@ -852,8 +829,6 @@ impl Desktop {
 
     fn finish_voice_note(&mut self, state: &mut RedshankSurfaceState) -> Result<(), String> {
         let Some(capture) = self.voice_session.as_ref() else {
-            // A release queued before an automatic limit/save completion is
-            // harmless once that exact capture has already finished.
             return Ok(());
         };
         let anchor = capture.anchor.clone();
@@ -941,7 +916,6 @@ impl Desktop {
         )
     }
 
-    /// Discard a recording without saving it, restoring playback if it paused.
     fn cancel_voice_note(&mut self, state: &mut RedshankSurfaceState) -> Result<(), String> {
         let Some(capture) = self.voice_session.take() else {
             return Ok(());
@@ -1018,7 +992,6 @@ impl Desktop {
         Ok(())
     }
 
-    /// Write the selected item's annotations as W3C JSON, off the UI thread.
     fn export_annotations(&mut self, state: &mut RedshankSurfaceState) -> Result<(), String> {
         if self.export_pending {
             return Err("An annotation export is still running".into());
@@ -1066,8 +1039,6 @@ impl Desktop {
         self.span_stop_ms = None;
         if self.session.selected.as_ref() != Some(&note.target.item_id) {
             self.pending_note_seek = None;
-            // Load at zero, paused. Neither saved progress nor the old note
-            // timestamp may be applied before we have this load's receipt.
             for mut command in self.session.select(
                 note.target.item_id.clone(),
                 &self.runtime.snapshot(),
@@ -1650,7 +1621,6 @@ impl Desktop {
                 self.send(PlaybackCommand::SetRate(rate))?;
                 self.send(PlaybackCommand::SetVolume(volume))?;
                 if self.ducked {
-                    // A capture is holding the duck; a new level applies to it now.
                     self.duck()?;
                 }
             },
@@ -1671,7 +1641,6 @@ impl Desktop {
                 let id = self.session.selected.clone().expect("matched selection");
                 self.send(PlaybackCommand::Seek(0))?;
                 self.send(PlaybackCommand::Play)?;
-                // A replayed item is no longer completed.
                 let _ = self.session.model.set_progress(
                     &id,
                     redshank_model::Progress {
@@ -1775,8 +1744,6 @@ impl Desktop {
     fn dispatch(&mut self, state: &mut RedshankSurfaceState) {
         let commands: Vec<_> = state.drain_commands().collect();
         for command in commands {
-            // Any other action shuts an open overflow menu, which is what an
-            // outside click would do if the panel were a positioned overlay.
             if !matches!(command, CompactCommand::ToggleMenu(_)) {
                 state.open_menu = None;
             }
@@ -2108,8 +2075,6 @@ impl Desktop {
         self.span_stop_ms = None;
         self.send(PlaybackCommand::Pause)?;
         if self.voice_session.is_some() {
-            // Closing pauses the player; stopping this capture must not resume
-            // it while the durable close barrier is still pending.
             self.voice_session.as_mut().unwrap().resume_playback = false;
             self.finish_voice_note(state)?;
         }
@@ -2119,8 +2084,6 @@ impl Desktop {
                 self.save_note(state, capture.anchor.clone(), text)?;
             }
         }
-        // Persist queue order independently; the most recently selected item is
-        // available in the library and each item retains its own progress.
         if self
             .session
             .record_progress(&self.runtime.snapshot(), now_ms())
@@ -2135,7 +2098,6 @@ impl Desktop {
     }
 }
 
-/// A filesystem-safe stem for an item id.
 fn export_stem(id: &ItemId) -> String {
     let stem: String =
         id.0.chars()
@@ -2178,8 +2140,6 @@ fn write_annotation_export(path: &std::path::Path, bytes: &[u8]) -> Result<(), S
     Ok(())
 }
 
-/// An attribute of the focused text field's wrapper. The surfaces mark the
-/// note editor with an id and the subscribe field with a class.
 fn focused_text_attribute(runner: &AppRunner, attribute: &str) -> Option<String> {
     let node = runner.focus()?;
     let dom = runner.dom();
@@ -2199,11 +2159,6 @@ fn focused_text_attribute(runner: &AppRunner, attribute: &str) -> Option<String>
     None
 }
 
-/// Cambium's application text fields are focusable divs with
-/// `role="textbox"` and their committed text on `data-cambium-text-value`,
-/// not native textareas (Mere `019e07a0`). The role alone also appears on
-/// host wrappers, so the marker is what names the editing node. A native
-/// textarea still counts, for a surface built against an older Cambium.
 fn is_text_field<D: layout_dom_api::LayoutDom>(dom: &D, node: D::NodeId) -> bool {
     let namespace = layout_dom_api::Namespace::from("");
     let cambium_textbox = dom
@@ -2348,7 +2303,6 @@ fn key_intercept(runner: &mut AppRunner, key: &KeyPress) -> bool {
     }
 }
 
-/// Family B takes the tablet-landscape band; every other size takes the dock.
 fn layout_for((width, height): (f32, f32)) -> Layout {
     if (700.0..900.0).contains(&width) && width > height * 1.15 {
         Layout::Rail
@@ -2384,9 +2338,6 @@ fn hooks(
                     ctx.runner.update(|state| state.surface.layout = layout);
                 }
             }
-            // Named scenario commands enter the ordinary queue after a frame.
-            // Dispatch them before the next presented frame, including the
-            // tick that finishes the script, rather than behind the idle throttle.
             if desktop.last_projection.elapsed() >= Duration::from_millis(100)
                 || desktop.closing
                 || scenario_running
@@ -2421,7 +2372,6 @@ fn hooks(
                     desktop.recovery.exit_requested = false;
                 }
             }
-            // Worker changes need polling until playback and persistence settle.
             appearance_host::refresh_stylesheet(ctx);
             let snap = desktop.runtime.snapshot();
             desktop.closing
@@ -2515,8 +2465,6 @@ fn hooks(
     }
 }
 
-/// The bundled Plex faces in the host's vocabulary. The sheet names both
-/// families, so neither can be left to whatever the machine happens to have.
 fn plex_fonts() -> Vec<HostFont> {
     FONTS
         .iter()
@@ -2575,7 +2523,6 @@ fn main() {
     let mut state = RedshankSurfaceState::default();
     desktop.project_recovery(&mut state);
     state.compact.voice_capture_available = LocalVoiceCapture::is_available();
-    // An optional local path or direct URL supports associations and reproducible receipts.
     let initial = std::env::args_os().nth(1);
     let restored = desktop
         .session
@@ -2611,7 +2558,6 @@ fn main() {
     desktop.project(&mut state, &snapshot);
     let wake_runtime = desktop.runtime.clone();
     let desktop = Rc::new(RefCell::new(desktop));
-    // The self-drive lane, armed only by REDSHANK_SCENARIO.
     let diagnostics = desktop.borrow().persistence.diagnostics.clone();
     let lane = Rc::new(RefCell::new(scenario::from_env(
         diagnostics,
@@ -2632,7 +2578,6 @@ fn main() {
             title: "Redshank".into(),
             initial_logical_size: (860.0, 680.0),
             window_frame: WindowFrame::App,
-            // Reproducible receipts: the driver chooses the artboard width.
             size_env: Some(("REDSHANK_WIDTH".into(), "REDSHANK_HEIGHT".into())),
             ..HostOptions::default()
         },
@@ -2789,8 +2734,6 @@ mod tests {
                 MAX_TRANSCRIPT_BYTES + 1
             )
             .unwrap();
-            // Deliver the declared body: a truncated response exercises transport
-            // failure, not the Fetch response-size gate.
             let _ = stream.write_all(&vec![b'x'; MAX_TRANSCRIPT_BYTES as usize + 1]);
         });
         let resource = redshank_model::FeedTranscript {
@@ -2823,7 +2766,7 @@ mod tests {
             relation: None,
         };
         let saved = fetch_transcript(own_fetch().as_ref(), resource).unwrap();
-        server.join().unwrap(); // There is no live origin during reopen.
+        server.join().unwrap();
         let directory = tempfile::tempdir().unwrap();
         let store = JsonDirectoryStore::new(directory.path());
         let id = ItemId("episode".into());
@@ -2869,8 +2812,6 @@ mod tests {
 
     #[test]
     fn feed_fetch_accepts_large_rss_and_enforces_the_configured_stream_limit() {
-        // No Content-Length: the bound must apply while reading, not just to a header.
-        // A valid large XML comment stands in for a feed's accumulated back catalogue.
         let body = format!(
             "<rss version=\"2.0\"><channel><title>Large Feed</title><!--{}--><item><guid>one</guid><title>One</title><enclosure url=\"episode.mp3\" type=\"audio/mpeg\" length=\"3\"/></item></channel></rss>",
             "x".repeat(5 * 1024 * 1024)
@@ -2884,7 +2825,6 @@ mod tests {
                 let mut request = [0_u8; 2048];
                 let _ = stream.read(&mut request).unwrap();
                 stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/rss+xml\r\nConnection: close\r\n\r\n").unwrap();
-                // The bounded client may close the connection before the body ends.
                 let _ = stream.write_all(body.as_bytes());
             });
             let settings = redshank_model::ListenerSettings {
@@ -3103,7 +3043,6 @@ mod tests {
                 state,
                 logic: appearance::root as Logic,
                 sheet: app_sheet,
-                // Headless focus routing; no face has to be registered for it.
                 fonts: Vec::new(),
                 images: Vec::new(),
             },
@@ -3407,7 +3346,6 @@ mod tests {
         desktop.duck().unwrap();
         wait_for_duck(&desktop, Some(10));
 
-        // The level follows the setting while the capture is still open.
         let mut settings = desktop.session.model.settings.clone();
         settings.duck_volume_percent = 30;
         desktop
@@ -3415,16 +3353,13 @@ mod tests {
             .unwrap();
         wait_for_duck(&desktop, Some(30));
 
-        // Still held while the text capture is open, however often we settle.
         desktop.settle_duck(&state);
         assert!(desktop.ducked);
 
-        // Lifted once nothing is capturing.
         state.text_capture = None;
         desktop.settle_duck(&state);
         assert!(!desktop.ducked);
         wait_for_duck(&desktop, None);
-        // The listener's own volume never moved.
         assert_eq!(
             desktop.runtime.snapshot().volume_percent,
             desktop.session.model.settings.volume_percent
@@ -3511,12 +3446,11 @@ mod tests {
             let notice = persistence.recovery_error.clone().unwrap();
             assert!(notice.contains("Not saved"));
             assert!(persistence.requests.is_none());
-            // Refusal applies even at revision 0, before any persistent action.
             assert_eq!(persistence.flush(&model), Err(notice.clone()));
             for offset in [10_000, 20_000, 30_000] {
                 model.settings.skip_forward_ms = offset;
                 persistence.changed();
-                persistence.failed = false; // Existing close/retry behavior.
+                persistence.failed = false;
                 assert_eq!(persistence.flush(&model), Err(notice.clone()));
                 assert!(persistence.in_flight.is_none());
                 assert_eq!(persistence.durable, 0);
@@ -3524,8 +3458,6 @@ mod tests {
                 assert_eq!(fs::read(&evidence).unwrap(), b"original listener evidence");
                 assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
             }
-            // Even a later readable store cannot silently reauthorize this
-            // in-memory replacement session: it needs an explicit safe reopen.
             let repaired = directory.path().join("state-00000000000000000002.json");
             fs::write(
                 &repaired,
@@ -3927,8 +3859,6 @@ mod tests {
             .add_text_annotation(id.clone(), target, "note".into(), 1)
             .unwrap();
         let note = desktop.session.model.annotations[&id].clone();
-        // The earlier accepted approximate seek is still in flight. A new
-        // exact open waits for a ready snapshot and then refuses its evidence.
         desktop.open_note_target(&note, false, true, false).unwrap();
         assert_eq!(desktop.pending_note_seek, Some(41));
         let ready = redshank_playback::PlaybackSnapshot {

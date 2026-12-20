@@ -1,8 +1,3 @@
-//! Family B left transport rail. Lane S1 owns this.
-//!
-//! The same facts and the same commands as the dock, stacked: identity, a
-//! vertical seek track that takes the flexible middle, transport, capture.
-
 use crate::dock::{
     control, face_with, identity_title, label, microlabel, note_warning, primary, span,
     text_note_button, voice_note_button,
@@ -10,8 +5,6 @@ use crate::dock::{
 use crate::{CompactCommand, CompactPlayerState, CompactView, format_time, percent};
 use cambium::{el, text};
 
-/// The vertical track: played extent from the top, ticks across it, the ember
-/// head at the position.
 fn seek(state: &CompactPlayerState) -> CompactView {
     let now = state.now_playing.as_ref();
     let duration = now.and_then(|now| now.duration_ms);
@@ -88,8 +81,6 @@ fn seek(state: &CompactPlayerState) -> CompactView {
     )
 }
 
-/// The recording card: a word, the danger colour, the frozen ember anchor, and
-/// the two ways out.
 fn recording_card(state: &CompactPlayerState) -> Vec<CompactView> {
     let Some(recording) = &state.recording else {
         return Vec::new();

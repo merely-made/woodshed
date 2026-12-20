@@ -1,11 +1,3 @@
-//! Woodshed's mere: a joined, read-only projection of catalog structure and
-//! personal practice lineage.
-//!
-//! Chartulary's `GraphLog` remains catalog authority and Stemma remains history
-//! authority. A mere is the spatial read model where their shared catalog ids
-//! become one graph. It can disclose the whole catalog or a bounded N-depth
-//! neighborhood without creating another persistence format.
-
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use woodshed_graph::{CatalogKind, RelationKind, catalog_materials, related_neighbors};
@@ -56,7 +48,6 @@ pub enum MereScope<'a> {
     Selection { center: &'a str, depth: u8 },
 }
 
-/// Project the catalog and the current person's practice lineage into one mere.
 pub fn woodshed_mere(history: &PracticeHistory, scope: MereScope<'_>) -> WoodshedMereSnapshot {
     let materials = catalog_materials();
     let by_id = materials

@@ -1,5 +1,3 @@
-"""Render Window Seat, an original six-bar piano take at 120 BPM."""
-
 from array import array
 from math import exp, pi, sin
 from pathlib import Path
@@ -40,7 +38,6 @@ def strike(mix, midi, onset, duration, gain):
 
 
 def write_take(path: Path) -> None:
-    """Write 12 seconds of 48 kHz stereo signed PCM WAV."""
     mix = array("f", [0]) * (2 * RATE * 12)
     for bar, (harmony, tune) in enumerate(BARS):
         downbeat = bar * 4 * BEAT
@@ -58,7 +55,6 @@ def write_take(path: Path) -> None:
                 strike(mix, midi, downbeat + eighth * BEAT / 2 + 0.006, duration,
                        0.22 if eighth in (0, 4) else 0.17)
 
-    # A short stereo room reflection, then a quiet release at the file boundary.
     delays = (round(RATE * 0.037) * 2, round(RATE * 0.053) * 2)
     for index in range(len(mix) - 1, max(delays), -1):
         mix[index] += 0.09 * mix[(index - delays[index % 2]) ^ 1]

@@ -1,10 +1,7 @@
-//! The MIDI owner: ports, the output worker, controller input and diagnostics.
 use super::*;
 use std::thread::JoinHandle;
 use woodshed_instrument::midi::{list_input_ports, list_output_ports};
 
-/// One per process. Construct in a degraded state rather than failing: a
-/// missing subsystem is reported through [`MidiHost::error`].
 pub struct MidiHost {
     pedal: PedalHandle,
     input: Option<MidiIn>,
@@ -20,8 +17,6 @@ pub struct MidiHost {
     clock_tx: Sender<ClockCmd>,
     clock_thread: Option<JoinHandle<()>>,
     worker_unavailable: bool,
-    /// De-dup the per-tick clock-out pushes so a steady transport doesn't
-    /// spam the channel every frame.
     last_out: (bool, bool, i32),
     error: Option<String>,
 }
@@ -58,13 +53,10 @@ impl MidiHost {
             error: None,
         }
     }
-    /// Opt-in shell control shares this host's connection and admission gate.
     pub fn enable_pedal_stdio(&self) {
         self.pedal.scripts.store(true, Ordering::Release);
         stdio::start(self.pedal.clone());
     }
-    /// The one admission gate and live controller gate, for a host screen or
-    /// the Ringdown session. Never a second writer.
     pub fn pedal(&self) -> PedalHandle {
         self.pedal.clone()
     }
@@ -119,7 +111,6 @@ impl MidiHost {
             self.input = None;
             self.connected_in = None;
         }
-        // A held momentary action ends when its receiver does.
         self.pedal.dispatcher.drop_stale_hold();
     }
 
@@ -220,8 +211,6 @@ impl MidiHost {
             return Vec::new();
         };
         let snap = m.snapshot();
-        // Newest-first, drop the clock spam, keep the last handful, then
-        // restore chronological (newest last) order.
         let mut recent: Vec<String> = snap
             .events
             .iter()
@@ -290,7 +279,6 @@ impl Drop for MidiHost {
     }
 }
 
-/// A short display string for one incoming event.
 pub fn format_event(e: &MidiEvent) -> String {
     match e {
         MidiEvent::NoteOn {

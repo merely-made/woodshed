@@ -1,13 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Edit {
-    /// Apply this edit forward to the given session.
     pub fn apply(&self, session: &mut Session) {
         match self {
             Edit::Genesis => {},
@@ -84,13 +77,11 @@ impl Edit {
                     if let PlaybackMode::SelectOne { active } = &mut t.playback_mode {
                         *active = *to;
                     }
-                    // No-op on Sum-mode tracks (documented).
                 }
             },
         }
     }
 
-    /// Invert this edit, restoring the session to its pre-apply state.
     pub fn invert(&self, session: &mut Session) {
         match self {
             Edit::Genesis => {},
@@ -125,12 +116,9 @@ impl Edit {
                 }
             },
             Edit::AppendLayer { track_id, .. } => {
-                // Layers are append-only; the layer being undone is
-                // always the most recent one pushed onto this track.
                 if let Some(t) = session.track_mut(*track_id) {
                     t.layers.pop();
                 }
-                // The phrase stays in the pool (monotonic-pool invariant).
             },
             Edit::SetLayerGain {
                 track_id,

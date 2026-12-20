@@ -1,8 +1,5 @@
 use super::*;
 
-/// Append explicit authored context and exact pitch-class membership facts.
-/// Relations describe sounding sets, never harmonic function or recommendation.
-/// Imported over-capacity payloads remain retained, but disclosure is bounded.
 pub fn append_musical_context(
     snapshot: &mut OverviewSnapshot,
     context: &crate::musical_context::MusicalContext,
@@ -14,7 +11,6 @@ pub fn append_musical_context(
     let catalog = Catalog("woodshed-catalog".into());
     let mut valid = Vec::new();
     for item in context.items().iter().take(MAX_CONTEXT_ITEMS) {
-        // Duplicate imported IDs must not mint ambiguous actionable targets.
         if context.get(item.id).is_none() {
             continue;
         }

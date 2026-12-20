@@ -1,4 +1,3 @@
-//! The editor owns only a checked draft. Playback gets an independent schedule.
 use super::*;
 use cambium::text_field;
 use woodshed_core::{PracticeHold, PracticeProgram, working_sets::WorkingSetId};
@@ -100,7 +99,6 @@ impl Draft {
     fn updated(&self) -> Version {
         let mut v = self.version.clone();
         v.name = self.name.text().trim().into();
-        // A focused, unwritten lane is view state, not a command to silence a string.
         v.lines.retain(|l| !l.events.is_empty());
         v
     }

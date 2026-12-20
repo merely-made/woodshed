@@ -20,9 +20,6 @@ pub(super) struct HttpStats {
     pub(super) ranges: Vec<(u64, u64)>,
 }
 
-/// Progressive playback over HTTP byte ranges, read through the host's fetch
-/// handle: the host's cookies, cache policy and wire, one connection reused
-/// across chunks, and a sliding window of decoded-from bytes under a budget.
 pub(super) struct HttpRangeSource {
     fetch: Arc<dyn Fetch>,
     url: String,
@@ -271,7 +268,6 @@ mod tests {
     #[derive(Clone, Copy)]
     enum ServerMode {
         Ranges,
-        /// Ranges on a connection the server leaves open between requests.
         KeepAlive,
         IgnoreRanges,
         ChangeAfterProbe,
@@ -304,8 +300,6 @@ mod tests {
                             accepted.fetch_add(1, Ordering::Relaxed);
                             stream.set_nonblocking(false).unwrap();
                             if matches!(mode, ServerMode::KeepAlive) {
-                                // Its own thread, so a client that opens a second
-                                // connection is counted rather than left waiting.
                                 let data = Arc::clone(&data);
                                 thread::spawn(move || serve(stream, &data, mode));
                             } else {
@@ -344,7 +338,6 @@ mod tests {
 
     fn serve(mut stream: TcpStream, data: &[u8], mode: ServerMode) {
         if matches!(mode, ServerMode::KeepAlive) {
-            // The loop ends when the client hangs up.
             while serve_kept(&mut stream, data) {}
             return;
         }
@@ -397,7 +390,6 @@ mod tests {
         }
     }
 
-    /// Answer one ranged request and leave the connection open. False at EOF.
     fn serve_kept(stream: &mut TcpStream, data: &[u8]) -> bool {
         let mut request = vec![0_u8; 4096];
         let count = match stream.read(&mut request) {
@@ -481,7 +473,6 @@ mod tests {
             );
         }
         assert_eq!(source.stats().requests, 4);
-        // The probe and three ranges: four requests, one connection.
         assert_eq!(server.connections.load(Ordering::Relaxed), 1);
     }
 

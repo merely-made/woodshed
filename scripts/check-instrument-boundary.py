@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Report the selected normal/build dependency closure; reject private adapters.
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+CLI_DESCRIPTION = """Report the selected normal/build dependency closure; reject private adapters.
 
 This is an artifact-composition check, not a license or hardware verdict.
 Cargo.lock and metadata's full workspace package list also contain unselected
@@ -13,17 +20,9 @@ cannot run offline the walk falls back to `cargo tree` over the same selected
 normal/build edges, and the report names the method used.
 """
 
-import argparse
-import json
-import os
-from pathlib import Path
-import subprocess
-import sys
-
 PRIVATE = {"ringdown", "ringdown-client", "ringdown-ble", "ringdown-app-link", "btleplug"}
 ROOT = Path(__file__).resolve().parent.parent
 TARGETS = ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin", "x86_64-pc-windows-msvc"]
-# Default graphs that must not select a private crate.
 DEFAULT_GRAPHS = [
     (ROOT / "Cargo.toml", package)
     for package in [
@@ -32,17 +31,12 @@ DEFAULT_GRAPHS = [
     ]
 ] + [
     (ROOT / "ports/ringdown/Cargo.toml", "ringdown-probe"),
-    # The Ringdown desktop app (GUI plan R4).
     (ROOT / "ports/ringdown/Cargo.toml", "ringdown-desktop"),
 ]
-# Research builds that must select one: the probe's RPC diagnostics and the
-# app with its private app link (GUI plan R6).
 NEGATIVE_CONTROLS = [
     (ROOT / "ports/ringdown/Cargo.toml", "ringdown-probe", True, "hyvibe-rpc"),
     (ROOT / "ports/ringdown/Cargo.toml", "ringdown-desktop", False, "hyvibe-rpc"),
 ]
-# Builds with default features off must leave the BLE-MIDI peripheral out:
-# the app's `ble-midi` feature is optional all the way down.
 RADIO = {"ble-peripheral-rust"}
 RADIO_FREE = [
     (ROOT / "ports/ringdown/Cargo.toml", "ringdown-desktop"),
@@ -186,7 +180,7 @@ def suite():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--suite", action="store_true",
                         help="check the default graphs and negative controls listed in this script")
     parser.add_argument("--manifest-path", type=Path)

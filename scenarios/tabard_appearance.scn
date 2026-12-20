@@ -1,6 +1,3 @@
-# Isolated native acceptance. Use scratch WOODSHED_DATA_DIR, MERE_ROOT
-# and PERSONAE_PASSPHRASE.
-# Enable WOODSHED_APPEARANCE_RECEIPT=1 to leave musical devices inactive.
 log Shared Tabard appearance authoring in Woodshed
 settle 3
 assert snap appearance-device-free == true
@@ -50,8 +47,6 @@ assert snap appearance-workshop == false
 assert snap appearance-mode == hc_light
 assert text WoodshedAcceptance
 capture appearance_applied
-# Resize the same native window and reveal the embedded custom-painted
-# specimens through the host's normal scroll-into-view route.
 click role:button @data-action=edit-appearance
 resize 640 800
 settle 3

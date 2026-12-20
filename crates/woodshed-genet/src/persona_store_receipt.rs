@@ -1,4 +1,3 @@
-//! Explicitly invoked synthetic native/reopen fixture; never a normal startup path.
 use crate::storage::{configured_root, open_store_at};
 use woodshed_core::loop_capture::{
     CAPTURE_VERSION, LoopCaptureCodec, LoopCaptureRef, PER_BEAT_CLOCK,

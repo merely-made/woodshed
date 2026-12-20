@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Give a layer's sample resource the timestamp of the block Firewheel asks it
-//! to render. The sampler's PCM read cursor can run ahead for interpolation.
-
 use firewheel::{
     StreamInfo,
     event::ProcEvents,

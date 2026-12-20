@@ -100,8 +100,6 @@ fn switching_persona_retains_the_global_authored_library_but_restores_incoming_s
         "retain the actual shared editor rather than reloading it"
     );
 
-    // Use the real settings-only session decoder against a memory store;
-    // this never reads the process environment or a user's profile/vault.
     let backend: crate::storage::HostBackend = Box::<muniment::MemoryBackend>::default();
     let storage = SessionStore::new(backend);
     storage.save_settings(&serde_json::to_string(&incoming).unwrap());

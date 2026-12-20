@@ -1,9 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Private admission adapters over the worker's one real backend.
-
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use genet_media_controller::{
@@ -16,7 +10,6 @@ use crate::Backend;
 
 pub(super) type BackendRef = Rc<RefCell<Backend>>;
 
-/// Map Redshank's durable source identity onto Genet's neutral vocabulary.
 pub(super) fn map_source(source: &RedshankSource) -> MediaSource {
     match source {
         RedshankSource::Local { path } => MediaSource::Local { path: path.clone() },
@@ -39,8 +32,6 @@ impl PlaybackSource for SourceAdapter {
     }
 
     fn set_rate(&mut self, rate: f64) -> Result<(), String> {
-        // The controller has already checked the rate against the range the
-        // backend advertised; the stage clamps again and reports what it took.
         self.0.borrow_mut().set_rate((rate * 100.0).round() as u16);
         Ok(())
     }

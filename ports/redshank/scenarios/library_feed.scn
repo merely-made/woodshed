@@ -1,4 +1,3 @@
-# Fixture: remote-buffering. The driver starts the range server for this one.
 settle 30
 act tab:library
 settle 15
@@ -10,8 +9,6 @@ capture library-episodes
 
 act select:ep-1
 act play
-# Buffering is the one in-flight condition the lane can see, so `wait` is real
-# here rather than a guessed frame count.
 settle 5
 capture buffering
 wait 300

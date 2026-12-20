@@ -1,24 +1,3 @@
-//! The Phase 1 control run.
-//!
-//! Everything ringdown knows about the protocol was read out of a decompiled
-//! application, which makes it a hypothesis. This is the experiment that tests
-//! it: connect to a real guitar, read its version banner, ask for its status,
-//! and print what came back next to what was predicted.
-//!
-//! A `GetStatus` that answers promotes the whole recovered map from
-//! static-read to hardware-verified in one shot. A `GetStatus` that does not
-//! answer is just as informative, and the output is written so the *first*
-//! step that diverged is obvious rather than buried.
-//!
-//! Usage:
-//!
-//! ```text
-//! ringdown-probe --rpc                       scan, connect, banner + status
-//! ringdown-probe --rpc --config out.json     also dump the live effect catalog
-//! ringdown-probe --rpc --write-len 244       override the assumed write length
-//! ringdown-probe --rpc --scan-secs 20        scan for longer
-//! ```
-
 use std::time::Duration;
 
 use ringdown_ble::{Guitar, MAX_FILE_CHUNK, MatchedBy, TransportError, discover};
@@ -41,19 +20,12 @@ struct Args {
     index: bool,
 }
 
-/// Parse call parameters as JSON, or as comma-separated `key=value` pairs.
-///
-/// The `key=value` form exists because PowerShell strips the quotes out of
-/// `{"bank_num":0}` before the program ever sees it, leaving `{bank_num:0}`,
-/// which is not JSON. Rather than teach every user a shell-quoting rule,
-/// accept a form that needs no quotes at all.
 fn parse_params(text: &str) -> Result<serde_json::Value, String> {
     let text = text.trim();
     if text.is_empty() {
         return Ok(serde_json::json!({}));
     }
     if text.starts_with('{') {
-        // Tolerate the unquoted-key shape PowerShell produces.
         return serde_json::from_str(text).or_else(|_| {
             let repaired = repair_unquoted_keys(text);
             serde_json::from_str(&repaired)
@@ -79,7 +51,6 @@ fn parse_params(text: &str) -> Result<serde_json::Value, String> {
     Ok(serde_json::Value::Object(map))
 }
 
-/// Put quotes back around bare object keys, undoing what a shell removed.
 fn repair_unquoted_keys(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 16);
     let mut chars = text.chars().peekable();
@@ -117,7 +88,6 @@ fn repair_unquoted_keys(text: &str) -> String {
     out
 }
 
-/// Accept either `3` or `0-7`.
 fn parse_range(text: &str) -> Result<(i64, i64), String> {
     if let Some((a, b)) = text.split_once('-') {
         let first: i64 = a.trim().parse().map_err(|_| "range start isn't a number")?;
@@ -170,9 +140,6 @@ fn parse_args() -> Result<Args, String> {
             }
             "--call" => {
                 let m = argv.next().ok_or("--call needs a method name")?;
-                // Only take a following argument as params if it could be
-                // params. Swallowing the next flag turns a valid command line
-                // into a baffling error about an argument the user did write.
                 let p = match argv.peek() {
                     Some(next) if !next.starts_with("--") => argv.next().unwrap(),
                     _ => String::from("{}"),
@@ -261,9 +228,6 @@ pub(super) async fn main() {
     let args = match parse_args() {
         Ok(a) => a,
         Err(e) => {
-            // Deliberately not the full help. It ends with advice about the
-            // guitar's connection state, which reads as a diagnosis of the
-            // instrument when the only thing wrong is the command line.
             eprintln!("error: {e}");
             eprintln!("Nothing was sent to the guitar. Run --help for usage.");
             std::process::exit(2);
@@ -326,11 +290,6 @@ async fn run(args: Args) -> Result<(), TransportError> {
         guitar.transport()
     );
 
-    // Everything past this point runs inside `session`, so a failure still
-    // releases the connection. The instrument accepts one client at a time, so
-    // a leaked connection does not merely waste a handle: it locks out the next
-    // run, and the symptom is some *other* request appearing to fail. An early
-    // `?` here would make this probe the cause of the next probe's failure.
     tokio::time::sleep(Duration::from_millis(300)).await;
 
     let outcome = session(&mut guitar, &args).await;
@@ -340,8 +299,6 @@ async fn run(args: Args) -> Result<(), TransportError> {
     outcome
 }
 
-/// The work done while connected. The caller always disconnects afterwards,
-/// whatever this returns.
 async fn session(guitar: &mut Guitar, args: &Args) -> Result<(), TransportError> {
     println!("\n[3/4] reading the version banner (a GATT read, before any RPC)...");
     match guitar.banner().await {
@@ -417,8 +374,6 @@ async fn session(guitar: &mut Guitar, args: &Args) -> Result<(), TransportError>
                         }
                     };
                     println!("        bank {n}: {rendered}");
-                    // A reply may be an acknowledgement with the payload
-                    // following separately; check rather than assume.
                     let trailing = guitar.drain(Duration::from_millis(600)).await;
                     for line in &trailing {
                         println!("          + trailing: {line}");
@@ -462,10 +417,6 @@ async fn session(guitar: &mut Guitar, args: &Args) -> Result<(), TransportError>
     }
 
     for (method, params_json) in &args.call {
-        // Not a device method: `--call pause 5` waits five seconds before the
-        // next call, holding the connection. Exists to separate "the write did
-        // not apply" from "the write had not applied *yet*" — a distinction a
-        // back-to-back write/read cannot see.
         if method == "pause" {
             let secs: u64 = params_json.trim().parse().unwrap_or(3);
             println!("\n[extra] pause — holding the connection {secs}s");
@@ -529,11 +480,6 @@ async fn session(guitar: &mut Guitar, args: &Args) -> Result<(), TransportError>
     Ok(())
 }
 
-/// Stems worth trying inside a directory, and the extensions to pair them with.
-///
-/// Drawn from the compressor's keyword dictionary and from the one filename
-/// convention actually observed — `/Loops/loop0031.wav`, a lowercase word with
-/// a zero-padded index — rather than from general intuition about filenames.
 const FILE_STEMS: &[&str] = &[
     "calibration",
     "cal",
@@ -566,11 +512,6 @@ const FILE_STEMS: &[&str] = &[
 
 const FILE_EXTS: &[&str] = &["json", "dat", "bin", "txt", "cfg", "cal", ""];
 
-/// Guess filenames inside a directory, using the same oracle as `--dirs`.
-///
-/// A hit returns real metadata rather than an error, so unlike the directory
-/// sweep this one can find something outright. Still read-only: `GetFileInfo`
-/// reports size and checksum and changes nothing.
 async fn probe_files(guitar: &mut Guitar, dir: &str) {
     const DIR_EXISTS: f32 = 4.0;
     const DIR_MISSING: f32 = 5.0;
@@ -634,24 +575,6 @@ async fn probe_files(guitar: &mut Guitar, dir: &str) {
     }
 }
 
-/// Pull a recording off the instrument and write it to disk.
-///
-/// The vendor offers this only over USB mass storage, so it is one of the
-/// things a desktop client earns outright. It is slow: replies are hex, which
-/// doubles every byte, and one reply carries about two hundred bytes of file.
-/// A multi-megabyte loop is therefore minutes rather than seconds, which is
-/// why progress is reported rather than left to a silent wait.
-/// List every loop with its tempo, reading only each file's header.
-///
-/// The point is the cost. `DumpFile` takes an offset and a size, so a loop's
-/// metadata is one round trip of 92 bytes where its audio is roughly 3,700 round
-/// trips and ten minutes. Indexing a whole library is therefore seconds, and
-/// browsing by tempo is practical even though bulk retrieval is not.
-///
-/// It also settles an open question. Two of the header's six values multiply to
-/// the loop's length in beats, and one file cannot say which is bars and which
-/// is beats-per-bar. Several files can: the field that stays at 4 across loops
-/// in common time is the meter, and the one that moves is the bar count.
 async fn index_loops(guitar: &mut Guitar) -> Result<(), TransportError> {
     println!(
         "
@@ -681,7 +604,6 @@ async fn index_loops(guitar: &mut Guitar) -> Result<(), TransportError> {
             .await
         {
             Ok(bytes) => bytes,
-            // A gap in the numbering is an answer, not a failure.
             Err(TransportError::Rpc(ringdown::rpc::RpcError::Device(_))) => continue,
             Err(e) => return Err(e),
         };
@@ -690,9 +612,6 @@ async fn index_loops(guitar: &mut Guitar) -> Result<(), TransportError> {
         match ringdown::loopfile::parse(&bytes) {
             Ok(header) => {
                 let meta = header.meta;
-                // Exact sample counts, not seconds: the question is whether a
-                // loop lands on its nominal length or misses it, and rounding
-                // to two decimals hides differences of a few hundred samples.
                 let samples = i64::from(header.samples());
                 let (bpm, music) = match meta {
                     Some(m) => (
@@ -732,13 +651,6 @@ async fn index_loops(guitar: &mut Guitar) -> Result<(), TransportError> {
     Ok(())
 }
 
-/// Summarise the library, and say whether the header model held.
-///
-/// The field meanings are settled (see `ringdown::loopfile`), so this is a
-/// check rather than a discovery: every complete take should land on its
-/// block-rounded grid length, and every partial one should fall short of it. A
-/// disagreement means this instrument writes something the model does not
-/// cover, and is the only line here worth acting on.
 fn summarise_library(seen: &[ringdown::loopfile::LoopMeta], disagreed: usize) {
     println!();
     if seen.is_empty() {
@@ -781,7 +693,6 @@ fn summarise_library(seen: &[ringdown::loopfile::LoopMeta], disagreed: usize) {
     }
 }
 
-/// Split `/Loops/loop0032.wav` into `("/Loops/loop", 32, ".wav")`.
 fn split_numbered(path: &str) -> Option<(&str, u32, &str)> {
     let dot = path.rfind('.')?;
     let (base, ext) = path.split_at(dot);
@@ -830,8 +741,6 @@ async fn fetch_recording(
     );
 
     if let Some(n) = partial {
-        // A range cannot be checksummed, so this is for looking rather than
-        // for keeping, and says so.
         let bytes = guitar
             .read_file_range(&name, 0, n.min(MAX_FILE_CHUNK))
             .await?;
@@ -847,8 +756,6 @@ async fn fetch_recording(
     let mut last_report = 0u64;
     let bytes = guitar
         .read_file(&name, MAX_FILE_CHUNK, |done, total| {
-            // Report on every whole percent rather than every chunk, which
-            // would be thousands of lines.
             let pct = done * 100 / total.max(1);
             if pct != last_report {
                 last_report = pct;
@@ -873,7 +780,6 @@ async fn fetch_recording(
     Ok(())
 }
 
-/// Print bytes as hex and ASCII, so a WAV header identifies itself.
 fn print_hexdump(bytes: &[u8]) {
     for (row, chunk) in bytes.chunks(16).enumerate() {
         let hex: Vec<String> = chunk.iter().map(|b| format!("{b:02x}")).collect();
@@ -895,11 +801,6 @@ fn print_hexdump(bytes: &[u8]) {
     }
 }
 
-/// Directory names worth asking about.
-///
-/// `/Loops` is first and is not a guess: it is the positive control, known to
-/// exist because its files have been read. A run where it does not report as
-/// existing has a broken oracle, and every other line of output is worthless.
 const DIR_CANDIDATES: &[&str] = &[
     "/Loops",
     "/Config",
@@ -926,9 +827,6 @@ const DIR_CANDIDATES: &[&str] = &[
     "/log",
     "/logs",
     "/tmp",
-    // Second pass: ESP32 filesystem mount points, and more product-shaped
-    // names. The first pass found /Calibration, so the naming is capitalised
-    // and domain-flavoured rather than unix-ish, but both are cheap to ask.
     "/Cal",
     "/Analysis",
     "/Audio",
@@ -961,19 +859,8 @@ const DIR_CANDIDATES: &[&str] = &[
     "/root",
 ];
 
-/// A filename chosen to be absent everywhere, so the probe only ever asks about
-/// files that do not exist and never touches real content.
 const ABSENT_FILE: &str = "zzz_ringdown_probe_absent.tmp";
 
-/// Map the filesystem by asking about files that are not there.
-///
-/// Confirmed against controls on 2026-08-27: `GetFileInfo` answers **4** when
-/// the directory exists but the file does not, and **5** when the directory
-/// itself is missing. That difference makes a missing-file query into a
-/// directory-existence test, which is the only enumeration this protocol
-/// offers — there is no listing method.
-///
-/// Entirely read-only. Every request names a file designed not to exist.
 async fn probe_directories(guitar: &mut Guitar) {
     const DIR_EXISTS: f32 = 4.0;
     const DIR_MISSING: f32 = 5.0;
@@ -1007,8 +894,6 @@ async fn probe_directories(guitar: &mut Guitar) {
                     format!("unexpected code {} ({})", e.code, e.message)
                 }
             }
-            // A file that was supposed to be absent is not: still proof the
-            // directory is there, and worth saying out loud.
             Ok(v) => {
                 found.push(*dir);
                 format!(
@@ -1036,11 +921,6 @@ async fn probe_directories(guitar: &mut Guitar) {
     }
 }
 
-/// Render a hex-string reply as bytes, since some methods answer that way.
-///
-/// `DumpFile` returns file contents as an uppercase hex string. Printed raw it
-/// is an unreadable wall; decoded, a WAV header or a JSON fragment identifies
-/// itself at a glance. Anything that is not plausibly hex is left alone.
 fn render_maybe_hex(value: &serde_json::Value) -> Option<String> {
     let text = value.as_str()?;
     if text.len() < 8 || text.len() % 2 != 0 || !text.chars().all(|c| c.is_ascii_hexdigit()) {
@@ -1081,16 +961,6 @@ fn render_maybe_hex(value: &serde_json::Value) -> Option<String> {
     Some(out)
 }
 
-/// Methods the compressor's dictionary names but the vendor's app never calls,
-/// restricted to those whose names promise only to *report* something.
-///
-/// The mutating remainder — `ActivateSpkFilter`, `BypassEffect`, `DumpFile`,
-/// `LaunchCalibration`, `PullFbk`, `SetGainPreamp`, `SetPhaseInv`,
-/// `SetSpeakerBiquads`, `StartAnalysis`, `StartRendering`, `StartTuner`,
-/// `StopRendering`, `StopTuner` — is deliberately absent. Sweeping those would
-/// mean firing thirteen state-changing commands with guessed parameters at
-/// someone's instrument to satisfy curiosity. They are one `--call` away when
-/// there is a reason to want one.
 const QUERY_METHODS: &[&str] = &[
     "BTcheck",
     "GetAnalysis",
@@ -1100,12 +970,6 @@ const QUERY_METHODS: &[&str] = &[
     "ReadMetronome",
 ];
 
-/// Ask the device which methods it implements.
-///
-/// The keyword dictionary proves the firmware knows a string; it does not prove
-/// there is a method behind it. The device settles that itself — an unknown
-/// method comes back as error 4, "Method not found", which makes this a real
-/// membership test rather than a guess.
 async fn sweep_methods(guitar: &mut Guitar) {
     println!(
         "
@@ -1126,8 +990,6 @@ async fn sweep_methods(guitar: &mut Guitar) {
                 exists.push(*name);
             }
             Err(TransportError::Rpc(ringdown::rpc::RpcError::Device(e))) => {
-                // Code 4 is the device's "Method not found"; any other code
-                // means the method is real and merely objected to the call.
                 if e.code == 4.0 {
                     println!("        {name}: not implemented");
                     missing.push(*name);
@@ -1160,11 +1022,6 @@ async fn sweep_methods(guitar: &mut Guitar) {
     }
 }
 
-/// Try each candidate request encoding and report which the device answers.
-///
-/// The recovered encoding is a hypothesis, and when it goes unanswered the
-/// useful next step is not to guess again but to test the small number of
-/// things it could plausibly be, one at a time, and say what happened to each.
 async fn diagnose(guitar: &mut Guitar) -> Result<(), TransportError> {
     const LISTEN: Duration = Duration::from_secs(4);
 
@@ -1189,8 +1046,6 @@ async fn diagnose(guitar: &mut Guitar) -> Result<(), TransportError> {
         );
     }
 
-    // Each candidate differs from the recovered encoding in exactly one way, so
-    // whichever answers names the single wrong assumption.
     let candidates: [(&str, String, bool); 5] = [
         (
             "recovered: numeric jsonrpc, write-with-response",
@@ -1280,10 +1135,6 @@ The one that answered names the assumption to correct in Findings."
     Ok(())
 }
 
-/// Turn a failure into the next thing worth trying.
-///
-/// A probe that fails is still an experiment with a result; what makes it
-/// useful is saying which assumption it falsified.
 fn advice(e: &TransportError) -> &'static str {
     match e {
         TransportError::NotFound(_) => {
@@ -1365,10 +1216,6 @@ fn advice(e: &TransportError) -> &'static str {
 mod tests {
     use super::*;
 
-    /// The device names the *next* recording, so the index counts up to it
-    /// rather than including it. Getting this split wrong reads a file that
-    /// does not exist, which is how `GetLastRecordingName` misled us once
-    /// already.
     #[test]
     fn a_recording_path_splits_into_stem_number_and_extension() {
         assert_eq!(
@@ -1379,8 +1226,6 @@ mod tests {
             split_numbered("/Loops/loop0001.wav"),
             Some(("/Loops/loop", 1, ".wav"))
         );
-        // Leading zeros must not be read as octal, and the count is what the
-        // digits say rather than how many there are.
         assert_eq!(split_numbered("/x/y0009.wav"), Some(("/x/y", 9, ".wav")));
     }
 
@@ -1391,7 +1236,6 @@ mod tests {
         assert_eq!(split_numbered(""), None);
     }
 
-    /// Digits in the directory must not be mistaken for the file's number.
     #[test]
     fn only_the_digits_immediately_before_the_extension_count() {
         assert_eq!(

@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Execute the production graph without enumerating or opening audio devices.
-
 use super::*;
 use firewheel::nodes::stream::ReadStatus;
 
@@ -35,7 +30,6 @@ impl Offline {
 
     pub(crate) fn process(&mut self, input: &[f32]) -> Vec<f32> {
         let mut output = vec![0.0; input.len() * 2];
-        // An output-only stream has no input frames to deliver.
         let input_frames = if self.input_channels == 0 {
             &[][..]
         } else {
@@ -75,7 +69,6 @@ impl Offline {
 }
 
 fn assert_level(output: &[f32], expected: f32) {
-    // Ignore the initial declick ramp, then require both channels to render.
     assert!(
         output[output.len() / 2..]
             .iter()
@@ -112,8 +105,6 @@ fn stem_handoff_follows_the_render_clock_through_wraps_and_repeated_separation()
     let first = Offline::key(1);
     let second = Offline::key(2);
     let pcm: Vec<_> = (0..1003).map(|i| (i % 13) as f32 / 16.0).collect();
-    // Exactly the same periodic waveform as Firewheel's linear interpolation
-    // of the 16 kHz source, stored at the 48 kHz output rate.
     let full_rate: Vec<_> = (0..pcm.len() * 3)
         .map(|i| {
             let a = pcm[i / 3];
@@ -135,8 +126,6 @@ fn stem_handoff_follows_the_render_clock_through_wraps_and_repeated_separation()
             .play_stem_following(to, full_rate.clone(), 48_000, 1.0, Some(from))
             .unwrap();
         audio.engine.stop_layer(from).unwrap();
-        // The old graph plays another callback after the owner queued the
-        // switch. Taking a snapshot in the owner would now be 377 frames late.
         audio.process(&[0.0; 377]);
         played += 377;
         audio.engine.host().service().unwrap();
@@ -212,11 +201,6 @@ fn count_in_waits_a_full_bar_then_captures_exact_phrase_length() {
         }
     }
     let started_at = started_at.expect("capture must start after the count-in");
-    // Click origin is frame 256 and arming happens at frame 512; with a
-    // 4800-frame bar and 256-frame ticks the second boundary (count-in 1) is
-    // frame 9856, observed on the tick ending at 9984 = 9472 frames after arming.
-    // The drained-input path then admits that whole tick's batch (see
-    // `drained_input_start_feeds_the_whole_overshooting_batch`).
     assert_eq!(started_at, 9472);
     let captured = offline.engine.take_bar_aligned_capture().unwrap();
     assert_eq!(captured, vec![0.25; 4800]);
@@ -277,7 +261,6 @@ fn tempo_requeue_keeps_current_voice_until_keyed_replacement_boundary() {
             waiting_blocks < 64,
             "replacement must reach the new clock boundary"
         );
-        // Admission queues a replacement; it does not stop the current voice.
         assert_level(&offline.block(&[0.0; 256]), 0.125);
         waiting_blocks += 1;
     }
@@ -433,7 +416,6 @@ fn stop_clears_capture_and_queued_replay() {
     assert!(!offline.engine.reader_state.is_active());
     assert!(offline.engine.pending_layers.is_empty());
     assert!(offline.engine.take_bar_aligned_capture().is_none());
-    // Full device restart is represented by construction of a fresh engine.
     drop(offline);
     let mut restarted = Offline::new(44_100);
     restarted.engine.start_free_capture().unwrap();
@@ -461,7 +443,6 @@ fn rendered_gain_and_voice_mix_follow_linear_mute_solo_projection() {
         .unwrap();
     offline.engine.host().service().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.5);
-    // Muting removes a voice; solo's host projection removes every other key.
     offline.engine.stop_layer(second).unwrap();
     offline.engine.host().service().unwrap();
     assert_level(&offline.block(&[0.0; 2048]), 0.2);
@@ -564,7 +545,6 @@ fn stopping_one_queued_layer_preserves_other_stored_rate_start_without_resurrect
         .engine
         .play_layer_at_next_bar_at_sample_rate(retained, vec![0.125; 44], 44_100, 1.0, true)
         .unwrap();
-    // This is the engine operation used by target mute and StopAll/reset.
     offline.engine.stop_layer(cancelled).unwrap();
     assert_eq!(offline.engine.pending_layers.len(), 1);
     assert_eq!(offline.engine.pending_layers[0].key, retained);
@@ -655,7 +635,6 @@ fn pending_voice_reservations_reject_extra_immediate_or_queued_keys_before_tick(
         .unwrap();
     assert_eq!(accepted.sample_rate, 44_100);
     assert_eq!(accepted.samples, vec![0.125; 44]);
-    // Cancelling a reservation releases it immediately for another key.
     offline
         .engine
         .stop_layer(keys[VOICE_POOL_SIZE / 2 + 1])
@@ -744,8 +723,6 @@ fn output_only_stream_refuses_both_capture_modes() {
     assert!(!input.engine.input_available());
 }
 
-/// Input whose value is its absolute frame index, so a captured buffer names
-/// the exact frames the engine admitted.
 fn ramp(start_frame: u64, frames: usize) -> Vec<f32> {
     (0..frames)
         .map(|i| (start_frame + i as u64) as f32)
@@ -764,9 +741,6 @@ fn tempo_change_rearms_waiting_capture_on_the_restarted_grid() {
         offline.block(&[0.0; 256]);
     }
     offline.engine.arm_bar_aligned_capture(1, 0).unwrap();
-    // Host `set_clock` path: tempo change while the capture is still waiting.
-    // The playhead restarts at bar 0 on a 4800-frame bar. The stale 8000+
-    // reading must not look like a wrap, and the phrase must be one *new* bar.
     offline.engine.set_tempo(600.0, 1, 4).unwrap();
     offline.engine.set_click_enabled(false).unwrap();
     let changed_at = offline.frames;
@@ -794,25 +768,17 @@ fn tempo_change_rearms_waiting_capture_on_the_restarted_grid() {
     assert_eq!(captured.len(), 4800, "phrase length follows the new bar");
 }
 
-/// Frame (on the `Offline` timeline) at which the click playhead last restarted
-/// at bar 0, recovered from the current in-bar phase.
 fn click_origin(offline: &Offline) -> u64 {
     offline.frames - offline.engine.click_in_bar_phase().unwrap() as u64
 }
 
 #[test]
 fn drained_input_start_feeds_the_whole_overshooting_batch() {
-    // Path: `advance_pending_capture` (the tick that observes the boundary also
-    // drained input). The capture takes the entire batch, so it begins at the
-    // batch's first frame: *before* the boundary and before the tick that saw
-    // it. Schedule: 4800-frame bar, 1000-frame ticks, click origin at frame 256.
     let mut offline = Offline::new(48_000);
     offline.fast_bar();
     assert_eq!(click_origin(&offline), 256);
     assert_eq!(offline.frames, 512);
     offline.engine.arm_bar_aligned_capture(1, 0).unwrap();
-    // First boundary after arming: 256 + 4800. Tick batches start at
-    // 512 + 1000k, so the batch [4512, 5512) contains it, 544 frames in.
     let boundary = 5056;
     let mut started_batch = None;
     while started_batch.is_none() {
@@ -833,7 +799,6 @@ fn drained_input_start_feeds_the_whole_overshooting_batch() {
         544,
         "frames of pre-boundary overshoot"
     );
-    // That batch was fed whole: 1000 of 4800 frames are already recorded.
     assert_eq!(
         offline.engine.pending_capture_progress(),
         CapturePhase::Recording {
@@ -852,12 +817,6 @@ fn drained_input_start_feeds_the_whole_overshooting_batch() {
 
 #[test]
 fn wait_only_start_begins_with_an_empty_capture() {
-    // Path: `advance_pending_capture_wait_only` (the tick that observes the
-    // boundary found the reader empty). Recording starts with zero frames and
-    // the phrase's first frame is the first one drained on a *later* tick, so
-    // frames of the observing batch are not part of the phrase. Same schedule
-    // as the drained-input test; the reader is emptied on the observing tick to
-    // model a callback gap.
     let mut offline = Offline::new(48_000);
     offline.fast_bar();
     offline.engine.arm_bar_aligned_capture(1, 0).unwrap();
@@ -899,7 +858,6 @@ fn wait_only_start_begins_with_an_empty_capture() {
 fn queued_replay_starts_when_sparse_ticks_miss_the_bar_wrap() {
     let mut offline = Offline::new(48_000);
     offline.fast_bar();
-    // Let the tempo restart settle before queuing against the running grid.
     for _ in 0..4 {
         offline.block(&[0.0; 256]);
     }
@@ -908,8 +866,6 @@ fn queued_replay_starts_when_sparse_ticks_miss_the_bar_wrap() {
         .engine
         .play_layer_at_next_bar(key, vec![0.2; 48], 1.0, true)
         .unwrap();
-    // Each observation advances 3/4 bar. The backwards phase step is only
-    // 1/4 bar, below BarCountdown's jitter threshold, so wrap detection misses it.
     offline.block(&[0.0; 3600]);
     offline.block(&[0.0; 3600]);
     assert!(offline.engine.is_layer_assigned(key));
@@ -935,7 +891,6 @@ fn queued_replay_rearms_deadline_after_tempo_restart() {
     for _ in 0..4 {
         offline.block(&[0.0; 256]);
     }
-    // Pass the obsolete fast-bar deadline, but not the new 9600-frame bar.
     offline.block(&[0.0; 4800]);
     assert!(!offline.engine.is_layer_assigned(key));
     offline.block(&[0.0; 4800]);

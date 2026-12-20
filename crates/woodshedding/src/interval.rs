@@ -1,11 +1,3 @@
-//! Intervals between pitches.
-//!
-//! An [`Interval`] is a `(number, quality)` pair where `number` is the
-//! diatonic distance (1 = unison, 2 = second, 8 = octave, 9 = ninth, ...)
-//! and `quality` is `Diminished`, `Minor`, `Perfect`, `Major`, or
-//! `Augmented`. Some combinations are invalid (e.g. "major fourth"); use
-//! [`Interval::try_new`] to construct intervals safely.
-
 use core::fmt;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -32,10 +24,7 @@ impl fmt::Display for Quality {
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum IntervalError {
-    /// Diatonic number must be >= 1.
     ZeroNumber,
-    /// `Major` / `Minor` are only valid for non-perfect degrees (2, 3, 6, 7);
-    /// `Perfect` is only valid for perfect degrees (1, 4, 5, 8, ...).
     InvalidQuality,
 }
 
@@ -59,7 +48,6 @@ pub struct Interval {
 }
 
 impl Interval {
-    /// Construct an interval, validating the quality/number combination.
     pub const fn try_new(number: u8, quality: Quality) -> Result<Self, IntervalError> {
         if number == 0 {
             return Err(IntervalError::ZeroNumber);
@@ -73,7 +61,6 @@ impl Interval {
         }
     }
 
-    /// Internal unchecked constructor for compile-time constants.
     const fn unchecked(number: u8, quality: Quality) -> Self {
         Self { number, quality }
     }
@@ -86,7 +73,6 @@ impl Interval {
         self.quality
     }
 
-    /// True if the diatonic degree (1, 4, 5 mod 7) admits perfect quality.
     pub const fn is_perfect_eligible(number: u8) -> bool {
         if number == 0 {
             return false;
@@ -95,8 +81,6 @@ impl Interval {
         matches!(degree, 1 | 4 | 5)
     }
 
-    /// Semitone count of this interval. Negative-going intervals are not
-    /// represented here; use a signed count externally if direction matters.
     pub const fn semitones(self) -> i32 {
         let n = self.number as i32;
         let octaves = (n - 1) / 7;
@@ -127,7 +111,6 @@ impl Interval {
         octaves * 12 + base + offset
     }
 
-    // Common named intervals.
     pub const DIMINISHED_UNISON: Self = Self::unchecked(1, Quality::Diminished);
     pub const PERFECT_UNISON: Self = Self::unchecked(1, Quality::Perfect);
     pub const AUGMENTED_UNISON: Self = Self::unchecked(1, Quality::Augmented);

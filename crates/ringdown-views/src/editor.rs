@@ -1,5 +1,3 @@
-//! The binding editor for one action: typed number fields validated on
-//! commit, the message type, press mode, risk and learning from a pedal.
 use crate::{Child, Ctx, ViewState, line, live};
 use cambium::{clickable, el};
 use ringdown_model::{
@@ -19,10 +17,6 @@ fn number<T: std::str::FromStr + PartialOrd + std::fmt::Display>(
         .ok_or_else(|| format!("{name} must be {min}–{max}"))
 }
 
-/// The drafts as a binding, or the first field out of range.
-///
-/// # Errors
-/// Names the first draft that does not parse within its range.
 pub fn draft_binding(view: &ViewState, base: &Binding) -> Result<Binding, String> {
     let f = &view.fields;
     let kind = MessageKind::ALL
@@ -144,7 +138,6 @@ where
     )
 }
 
-// Every binding control in one row set, as the old panel had per action.
 #[allow(clippy::too_many_lines)]
 fn binding_fields<S: 'static, F>(
     action: &ActionDef,
@@ -255,8 +248,6 @@ where
                     ),
                 )
                 .attr("class", "rd-row"),
-                // Learning from a pedal changes the saved binding under open
-                // drafts; the saved values are shown and can be reloaded.
                 el(
                     "div",
                     (

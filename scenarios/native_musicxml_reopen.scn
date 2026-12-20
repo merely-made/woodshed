@@ -1,4 +1,3 @@
-# Fresh process reads the exact Set-owned MusicXML; no fixture reset.
 settle 10
 ui-zoom 1
 assert snap practice-saved == true

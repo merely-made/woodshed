@@ -1,8 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! The Patterns screen's host side (GUI plan R5): kit-panel actions go to the
-//! session-owned selection, audition goes to the lazily opened audio host,
-//! and the file and folder choosers are the platform's dialogs. Writing to
-//! the guitar is the session's, on the player's Send click.
 use audio_pack_views::PackAction;
 use ringdown_model::Command;
 use ringdown_views::PatternRequest;
@@ -10,8 +5,6 @@ use std::path::PathBuf;
 
 use crate::app::AppState;
 
-/// The platform's folder chooser; `None` on cancel or without a graphical
-/// dialog backend (never a console prompt).
 fn choose_folder(title: &str) -> Option<PathBuf> {
     use light_file_dialog::dialog::{Dialog, DialogBackend, SelectFolder};
     light_file_dialog::set_verbose(0);
@@ -57,9 +50,7 @@ fn pack(state: &mut AppState, action: PackAction) {
         PackAction::Clear => session.clear_kit(),
         PackAction::Pattern { revision, id } => session.select_pattern(&revision, &id),
         PackAction::Edit { revision, edit } => session.edit_pattern(&revision, edit),
-        // The panel's one-bar export is the guitar file's export here.
         PackAction::ExportMidi => choose_export(state),
-        // There is no recorder track in this app.
         PackAction::AddLoop => {},
     }
 }
@@ -72,7 +63,6 @@ fn audition(state: &mut AppState) {
     state.view.patterns.audition_notice = state.audition.play(&kit, bars).err();
 }
 
-/// Carry out what the Patterns screen queued, in order.
 pub fn drain(state: &mut AppState) {
     for request in std::mem::take(&mut state.view.pattern_requests) {
         match request {

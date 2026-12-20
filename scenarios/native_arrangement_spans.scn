@@ -1,4 +1,3 @@
-# Native owner-controlled edits via ordinary captured pointer/key delivery.
 settle 60
 ui-zoom 1
 assert snap practice-saved == true

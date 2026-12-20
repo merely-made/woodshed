@@ -1,33 +1,19 @@
-//! Bounded, disposable whole-Set playback plans.
-//!
-//! The caller supplies opaque tokens and already-lowered events. This module
-//! neither imports product Card types nor owns practice history.
-
 use super::{MAX_PROGRAM_CARDS, MAX_PROGRAM_EVENTS, MAX_PROGRAM_PCM_FRAMES, OutputError, err};
 use crate::SampleBuffer;
 use firewheel::collector::ArcGc;
 
-/// One beat is divided into 960 integer ticks in a prepared program.
 pub const PROGRAM_TICKS_PER_BEAT: u64 = 960;
-/// Alias for consumers that want the tick scale under a short name.
 pub const BEAT_TICKS: u64 = PROGRAM_TICKS_PER_BEAT;
 pub const MAX_PROGRAM_TONE_FRAMES: usize = 65_536;
 pub const MAX_PROGRAM_TONES: usize = 256;
-/// Short periodic table used only when no integer-cycle loop meets the normal
-/// frame and pitch-error bounds. Playback advances through it with a fixed
-/// point phase accumulator and linear interpolation.
 pub const FALLBACK_PERIODIC_WAVE_FRAMES: usize = 4096;
 pub(super) const FALLBACK_PHASE_INDEX_BITS: u32 = 12;
 pub(super) const FALLBACK_PHASE_FRACTION_BITS: u32 = 52;
 const _: () = assert!(FALLBACK_PERIODIC_WAVE_FRAMES == 1usize << FALLBACK_PHASE_INDEX_BITS);
 const _: () = assert!(FALLBACK_PHASE_INDEX_BITS + FALLBACK_PHASE_FRACTION_BITS == 64);
 
-/// Caller-owned ephemeral identity. It is not persisted or interpreted here.
 pub type ProgramToken = u64;
 
-/// A complete disposable schedule. A caller may include refusal sentinels for
-/// cards that cannot currently be prepared, allowing the audio boundary to
-/// report them in sequence rather than silently skipping them.
 #[derive(Clone, Debug)]
 pub struct ProgramPlan {
     pub cards: Vec<ProgramCard>,
@@ -45,18 +31,13 @@ pub struct ProgramCard {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProgramEnd {
-    /// End after this many beat ticks. Events in this card use beat ticks.
     BeatTicks(u64),
-    /// End after this many output frames. Events in this card use frames.
     DeviceFrames(u64),
-    /// Play to cue, wait, then run the remainder once on Advance.
     Cued { cue: u64, frames: u64 },
-    /// Play for the specified duration, then wait for an explicit advance.
     Manual {
         preview_ticks: u64,
         tail_frames: u64,
     },
-    /// A known unsupported card. It waits for an explicit advance at its turn.
     Refusal(u32),
 }
 
@@ -64,7 +45,6 @@ pub enum ProgramEnd {
 pub enum ProgramDuration {
     BeatTicks(u64),
     DeviceFrames(u64),
-    /// Analytic oscillator segment; common phase across attached spans.
     Line {
         frames: u64,
         from_bits: u64,
@@ -87,8 +67,6 @@ pub enum ProgramLoop {
 pub struct ProgramEvent {
     pub token: ProgramToken,
     pub onset: ProgramPosition,
-    /// Fixed output-frame offset for grouped pitches, used for tight chord
-    /// voicing while the group remains positioned on the shared beat clock.
     pub onset_offset_frames: u64,
     pub gate: ProgramDuration,
     pub frequency_hz: f64,
@@ -101,7 +79,6 @@ pub enum ProgramPosition {
     DeviceFrames(u64),
 }
 
-/// A generation-like runtime-local command fence. It is not a durable ID.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ProgramEpoch(pub u64);
 
@@ -118,12 +95,9 @@ pub enum ProgramStatus {
     WaitingObserver,
 }
 
-/// Coherent logical position published with the device-frame observation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ProgramSnapshot {
-    /// Last boundary-applied replacement, or zero for the initial program.
     pub revision: u64,
-    /// Current prepared segment count, including after a replacement.
     pub card_count: usize,
     pub epoch: ProgramEpoch,
     pub device_frame: u64,
@@ -132,11 +106,7 @@ pub struct ProgramSnapshot {
     pub event_index: usize,
     pub event_token: Option<ProgramToken>,
     pub beat_ticks: u64,
-    /// IEEE-754 bits for the current prepared card's applied BPM. Zero means
-    /// the program has no current card (stopped before admission).
     pub bpm_bits: u64,
-    /// Beat ticks between configured click subdivisions; zero means no click
-    /// pattern is installed. This is the actual shared program-clock division.
     pub click_subdivision_ticks: u64,
     pub card_frames: u64,
     pub active_frames: u64,
@@ -157,7 +127,6 @@ pub enum ProgramEndReason {
     Stop,
 }
 
-/// Card-level transition. Event position is available in ProgramSnapshot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProgramTransition {
     pub epoch: ProgramEpoch,
@@ -200,8 +169,6 @@ pub(super) struct PreparedTone {
     pub pcm: SampleBuffer,
     pub requested_frequency_hz: f64,
     pub actual_frequency_hz: f64,
-    /// Present only for the short fractional-phase table. The ordinary
-    /// integer-cycle PCM path keeps its exact one-frame stepping behavior.
     pub phase_step_q64: Option<u64>,
     #[cfg(test)]
     pub cycles: usize,
@@ -445,7 +412,6 @@ impl PreparedProgram {
 }
 
 impl PreparedProgram {
-    /// Control-side explanation for a card converted into a refusal sentinel.
     pub fn refusal_reason(&self, card_index: usize) -> Option<&str> {
         self.refusal_reasons
             .get(card_index)
@@ -506,8 +472,6 @@ fn validate_polyphony(events: &[PreparedEvent], bpm: f64, rate: u32) -> Result<(
 }
 
 fn prepare_tone(frequency: f64, rate: u32) -> Result<PreparedTone, OutputError> {
-    // Search the smallest integer-cycle period. This work is control-side and
-    // bounded by 65,536 candidates per distinct tone.
     let mut selected = None;
     for frames in 1..=MAX_PROGRAM_TONE_FRAMES {
         let cycles = (frequency * frames as f64 / rate as f64).round();
@@ -526,8 +490,6 @@ fn prepare_tone(frequency: f64, rate: u32) -> Result<PreparedTone, OutputError> 
     let mut pcm = Vec::with_capacity(frames);
     for frame in 0..frames {
         let phase = std::f64::consts::TAU * cycles as f64 * frame as f64 / frames as f64;
-        // Preserve Woodshed's preview tone. Only preparation evaluates these
-        // harmonics; the callback reads native-rate periodic PCM.
         pcm.push((phase.sin() + (phase * 2.0).sin() * 0.25 + (phase * 3.0).sin() * 0.12) as f32);
     }
     if pcm.iter().any(|sample| !sample.is_finite()) {
@@ -544,10 +506,6 @@ fn prepare_tone(frequency: f64, rate: u32) -> Result<PreparedTone, OutputError> 
 }
 
 fn prepare_fractional_tone(frequency: f64, rate: u32) -> Result<PreparedTone, OutputError> {
-    // The callback cannot synthesize or allocate, so prepare one cycle of the
-    // existing Woodshed waveform here and move through it at the requested
-    // output rate. A rounded Q64 step has much finer resolution than the
-    // existing 1 ppm admission limit; keep that limit as an explicit guard.
     let phase_step_q64 = (frequency / rate as f64 * 18_446_744_073_709_551_616.0).round() as u64;
     let actual_frequency_hz = phase_step_q64 as f64 / 18_446_744_073_709_551_616.0 * rate as f64;
     if phase_step_q64 == 0

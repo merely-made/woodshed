@@ -1,4 +1,3 @@
-"""Small fail-closed process/log receipt checks used by scoped validators."""
 import hashlib
 import json
 import re
@@ -10,7 +9,6 @@ RUNNING = re.compile(r"^running (\d+) tests?$", re.M)
 
 
 def validate_process(receipt_path, *, run_id, command, log_path):
-    """Require observed process evidence bound to this command and exact log."""
     receipt_path = Path(receipt_path)
     if not receipt_path.is_file():
         raise ValueError(f"missing process receipt: {receipt_path}")
@@ -47,7 +45,6 @@ def validate_run(receipt_path, *, run_id, command, log_path):
     if not text.endswith("\n") or "unexpected EOF" in text or "error:" in text:
         raise ValueError("truncated or errored test log")
     matches = list(SUMMARY.finditer(text))
-    # Every Cargo test-result line must parse, and every parsed outcome must pass.
     result_lines = [line for line in text.splitlines() if line.startswith("test result:")]
     if len(matches) != len(result_lines) or not matches:
         raise ValueError("missing, malformed, or truncated test outcomes")

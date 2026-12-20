@@ -1,16 +1,7 @@
-//! S0 static Stage sheet — the walking-skeleton content.
-//!
-//! Ported from genet's `examples/genet_web_smoke` (browser receipt,
-//! 2026-07-04). Replaced by real `AppState`-driven views in S1; keep this
-//! module free of app state on purpose so S0 only proves the host stack.
-
 use cambium::{el, text, AnyView, GenetCtx, GenetElement, View};
 
-/// Boxed heterogeneous child view (the meerkat `NoteChild` pattern).
 pub type Child = Box<dyn AnyView<(), (), GenetCtx, GenetElement>>;
 
-/// Slate-flavored demo stylesheet. The real theme engine (OKLCH seeds → CSS
-/// variables) replaces this in S1.
 pub const DEMO_SHEET: &str = r#"
 .root { width: 100%; height: 100%; background-color: #171a21; color: #d7dae0;
         font-family: sans-serif; font-size: 14px; padding: 16px; }
@@ -31,7 +22,6 @@ pub const DEMO_SHEET: &str = r#"
 .caption { margin-top: 12px; color: #6b7280; font-size: 12px; }
 "#;
 
-/// A minor-pentatonic-ish scatter: (string, fret, is_root) per dot.
 const DOTS: &[(usize, usize, bool)] = &[
     (0, 0, false),
     (0, 3, false),
@@ -89,13 +79,10 @@ fn side_item(label: &str, active: bool) -> Child {
     ))
 }
 
-/// [`demo_view`] boxed, so hosts can name the runner's view type on stable
-/// Rust (`fn(&()) -> Child`).
 pub fn demo_root(_: &()) -> Child {
     Box::new(demo_view())
 }
 
-/// The static Stage sheet: pills nav, catalog sidebar, fretboard dots.
 pub fn demo_view() -> impl View<(), (), GenetCtx, Element = GenetElement> {
     el(
         "div",

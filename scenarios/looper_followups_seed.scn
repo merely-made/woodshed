@@ -1,4 +1,3 @@
-# Explicit varying-envelope synthetic input; actual output and sealed storage.
 settle 90
 ui-zoom 1
 assert snap practice-saved == true

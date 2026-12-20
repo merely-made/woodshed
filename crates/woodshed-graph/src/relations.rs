@@ -1,14 +1,11 @@
 use super::*;
 
-/// Accumulates relation records per (source, target) pair before ranking, so a
-/// pair related four ways arrives at ranking as four records, not one.
 #[derive(Default)]
 pub(super) struct RelationBuilder {
     pub(super) by_source: HashMap<String, HashMap<String, Vec<MaterialRelation>>>,
 }
 
 impl RelationBuilder {
-    /// Record `relation` and its inverse, so both ends see the pair.
     pub(super) fn add(&mut self, relation: MaterialRelation) {
         let inverse = MaterialRelation {
             source: relation.target.clone(),
@@ -27,7 +24,6 @@ impl RelationBuilder {
         }
     }
 
-    /// Record a relation whose two directions read differently.
     pub(super) fn add_directed(
         &mut self,
         source: &str,
@@ -80,10 +76,6 @@ impl RelationBuilder {
                     });
                     relations.dedup_by(|a, b| a.claim_id == b.claim_id);
                     let best = relations.first().map(|r| r.weight).unwrap_or_default();
-                    // Multiplicity is evidence of relevance, so it lifts the
-                    // rank a little. It never merges the relations: the bonus
-                    // is capped precisely so it cannot become a reason to keep
-                    // only one of them.
                     let bonus = ((relations.len() as u16).saturating_sub(1) * 2).min(8);
                     Some(RelatedNeighbor {
                         name: names
@@ -131,7 +123,6 @@ pub(super) fn build_relation_index() -> HashMap<String, Vec<RelatedNeighbor>> {
 
     let mut builder = RelationBuilder::default();
 
-    // The authored and computed edges the catalog graph already carries.
     for (source, source_node) in graph.nodes() {
         let source_name = names.get(&source_node.id).cloned().unwrap_or_default();
         for (_, target, edge) in graph.out_edges(source) {
@@ -198,9 +189,6 @@ fn voice_leading_distance(a: &BTreeSet<i32>, b: &BTreeSet<i32>) -> f32 {
     (one_way(a, b) + one_way(b, a)) * 0.5
 }
 
-/// Chord-to-chord relations. One pair may earn several of these at once, which
-/// is the whole point: `Major 7` both extends `Major` and shares three of its
-/// tones, and a player is owed both facts rather than the higher-scoring one.
 fn add_chord_relations(builder: &mut RelationBuilder) {
     let chords = chord::catalog();
     for (i, source) in chords.iter().enumerate() {
@@ -211,7 +199,6 @@ fn add_chord_relations(builder: &mut RelationBuilder) {
             let motion = voice_leading_distance(&source_pcs, &target_pcs);
             let (from_id, to_id) = (chord_id(source.name), chord_id(target.name));
 
-            // Containment: strictly more tones over the same core.
             if source_pcs.len() < target_pcs.len() && source_pcs.is_subset(&target_pcs) {
                 let added = target_pcs.len() - source_pcs.len();
                 builder.add_directed(
@@ -234,7 +221,6 @@ fn add_chord_relations(builder: &mut RelationBuilder) {
                 );
             }
 
-            // Alteration: same size, one tone moved.
             if source_pcs.len() == target_pcs.len() && source_pcs.len().saturating_sub(shared) == 1
             {
                 builder.add(
@@ -249,8 +235,6 @@ fn add_chord_relations(builder: &mut RelationBuilder) {
                 );
             }
 
-            // Shared tones and voice-leading are distinct facts about the same
-            // pair, so they are distinct records, not one blended score.
             if shared > 0 {
                 let weight = (44 + shared * 11).min(88) as u16;
                 builder.add(
@@ -281,8 +265,6 @@ fn add_chord_relations(builder: &mut RelationBuilder) {
     }
 }
 
-/// The rotations of an interval set, as normalized pitch-class sets. Two scales
-/// are modes of each other when one appears among the other's rotations.
 fn rotations(pcs: &BTreeSet<i32>) -> Vec<BTreeSet<i32>> {
     pcs.iter()
         .map(|root| {
@@ -293,7 +275,6 @@ fn rotations(pcs: &BTreeSet<i32>) -> Vec<BTreeSet<i32>> {
         .collect()
 }
 
-/// Scale-to-scale relations: modes of one another, or one tone apart.
 fn add_scale_relations(builder: &mut RelationBuilder) {
     let scales = scale::catalog();
     for (i, source) in scales.iter().enumerate() {
@@ -332,9 +313,6 @@ fn add_scale_relations(builder: &mut RelationBuilder) {
     }
 }
 
-/// Chords the catalog itself puts next to each other. Authored, not computed:
-/// this is a progression saying these two follow one another in practice, which
-/// is a different claim from any tone-counting rule and stays a separate record.
 fn add_progression_adjacency(builder: &mut RelationBuilder) {
     for progression in progression::catalog() {
         for (adjacency_index, pair) in progression.roles.windows(2).enumerate() {

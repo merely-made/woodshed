@@ -1,9 +1,3 @@
-//! Persona-owned desktop persistence. The application root contains separate
-//! cryptographic-owner stores; local profile labels only route custody calls.
-//! Normal opens authenticate an immutable sealed owner record before exposing
-//! session, settings or capture slots. Pending custody sees an empty read-only
-//! memory backend and never reads a singleton or another persona's files.
-
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -23,22 +17,18 @@ use woodshed_core::sealed_backend::SealedBackend;
 use woodshed_core::storage::SessionStore;
 use woodshed_views::persona::PracticeSeal;
 
-/// The name Woodshed is admitted to djinn's custody route under.
 pub const CUSTODY_APP: &str = "woodshed";
 
 #[path = "storage/declaration.rs"]
 mod declaration;
 pub use declaration::app_declaration;
 
-/// A successful custody/store open retains the explicit candidate provider.
-/// Its family choice is committed by the caller only after content admission.
 pub struct OpenedStore {
     pub storage: SessionStore<HostBackend>,
     pub seal: PracticeSeal,
     pub binding: Option<StoreBinding>,
 }
 
-/// The store woodshed practices over, decided at startup.
 pub type HostBackend = Box<dyn Backend + Send + Sync>;
 
 #[derive(Clone)]
@@ -78,8 +68,6 @@ impl StoreBinding {
         persona_directory(&self.root, &self.owner)
     }
 
-    /// Change the family choice using the already-admitted candidate provider.
-    /// A different target requires a different explicit custody connection.
     pub fn choose_profile(&self, profile: &ProfileId) -> Result<(), String> {
         match &self.authority {
             BindingAuthority::Custody(identity) => {
@@ -126,8 +114,6 @@ impl StoreBinding {
         )
     }
 
-    /// Local labels can be reused for a new seed. Reconnect explicitly before
-    /// deciding that selecting a profile is a no-op for the installed store.
     pub fn matches_current(&self, profile: &ProfileId) -> Result<bool, String> {
         match &self.authority {
             BindingAuthority::Custody(_) => {
@@ -150,8 +136,6 @@ impl StoreBinding {
     }
 }
 
-/// Resolve the whole application root once. Obsolete exact-file overrides are
-/// refused, including empty values, so isolation can never fall back silently.
 pub fn configured_root() -> Result<PathBuf, String> {
     let obsolete: Vec<_> = ["WOODSHED_STATE", "WOODSHED_SETTINGS"]
         .into_iter()
@@ -190,8 +174,6 @@ pub fn open_store_as(profile: Option<&ProfileId>) -> OpenedStore {
     }
 }
 
-/// Open the explicitly selected candidate without changing the family choice.
-/// Failure exposes no disk-backed fallback, even while the vault is pending.
 pub fn open_store_at(root: &Path, profile: Option<&ProfileId>) -> OpenedStore {
     match try_open_store(root, profile) {
         Ok(opened) => opened,
@@ -269,8 +251,6 @@ fn owner_for_public_key(public_key: &[u8; 32]) -> String {
         .collect()
 }
 
-/// Public facts read immediately around the mutable family-choice RPC. A local
-/// profile string is insufficient when its seed can have changed since preflight.
 struct ChoiceIdentity {
     profile: Option<ProfileId>,
     unlocked: bool,
@@ -330,8 +310,6 @@ fn admit_owner(bytes: &[u8], owner: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Only a genuinely empty directory can acquire an owner. Incomplete or foreign
-/// files are never silently adopted. The owner slot publishes without clobbering.
 fn initialize_owner<B: Backend + Sync>(
     backend: &B,
     directory: &Path,
@@ -351,9 +329,6 @@ fn initialize_owner<B: Backend + Sync>(
         .map_err(|error| format!("Cannot inspect the persona-store directory: {error}"))?
         .is_some()
     {
-        // Another opener may have published the immutable record between the
-        // first read and directory inspection. Authenticate that winner before
-        // classifying this as an unowned partial directory.
         if let Some(bytes) = pollster::block_on(backend.get("owner")).map_err(|error| {
             format!("The persona-store owner record could not be authenticated: {error}")
         })? {
@@ -368,8 +343,6 @@ fn initialize_owner<B: Backend + Sync>(
     })
     .map_err(|error| format!("Cannot encode the persona-store owner record: {error}"))?;
     let written = pollster::block_on(backend.put("owner", &manifest));
-    // A concurrent opener may have won the immutable publication. Accept only
-    // an authenticated readback with exactly this schema, purpose and owner.
     let readback = pollster::block_on(backend.get("owner")).map_err(|error| {
         format!("The persona-store owner record could not be verified: {error}")
     })?;
@@ -385,7 +358,6 @@ fn initialize_owner<B: Backend + Sync>(
     }
 }
 
-/// Why the identity is pending, in words for Settings.
 fn pending(error: CustodyClientError) -> String {
     eprintln!("[woodshed] identity pending ({error}); practice is not saved");
     match error {
@@ -395,8 +367,6 @@ fn pending(error: CustodyClientError) -> String {
     }
 }
 
-/// The sealed store, answering only while djinn keeps the vault unlocked: a
-/// lock revokes the released key (D11), so reads and writes stop with it.
 struct Custodied<B> {
     inner: B,
     identity: Arc<CustodyIdentity>,
@@ -446,8 +416,6 @@ impl<B: Backend + Send + Sync> Backend for Custodied<B> {
     }
 }
 
-/// Pending custody has an empty memory view and refuses every mutation.
-/// It cannot leak a legacy singleton or another persona's plaintext into UI.
 struct PendingBackend {
     inner: MemoryBackend,
     said: AtomicBool,
@@ -498,14 +466,10 @@ impl Backend for PendingBackend {
     }
 }
 
-/// The exact destinations for one resolved persona store. There is no default
-/// constructor: callers must use the installed binding's directory.
 pub struct FsBackend {
     directory: PathBuf,
 }
 
-/// Personae's pinned XChaCha20-Poly1305 envelope adds a 24-byte nonce and
-/// 16-byte tag. Bound encrypted files before SealedBackend allocates plaintext.
 const MAX_CAPTURE_FILE_BYTES: usize = MAX_PCM_BYTES + 40;
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 

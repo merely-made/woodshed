@@ -1,5 +1,3 @@
-//! Authored musical alignment, carried with its owning Set. No host geometry
-//! or playback clock belongs in these integer musical coordinates.
 use super::CardId;
 use crate::progression::ChordRole;
 use serde::{Deserialize, Serialize};
@@ -46,8 +44,6 @@ pub struct ProgressionArrangement {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bar_groups: Vec<BarGroup>,
 }
-/// Capture the musical template and inherited neck setup, so navigation or
-/// catalog reordering cannot reinterpret the attached alignment or voicings.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedProgressionArrangement {

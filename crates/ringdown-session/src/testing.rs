@@ -1,14 +1,8 @@
-// SPDX-License-Identifier: MPL-2.0
-//! A scripted app link for hosts' tests (feature `test-support`, never a
-//! shipping feature). It answers every request on the next poll as a guitar
-//! that parses everything would, and records what it was asked.
 use crate::app_link::{AppEvent, AppLink, AppRequest, GuitarStatus};
 use ringdown_model::{EffectCatalog, Phase};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-/// The newest loop the scripted guitar holds: the file's bytes and the
-/// tempo, meter and bars its header carries.
 #[derive(Clone, Debug)]
 pub struct ScriptedLoop {
     pub bytes: Vec<u8>,
@@ -17,7 +11,6 @@ pub struct ScriptedLoop {
     pub bars: u32,
 }
 
-/// Cloning shares the request log.
 #[derive(Clone, Default)]
 pub struct ScriptedAppLink {
     pub requests: Rc<RefCell<Vec<AppRequest>>>,
@@ -25,7 +18,6 @@ pub struct ScriptedAppLink {
     events: Rc<RefCell<Vec<AppEvent>>>,
 }
 impl ScriptedAppLink {
-    /// A guitar holding `newest` as its newest loop.
     pub fn with_loop(newest: ScriptedLoop) -> Self {
         Self {
             newest_loop: Some(newest),

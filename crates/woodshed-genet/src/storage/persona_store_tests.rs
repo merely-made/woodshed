@@ -29,7 +29,6 @@ fn cryptographic_personas_isolate_session_settings_and_pcm_across_fresh_handles(
     let first_owner = owner_for_provider(&first_provider);
     let second_owner = owner_for_provider(&second_provider);
     assert_ne!(first_owner, second_owner);
-    // Both vaults can use this local label. It never participates in paths.
     let label = ProfileId("default".into());
     let first_binding =
         StoreBinding::for_test(root.path().into(), first_owner.clone(), label.clone());
@@ -384,8 +383,6 @@ fn configured_root_worker() {
     let Ok(mode) = std::env::var("WOODSHED_ROOT_TEST_MODE") else {
         return;
     };
-    // Configuration is supplied before this isolated process starts; the
-    // test runner's other threads never observe environment mutation.
     match mode.as_str() {
         "relative" => {
             let root = configured_root().unwrap();

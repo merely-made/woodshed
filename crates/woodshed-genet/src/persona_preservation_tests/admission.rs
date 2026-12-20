@@ -13,8 +13,6 @@ fn incoming_admission_failure_retains_outgoing_drafts_export_and_store_until_exp
     ] {
         let (candidate, incoming_bytes, incoming_writes) = inadmissible_candidate(fault);
         let incoming_before = stored_bytes(&incoming_bytes);
-        // Only the production transition hook runs here. Autosave and audio
-        // polling are independent seams and must not obscure admission writes.
         let (shared, mut host, _refusing, opened, outgoing_bytes) =
             fixture_with_candidate(vec![], false, Some(candidate), false);
         let outgoing_before = stored_bytes(&outgoing_bytes);
@@ -42,8 +40,6 @@ fn incoming_admission_failure_retains_outgoing_drafts_export_and_store_until_exp
             ui.loop_export_replace = Some((17, "outgoing.wav".into()));
             ui.loop_export_busy = true;
             ui.loop_export_notice = Some("outgoing export decision".into());
-            // Even a discard authorizes retirement only after the incoming
-            // store is admitted. Its failure must retain these live drafts.
             pending(ui, SwitchDecision::Discard);
         });
         let outgoing_ui = serde_json::to_value(host.state().to_persisted()).unwrap();
@@ -298,8 +294,6 @@ fn pending_incoming_after_discard_keeps_live_work_and_requires_another_explicit_
             ready(muniment::Backend::get(&bytes, "session")).unwrap(),
             prior
         );
-        // Retry must still preserve the outgoing owner. An earlier Discard is
-        // not a standing permission to lose edits made during incoming failure.
         host.update(|ui| {
             ui.pending_persona_switch.as_mut().unwrap().decision = Some(SwitchDecision::Retry);
         });

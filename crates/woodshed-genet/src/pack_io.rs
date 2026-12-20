@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! File preparation off the dispatch thread; authority stays in UiState/session.
 use crate::{shared::Shared, sync::Ctx};
 use audio_pack_views::PackAction;
 use audio_packs::PackSelection;

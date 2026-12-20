@@ -1,4 +1,3 @@
-//! Synchronous source-return preparation. No retained cache or authority handle.
 use super::{
     MAX_READING_BYTES, ReadingSource, RelationshipDataset, RelationshipReading, UiState, owner_set,
     revision,
@@ -46,8 +45,6 @@ pub(super) struct Destination {
     owner: WorkingSetId,
     card: CardId,
 }
-/// Pure preparation against the already resolved current Set. A member action
-/// retains this Result until after its original reading-installation boundary.
 pub(super) fn destination(
     reading: &RelationshipReading,
     source: &ReadingSource,

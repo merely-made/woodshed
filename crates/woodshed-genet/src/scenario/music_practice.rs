@@ -1,5 +1,3 @@
-//! Explicit, scenario-only advancement of the real software output processor.
-//! Frame counts and PCM come from OutputRuntime; wall time never drives this lane.
 use super::{Ctx, Product, Shared};
 use taproot::ProbeSnapshot;
 use woodshed_views::stage::{UiState, music_editor::practice::PracticeStatus};

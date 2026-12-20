@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! The `block-guest` world of `mere:script`: Woodshed as a pure wasm component a host
-//! loads to edit and show a Djot `progression` block (feature `block-guest`).
-//!
-//! The host sends a copy of the block and gets back proposals, the whole desired
-//! attribute map, or a view: a `sceno` scene naming one region per authored event and a
-//! `vector-sheet` the host paints with its own theme. The adapter logic is
-//! `woodshedding::blocks`; the engraving is [`crate::NotationLeaf`]. The guest never
-//! edits a document and has no I/O.
 mod arrangement;
 mod claim;
 mod sheet;
@@ -19,11 +6,9 @@ mod view;
 #[cfg(test)]
 mod tests;
 
-// The WIT world is copied to `wit/world.wit` by the build script.
 wit_bindgen::generate!({
     path: "wit",
     world: "block-guest",
-    // The conversions cover every value, also those this world never names.
     generate_unused_types: true,
 });
 
@@ -51,7 +36,6 @@ fn list(attrs: BTreeMap<String, String>) -> Vec<Attr> {
         .collect()
 }
 
-/// The bars a command applies to: the host's selection, or every bar when none.
 fn selection(b: &Block, attrs: &BTreeMap<String, String>) -> Result<Vec<usize>, String> {
     let bars = blocks::rows(attrs)?;
     let selected: Vec<usize> = if b.selected.is_empty() {
@@ -155,7 +139,5 @@ impl Guest for Component {
     }
 }
 
-// Exported only from the wasm component: a native cdylib would leave the WIT symbols
-// undefined, and native builds use the rlib (and its tests) instead.
 #[cfg(target_arch = "wasm32")]
 export!(Component);

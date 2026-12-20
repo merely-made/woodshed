@@ -1,4 +1,3 @@
-//! Import a selected guitar tab or a timed listening reference into a working Set.
 use std::fs::File;
 use std::io::{Read, Write as _};
 use std::path::{Path, PathBuf};
@@ -310,7 +309,6 @@ fn open_external(url: &str) -> Result<(), String> {
     use std::ptr::null;
     use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
     let url: Vec<_> = url.encode_utf16().chain([0]).collect();
-    // SAFETY: The validated URL is NUL-terminated and lives through the call.
     let result = unsafe {
         ShellExecuteW(
             std::ptr::null_mut(),

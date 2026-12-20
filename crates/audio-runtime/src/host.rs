@@ -1,5 +1,3 @@
-//! Control-thread ownership of the shared stream and its product graphs.
-
 mod mount;
 pub use mount::{AudioMount, MountCx};
 
@@ -21,7 +19,6 @@ use std::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MountId(u64);
 
-/// Graph ports a product requires. Output-only products use the default.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MountNeeds {
     pub input_channels: u32,
@@ -109,18 +106,12 @@ struct OfflineFormat {
 }
 
 struct HostInner {
-    // A service frame releases the graph for its owner's callback, but still
-    // excludes a second owner service or reopen.
     owner: RefCell<()>,
     runtime: RefCell<Option<AudioRuntime>>,
-    // Metadata remains available during a mount callback, including when another
-    // mount's destructor needs to enqueue work on this same host.
     state: RefCell<HostState>,
     offline: Option<OfflineFormat>,
 }
 
-/// Keeps the runtime alive for one graph operation. A reentrant close
-/// invalidates handles immediately and releases the stream as the borrow ends.
 struct GraphBorrow<'a> {
     runtime: RefMut<'a, Option<AudioRuntime>>,
     state: &'a RefCell<HostState>,
@@ -134,24 +125,14 @@ impl Drop for GraphBorrow<'_> {
     }
 }
 
-/// The process owner's Firewheel graph and backend. Clones share the same stream
-/// and are confined to the control thread.
 #[derive(Clone)]
 pub struct AudioHost(Rc<HostInner>);
 
 impl AudioHost {
-    /// Open the selected devices.
-    ///
-    /// # Errors
-    /// Returns the device error when activation fails.
     pub fn open(config: RuntimeConfig) -> Result<Self, RuntimeError> {
         Ok(Self::new(AudioRuntime::open(&config)?, config.graph, None))
     }
 
-    /// Open a graph driven by explicit render calls.
-    ///
-    /// # Errors
-    /// Returns the activation error for an unsupported offline format.
     pub fn offline(
         graph: FirewheelConfig,
         sample_rate: u32,
@@ -194,10 +175,6 @@ impl AudioHost {
         })
     }
 
-    /// Create a unity-gain bus wired to every graph output channel.
-    ///
-    /// # Errors
-    /// Returns an error for a closed or busy host, missing graph ports, or a Firewheel failure.
     pub fn mount(&self, label: &str, needs: MountNeeds) -> Result<AudioMount, MountError> {
         let mut graph = self.borrow_graph()?;
         let runtime = graph.runtime.as_mut().ok_or(MountError::Closed)?;
@@ -257,23 +234,10 @@ impl AudioHost {
         }
     }
 
-    /// Poll health, release deferred mounts and update Firewheel once per owner frame.
-    /// A stopped stream returns its final health and invalidates all handles.
-    ///
-    /// # Errors
-    /// Returns an error for a closed or busy host, or a failed Firewheel update.
-    /// A graph compilation failure closes the host. A full processor queue
-    /// retains the active mounts and pending work; see [`Self::update_deferred`].
     pub fn service(&self) -> Result<Health, RuntimeError> {
         self.service_with(|_| {})
     }
 
-    /// Poll first, let the owner queue this frame's mount events, and then
-    /// flush them with a single graph update. A stopped stream skips the callback.
-    ///
-    /// # Errors
-    /// As in [`Self::service`]. Recursive service and reopen are refused during
-    /// the callback. Closing the host there cancels the remaining update.
     pub fn service_with(
         &self,
         before_update: impl FnOnce(&Health),
@@ -307,8 +271,6 @@ impl AudioHost {
         for id in pending {
             self.remove_mount(id, runtime);
         }
-        // Firewheel restores the unsent schedule and events to its control queue.
-        // Keep this typed error until we have distinguished backpressure from loss.
         let deferred = match runtime.context_mut().update() {
             Ok(()) => false,
             Err(UpdateError::MsgChannelFull) => true,
@@ -324,11 +286,6 @@ impl AudioHost {
         Ok(health)
     }
 
-    /// Replace the graph and invalidate its mounts. An offline host keeps its
-    /// offline stream format. A native host uses the new device selection.
-    ///
-    /// # Errors
-    /// A busy host refuses replacement. A failed activation leaves the host closed.
     pub fn reopen(&self, config: RuntimeConfig) -> Result<(), RuntimeError> {
         let _owner = self
             .0
@@ -353,12 +310,9 @@ impl AudioHost {
         Ok(())
     }
 
-    /// Close the stream and invalidate every mount. Inside a graph callback,
-    /// the stream is released when that callback returns.
     pub fn close(&self) {
         if self.0.state.borrow().stream.is_some() {
             self.0.state.borrow_mut().invalidate();
-            // A currently active borrow will release the runtime in its destructor.
             drop(self.borrow_graph());
         }
     }
@@ -393,14 +347,11 @@ impl AudioHost {
             .and_then(|s| s.native.clone())
     }
 
-    /// CPAL messages polled in the most recent stream, including its final status.
     #[must_use]
     pub fn device_message_count(&self) -> u64 {
         self.0.state.borrow().device_messages
     }
 
-    /// The processor queue was full at the last update. Firewheel retains
-    /// the pending work and the next owner service retries it.
     #[must_use]
     pub fn update_deferred(&self) -> bool {
         self.0
@@ -411,10 +362,6 @@ impl AudioHost {
             .is_some_and(|s| s.update_deferred)
     }
 
-    /// Drive the offline processor with interleaved buffers.
-    ///
-    /// # Errors
-    /// Returns an error for a busy, native or closed host or invalid buffers.
     pub fn render(&self, input: &[f32], output: &mut [f32]) -> Result<(), RuntimeError> {
         let mut graph = self.borrow_graph().map_err(update_error)?;
         let runtime = graph

@@ -12,8 +12,6 @@ pub(crate) struct Host {
     pub commands: Vec<Command>,
 }
 
-/// What a session projects for a pedal-only build: a ready pedal route, the
-/// seed list with `effect-next` enabled, nothing else bound.
 pub(crate) fn pedal_only() -> Snapshot {
     let mut profile = Profile::seed();
     let next = profile
@@ -105,7 +103,6 @@ fn play_pads_carry_risk_reasons_and_send_pad_triggers() {
         ),
         11
     );
-    // The guitar's own looper pads say so; nothing speaks of syncing.
     assert_eq!(
         count(
             &host,
@@ -125,7 +122,6 @@ fn play_pads_carry_risk_reasons_and_send_pad_triggers() {
             assert_eq!(count(&host, &Selector::class(class).containing(word)), 0);
         }
     }
-    // Ten pads are disabled bindings and say why.
     assert_eq!(
         count(
             &host,
@@ -159,7 +155,6 @@ fn play_pads_carry_risk_reasons_and_send_pad_triggers() {
             source: Source::Pad,
         }]
     );
-    // The outcome line shows the report summary text.
     host.update(|h| {
         h.snapshot.last_report = Some(Report::refused(3, &h.snapshot.actions[4], "fixture"));
     });
@@ -271,7 +266,6 @@ fn inputs_show_the_control_set_and_validate_drafts_on_commit() {
         (3, Some(0), 120)
     );
     assert!(host.state().view.error.is_none());
-    // A learned binding lands under open drafts: the saved values reload.
     assert_eq!(
         count(
             &host,
@@ -337,7 +331,6 @@ fn connection_lists_routes_evidence_and_diagnostics() {
         1
     );
     assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Pedal reopen")));
-    // Diagnostics are unavailable in this snapshot: the control is disabled.
     host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Record MIDI diagnostics"));
     assert_eq!(host.state().commands.len(), 1);
     host.update(|h| h.snapshot.diagnostics.available = true);
@@ -492,7 +485,6 @@ fn patterns_show_the_kit_the_guitar_files_and_send() {
             }),
         ]
     );
-    // Kit edits, audition and the choosers are host work.
     assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Audition")));
     assert!(host.click_on(&Selector::class("t-btn").with_attr("data-action", "pack-step-0-1")));
     assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Export to file…")));
@@ -503,7 +495,6 @@ fn patterns_show_the_kit_the_guitar_files_and_send() {
         PatternRequest::Pack(audio_pack_views::PackAction::Edit { .. })
     ));
     assert!(matches!(requests[2], PatternRequest::ChooseExportPath));
-    // The replace question holds Send until it is answered.
     host.update(|h| h.snapshot.patterns.replace = Some("02-Mine.mid".into()));
     assert_eq!(
         count(
@@ -521,7 +512,6 @@ fn patterns_show_the_kit_the_guitar_files_and_send() {
     );
     assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Replace the file")));
     assert_eq!(host.state().commands.last(), Some(&Command::ConfirmReplace));
-    // After a send the fixed eject line shows.
     let eject = Selector::class("rd-line").containing("Eject the guitar's volume");
     assert_eq!(count(&host, &eject), 0);
     host.update(|h| h.snapshot.patterns.eject = true);

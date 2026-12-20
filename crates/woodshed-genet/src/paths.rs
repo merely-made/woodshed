@@ -1,4 +1,3 @@
-//! Resolve host paths once, following symlinks before interpreting `..`.
 use std::path::{Component, Path, PathBuf};
 
 pub(crate) fn absolute(path: &Path) -> Result<PathBuf, String> {
@@ -19,9 +18,6 @@ pub(crate) fn absolute(path: &Path) -> Result<PathBuf, String> {
             Component::ParentDir => {
                 resolved.pop();
             },
-            // On Windows a Prefix by itself (for example, `C:` or a UNC
-            // share) is not the absolute root. Probing it can resolve as a
-            // drive-relative path. Keep it lexical until RootDir arrives.
             Component::Prefix(prefix) => resolved.push(prefix.as_os_str()),
             other => {
                 resolved.push(other.as_os_str());

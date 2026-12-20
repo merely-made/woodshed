@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Host-neutral projection from Errand's RSS/Atom facts into Redshank records.
-
 use errand::parse::feed;
 use redshank_model::{
     FeedEpisodeFacts, FeedResource, FeedSubscription, FeedTranscript, ItemId, LibraryItem,

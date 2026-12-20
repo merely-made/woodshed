@@ -1,13 +1,9 @@
-//! Disposable score schedule → the existing generic output program.
 use woodshed_audio::output_runtime::{
     BEAT_TICKS, ProgramCard, ProgramDuration, ProgramEnd, ProgramEvent, ProgramLoop, ProgramPlan,
     ProgramPosition,
 };
 use woodshedding::timing::{ArrangementSchedule, TICKS_PER_QUARTER};
 
-// OutputRuntime accepts at most 256 segments and 4096 sounding events. Also
-// bound logical events (including rests) in this adapter before allocating an
-// output program. These are admission limits, not musical score constraints.
 const MAX_PLAYBACK_MEASURES: usize = 256;
 const MAX_PLAYBACK_NOTES: usize = 4096;
 const MAX_PLAYBACK_EVENTS: usize = 4096;
@@ -73,8 +69,6 @@ pub(super) fn lower_program(
                 .ok()
                 .and_then(|n| n.checked_add(1))
                 .ok_or("Arrangement event token overflow.")?;
-            // The engine supplies its established synthesis/release envelope.
-            // This adapter only controls the exact authored gate and onset.
             let amplitude = 0.45 / (event.notes.len().max(1) as f32).sqrt();
             for note in &event.notes {
                 if note.midi > 127 || !note.frequency_hz.is_finite() || note.frequency_hz <= 0.0 {
@@ -152,8 +146,6 @@ mod tests {
         let mut runtime = start(&score, 9600, ProgramLoop::Once);
         let pcm = render(&mut runtime, 19000);
         assert!(pcm[..28000].iter().any(|x| x.abs() > 0.0001));
-        // Authored rest starts at frame14400. The established engine releases
-        // voices after the gate; allow its250ms tail before asserting silence.
         assert!(pcm[35000..].iter().all(|x| x.abs() < 0.00001));
         assert_eq!(runtime.snapshot().program.card_index, 0);
     }

@@ -16,10 +16,8 @@ use crate::{
     SnapshotCell, controller_adapter,
 };
 
-/// The output levels the worker reports, alongside the transport facts.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct Levels {
-    /// Effective, not requested: what the retiming stage actually applied.
     pub(super) rate_percent: u16,
     pub(super) volume_percent: u8,
     pub(super) duck_percent: Option<u8>,
@@ -37,9 +35,6 @@ impl Default for Levels {
     }
 }
 
-/// Accepted configuration outlives the recoverable decoder/output session.
-/// An unloaded rate preference waits for controller admission after Load;
-/// snapshots keep their last admitted rate until that succeeds.
 #[derive(Clone, Copy)]
 struct Controls {
     rate_percent: u16,
@@ -118,7 +113,6 @@ fn publish(
     }
 }
 
-/// Levels move independently of transport facts, so they publish on their own.
 fn publish_levels(snapshot: &Arc<Mutex<SnapshotCell>>, levels: Levels) {
     let wake = {
         let mut cell = snapshot
@@ -465,8 +459,6 @@ fn project(
 ) -> Result<(), String> {
     let (representation, source, _) = backend.borrow().facts();
     if source.is_none() {
-        // No source can admit a rate yet. Gain remains a real output setting,
-        // including for a voice preview; retain the last admitted main rate.
         let rate = snapshot
             .lock()
             .unwrap_or_else(|p| p.into_inner())
@@ -599,7 +591,6 @@ fn run_session(
                     request_id,
                     ..
                 } if token == Some(*expected) => Some(*request_id),
-                // A stale note must not affect the newly selected transport.
                 PlaybackCommand::SeekNote { .. } => continue,
                 _ => None,
             };
@@ -676,7 +667,6 @@ fn run_session(
                     {
                         continue;
                     }
-                    // Pump owns the first decode and creates the sink before Ready.
                 },
                 PlaybackCommand::Play => {
                     stop_preview(
@@ -816,8 +806,6 @@ fn run_session(
             if let Err(error) = project(&mut controller, &backend, &snapshot, token) {
                 fail(&mut controller, &backend, &snapshot, token, error);
             } else if let Some(request_id) = note_seek_request {
-                // Position is already published; acknowledge only successful
-                // seeks, so hosts never mistake a pre-seek clock for its result.
                 let wake = {
                     let mut cell = snapshot.lock().unwrap_or_else(|p| p.into_inner());
                     cell.value.completed_note_seek = Some(request_id);
@@ -828,8 +816,6 @@ fn run_session(
                 }
             }
         }
-        // Drop the mutable adapter borrow before controller signals call back
-        // through the source/sink traits.
         let pump = audio.borrow_mut().tick().map_err(|error| error.to_string());
         let pump = pump.and_then(|()| backend.borrow_mut().pump());
         match pump {

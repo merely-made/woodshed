@@ -1,13 +1,3 @@
-//! Arpeggio lens logic (ported from woodshed-xilem's `arpeggios_view`,
-//! S4 migration slice 1).
-//!
-//! An arpeggio's notes are a chord's tones: the quality comes from the
-//! chord catalog and the shared root. Shapes are CAGED-style windows
-//! anchored a fret below each low-string occurrence of the **bass tone**
-//! (the inversion's starting chord tone); the transport run is the active
-//! shape's notes ordered by pitch ascending from the bass, walked
-//! up / down / ping-pong.
-
 use woodshedding::chord::ChordFormula;
 use woodshedding::fretboard::{Fretboard, Position};
 use woodshedding::interval::Interval;
@@ -15,21 +5,14 @@ use woodshedding::pitch::Pitch;
 
 pub use woodshedding::rehearsal::ArpeggioDirection;
 
-/// Playable-window span in frets (a shape covers
-/// `start_fret ..= start_fret + ARP_SHAPE_SPAN`).
 pub const ARP_SHAPE_SPAN: u8 = 4;
 
-/// One CAGED-style position shape: a bass-anchored fret window's chord
-/// tones.
 #[derive(Clone, Debug)]
 pub struct ArpeggioShape {
     pub start_fret: u8,
     pub positions: Vec<Position>,
 }
 
-/// Generate the position shapes for `formula` rooted at `root`, anchored
-/// on `bass` (the inversion's starting tone). Ported verbatim from
-/// woodshed-xilem `generate_arpeggio_shapes`.
 pub fn generate_shapes(
     fretboard: &Fretboard,
     formula: &ChordFormula,
@@ -39,8 +22,6 @@ pub fn generate_shapes(
     let all = fretboard
         .positions_for_chord(formula, root)
         .unwrap_or_default();
-    // Anchor frets: a fret below each occurrence of the bass tone on the
-    // lowest two strings, within a playable stretch of neck.
     let mut anchors: Vec<u8> = all
         .iter()
         .filter(|p| p.interval_from_root == Some(bass) && p.string_index <= 1 && p.fret <= 15)
@@ -49,8 +30,6 @@ pub fn generate_shapes(
     anchors.sort_unstable();
     anchors.dedup();
     if anchors.is_empty() {
-        // Bass tone isn't on the low strings in range — fall back to any
-        // low occurrence so the lens still shows something.
         anchors = all
             .iter()
             .filter(|p| p.interval_from_root == Some(bass) && p.fret <= 15)
@@ -63,8 +42,6 @@ pub fn generate_shapes(
         anchors.push(0);
     }
 
-    // A complete box wants at least min(chord-tones, 3) distinct pitch
-    // classes so a near-empty window doesn't masquerade as a shape.
     let want_pcs = formula.intervals.len().min(3).max(1);
     let mut shapes: Vec<ArpeggioShape> = Vec::new();
     for lo in anchors {
@@ -96,10 +73,6 @@ pub fn generate_shapes(
     shapes
 }
 
-/// The transport run over one shape: `seq` is indices into the shape's
-/// positions ordered by pitch ascending from the bass tone; `walk` is the
-/// step order over `seq` per direction (UpDown ping-pongs without
-/// repeating the turnaround notes).
 #[derive(Clone, Debug, Default)]
 pub struct ArpeggioRun {
     pub seq: Vec<usize>,
@@ -137,7 +110,6 @@ impl ArpeggioRun {
         self.walk.len().max(1)
     }
 
-    /// The position index (into the shape's positions) under the cursor.
     pub fn position_at(&self, step: usize) -> Option<usize> {
         if self.walk.is_empty() {
             return None;
@@ -166,7 +138,7 @@ mod tests {
 
     #[test]
     fn shapes_generate_and_are_windowed() {
-        let root = Pitch::from_midi(57, Spelling::Sharps); // A
+        let root = Pitch::from_midi(57, Spelling::Sharps);
         let shapes = generate_shapes(&board(), major(), root, Interval::PERFECT_UNISON);
         assert!(!shapes.is_empty());
         for s in &shapes {
@@ -188,16 +160,13 @@ mod tests {
             ArpeggioDirection::UpDown,
         );
         assert!(!run.seq.is_empty());
-        // First note of the run is the bass tone (unison from root).
         let first = run.position_at(0).unwrap();
         assert_eq!(
             positions[first].interval_from_root,
             Some(Interval::PERFECT_UNISON)
         );
-        // seq is pitch-ascending.
         let midis: Vec<i32> = run.seq.iter().map(|&i| positions[i].pitch.midi()).collect();
         assert!(midis.windows(2).all(|w| w[0] <= w[1]));
-        // UpDown walk length = 2n - 2 for n > 1.
         let n = run.seq.len();
         if n > 1 {
             assert_eq!(run.walk.len(), 2 * n - 2);

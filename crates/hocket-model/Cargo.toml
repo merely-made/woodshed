@@ -12,8 +12,6 @@ publish = false
 
 [dependencies]
 audio-packs = { path = "../audio-packs", version = "0.1.0", default-features = false }
-# Intentionally minimal — this crate must remain framework-agnostic.
-# No cpal, no xilem, no masonry, no winit.
 serde = { workspace = true }
 cbor-core = { workspace = true }
 uuid = { workspace = true }

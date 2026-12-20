@@ -1,8 +1,3 @@
-//! GUI plan R7 done-conditions, through the desktop host's own seams: a Card
-//! with a setup link loads it over a scripted app link; a guitar loop on a
-//! fake USB volume lands in Hocket at its own bar length; a host-targeted
-//! controller press reaches a Looper transport action through Hocket's host
-//! policy. The writer is midi-runtime's recording bench.
 use super::*;
 use midi_runtime::testing::{Bench, MidiEvent};
 use ringdown_model::{
@@ -78,7 +73,6 @@ fn a_card_with_a_setup_link_loads_it_through_a_scripted_app_link() {
     session.poll();
     let notice = session.snapshot().notice.unwrap();
     assert_eq!(notice, "Lead: tone slot 3 applied");
-    // The Card shows the result beside its Load button.
     let snapshot = session.snapshot();
     host.update(|ui| ui.guitar.snapshot = snapshot);
     let result = taproot::Selector::class("card-guitar-result").containing("tone slot 3 applied");
@@ -96,7 +90,6 @@ fn a_guitar_loop_on_the_usb_volume_lands_in_hocket_at_its_bar_length() {
     let volume = tempfile::tempdir().unwrap();
     let loops = volume.path().join(ringdown_session::LOOPS);
     std::fs::create_dir_all(&loops).unwrap();
-    // 90 BPM in quarter notes, 4/4, 4 bars: 10.67 s, block-rounded.
     let samples = (16u64 * 44_100 * 60 / 90).div_ceil(256) * 256;
     let pcm = vec![1200i16; usize::try_from(samples).unwrap()];
     let meta = LoopMeta {
@@ -129,14 +122,10 @@ fn a_guitar_loop_on_the_usb_volume_lands_in_hocket_at_its_bar_length() {
     assert_eq!(track.name, crate::hosted_recorder::GUITAR_TRACK);
     let phrase = &recorded.phrases[&track.layers[0].phrase_id];
     assert_eq!((phrase.length_bars, phrase.bpm), (4, 90.0));
-    // Stored with the next save, under the persona seal like Card takes.
     assert!(hocket.has_unsaved_guitar_loop());
-    // The take holds four bars of 4/4 at 90, to within one block.
     let bar_samples = 4.0 * 60.0 / 90.0 * 44_100.0;
     let held = samples as f64 / bar_samples;
     assert!((held - 4.0).abs() < 256.0 / bar_samples, "{held}");
-    // The unsealed staging copy beside Ringdown's settings is gone once
-    // Hocket holds the audio; the volume is unchanged.
     let copied = crate::guitar::loops_dir(&session).join("loop0030.wav");
     assert!(!copied.exists());
     assert_eq!(std::fs::read_dir(&loops).unwrap().count(), 1);
@@ -150,7 +139,6 @@ fn a_host_targeted_controller_press_reaches_a_looper_transport_action() {
     let session = session(&bench);
     bench.open_input();
     session.poll();
-    // Arming needs one live Ringdown mapping: effect-next on the `n` key.
     session.send(Command::SetBinding {
         action: id("effect-next"),
         binding: Binding {
@@ -168,7 +156,6 @@ fn a_host_targeted_controller_press_reaches_a_looper_transport_action() {
             alt: false,
         }),
     });
-    // The guitar's own Loop Play Stop on CC 20, pointed at Woodshed.
     session.send(Command::SetController {
         action: id("loop-play-stop"),
         controller: Some(ControllerBinding {
@@ -188,7 +175,6 @@ fn a_host_targeted_controller_press_reaches_a_looper_transport_action() {
         session.snapshot().input_notice
     );
 
-    // The Looper with an admitted Set backing, as its own tests build it.
     let mut ui = UiState::new();
     ui.stage.set_lens(woodshed_core::Lens::Chords);
     let mut card = ui.stage.card_from_lens().unwrap();
@@ -223,7 +209,6 @@ fn a_host_targeted_controller_press_reaches_a_looper_transport_action() {
         bench.drain().is_empty(),
         "a host press sends nothing to the guitar"
     );
-    // Held: no second press until the control is released.
     bench.controller(MidiEvent::ControlChange {
         channel: 0,
         controller: 20,
@@ -247,9 +232,6 @@ fn a_host_targeted_controller_press_reaches_a_looper_transport_action() {
     assert!(!ui.song_playing, "the next press pauses");
 }
 
-/// Old pedal bindings in a persona's Woodshed settings become that persona's
-/// own Ringdown profile even when the app wrote the file first, and the
-/// store keeps them through settings saves until the import is written.
 #[test]
 fn each_personas_old_pedal_bindings_become_its_profile_and_wait_until_written() {
     use woodshed_core::storage::{SessionStore, legacy_pedal};
@@ -279,7 +261,6 @@ fn each_personas_old_pedal_bindings_become_its_profile_and_wait_until_written() 
     };
     let bench = Bench::new();
     let dir = tempfile::tempdir().unwrap();
-    // The Ringdown file cannot be written yet: nothing is dropped.
     let blocked = dir.path().join("blocked");
     std::fs::write(&blocked, b"a file, not a directory").unwrap();
     shared.borrow_mut().guitar = Session::open(bench.handle.clone(), blocked.join("s.json"));
@@ -295,7 +276,6 @@ fn each_personas_old_pedal_bindings_become_its_profile_and_wait_until_written() 
         .save_settings(&current);
     assert!(stored(&shared).is_some(), "kept until written");
 
-    // The app opened first and wrote its own file.
     let path = dir.path().join("ringdown").join("settings.json");
     let app = Session::open(bench.handle.clone(), path.clone());
     app.send(Command::RenameAction {

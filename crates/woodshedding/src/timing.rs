@@ -1,29 +1,9 @@
-//! Exact score-derived timing for fretted music.
-//!
-//! MusicXML remains musical authority. Schedules are disposable readings at a
-//! chosen tempo; deriving one never changes the score. This module owns no
-//! transport, I/O, audio preparation, or output-engine capacity policy. The
-//! supported score profile is validated by [`Score::validate`].
-//!
-//! ```
-//! use woodshedding::{notation::Score, timing::ArrangementSchedule};
-//! let score = Score::rhythm_example();
-//! let schedule = ArrangementSchedule::from_score(&score, 73.5)?;
-//! assert_eq!(score.tempo, 96);
-//! assert_eq!(schedule.measures[1].events[0].gate_ticks, 320);
-//! assert!(schedule.event_at(0, 2880).unwrap().is_rest());
-//! # Ok::<(), String>(())
-//! ```
 use crate::notation::{FrettedNote, Score};
 
-/// Integer ticks per quarter note, representing every supported note value
-/// exactly (including triplet eighths). Output adapters convert this scale to
-/// their own clock and apply their own capacity limits.
 pub const TICKS_PER_QUARTER: u64 = 960;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ArrangementSchedule {
-    /// Applied practice tempo; lowering never changes the score's authored tempo.
     pub tempo_bpm: f64,
     pub measures: Vec<PlaybackMeasure>,
 }
@@ -38,12 +18,10 @@ pub struct PlaybackEvent {
     pub event_index: usize,
     pub onset_ticks: u64,
     pub gate_ticks: u64,
-    /// Empty for an authored rest. Chord contacts retain their authored order.
     pub notes: Vec<PlaybackNote>,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlaybackNote {
-    /// Physical contact uses the score's highest-first string numbering.
     pub contact: FrettedNote,
     pub midi: u8,
     pub frequency_hz: f64,
@@ -75,8 +53,6 @@ impl ArrangementSchedule {
             let mut onset_ticks = 0u64;
             let mut events = Vec::with_capacity(measure.events.len());
             for (event_index, event) in measure.events.iter().enumerate() {
-                // NoteValue uses six exact integer units per quarter, including
-                // triplet eighths. Never derive clock timing from floats.
                 let numerator = u64::from(event.value.units())
                     .checked_mul(TICKS_PER_QUARTER)
                     .ok_or("Event duration overflow.")?;
@@ -125,8 +101,6 @@ impl ArrangementSchedule {
             measures,
         })
     }
-    /// Select the authored event at a bar-local quarter tick, including rests.
-    /// Events are half-open intervals; a bar's end is outside that bar.
     pub fn event_at(&self, measure_index: usize, beat_ticks: u64) -> Option<&PlaybackEvent> {
         let measure = self.measures.get(measure_index)?;
         if beat_ticks >= measure.duration_ticks {
@@ -140,7 +114,6 @@ impl ArrangementSchedule {
         (beat_ticks < event.onset_ticks.checked_add(event.gate_ticks)?).then_some(event)
     }
 }
-/// Lower one complete score without changing musical authority.
 pub fn lower_score(score: &Score, tempo_bpm: f64) -> Result<ArrangementSchedule, String> {
     ArrangementSchedule::from_score(score, tempo_bpm)
 }

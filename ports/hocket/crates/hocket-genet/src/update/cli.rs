@@ -1,31 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! `--update-now`: run the update flow in the terminal and report honestly.
-//!
-//! Hocket is a GUI app, so without this there is no way to *prove* an update
-//! cycle except by clicking. This path runs check → download → apply
-//! synchronously, printing each real state, and is what the acceptance runs
-//! in the plan's H4 drive. It is also genuinely useful on its own: a
-//! scriptable update for a machine that is not in front of anyone.
-//!
-//! It respects the same policy the GUI does — both load it from the same
-//! `update-settings.json` through `UpdateSettingsProvider` — so a `notify`
-//! policy reports an available version without fetching it, exactly as the app
-//! would. Point `HOCKET_SETTINGS` at another file to run against an isolated
-//! policy.
-
 use super::{
     CheckOutcome, NextStep, UpdateSettings, UpdateStatus, UpdateTransport, after_download, decide,
 };
 
-/// Exit code when the flow could not run at all (unsupported, or failed).
 pub const EXIT_FAILED: i32 = 1;
 
-/// Run one update pass and return the process exit code.
 pub fn run_update_now<T: UpdateTransport>(transport: T, settings: UpdateSettings) -> i32 {
     println!("hocket {}", transport.current_version());
     println!("policy: {}", settings.policy.as_str());
@@ -75,8 +53,6 @@ pub fn run_update_now<T: UpdateTransport>(transport: T, settings: UpdateSettings
             0
         }
         NextStep::AskUser(version) => {
-            // Honest: this policy found something and is not allowed to fetch
-            // it. Say so, and say what would.
             println!("{}", UpdateStatus::Available { version }.summary());
             println!(
                 "policy {} does not download; change the device update setting to Automatic to apply",
@@ -105,9 +81,6 @@ pub fn run_update_now<T: UpdateTransport>(transport: T, settings: UpdateSettings
             }
             println!("{}", after_download(settings, version).summary());
 
-            // The GUI stages and offers; a terminal run was asked to do it,
-            // so it applies. On Windows this hands off to the installer and
-            // the process exits; elsewhere it swaps in place.
             println!("applying");
             match transport.apply_and_restart() {
                 Ok(()) => {

@@ -1,4 +1,3 @@
-# Requires owned native dialogs: pass.hocket twice, adopted.hock, project.hock, reopen.wav.
 settle 15
 assert snap identity-ready == true
 assert snap tracks == 4

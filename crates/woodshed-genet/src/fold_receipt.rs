@@ -1,4 +1,3 @@
-//! Read-only native fold checkpoints from the normal sealed session path.
 use crate::shared::Shared;
 use serde_json::{Value, json};
 use woodshed_views::stage::{

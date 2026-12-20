@@ -1,12 +1,6 @@
-//! Stepper, Segment, Toggle, and Readout as CSS on native buttons.
-//!
-//! Cambium ships no such controls; when the shared library grows them these
-//! builders are deleted and the callers adopt them. Lane S2 owns this file.
-
 use crate::{CompactCommand, FullView, RedshankSurfaceState};
 use cambium::{button, el, text};
 
-/// `−` value unit `+`, with the value exposed as `aria-valuenow`.
 pub fn stepper(
     label: &str,
     value: i64,
@@ -40,8 +34,6 @@ pub fn stepper(
     )
 }
 
-/// A bordered option strip; the selected option carries `rs-segment-on`. An
-/// option may emit more than one command (Rate sets the backend and the store).
 pub fn segment(label: &str, options: Vec<(String, bool, Vec<CompactCommand>)>) -> FullView {
     let buttons: Vec<FullView> = options
         .into_iter()
@@ -75,7 +67,6 @@ pub fn segment(label: &str, options: Vec<(String, bool, Vec<CompactCommand>)>) -
     )
 }
 
-/// A switch that flips its field.
 pub fn toggle(label: &str, on: bool, command: CompactCommand) -> FullView {
     Box::new(
         button(
@@ -98,7 +89,6 @@ pub fn toggle(label: &str, on: bool, command: CompactCommand) -> FullView {
     )
 }
 
-/// A value the surface reports but does not set.
 pub fn readout(label: &str, value: impl Into<String>, unit: &str) -> FullView {
     Box::new(
         el(
@@ -114,7 +104,6 @@ pub fn readout(label: &str, value: impl Into<String>, unit: &str) -> FullView {
     )
 }
 
-/// One label/control settings row.
 pub fn row(label: &str, hint: Option<&str>, control: FullView) -> FullView {
     let label_cell = el(
         "div",

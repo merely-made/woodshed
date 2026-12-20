@@ -1,4 +1,3 @@
-//! Bounded shared-compiler and Woodshed persistence adoption instrument.
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -27,7 +26,6 @@ mod host_storage;
 #[path = "../../../crates/woodshed-genet/src/paths.rs"]
 mod paths;
 
-// Scenomise compiles through a consumer-sized compiler; Woodshed's card footprint.
 fn compile_relationship_snapshot(
     snapshot: &RelationshipSnapshot,
     data: &RelationshipDataset,

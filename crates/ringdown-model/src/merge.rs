@@ -1,27 +1,6 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Merging a save into a settings file another host changed meanwhile.
-//!
-//! Both hosts hold the per-machine file in memory (G5). Before a save the
-//! session reads the file again; when it changed since this host last read or
-//! wrote it, this host's own change (its copy against that earlier read) is
-//! applied onto the fresh file, section by section:
-//!
-//! - profiles by name, and inside a profile actions by id;
-//! - setups by id; written files by name; imported personas by name;
-//!   capabilities per firmware and action;
-//! - every other field (active profile, by name; policy, pairing, live apply,
-//!   USB override, export, the seeded flag) as a whole.
-//!
-//! An entry this host added or changed replaces the file's; one it removed is
-//! removed; anything else keeps the file's value, so the other host's edits
-//! survive. Entries this host added go after the file's. A list this host
-//! reordered keeps its order, with entries only the file has after it. A renamed profile is a removal and an addition.
 use crate::{ActionDef, Capabilities, Profile, Settings};
 
 impl Settings {
-    /// `ours` applied onto `fresh`, where `base` is what this host last read
-    /// or wrote. The result may fail [`Settings::validate`] (two hosts mapped
-    /// one key, say); the caller then keeps both copies as they are.
     #[must_use]
     pub fn merged(base: &Settings, ours: &Settings, fresh: &Settings) -> Settings {
         let profiles = merge_keyed(
@@ -30,7 +9,6 @@ impl Settings {
             &fresh.profiles,
             |p: &Profile| p.name.clone(),
             |base, ours, fresh| match fresh {
-                // A profile only this host has is taken whole.
                 None => ours.clone(),
                 Some(fresh) => Profile {
                     name: ours.name.clone(),
@@ -120,13 +98,10 @@ impl Settings {
     }
 }
 
-/// Ours when this host changed it, else the file's.
 fn pick<T: Clone + PartialEq>(base: &T, ours: &T, fresh: &T) -> T {
     if ours == base { fresh } else { ours }.clone()
 }
 
-/// Keyed three-way merge of one list. `join(base, ours, fresh)` builds the
-/// entry for a key this host added or changed.
 fn merge_keyed<T, K>(
     base: &[T],
     ours: &[T],
@@ -143,7 +118,6 @@ where
         .iter()
         .filter(|item| {
             let k = key(item);
-            // Removed here: present before, gone now.
             !(find(base, &k).is_some() && find(ours, &k).is_none())
         })
         .cloned()
@@ -161,7 +135,6 @@ where
             None => merged.push(joined),
         }
     }
-    // The keys both lists hold, in `list`'s order: unequal means a reorder.
     let common = |list: &[T], other: &[T]| {
         list.iter()
             .map(&key)
@@ -169,7 +142,6 @@ where
             .collect::<Vec<K>>()
     };
     if common(base, ours) != common(ours, base) {
-        // This host's order first, then what only the file holds.
         let mut ordered: Vec<T> = ours
             .iter()
             .filter_map(|item| find(&merged, &key(item)).map(|i| merged[i].clone()))

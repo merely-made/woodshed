@@ -11,8 +11,6 @@ impl Leaf for NotationLeaf {
         let Ok(face) = ttf_parser::Face::parse(FONT, 0) else {
             return;
         };
-        // A shape distinct from authoring's accented glyphs: one translucent
-        // column with a solid leading and bottom edge, including silent rests.
         if let Some(playhead) = self.playhead {
             if let Some((_, _, (x, y, width, height))) = self
                 .event_rects()
@@ -68,7 +66,6 @@ impl Leaf for NotationLeaf {
                     GAP,
                     self.ink,
                 );
-                // Guitar and bass conventionally sound an octave below their stave.
                 if transpose != 0 {
                     self.digits(cx, &face, 8, bar.x + 12.0, top + 54.0, 5.0, self.ink);
                 }
@@ -173,7 +170,6 @@ impl Leaf for NotationLeaf {
                                 {
                                     let midi = i32::from(*open) + i32::from(note.fret) + transpose;
                                     let (diatonic, accidental) = staff_pitch(midi);
-                                    // Bottom stave line is written E4 (diatonic index 30).
                                     let y = bottom - (diatonic - base) as f32 * (GAP / 2.0);
                                     ys.push(y);
                                     if accidental != 0 {

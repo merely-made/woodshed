@@ -1,4 +1,3 @@
-//! Positions are explicit playable paths. The viewport only limits their discovery.
 use super::*;
 use crate::harmony::KeyedCatalogRef;
 use woodshedding::passage::Position as BoxPath;

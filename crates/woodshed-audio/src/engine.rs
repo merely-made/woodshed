@@ -1,5 +1,3 @@
-//! Native input operation errors. Output is owned by `OutputRuntime`.
-
 #[derive(Debug)]
 pub enum AudioError {
     NoOutputDevice,

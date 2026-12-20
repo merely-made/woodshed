@@ -1,4 +1,3 @@
-# Separate process restores the seeded production session and settings files.
 settle 3
 assert snap set-cards == 3
 assert snap arpeggio-cards == 1

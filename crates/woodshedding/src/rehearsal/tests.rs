@@ -201,8 +201,6 @@ fn card_identity_admission_preserves_legacy_references_and_mints_global_occurren
 
 #[test]
 fn a_legacy_set_gains_ids_at_load_without_colliding() {
-    // A session written before occurrence identity existed: no ids, no
-    // mint state. Serde fills both with their defaults.
     let legacy = r#"{"cards":[
             {"label":"One","material":{"Riff":{"name":"One"}},"setting":{"instrument":"guitar"},"touch":"Block","timing":{},"from":null},
             {"label":"Two","material":{"Riff":{"name":"Two"}},"setting":{"instrument":"guitar"},"touch":"Block","timing":{},"from":null}

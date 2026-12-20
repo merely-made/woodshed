@@ -1,10 +1,3 @@
-//! The tail of every input dispatch: push the state through the seams it owns.
-//!
-//! Dropdown picks land in the core, the audio backend is told the new
-//! transport, the MIDI ports are connected or dropped, window-chrome requests
-//! are honoured, the session is persisted, and a theme or accessibility change
-//! asks the host for a new sheet.
-
 use cambium_genet_winit_host::AppCtx;
 use woodshed_core::audio::{AudioBackend, AudioRequest, CalibrationStatus};
 use woodshed_core::loop_plan::{LoopPlan, LooperSource};
@@ -14,27 +7,13 @@ use woodshed_views::stage::{UiChild, UiState};
 
 use crate::shared::Shared;
 
-/// The runner shape this application uses, spelled once.
-/// A boxed closure rather than a `fn` pointer: the desktop root captures the
-/// host's window-verb handle, so the caption buttons can invoke it without a
-/// flag on the shared (browser-portable) `UiState`.
 pub type Logic = Box<dyn FnMut(&UiState) -> UiChild>;
-/// The host context a woodshed hook receives.
 pub type Ctx<'a> = AppCtx<'a, UiState, Logic, UiChild>;
 
-/// Everything woodshed does after an input dispatch.
 pub fn after_dispatch(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     crate::guitar::after_dispatch(shared, ctx);
-    // First, so that everything below sees the session the chosen persona's
-    // key opened rather than the empty one that stood in for it.
     crate::persona::after_dispatch(shared, ctx);
     crate::appearance::after_dispatch(ctx);
-    // Graph motion changes only transient projection state. Pointer Down and
-    // Move leave this set; Up clears it before this hook and therefore runs the
-    // ordinary tail once. Skipping here avoids three retained-root rebuilds,
-    // two serializations, audio/MIDI polling, and two synchronous store writes
-    // for every sampled position while preserving the existing commit path at
-    // gesture release.
     if ctx.runner.state().set_graph_drag_active {
         shared.view_only_dispatches = shared.view_only_dispatches.saturating_add(1);
         return;
@@ -48,16 +27,9 @@ pub fn after_dispatch(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     crate::hocket_export::after_dispatch(shared, ctx);
     crate::practice_clip::after_dispatch(ctx);
     crate::practice_wav::after_dispatch(shared, ctx);
-    // Window verbs used to be drained here from four `UiState` flags. The
-    // host owns them now: the caption buttons call `WindowCommands` directly
-    // and the title bar drags from its `--app-region` declaration.
     midi_devices(shared, ctx);
 }
 
-/// Apply personal assertion intents to a replayed candidate, persist the
-/// candidate session, and only then publish its new journal in live UI state.
-/// If persistence acknowledgment is uncertain, the current graph stays
-/// unchanged and this session's storage capability is revoked until reopen.
 fn commit_personal_relation_intents(
     ui: &mut UiState,
     storage: &mut Option<woodshed_core::storage::SessionStore<crate::storage::HostBackend>>,
@@ -192,9 +164,6 @@ fn commit_personal_relation_intents(
             },
         };
         if let Err(error) = store.try_save(&encoded) {
-            // A backend may have accepted the put before readback failed. Keep
-            // the live journal unchanged and close this storage capability so
-            // later autosaves cannot overwrite an uncertain candidate.
             *storage = None;
             ui.practice_saved = false;
             ui.personal_relation_notice = Some(format!(
@@ -210,8 +179,6 @@ fn commit_personal_relation_intents(
     }
 }
 
-/// Execute after backing admission using the frozen source/epoch, not the UI
-/// selection at queue drain. Arm commands never toggle somebody else's take.
 pub(crate) fn execute_recorder_request(
     request: &woodshed_core::audio::RecorderRequest,
     session: &std::sync::Arc<()>,
@@ -277,15 +244,11 @@ pub(crate) fn execute_recorder_request(
     }
 }
 
-/// Connect / disconnect per the dropdowns, and re-scan the port lists on
-/// request.
 fn midi_devices(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     ctx.runner
         .update(|ui| sync_midi_devices(ui, &mut shared.midi));
 }
 
-/// Reconcile requested routing through the one backend, then observe completion.
-/// Pedal actions go through the Ringdown session, not this seam.
 fn sync_midi_devices(ui: &mut UiState, midi: &mut impl woodshed_core::midi::MidiBackend) {
     if std::mem::take(&mut ui.midi.refresh_requested) {
         ui.midi
@@ -298,7 +261,6 @@ fn sync_midi_devices(ui: &mut UiState, midi: &mut impl woodshed_core::midi::Midi
     poll_midi_state(ui, midi);
 }
 
-/// Read-only completion projection shared by ordinary frames and dispatch.
 pub(crate) fn poll_midi_state(
     ui: &mut UiState,
     midi: &mut impl woodshed_core::midi::MidiBackend,

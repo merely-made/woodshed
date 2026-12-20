@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Device-free production host/state lifecycle regressions. Execution is owned
-//! by the integration lane; no native audio adapter is constructed with devices.
 use super::*;
 use super::project_correlation_tests::{fixture, handoff, next, reply, save};
 use hocket_project::project_store::LoadedProject;
@@ -38,7 +34,6 @@ fn dirty_close_cancel_and_explicit_discard_preserve_the_live_revision_until_exit
     assert!(!state.request_project_close());
     state.discard_for_preservation();
     assert!(state.request_project_close());
-    // The close guard grants permission; it never destroys the live project.
     assert!(expected.matches(&state.recorder));
     edit(&mut state);
     assert!(!state.request_project_close(), "discard cannot approve later edits");
@@ -143,7 +138,6 @@ fn host_rejects_invalid_loaded_and_direct_handoff_replacements_without_consuming
     assert!(state.project_path.is_none());
     assert!(state.project_status_label().contains("unsupported project format"));
     state.cancel_preservation();
-    // Direct host callers cannot bypass the public bundle admission API.
     let (envelope, key) = handoff(&state);
     let mut received = envelope.receive(key).unwrap();
     received.bundle.format_version += 1;
@@ -235,8 +229,6 @@ fn same_session_import_restores_one_missing_phrase_and_keeps_local_missing_facts
     );
     let accepted_head = sender_bundle.history.head;
 
-    // The local project also retains a branch the sender has never seen.
-    // Both referenced blobs are missing locally, as after a partial-media open.
     let mut absent_media = InMemoryStore::new();
     let still_missing = absent_media.put(&[0.125, -0.375], 48_000);
     let local_phrase = hocket_model::Phrase::new(
@@ -251,7 +243,6 @@ fn same_session_import_restores_one_missing_phrase_and_keeps_local_missing_facts
     let retained_pcm = vec![0.0625, -0.0625];
     let retained = state.recorder.store.put(&retained_pcm, 48_000);
     state.recorder.missing_media = BTreeSet::from([restored, still_missing]);
-    // Simulate the already-opened, unchanged project without a save or device.
     state.saved_revision = ProjectRevision::current(&state.recorder);
     assert!(!state.is_dirty());
     assert!(state.recorder.store.get(&restored).is_none());
@@ -274,8 +265,6 @@ fn same_session_import_restores_one_missing_phrase_and_keeps_local_missing_facts
     assert!(state.is_dirty());
 }
 
-/// Real recorder services, fake device execution. A stopped free capture emits
-/// its accepted token back through the normal promotion path.
 #[derive(Default)]
 struct Audio {
     phase: CapturePhase,

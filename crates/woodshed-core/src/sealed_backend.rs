@@ -1,19 +1,3 @@
-//! Encryption at rest, as a muniment backend.
-//!
-//! Sealing wraps [`muniment::Backend`] rather than woodshed's own storage trait,
-//! which is what lets it compose with any store muniment ships (filesystem,
-//! redb, zip, IndexedDB) and with any codec, instead of only with the one
-//! `String`-shaped seam woodshed used to own.
-//!
-//! It is not a [`muniment::Codec`]. A codec's methods are associated functions
-//! with no `&self`, so there is nowhere to hold a key; sealing needs per-instance
-//! state. `Backend` takes `&self` and moves bytes, which is what sealing acts on.
-//!
-//! Sealing here also covers more than the old decorator did. That one sealed one
-//! session string; this seals the bytes of every slot written through it, so a
-//! second slot is protected by construction rather than by remembering to wrap
-//! it.
-
 use async_trait::async_trait;
 use muniment::backend::WriteOp;
 use muniment::{Backend, StoreError};
@@ -21,11 +5,6 @@ use personae::{IdentityProvider, seal_bytes, unseal_bytes};
 
 use crate::storage::WOODSHED_SEAL_CONTEXT;
 
-/// A backend that seals what it writes and unseals what it reads.
-///
-/// Keys are not sealed. A store has to look keys up to find anything, and the
-/// slot names woodshed uses ("session", "settings") disclose nothing the file's
-/// existence does not already.
 pub struct SealedBackend<B> {
     inner: B,
     key: [u8; 32],
@@ -33,8 +12,6 @@ pub struct SealedBackend<B> {
 }
 
 impl<B> SealedBackend<B> {
-    /// Seal under an explicit 32-byte key. The primitive, used by hosts that
-    /// already hold the key and by tests.
     pub fn new(inner: B, key: [u8; 32]) -> Self {
         Self {
             inner,
@@ -43,26 +20,11 @@ impl<B> SealedBackend<B> {
         }
     }
 
-    /// Read an unsealed value as though it were sealed, once.
-    ///
-    /// The migration path for a store written before sealing was switched on:
-    /// the old plaintext is read, the app uses it, and the next write seals it.
-    /// No separate migration step, and nothing to run in the right order.
-    ///
-    /// Bounded deliberately. It only adopts bytes that are valid UTF-8, because
-    /// woodshed's slots hold JSON and sealed bytes are a nonce plus ciphertext
-    /// plus a tag, which is very unlikely to be. That is a heuristic rather than
-    /// a proof: it tells old plaintext from sealed bytes, not from an arbitrary
-    /// foreign file. Turn it off once no unsealed stores remain in the wild.
     pub fn adopting_plaintext(mut self) -> Self {
         self.adopt_plaintext = true;
         self
     }
 
-    /// Derive the sealing key from the user's personae identity, so a sealed
-    /// store is readable on any device carrying the persona seed and opaque
-    /// without it. Custody releases it as a secret, never a keypair
-    /// (dramatis persona document D93).
     pub fn for_provider(
         inner: B,
         provider: &dyn IdentityProvider,
@@ -80,8 +42,6 @@ impl<B> SealedBackend<B> {
 #[cfg_attr(not(target_arch = "wasm32"), async_trait)]
 #[cfg_attr(target_arch = "wasm32", async_trait(?Send))]
 impl<B: Backend + Sync> Backend for SealedBackend<B> {
-    /// Unreadable bytes are an admission error, distinct from a missing slot.
-    /// Hosts can continue unsaved while preserving the original for recovery.
     async fn get(&self, key: &str) -> Result<Option<Vec<u8>>, StoreError> {
         let Some(stored) = self.inner.get(key).await? else {
             return Ok(None);
@@ -115,9 +75,6 @@ impl<B: Backend + Sync> Backend for SealedBackend<B> {
         self.inner.scan(start, end).await
     }
 
-    /// Every `Put` in the batch is sealed before the batch is applied, so the
-    /// inner backend still sees one atomic unit. Sealing op by op inside the
-    /// transaction would be the same bytes with a failure point in the middle.
     async fn apply(&self, ops: &[WriteOp]) -> Result<(), StoreError> {
         let mut sealed = Vec::with_capacity(ops.len());
         for op in ops {
@@ -176,8 +133,6 @@ mod tests {
 
     #[tokio::test]
     async fn every_slot_is_sealed_not_just_the_session() {
-        // The reason sealing moved to the backend: a second slot is covered by
-        // construction rather than by remembering to wrap it.
         let inner = MemoryBackend::default();
         let sealed = SealedBackend::new(inner.clone(), [1u8; 32]);
         sealed.put("settings", b"tuning=drop-d").await.unwrap();
@@ -222,9 +177,6 @@ mod tests {
 
     #[tokio::test]
     async fn a_second_device_with_the_same_persona_reads_what_the_first_sealed() {
-        // The carry property, and the reason the key derives from the persona
-        // rather than from the device: pairing a second device by seed is what
-        // makes the practice session follow the practitioner.
         use personae::InMemoryProvider;
         let inner = MemoryBackend::default();
         let seed = [3u8; 32];
@@ -249,8 +201,6 @@ mod tests {
 
     #[tokio::test]
     async fn a_plaintext_store_is_adopted_and_sealed_on_the_next_write() {
-        // The migration, end to end: a session written before sealing was on is
-        // read once as it is, and the next save seals it in place.
         let inner = MemoryBackend::default();
         inner.put("session", br#"{"tab":"Stage"}"#).await.unwrap();
 

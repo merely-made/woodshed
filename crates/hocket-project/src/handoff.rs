@@ -1,29 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Portable signed, transport-neutral Hocket session hand-off.
-//!
-//! A hand-off is a complete immutable snapshot: project manifest plus every
-//! referenced media buffer. The envelope addresses that snapshot to a recipient
-//! and is signed by a session-scoped key derived through `personae`. The durable
-//! sender identity attests that derived key. Murm, Iroh, a file attachment, or
-//! an eventual invite flow can carry its CBOR bytes without changing the
-//! application protocol; confidentiality remains the carrier's responsibility.
-//!
-//! The envelope, and the bytes the signature covers, serialize as canonical
-//! CBOR::Core through cbor-core (Mere engine split D209). Signing and
-//! verification both re-serialize the same `UnsignedHandoff`; canonical
-//! encoding is deterministic, so the verifier reconstructs the exact signed
-//! bytes. Format 3 began with that move (D240): a format 2 envelope, signed
-//! over ciborium's bytes, is refused.
-//!
-//! This module deliberately does not merge edits. `hocket-model::History`
-//! retains and integrates divergent branches, but it does not yet synthesize a
-//! reconciled head for conflicting concurrent edits.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use hocket_model::{MediaRef, ProjectBundle, SessionId};
@@ -33,17 +7,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::media::{InMemoryStore, MediaBuffer, MediaStore, hash_buffer};
 
-/// A complete received hand-off, ready for a host to stage for review.
 #[derive(Clone, Debug)]
 pub struct ReceivedHandoff {
-    /// Durable identity that authorized the session-scoped signing key.
     pub sender: Ed25519PublicKey,
     pub bundle: ProjectBundle,
     pub media: InMemoryStore,
 }
 
-/// Result of explicitly accepting an incoming branch as the active session
-/// head. The local branch remains in the integrated history graph.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BranchAcceptance {
     pub integrated_nodes: usize,
@@ -51,14 +21,11 @@ pub struct BranchAcceptance {
     pub imported_media: usize,
 }
 
-/// Versioned recipient-addressed session transfer.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HandoffEnvelope {
     pub format_version: u16,
     pub session_id: SessionId,
-    /// Master-certified session-scoped signing key.
     pub sender: DerivedKeyAttestation,
-    /// Intended recipient's public key.
     pub recipient: [u8; 32],
     payload: HandoffPayload,
     signature: Vec<u8>,
@@ -155,7 +122,6 @@ impl From<hocket_model::HistoryError> for HandoffError {
 impl HandoffEnvelope {
     pub const FORMAT_VERSION: u16 = 3;
 
-    /// Build a signed complete snapshot for `recipient`.
     pub fn create(
         bundle: &ProjectBundle,
         media: &impl MediaStore,
@@ -200,7 +166,6 @@ impl HandoffEnvelope {
             recipient,
             payload: &payload,
         };
-        // Signed where the identity keeps the key (dramatis persona document D92).
         let (signer, signature) = identity.sign_derived(&salt, &cbor_bytes(&unsigned)?)?;
         if sender.derived() != &signer {
             return Err(HandoffError::InvalidSenderAttestation);
@@ -232,9 +197,6 @@ impl HandoffEnvelope {
         Ok(envelope)
     }
 
-    /// Authenticate the envelope, check its address, and materialize its
-    /// complete project snapshot. Address matching is not proof of private-key
-    /// possession; the carrier supplies access control and confidentiality.
     pub fn receive(
         self,
         expected_recipient: Ed25519PublicKey,
@@ -305,15 +267,6 @@ impl HandoffEnvelope {
 }
 
 impl ReceivedHandoff {
-    /// Accept this snapshot's head into a same-session local bundle.
-    ///
-    /// The operation is transactional in memory: local bundle and media stay
-    /// unchanged unless graph integration, checkout, manifest validation, and
-    /// media validation all succeed. This chooses the incoming branch as active
-    /// but preserves the prior local branch for later checkout; it does not
-    /// synthesize a semantic merge of concurrent edits.
-    /// Both append-only phrase pools are retained, including captured phrases
-    /// on inactive branches. An existing phrase identity cannot change contents.
     pub fn accept_branch(
         self,
         local_bundle: &mut ProjectBundle,
@@ -324,10 +277,6 @@ impl ReceivedHandoff {
         if local_bundle.session.id != self.bundle.session.id {
             return Err(HandoffError::SessionMismatch);
         }
-        // Checkout changes active layers, but intentionally never removes
-        // captured phrases. Compare against the incoming snapshot with the
-        // retained local pool included, rather than requiring it to forget
-        // local captures the sender has not seen.
         let mut expected_session = self.bundle.session.clone();
         for (id, phrase) in &local_bundle.session.phrases {
             if let Some(incoming) = expected_session.phrases.get(id) {
@@ -343,10 +292,6 @@ impl ReceivedHandoff {
         let integrated_nodes = history.integrate(&self.bundle.history)?;
         let mut session = local_bundle.session.clone();
         history.checkout(accepted_head, &mut session)?;
-        // Incoming captures on retained, inactive branches are not visited by
-        // checkout. Admit those immutable phrases only when the incoming pool
-        // matches its capture edits. Missing or changed historical phrases must
-        // still fail snapshot validation, even when the local pool has them.
         for node in self.bundle.history.nodes.values() {
             if let hocket_model::Edit::AppendLayer { phrase, .. } = &node.edit {
                 if self.bundle.session.phrases.get(&phrase.id) != Some(phrase) {
@@ -393,9 +338,6 @@ impl ReceivedHandoff {
     }
 }
 
-/// Serialize a value to canonical CBOR. Used for both the on-wire envelope and
-/// the exact bytes the signature covers, so signing and verification stay
-/// byte-identical.
 fn cbor_bytes<T: Serialize>(value: &T) -> Result<Vec<u8>, HandoffError> {
     cbor_core::Value::serialized(value)
         .map(|value| value.encode())

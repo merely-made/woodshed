@@ -28,7 +28,6 @@ struct Mailbox {
     revision: AtomicU64,
 }
 impl Mailbox {
-    /// Wait for one request and render it. Returns false once closed.
     fn render_next(&self) -> bool {
         let request = {
             let mut q = self.queue.lock().unwrap();
@@ -112,7 +111,6 @@ impl PreviewWorker {
             revision,
         });
         self.mailbox.changed.notify_one();
-        // A tab has no worker threads: the request just queued renders here.
         #[cfg(target_arch = "wasm32")]
         self.mailbox.render_next();
         revision

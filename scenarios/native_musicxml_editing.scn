@@ -1,4 +1,3 @@
-# Real Set material, owner-scoped edits, native note gestures, and sealed save.
 settle 10
 ui-zoom 1
 assert snap practice-saved == true
@@ -46,7 +45,6 @@ settle 6
 assert snap music-pitch == 60
 checkpoint-music rhythm-initial
 capture 05_rhythm_score
-# Captured drag moves the existing C on string2 to D; preview remains unauthored.
 press-music-fret 2 1
 settle 2
 assert snap music-drag == true
@@ -62,7 +60,6 @@ assert snap music-dirty == true
 click .music-undo
 assert snap music-pitch == 60
 assert snap music-dirty == false
-# Click an unused string to add a simultaneous note.
 click .music-fret @data-music-position=s1/f0/
 settle 5
 assert snap music-notes == 2

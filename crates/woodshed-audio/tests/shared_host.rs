@@ -18,7 +18,6 @@ fn woodshed_click_mixes_with_a_sibling_and_unmounts_cleanly() {
     let sibling = host
         .mount("constant", MountNeeds { input_channels: 1 })
         .unwrap();
-    // Feed the constant into the right channel. The left carries only the click.
     let sibling_nodes = sibling
         .with(|m| {
             m.connect(m.input(), m.output(), &[(0, 1)]).unwrap();
@@ -37,7 +36,6 @@ fn woodshed_click_mixes_with_a_sibling_and_unmounts_cleanly() {
 
     woodshed.play_click().unwrap();
     woodshed.service().unwrap();
-    // Product service queues work. Only the owner publishes it to the processor.
     host.render(&input, &mut output).unwrap();
     assert!(
         output

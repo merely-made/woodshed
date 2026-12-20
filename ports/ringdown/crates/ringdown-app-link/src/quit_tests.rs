@@ -1,6 +1,3 @@
-//! Quitting with the app link Ready (second review, item 14): the guitar is
-//! handed back before the handle is gone, and a stuck release never holds
-//! the quit for longer than [`RELEASE_WAIT`].
 use super::*;
 use ringdown_client::Guitar;
 use ringdown_client::testing::ScriptedLink;
@@ -22,7 +19,6 @@ impl Device for Held {
         if self.stuck {
             std::future::pending::<()>().await;
         }
-        // A real disconnect takes a moment.
         tokio::time::sleep(Duration::from_millis(50)).await;
         self.released.store(true, Ordering::SeqCst);
         Ok(())

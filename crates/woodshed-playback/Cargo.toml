@@ -10,7 +10,6 @@ rust-version = "1.97.1"
 publish = false
 
 [features]
-# Offline backends and stand-in microphones for other crates' tests.
 test-support = []
 
 [dependencies]
@@ -24,8 +23,6 @@ woodshed-views = { path = "../woodshed-views" }
 woodshedding = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-# Resolve macOS microphone consent before CPAL performs synchronous HAL setup.
-# Keep framework bindings limited to capture authorization and audio media type.
 objc2 = "0.6.4"
 block2 = "0.6.2"
 objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat", "block2"] }

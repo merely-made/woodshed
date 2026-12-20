@@ -1,34 +1,7 @@
-//! Sample-by-sample sound synthesis.
-//!
-//! Two variants today:
-//! - [`Sound::Click`] — synthesized sine burst with exponential decay,
-//!   for metronomes and beat-counting clicks.
-//! - [`Sound::Sample`] — playback of a PCM buffer (e.g. a drum sample
-//!   loaded from a `.wav`), with gain and pitch-shift via linear-interp
-//!   resampling.
-//!
-//! # Serialization
-//!
-//! Both variants are `serde`-serializable. The `Sample` variant
-//! **does not embed** its PCM buffer — only an `id` string. Loading a
-//! preset that uses a sample requires the consumer to load matching
-//! samples into the host sample bank and then call
-//! [`Sound::rehydrate_from`] (or `audio_packs::SampleBank::rehydrate_pattern`) to
-//! attach the buffer.
-//!
-//! # No-buffer voice handling
-//!
-//! If a `Sound::Sample` is triggered without a buffer attached (e.g.
-//! because rehydration was skipped or failed), it silently renders
-//! nothing rather than panicking. This keeps the engine resilient to
-//! missing samples.
-
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-/// A pre-loaded PCM buffer. Mono `f32` samples at a known sample rate.
-/// Cheap to clone via `Arc`.
 #[derive(Clone, Debug)]
 pub struct SampleBuffer {
     pub data: Arc<Vec<f32>>,
@@ -58,33 +31,18 @@ impl SampleBuffer {
         self.data.is_empty()
     }
 
-    /// Whether every stored PCM sample is finite.
     pub fn has_finite_samples(&self) -> bool {
         self.data.iter().all(|sample| sample.is_finite())
     }
 
-    // --- Loop-shaping ops (sampler) ---
-    //
-    // Thin wrappers over `audio_primitives::buffer` — the shared
-    // pure-slice kernels, so Strophe gets the same DSP. All
-    // length-preserving, so a bar-locked loop stays the right length
-    // for `sample_in_bar % len` playback. Mutate through
-    // `Arc::make_mut` (clones the Vec only if another Arc — a UI
-    // snapshot, say — still references it).
-
-    /// Multiply every sample by `gain`, soft-clamping to `[-1, 1]`.
-    /// A negative gain also inverts phase.
     pub fn apply_gain(&mut self, gain: f32) {
         audio_primitives::buffer::apply_gain(Arc::make_mut(&mut self.data).as_mut_slice(), gain);
     }
 
-    /// Scale so the loudest sample sits at `peak` (e.g. `1.0`). No-op
-    /// for a silent buffer.
     pub fn normalize(&mut self, peak: f32) {
         audio_primitives::buffer::normalize(Arc::make_mut(&mut self.data).as_mut_slice(), peak);
     }
 
-    /// Reverse the buffer in place.
     pub fn reverse(&mut self) {
         audio_primitives::buffer::reverse(Arc::make_mut(&mut self.data).as_mut_slice());
     }
@@ -104,22 +62,11 @@ pub enum Sound {
         duration_seconds: f32,
         amplitude: f32,
     },
-    /// Playback of a pre-loaded PCM buffer. The `id` is the bank key;
-    /// the `buffer` is filled at runtime and skipped during serde so
-    /// presets stay small and portable.
     Sample {
-        /// Bank key (e.g. `"kick"`, `"snare"`, or a path stem). Used
-        /// for rehydration on preset load.
         id: String,
-        /// Linear gain multiplier (1.0 = unity).
         gain: f32,
-        /// Accent gain multiplier — applied on top of `gain` when the
-        /// step is accented. 1.0 = no accent boost.
         accent_gain: f32,
-        /// Playback speed offset in semitones. 0 = original pitch,
-        /// +12 = octave up (2x speed), -12 = octave down (0.5x speed).
         pitch_semitones: f32,
-        /// Runtime: the actual PCM data. Empty until rehydrated.
         #[serde(skip)]
         buffer: SampleBuffer,
     },
@@ -127,9 +74,6 @@ pub enum Sound {
 
 impl PartialEq for Sound {
     fn eq(&self, other: &Self) -> bool {
-        // PartialEq is used in tests (e.g. pattern round-trip equality).
-        // Compare the serializable fields only; the buffer is runtime
-        // state and intentionally excluded.
         match (self, other) {
             (
                 Self::Click {
@@ -167,8 +111,6 @@ impl PartialEq for Sound {
 }
 
 impl Sound {
-    /// Default click for a metronome: 800 Hz regular, 1200 Hz accent,
-    /// 50ms long.
     pub const fn click() -> Self {
         Self::Click {
             frequency_hz: 800.0,
@@ -178,9 +120,6 @@ impl Sound {
         }
     }
 
-    /// Construct a sample-based sound with the given id. The buffer
-    /// is empty until rehydrated via [`Self::rehydrate_from`] or a
-    /// `SampleBank`.
     pub fn sample(id: impl Into<String>) -> Self {
         Self::Sample {
             id: id.into(),
@@ -191,7 +130,6 @@ impl Sound {
         }
     }
 
-    /// Sample-based sound with an already-loaded buffer.
     pub fn sample_with_buffer(id: impl Into<String>, buffer: SampleBuffer) -> Self {
         Self::Sample {
             id: id.into(),
@@ -202,7 +140,6 @@ impl Sound {
         }
     }
 
-    /// If this is a `Sample`, return its id. Otherwise `None`.
     pub fn sample_id(&self) -> Option<&str> {
         match self {
             Self::Sample { id, .. } => Some(id.as_str()),
@@ -210,18 +147,12 @@ impl Sound {
         }
     }
 
-    /// If this is a `Sample`, attach the given buffer. No-op for other
-    /// variants.
     pub fn attach_buffer(&mut self, new_buffer: SampleBuffer) {
         if let Self::Sample { buffer, .. } = self {
             *buffer = new_buffer;
         }
     }
 
-    /// Look this sound's sample id up in a closure-style resolver and
-    /// attach the resulting buffer. Returns true if a buffer was
-    /// attached. No-op (returns false) for non-sample variants and for
-    /// ids the resolver doesn't have.
     pub fn rehydrate_from<F>(&mut self, mut resolver: F) -> bool
     where
         F: FnMut(&str) -> Option<SampleBuffer>,
@@ -235,10 +166,6 @@ impl Sound {
         false
     }
 
-    /// Render one sample of this sound. `local_sample` is the sample
-    /// index since the trigger (0 at trigger time). `sample_rate` is
-    /// the engine's output rate. Returns `None` once the sound is
-    /// past its duration.
     pub fn render_sample(&self, local_sample: u32, sample_rate: f32, accent: bool) -> Option<f32> {
         match self {
             Sound::Click {
@@ -247,9 +174,6 @@ impl Sound {
                 duration_seconds,
                 amplitude,
             } => {
-                // Click synthesis (sine burst + exponential decay) is
-                // shared with Strophe via audio-primitives. This voice
-                // renders it one sample at a time for the mixer.
                 let t = local_sample as f32 / sample_rate;
                 let freq = if accent {
                     *accent_frequency_hz
@@ -266,14 +190,8 @@ impl Sound {
                 ..
             } => {
                 if buffer.is_empty() {
-                    // Missing or not-yet-rehydrated buffer — render
-                    // silence and let the voice be reaped immediately.
                     return None;
                 }
-                // Speed factor: 2^(semitones / 12). Combine with the
-                // ratio between the buffer's source rate and the
-                // engine's output rate so playback matches the original
-                // tempo of the recording when pitch_semitones = 0.
                 let speed = 2.0_f32.powf(*pitch_semitones / 12.0);
                 let source_rate = buffer.sample_rate_hz as f32;
                 let step = speed * source_rate / sample_rate;
@@ -282,7 +200,6 @@ impl Sound {
                 if idx + 1 >= buffer.len() {
                     return None;
                 }
-                // Linear interpolation between adjacent source samples.
                 let frac = pos - idx as f32;
                 let s0 = buffer.data[idx];
                 let s1 = buffer.data[idx + 1];
@@ -303,8 +220,8 @@ mod tests {
         let mut b = SampleBuffer::new(vec![0.25, -0.5, 0.8], 48_000);
         b.apply_gain(2.0);
         assert!((b.data[0] - 0.5).abs() < 1e-6);
-        assert!((b.data[1] - -1.0).abs() < 1e-6); // -1.0 (clamped from -1.0)
-        assert!((b.data[2] - 1.0).abs() < 1e-6); // clamped from 1.6
+        assert!((b.data[1] - -1.0).abs() < 1e-6);
+        assert!((b.data[2] - 1.0).abs() < 1e-6);
     }
 
     #[test]
@@ -340,7 +257,6 @@ mod tests {
     #[test]
     fn click_render_returns_none_past_duration() {
         let click = Sound::click();
-        // 50ms at 48kHz = 2400 samples; sample 3000 is past duration.
         let s = click.render_sample(3000, 48000.0, false);
         assert!(s.is_none());
     }
@@ -356,7 +272,6 @@ mod tests {
     #[test]
     fn click_amplitude_is_bounded() {
         let click = Sound::click();
-        // Sweep through duration and verify samples stay within [-amp, amp].
         for sample in 0..2400 {
             if let Some(v) = click.render_sample(sample, 48000.0, false) {
                 assert!(v.abs() <= 0.4 + 1e-6);
@@ -372,10 +287,7 @@ mod tests {
         assert_ne!(normal, accented);
     }
 
-    // === Sample variant ===
-
     fn impulse_buffer() -> SampleBuffer {
-        // Tiny test buffer: 4 samples [1.0, 0.5, -0.5, -1.0].
         SampleBuffer::new(vec![1.0, 0.5, -0.5, -1.0], 48_000)
     }
 
@@ -395,7 +307,6 @@ mod tests {
     #[test]
     fn sample_returns_none_past_end() {
         let s = Sound::sample_with_buffer("kick", impulse_buffer());
-        // 4 samples; index 4 is past end.
         assert!(s.render_sample(10, 48000.0, false).is_none());
     }
 
@@ -412,8 +323,6 @@ mod tests {
 
     #[test]
     fn sample_pitch_up_consumes_buffer_faster() {
-        // At +12 semitones (2x speed), a 4-sample buffer is consumed in
-        // ~2 output samples instead of ~4.
         let mut s = Sound::sample_with_buffer("kick", impulse_buffer());
         if let Sound::Sample {
             pitch_semitones, ..
@@ -421,7 +330,6 @@ mod tests {
         {
             *pitch_semitones = 12.0;
         }
-        // At sample 2 (output), source idx = 2 * 2.0 = 4 → out of range.
         assert!(s.render_sample(2, 48000.0, false).is_none());
     }
 
@@ -429,7 +337,6 @@ mod tests {
     fn sample_round_trip_via_serde_preserves_id_and_drops_buffer() {
         let s = Sound::sample_with_buffer("kick", impulse_buffer());
         let json = serde_json::to_string(&s).unwrap();
-        // Encoded form should mention id but not the buffer payload.
         assert!(json.contains("\"id\":\"kick\""));
         assert!(!json.contains("0.5"));
         let restored: Sound = serde_json::from_str(&json).unwrap();

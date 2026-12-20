@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Shared controls over product-owned selections. No document, I/O or clock.
 use audio_packs::{PackEdit, PackSelection};
 use audio_pattern::{Sound, Step};
 use cambium::{AnyView, GenetCtx, GenetElement, button, el, text};
@@ -140,8 +138,6 @@ pub fn panel<S: 'static>(
                     )];
                     if *value != Step::Empty {
                         for (label, delta) in [("←", -1.0), ("→", 1.0)] {
-                            // Mere proposes a quantized musical span; the owner
-                            // checks revision, source track and destination again.
                             if let Ok(span) = SpanEdit::Move.apply(
                                 Span {
                                     start: step as u32,

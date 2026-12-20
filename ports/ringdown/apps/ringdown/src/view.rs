@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! The window's root: the shared Ringdown surface over the app's state, and
-//! the text seam that finds the focused draft field.
 use cambium::el;
 use cambium_genet_winit_host::{FocusedTextSlot, Runner};
 use layout_dom_api::{LayoutDom as _, LocalName, Namespace};
@@ -10,7 +7,6 @@ use crate::app::AppState;
 pub type Child = ringdown_views::Child<AppState>;
 pub type Logic = fn(&AppState) -> Child;
 
-/// The shared screens' sheet plus the window ground.
 pub fn sheet() -> String {
     format!(
         "html, body {{ margin: 0; background-color: #17130e; }}\n\
@@ -34,8 +30,6 @@ pub fn root(state: &AppState) -> Child {
     )
 }
 
-/// Which draft field has the caret, keyed by its wrapper's
-/// `data-ringdown-field` attribute.
 pub fn focused_text(runner: &Runner<AppState, Logic, Child>) -> Option<FocusedTextSlot<AppState>> {
     let node = runner.focus()?;
     let key = {

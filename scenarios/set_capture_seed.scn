@@ -1,4 +1,3 @@
-# Isolated sealed profile. Synthetic completed PCM; never opens microphone.
 settle 3
 ui-zoom 0.8
 act chord-approach-example

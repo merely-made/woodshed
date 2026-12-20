@@ -47,9 +47,6 @@ impl Processor {
                 .iter()
                 .position(Option::is_none)
                 .or_else(|| {
-                    // A previous card may still be inside its bounded release
-                    // tail. Reclaim its oldest released voice before sacrificing
-                    // an onset from the current card.
                     self.program_voices
                         .iter()
                         .enumerate()
@@ -63,10 +60,6 @@ impl Processor {
                         .map(|(index, _)| index)
                 });
             let Some(slot_index) = slot_index else {
-                // Validation bounds same-card overlap. If a malformed or
-                // otherwise unexpected schedule exhausts the fixed pool,
-                // leave the event pending for a later frame instead of
-                // silently consuming it.
                 break;
             };
             self.program_voices[slot_index] = Some(ProgramVoice {
@@ -170,8 +163,6 @@ impl Processor {
         if self.click_playing {
             if let Some(click) = self.click.as_ref() {
                 let step = if self.backing_rhythm {
-                    // Program ticks count quarter notes. Keep the kit's meter
-                    // and subdivisions rational, including non-divisors of 960.
                     (self.program_tick_phase_q32
                         * u128::from(click.beat_unit)
                         * u128::from(click.divisions)

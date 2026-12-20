@@ -1,5 +1,3 @@
-# Fresh process on the same isolated sealed Keeper profile. Verify the exact
-# source UUID and both retained assertion IDs against claims_seed.scn's receipt.
 settle 3
 act claims-open-major-major7
 settle 3

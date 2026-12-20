@@ -1,7 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! The app's root view over a real session on midi-runtime's recording bench.
-//! No window opens: the shared harness lays out and dispatches the same root
-//! the native host would.
 use super::*;
 use cambium_genet_winit_host::Harness;
 use midi_runtime::testing::Bench;
@@ -14,7 +10,6 @@ fn id(text: &str) -> ActionId {
     ActionId::new(text).unwrap()
 }
 
-/// A session on the bench with `effect-next` sending CC 67, press and release.
 fn app(dir: &tempfile::TempDir) -> (H, Bench) {
     let bench = Bench::new();
     let session = Session::open(bench.handle.clone(), dir.path().join("settings.json"));
@@ -53,7 +48,6 @@ fn root_renders_the_strip_and_the_four_screens() {
     }
     assert_eq!(count(&host, &Selector::class("rd-lamp")), 3);
     assert_eq!(count(&host, &Selector::class("rd-pad")), 11);
-    // No app link in this host: no Tones tab and no app-link pads (R6).
     assert_eq!(
         count(
             &host,
@@ -69,7 +63,6 @@ fn root_renders_the_strip_and_the_four_screens() {
         ) == 1
     );
     assert!(host.click_on(&Selector::class("rd-tab").with_attr("aria-label", "Connection")));
-    // The app shows its port pickers on Connection; the bench host lists none.
     assert_eq!(
         count(
             &host,
@@ -94,7 +87,6 @@ fn pad_click_reaches_the_session_and_the_one_writer() {
     assert!(
         host.click_on(&Selector::class("rd-pad").with_attr("aria-label", "Trigger Effect Next"))
     );
-    // The bytes the old Trigger button sent: CC 67 press, then release.
     assert_eq!(bench.drain(), [vec![0xb0, 67, 127], vec![0xb0, 67, 0]]);
     host.update(|state| {
         state.poll();
@@ -107,7 +99,6 @@ fn pad_click_reaches_the_session_and_the_one_writer() {
         1,
         "the outcome line shows the report"
     );
-    // A pad on a disabled binding is unavailable and sends nothing.
     host.click_on(&Selector::class("rd-pad").with_attr("aria-label", "Trigger Effect Previous"));
     assert!(bench.drain().is_empty());
 }
@@ -130,7 +121,6 @@ fn patterns_send_writes_a_five_bar_file_into_the_guitar_folder() {
     let mut host: H = Harness::new(view::sheet(), state, view::root as Logic);
     host.layout_at(1400.0, 2000.0);
     assert!(host.click_on(&Selector::class("rd-tab").with_attr("aria-label", "Patterns")));
-    // The inert test hooks run no after-dispatch tail; do what the host does.
     host.update(AppState::after_commands);
     assert_eq!(
         count(
@@ -149,7 +139,6 @@ fn patterns_send_writes_a_five_bar_file_into_the_guitar_folder() {
         std::fs::read(drums.join("01-Factory.mid")).unwrap(),
         b"factory"
     );
-    // Read back independently: one track, 4/4, five bars long.
     let smf = midly::Smf::parse(&bytes).unwrap();
     assert_eq!(smf.header.format, midly::Format::SingleTrack);
     let midly::Timing::Metrical(ppq) = smf.header.timing else {

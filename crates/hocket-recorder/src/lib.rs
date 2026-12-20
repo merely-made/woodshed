@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Hocket's device-free recorder product, shared by standalone and embedded hosts.
-//! Hosts own devices, files, identities and scheduling. The recorder owns edits
-//! and only promotes audio returned for its current, accepted capture ticket.
 #![forbid(unsafe_code)]
 
 pub mod host_policy;
@@ -53,8 +44,6 @@ pub struct LayerKey {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CaptureToken {
     pub session: SessionId,
-    /// Fresh control-owner epoch, independent of the persisted session ID.
-    /// Recreating a Recorder cannot reuse an earlier instance's tickets.
     pub epoch: SessionId,
     pub generation: u64,
 }
@@ -99,8 +88,6 @@ pub struct CaptureCompletion {
 
 #[derive(Clone, Debug, Default)]
 pub struct AudioAvailability {
-    /// Zero means no output runtime has an admitted clock. Desired project
-    /// clock edits remain authorable and wait for output recovery.
     pub sample_rate: u32,
     pub input: bool,
     pub error: Option<String>,
@@ -126,14 +113,9 @@ impl Default for AudioObservation {
     }
 }
 
-/// Fallible control and observations supplied by a host. No device is opened
-/// by this trait or the product. Capture completion MUST retain the token and
-/// sample rate admitted by `begin_capture`, even after device/session changes.
 pub trait RecorderAudio {
     fn availability(&self) -> AudioAvailability;
     fn poll(&mut self) -> AudioObservation;
-    /// Admit the complete clock/click update together. Failure must preserve
-    /// the previously accepted clock; no sequential default is supplied.
     fn set_clock(
         &mut self,
         bpm: f32,
@@ -144,8 +126,6 @@ pub trait RecorderAudio {
     fn set_click(&mut self, enabled: bool) -> Result<(), String>;
     fn begin_capture(&mut self, token: CaptureToken, mode: CaptureMode) -> Result<(), String>;
     fn stop_free_capture(&mut self, token: CaptureToken) -> Result<(), String>;
-    /// Admit playback for this key. A failed same-key replacement must leave
-    /// any currently accepted voice for that key running and accepted.
     fn play_layer(
         &mut self,
         key: LayerKey,
@@ -167,7 +147,6 @@ struct Ticket {
 }
 
 pub struct Recorder {
-    /// Local pack draft saved by the project owner. Added PCM uses normal history.
     pub audio_pack: Option<audio_packs::PackSelection>,
     pub session: Session,
     pub history: History,
@@ -236,9 +215,6 @@ impl Recorder {
         }
     }
 
-    /// Replacement always retires the capture epoch, even for the same SessionId.
-    /// A backend still draining a fixed capture remains visibly busy until its
-    /// observation says otherwise; its old completion cannot author this project.
     pub fn replace_project(
         &mut self,
         session: Session,
@@ -281,8 +257,6 @@ impl Recorder {
         bundle
     }
 
-    /// Host-decoded clipboard/import PCM enters through the same model owner.
-    /// Only the appended occurrence is queued for playback, at its stored rate.
     pub fn append_imported_audio(
         &mut self,
         track: TrackId,
@@ -382,8 +356,6 @@ impl Recorder {
     pub fn active_capture_token(&self) -> Option<CaptureToken> {
         self.ticket.as_ref().map(|ticket| ticket.token)
     }
-    /// The accepted capture owner, separate from the currently armed track.
-    /// A stopped free take retains its owner until completion is serviced.
     pub fn active_capture_track(&self) -> Option<TrackId> {
         self.ticket.as_ref().map(|ticket| ticket.track)
     }

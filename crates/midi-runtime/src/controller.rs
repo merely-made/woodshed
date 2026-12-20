@@ -1,4 +1,3 @@
-//! Live input admission on the existing midir callback; no renderer or writer.
 use super::{Dispatcher, MidiEvent, Outcome, Target, diagnostics};
 use ringdown_model::{
     ActionDef, ControllerBatch, ControllerBinding, ControllerEdges, ControllerEvent,
@@ -6,10 +5,8 @@ use ringdown_model::{
 };
 use std::collections::VecDeque;
 
-/// Controller presses kept for learning between two session polls.
 pub(crate) const HISTORY: usize = 1024;
 
-/// A controller message as a mapping sees it. Clock and transport are not.
 pub fn event(event: MidiEvent) -> Option<ControllerEvent> {
     let (kind, channel, number, value) = match event {
         MidiEvent::NoteOn {
@@ -48,19 +45,12 @@ pub(crate) struct Controller {
     armed: bool,
     target: Option<Target>,
     edges: ControllerEdges,
-    /// A momentary press this gate admitted, with the control that pressed
-    /// it. Its release follows that control even across edits and disarming.
     holding: Option<(ActionDef, ControllerBinding)>,
     invalidated: bool,
-    /// A stale UI frame cannot rearm a callback which observed a lifetime loss.
     needs_disarm: bool,
-    /// A worker completion must not hide a callback refusal before the UI polls.
     notice: Option<String>,
-    /// Every live controller message of the current source, for learning and
-    /// display only. Draining it never dispatches anything.
     history: VecDeque<ControllerEvent>,
     overflowed: bool,
-    /// The input disappeared since the last drain.
     lost: bool,
 }
 impl Controller {
@@ -73,9 +63,6 @@ impl Controller {
         self.invalidated = true;
         self.edges.reset();
     }
-    /// A new input (or none) replaces the current one. A hold the old input
-    /// started ends here: its release is sent (or waits for its own press),
-    /// so a lost control cannot leave the guitar pressed.
     pub fn replace_source(&mut self, active: bool, dispatcher: &Dispatcher) -> u64 {
         self.end_hold(dispatcher);
         self.invalidate();
@@ -94,14 +81,10 @@ impl Controller {
     pub fn active(&self) -> bool {
         self.active
     }
-    /// The input went away under the host: same as a source change, with
-    /// the notice the old desktop panel showed.
     pub fn lost(&mut self, dispatcher: &Dispatcher) {
         self.replace_source(false, dispatcher);
         self.lost = true;
     }
-    /// Release the momentary action this input pressed, if any. Nothing is
-    /// sent when the press was refused or the receiver changed.
     fn end_hold(&mut self, dispatcher: &Dispatcher) {
         let Some((action, binding)) = self.holding.take() else {
             return;
@@ -111,8 +94,6 @@ impl Controller {
             self.decision(&event, &report);
         }
     }
-    /// History since the last drain, plus any lifetime change. Preparation
-    /// and display only: live dispatch already happened in [`Self::receive`].
     pub fn drain(&mut self) -> ControllerBatch {
         let mut batch = ControllerBatch {
             events: self.history.drain(..).collect(),
@@ -151,7 +132,6 @@ impl Controller {
             self.actions = actions.to_vec();
             self.target = target;
         }
-        // The view must acknowledge disarmed before a fresh explicit Arm.
         if !armed {
             self.needs_disarm = false;
         }
@@ -187,7 +167,6 @@ impl Controller {
                 .is_some_and(|(_, binding)| *binding == event.binding)
         {
             let (action, _) = self.holding.take().unwrap();
-            // The release carries the held receiver; a changed one drops it.
             if let Some((report, _)) = dispatcher.release(&action, None) {
                 self.decision(&event, &report);
             }
@@ -202,12 +181,9 @@ impl Controller {
                     return;
                 };
                 if action.route() != Route::Pedal {
-                    // App-link actions belong to the Ringdown session (R3, R6).
                     return;
                 }
                 let target = self.target.unwrap();
-                // Same slot, deadlines, expected receiver and partial-outcome
-                // owner as buttons, keyboard and stdio. No callback I/O writer.
                 let (report, _) =
                     dispatcher.press(&action, Some((target.revision, target.generation)));
                 if report.outcome == Outcome::Queued && dispatcher.held_by(&action) {

@@ -156,7 +156,6 @@ fn publication_collision_replace_and_changed_destination_preserve_files() {
     );
     assert_eq!(fs::read(&path).unwrap(), b"original");
     let rendered = fs::read(artifact.file.path()).unwrap();
-    // A later backing edit does not redirect the rendered replacement.
     let changed_backing = song(0.9);
     assert_ne!(
         changed_backing.bars[0].audio_buffer.as_ref().unwrap().data[0],

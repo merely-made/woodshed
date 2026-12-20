@@ -21,7 +21,6 @@ fn fixture() -> Set {
         }),
         LoopMode::Off,
     );
-    // These fixtures exercise legacy externally linked occurrence IRIs.
     for (index, card) in set.cards.iter_mut().enumerate() {
         card.id = CardId(index as u128 + 1);
     }

@@ -12,15 +12,11 @@ fn drawn_path_saves_as_a_playable_card() {
     }
     let card = s.card_from_drawn_path().expect("a drawn path makes a card");
     assert_eq!(card.material.tag(), "Path");
-    // A drawn path carries its own order, so it walks — Block would sound
-    // the notes on top of each other.
     assert!(
         matches!(card.touch, Touch::Walk),
         "a drawn path's touch is walk, not block"
     );
 
-    // The saved card resolves back to exactly the drawn positions, in the
-    // drawn order — the path *is* the material, not a re-derived set.
     let dots = s.dots_for_card(&card);
     assert_eq!(
         dots.iter()
@@ -29,20 +25,16 @@ fn drawn_path_saves_as_a_playable_card() {
         vec![(0, 5), (1, 7), (2, 5)],
         "path card resolves to the drawn positions in drawn order"
     );
-    // Unlike riff steps, a drawn path's notes carry real pitch, so the
-    // detail card and the run's audio have something to say.
     assert!(
         dots.iter()
             .all(|d| !d.label.is_empty() && d.frequency > 0.0),
         "every drawn note resolves to a named, sounding pitch"
     );
-    // And it sounds every drawn note (a riff card voices nothing).
     assert_eq!(
         s.card_voicing(&card).unwrap().0.len(),
         3,
         "the voicing sounds every drawn note"
     );
-    // A hand-drawn path is its own content, not a catalog subject.
     assert!(
         crate::history::catalog_id_for_card(&card).is_none(),
         "a drawn path has no catalog identity"
@@ -85,7 +77,6 @@ fn neck_window_bounds_the_board_and_the_dots() {
     let mut s = StageState::new();
     s.set_lens(Lens::Scales);
 
-    // Full neck: the instrument's standard count, open strings included.
     s.apply_neck(0, None);
     assert_eq!(s.fret_start, 0);
     assert!(s.fret_count >= 22, "a guitar's full neck reaches fret 22+");
@@ -94,7 +85,6 @@ fn neck_window_bounds_the_board_and_the_dots() {
         "a nut-anchored window shows open strings"
     );
 
-    // A mid-neck window (8-16): every dot lands inside it, none below.
     s.apply_neck(8, Some(16));
     assert_eq!((s.fret_start, s.fret_count), (8, 16));
     let dots = s.dots();
@@ -104,14 +94,13 @@ fn neck_window_bounds_the_board_and_the_dots() {
         "no dot falls outside the neck window"
     );
 
-    // A start past the end is clamped to the end, not left inverted.
     s.apply_neck(30, Some(12));
     assert!(s.fret_start <= s.fret_count);
 }
 
 #[test]
 fn marker_a11y_label_speaks_note_role_and_place() {
-    let s = StageState::new(); // A Minor Pentatonic, root A, by default.
+    let s = StageState::new();
     let dots = s.dots();
     let strings = s.string_count();
 
@@ -124,7 +113,6 @@ fn marker_a11y_label_speaks_note_role_and_place() {
     assert!(label.contains("root"), "names its role: {label}");
     assert!(label.contains("string "), "gives the string: {label}");
 
-    // An open-string marker says "open", never "fret 0".
     if let Some(open) = dots.iter().find(|d| d.fret == 0) {
         let l = marker_a11y_label(open, strings);
         assert!(
@@ -132,7 +120,6 @@ fn marker_a11y_label_speaks_note_role_and_place() {
             "open string: {l}"
         );
     }
-    // A non-root tone names its interval, not "root".
     if let Some(other) = dots
         .iter()
         .find(|d| !d.is_root && !d.interval_name.is_empty())
@@ -146,8 +133,6 @@ fn marker_a11y_label_speaks_note_role_and_place() {
 #[test]
 fn octave_shift_moves_the_shape_and_keeps_its_notes() {
     let mut s = StageState::new();
-    // An octave shift needs neck to land on: on the default 12-fret board it
-    // never fits, which is why the controls are gated on can_shift_path.
     s.fret_count = 24;
     for &(string, fret) in &[(0usize, 5u8), (1, 7), (2, 5)] {
         s.append_to_path(string, fret);
@@ -164,8 +149,6 @@ fn octave_shift_moves_the_shape_and_keeps_its_notes() {
         vec![(0, 17), (1, 19), (2, 17)],
         "an octave shift moves every note 12 frets, keeping the shape"
     );
-    // Same notes an octave up: pitch classes hold, so the shape stays on the
-    // material's tones and its degrees still read.
     let after = s.effective_run_path();
     for (b, a) in before.iter().zip(after.iter()) {
         assert_eq!(
@@ -178,7 +161,6 @@ fn octave_shift_moves_the_shape_and_keeps_its_notes() {
             "each step lands exactly one octave up"
         );
     }
-    // Refuses rather than distorting when the shape would run off the neck.
     let at_top = s.authored_path.clone();
     assert!(!s.can_shift_path(12), "no room for a second octave");
     s.shift_path(12);
@@ -211,10 +193,6 @@ fn related_material_selects_through_catalog_identity() {
 
 #[test]
 fn the_panel_shows_more_than_one_relation_family() {
-    // Nine progressions all score 96 for `Major`, so the raw ranking filled
-    // a six-row panel with one family and the harmonic frontier never
-    // appeared. The display policy interleaves families; it drops nothing a
-    // longer list would have kept.
     let mut s = StageState::new();
     s.set_lens(Lens::Chords);
     let major = s.chords().iter().position(|c| c.name == "Major").unwrap();
@@ -230,8 +208,6 @@ fn the_panel_shows_more_than_one_relation_family() {
         "the panel shows several relation families: {:?}",
         shown.iter().map(|i| i.reason()).collect::<Vec<_>>()
     );
-    // And at least one visible pair carries several relations at once,
-    // which is what the flattened boundary used to hide.
     assert!(
         shown.iter().any(|item| item.relation_count() > 1),
         "multiplicity reaches the panel: {:?}",
@@ -261,8 +237,6 @@ fn related_history_promotes_a_prior_practice_path() {
     assert_eq!(ranked[0].title, "Minor 7");
     assert_eq!(ranked[0].reason(), "Previously practiced from here");
     assert!(ranked[0].has_evidence());
-    // The theory relation that was there first survives the promotion: the
-    // old boundary replaced it, which is the erasure P4b removes.
     assert!(
         ranked[0].relation_count() > 1,
         "evidence joins the reasons rather than replacing them: {:?}",

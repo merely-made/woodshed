@@ -16,8 +16,6 @@ ringdown-client = { workspace = true }
 ringdown-ble = { path = "../ringdown-ble" }
 ringdown-model = { workspace = true }
 ringdown-session = { workspace = true }
-# One worker thread owns the runtime and the held connection; btleplug's own
-# tasks run on its single worker.
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "time", "sync"] }
 
 [dev-dependencies]

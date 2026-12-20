@@ -1,4 +1,3 @@
-# Synthetic producer + real shared controls/leaves. No physical audio claim.
 settle 3
 assert snap backend == synthetic
 assert snap full-tracks == 4

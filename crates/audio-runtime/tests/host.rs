@@ -299,7 +299,6 @@ fn a_graph_update_failure_closes_the_host_and_invalidates_every_mount() {
     a.with(|m| {
         let gain = m.add_node(VolumeNode::default(), None).unwrap();
         m.connect(gain, m.output(), &[(0, 0)]).unwrap();
-        // Deliberately inject an invalid graph into Firewheel to fail its next update.
         let bus = m.output();
         m.context().connect(bus, gain, &[(0, 0)], false).unwrap();
     })
@@ -366,7 +365,6 @@ fn owner_flushes_events_submitted_after_the_same_frames_health_check() {
     })
     .unwrap();
 
-    // Render directly: a second owner service would hide a one-frame delay.
     let mut samples = [0.0; 16];
     host.render(&[], &mut samples).unwrap();
     assert!(samples[0] > 0.0);
@@ -396,23 +394,21 @@ fn full_processor_queue_retries_the_retained_schedule_and_events() {
     };
     let host = AudioHost::offline(graph, 48_000, 0, 2).unwrap();
     let mut samples = [0.0; 16];
-    host.render(&[], &mut samples).unwrap(); // Drain the initial activation schedule.
+    host.render(&[], &mut samples).unwrap();
     let first = host.mount("gain", MountNeeds::default()).unwrap();
     let gain = muted_signal(&first);
-    host.service().unwrap(); // The first schedule occupies the only slot.
+    host.service().unwrap();
     let generation = host.generation();
     let second = host.mount("second", MountNeeds::default()).unwrap();
     constant(&second, 0.125);
     unmute(&first, gain);
 
-    // The replacement schedule cannot be sent until the processor renders.
     let health = host.service().unwrap();
     assert!(health.all_ok() && health.messages.is_empty());
     assert!(host.update_deferred());
     host.render(&[], &mut samples).unwrap();
     assert_eq!(samples, [0.0; 16]);
 
-    // The replacement schedule now fills the slot. The gain event stays queued.
     assert!(host.service().unwrap().all_ok());
     assert!(host.update_deferred());
     host.render(&[], &mut samples).unwrap();

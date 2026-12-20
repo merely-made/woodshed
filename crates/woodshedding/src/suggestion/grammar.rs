@@ -18,18 +18,12 @@ fn integer(min: usize, max: usize) -> Value {
     json!({"type":"integer", "minimum":min, "maximum":max})
 }
 
-/// Schema for exactly the operations available in one ask.
-///
-/// # Panics
-/// An ask must offer an operation and at most `MAX_MENU` choices.
 pub fn schema(menu_len: usize, compose: bool) -> Value {
     assert!(
         menu_len <= MAX_MENU && (menu_len > 0 || compose),
         "invalid suggestion menu"
     );
     let mut kinds = Vec::new();
-    // ESP reads maxLength as UTF-8 bytes and requires a nonempty string, which
-    // matches `check_bounds`. minLength states the second rule for other readers.
     let reason = json!({"type":"string","minLength":1,"maxLength":REASON_MAX_BYTES});
     if menu_len > 0 {
         kinds.push(closed(

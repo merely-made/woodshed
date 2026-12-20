@@ -1,6 +1,3 @@
-//! Chord-to-scale discovery uses exact formula containment, with explicit
-//! occurrence-bound inspection, audition and authoring actions.
-
 use cambium::{clickable, el, text};
 use woodshed_core::harmony::KeyedCatalogRef;
 use woodshed_core::history::{EngagementKind, ObservationProvenance, catalog_id_for_card};

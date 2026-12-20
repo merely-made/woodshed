@@ -1,22 +1,3 @@
-//! Bounded chart, tablature and staff notation for Sprigging hosts.
-//!
-//! Musical outlines are Bravura (SMuFL), not approximated clefs or Unicode
-//! fallback text. Ordinary labels are exposed for the host's DOM text overlay.
-//! Geometry is authored once and shared with the host's event controls.
-//!
-//! The default `accessibility` feature supplies fallback leaf labels and a
-//! playback description for native consumers. Hosts that supply accessible
-//! event controls and their own leaf label can disable default features; the
-//! same paint, layout, labels and event rectangles remain available.
-//!
-//! # Block guest
-//!
-//! Feature `block-guest` builds the `block-guest` world of `mere:script`: a pure
-//! wasm component a host loads to edit and show a Djot `progression` block. The
-//! adapter logic is `woodshedding::blocks`; the view paints this crate's leaf into a
-//! `vector-sheet` and names one region per event in a `sceno` scene. Build it with
-//! `cargo build -p woodshed-notation --target wasm32-wasip2 --profile block-guest
-//! --features block-guest`.
 #[cfg(feature = "block-guest")]
 mod guest;
 pub use sprigging::ColorF;
@@ -44,7 +25,6 @@ impl NotationView {
     }
 }
 
-/// Top-left coordinates of plain text, rendered by the host in its usual font.
 #[derive(Clone, Debug)]
 pub struct NotationLabel {
     pub text: String,
@@ -158,9 +138,6 @@ impl NotationLeaf {
         }
     }
 
-    /// Mark the current playback event independently of editing selection.
-    /// `None` clears the cursor; positions outside this score are ignored.
-    /// This is a paint/a11y projection and does not choose transport policy.
     pub fn with_playhead(mut self, playhead: Option<(usize, usize)>) -> Self {
         let playhead = playhead.filter(|&(bar, event)| {
             self.score
@@ -177,7 +154,6 @@ impl NotationLeaf {
         self.size
     }
 
-    /// One stable hit rectangle for every authored event, independent of view.
     pub fn event_rects(&self) -> Vec<(usize, usize, (f32, f32, f32, f32))> {
         self.bars
             .iter()
@@ -232,7 +208,6 @@ impl NotationLeaf {
         let Some(glyph) = char::from_u32(code).and_then(|c| face.glyph_index(c)) else {
             return;
         };
-        // SMuFL's em contains four staff spaces.
         let scale = staff_space * 4.0 / face.units_per_em() as f32;
         let mut outline = Outline {
             path: Path::new(),
@@ -335,8 +310,6 @@ impl NotationLeaf {
     }
 }
 
-// Fret digits must fit between strings, independently of the font's
-// time-signature em metrics. Center their actual outlines on each string.
 fn tab_digit_metrics(face: &ttf_parser::Face<'_>) -> (f32, f32) {
     let mut height = 1.0_f32;
     let mut width = 1.0_f32;
@@ -353,9 +326,6 @@ fn tab_digit_metrics(face: &ttf_parser::Face<'_>) -> (f32, f32) {
     (scale, width * scale + 1.5)
 }
 
-// Same instrument conventions as the MusicXML writer. Tuple values are the
-// SMuFL clef glyph, diatonic index of the bottom staff line and written octave
-// transposition above sounding pitch. Reentrant tuning order is unrelated.
 fn clef_profile(instrument: &str) -> (u32, i32, i32) {
     let name = instrument.to_ascii_lowercase();
     if name.contains("bass") {
@@ -371,8 +341,6 @@ fn clef_profile(instrument: &str) -> (u32, i32, i32) {
     }
 }
 
-/// Same chromatic spelling as MusicXML: C♯, E♭, F♯, A♭, B♭.
-/// This prototype has no key-signature engraver.
 fn staff_pitch(midi: i32) -> (i32, i8) {
     const STEPS: [i32; 12] = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
     let pc = midi.rem_euclid(12) as usize;

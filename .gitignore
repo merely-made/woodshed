@@ -1,5 +1,4 @@
 /target
-# Nested workspaces (ports/redshank) build into their own target dir.
 /ports/*/target
 /validation/*/target
 /dist
@@ -13,11 +12,8 @@ Thumbs.db
 __pycache__/
 *.pyc
 
-# sem (Ataraxy-Labs) semantic-diff index cache — local, never committed.
 .sem/
 
-# Receipt output is retained outside the repository. Keep the standalone
-# compatibility instrument versioned while excluding new validation packets.
 /validation/*_20*/
 /validation/results/
 /design_docs/receipts/
@@ -27,7 +23,5 @@ __pycache__/
 /ports/redshank/receipts/
 /ports/redshank/scenarios/validation/
 
-# The block guest's WIT world, copied from graphshell-endpoint by woodshed-notation's build script.
 /crates/woodshed-notation/wit/
-# Not tracked: what cargo resolved is a git note on each commit (scripts/record-resolved.sh).
 Cargo.lock

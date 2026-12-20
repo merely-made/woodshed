@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Run one bounded command and write process evidence bound to its captured log.
-
-Example: python3 validation/capture_process.py --receipt run.json --log run.log \
-  --run-id unique-run-name -- cargo test --locked -p package
-The child's real status is returned. Timeout/log-limit failures are recorded as
-nonzero outcomes; the helper never fabricates a successful exit.
-"""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -18,6 +11,14 @@ import subprocess
 import sys
 import time
 
+CLI_DESCRIPTION = """Run one bounded command and write process evidence bound to its captured log.
+
+Example: python3 validation/capture_process.py --receipt run.json --log run.log \
+  --run-id unique-run-name -- cargo test --locked -p package
+The child's real status is returned. Timeout/log-limit failures are recorded as
+nonzero outcomes; the helper never fabricates a successful exit.
+"""
+
 MAX_LOG_BYTES = 32 * 1024 * 1024
 MAX_RUNTIME_SECONDS = 30 * 60
 
@@ -27,7 +28,7 @@ def now():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument('--receipt', required=True, type=Path)
     parser.add_argument('--log', required=True, type=Path)
     parser.add_argument('--run-id', required=True, help='Unique human-readable identity for this invocation')

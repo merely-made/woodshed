@@ -131,9 +131,6 @@ impl MusicDocument {
         }
         Ok(Self { musicxml: x })
     }
-    /// Parse only the editable profile emitted by this module. Unknown markings,
-    /// extra parts, voices, ties, lyrics and other source features are refused.
-    /// The original bytes remain available regardless of projection success.
     pub fn score(&self) -> Result<Score, String> {
         if self.musicxml.len() > 2_000_000 {
             return Err("MusicXML exceeds editable profile size".into());
@@ -284,8 +281,6 @@ impl MusicDocument {
             });
         }
         score.validate()?;
-        // Comparing complete XML trees makes rejection exhaustive, including
-        // attributes and the duplicate TAB staff, without dropping source data.
         let canonical = Self::from_score(&score)?;
         let expected =
             roxmltree::Document::parse(&canonical.musicxml).map_err(|e| e.to_string())?;

@@ -1,6 +1,3 @@
-//! Diatonic degree-pair recipes over a bounded available pitch set.
-//! Missing physical pitches never close gaps in the scale's degree grammar.
-
 use std::collections::BTreeSet;
 
 use crate::rehearsal::ScalePattern;
@@ -21,11 +18,6 @@ impl std::fmt::Display for ScalePatternError {
 }
 impl std::error::Error for ScalePatternError {}
 
-/// Complete pairs in ascending starting-pitch order. Each pair is visited in
-/// order, including repeated pitches between successive pairs. `root_midi`
-/// establishes octave-relative degrees; `degrees` must be seven ascending
-/// semitone offsets 0..11. Available notes are exact pitches, not indices into
-/// a clipped fretboard's surviving notes.
 pub fn available_pairs(
     pattern: ScalePattern,
     root_midi: i32,

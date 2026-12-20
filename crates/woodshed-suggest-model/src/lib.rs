@@ -1,5 +1,3 @@
-//! Optional local model source. Every turn and replay is synchronous and
-//! belongs on the host suggestion worker.
 #![forbid(unsafe_code)]
 
 use distillery::decision::{DecideError, ModelDecider};
@@ -48,15 +46,12 @@ impl ModelSource {
         self.keep_replay = keep_replay;
     }
 
-    /// Recheck a recorded turn against this loaded session and its original grammar.
     pub fn verify(&self, replay: &[u8]) -> Result<Suggestion, String> {
         let (schema, checkpoint) = serde_json::from_slice(replay).map_err(|e| e.to_string())?;
         let decision = self.decider.replay(&schema, &checkpoint).map_err(detail)?;
         decode(decision.value)
     }
 
-    /// Load the user-selected checkpoint on the first confirmed GPU that
-    /// `classes` allows, discrete first.
     #[cfg(feature = "gpu")]
     pub fn open(
         dir: &std::path::Path,
@@ -99,7 +94,6 @@ impl SuggestionSource for ModelSource {
         operations.sort_all_objects();
         let mut context = ask.context.render();
         for (choice, entry) in ask.menu.iter().enumerate() {
-            // Encode the label as a JSON string to keep each menu entry on one line.
             let label = serde_json::to_string(&entry.card.label)
                 .map_err(|e| SourceError::Failed(e.to_string()))?;
             write!(context, "\nChoice {choice}: {label}").expect("writing to a String");

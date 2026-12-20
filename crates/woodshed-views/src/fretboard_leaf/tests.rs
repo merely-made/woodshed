@@ -45,8 +45,6 @@ fn an_authored_name_outranks_the_leaf_fallback() {
     let mut node = accesskit::Node::new(accesskit::Role::GenericContainer);
     node.set_label("A Minor Pentatonic fretboard");
     l.accessibility(&mut node);
-    // The author named the board; the leaf must not overwrite it.
     assert_eq!(node.label(), Some("A Minor Pentatonic fretboard"));
-    // But role is the leaf's to state.
     assert_eq!(node.role(), accesskit::Role::GraphicsObject);
 }

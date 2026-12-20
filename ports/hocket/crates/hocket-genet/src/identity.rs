@@ -1,42 +1,17 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Hocket's identity, held by djinn.
-//!
-//! Hocket opens no vault, sealed record or DPAPI root (dramatis repo plan,
-//! D5). It calls djinn through Ostiary and Castellan-client as the `hocket` app.
-//! Its own pre-DR-C identity, the key behind every contact token already
-//! shared, is adopted by djinn with its fingerprint unchanged (D13): djinn
-//! places it in the vault, as its own persona when the family persona is a
-//! different key, and leaves a public forwarding note naming that persona
-//! ([`MARKER`]). Hocket reads the note and speaks as the persona it names.
-//!
-//! With djinn absent or Locked the identity is pending (D12): there is no
-//! contact token, nothing is signed, and Hocket never falls back to a key of
-//! its own.
-
 use std::path::{Path, PathBuf};
 
 use castellan_client::custody_identity::CustodyIdentity;
 use insigne::DerivedKeyAttestation;
 use personae::{Ed25519Keypair, Ed25519PublicKey, IdentityError, IdentityProvider, ProfileId};
 
-/// The name Hocket is admitted to djinn's custody route under.
 const CUSTODY_APP: &str = "hocket";
 
 #[path = "identity/declaration.rs"]
 mod declaration;
 use declaration::app_declaration;
 
-/// djinn's forwarding note in Hocket's data root: the persona holding
-/// Hocket's adopted key, and that key. Public; written by djinn.
 const MARKER: &str = "custody-profile.json";
 
-/// The DPAPI root that marks a pre-DR-C identity djinn has to adopt. Hocket
-/// only checks that it exists; it never opens it.
 const LEGACY_ROOT: &str = "personae/auto-unlock-root.json";
 
 #[derive(serde::Deserialize)]
@@ -45,20 +20,9 @@ struct CustodyNote {
     public_key: String,
 }
 
-/// Where this identity lives, and whether it is the family persona.
-///
-/// Hocket is the one application in the family whose durable public key is
-/// routinely already in the world: the contact token a musician pastes to a
-/// peer IS that key, and hand-off envelopes name it as their signer. So
-/// moving into custody never quietly changes it, and this says which of the
-/// two real situations the user is in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum IdentityHome {
-    /// Speaking as the persona the rest of the family uses.
     Family { profile: String, protection: String },
-    /// Hocket's own key, kept apart as persona `profile` because the family
-    /// persona is a different key: moving onto it would change the
-    /// fingerprint peers already hold. Nothing rotates behind the user's back.
     Apart {
         profile: String,
         family_profile: String,
@@ -66,7 +30,6 @@ pub enum IdentityHome {
 }
 
 impl IdentityHome {
-    /// The one-line reading for the circle.
     pub fn summary(&self) -> String {
         match self {
             Self::Family { profile, .. } => {
@@ -79,21 +42,12 @@ impl IdentityHome {
     }
 }
 
-/// What the user agreed to when they joined a family persona.
-///
-/// Records the **key**, not just the profile name. Consent is to a specific
-/// identity: if the family persona later points at a different key, this does
-/// not carry over and Hocket asks again rather than rotating a second time on
-/// the strength of a decision made about somebody else.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct FamilyConsent {
     profile: String,
-    /// The master public key the user accepted, as a contact token.
     public_key: String,
 }
 
-/// Where the consent record lives, under Hocket's own data root. Not secret:
-/// it names a public key and a profile id.
 fn consent_path(data_root: &Path) -> PathBuf {
     data_root.join("family-persona.json")
 }
@@ -121,15 +75,10 @@ fn load_note(data_root: &Path) -> Option<CustodyNote> {
     serde_json::from_slice(&bytes).ok()
 }
 
-/// The pending answer: djinn is absent or Locked, or has not adopted the
-/// identity yet (D12).
 fn pending(reason: impl std::fmt::Display) -> IdentityError {
     IdentityError::Backend(format!("identity pending: {reason}"))
 }
 
-/// Admit the identity observed at confirmation against the exact staged
-/// profile/key and the still-current Hocket key. Consent and the returned
-/// home are committed together only after every binding check passes.
 fn admit_family_offer(
     data_root: &Path,
     current_home: &IdentityHome,
@@ -169,7 +118,6 @@ fn admit_family_offer(
     })
 }
 
-/// Hocket's identity, as djinn holds it.
 pub struct LocalIdentity {
     speaker: CustodyIdentity,
     home: IdentityHome,
@@ -177,9 +125,6 @@ pub struct LocalIdentity {
 }
 
 impl LocalIdentity {
-    /// Reach Hocket's identity through djinn: the persona djinn adopted
-    /// Hocket's own key into, or the family persona when Hocket had none or
-    /// the user joined it. Pending while djinn is absent or Locked.
     pub fn open_default() -> Result<Self, IdentityError> {
         let data_root = default_data_root()?;
         adopt_legacy_data_root(&data_root)?;
@@ -187,8 +132,6 @@ impl LocalIdentity {
     }
 
     fn open_at(data_root: PathBuf) -> Result<Self, IdentityError> {
-        // The status this asks for is also djinn's cue to adopt Hocket's own
-        // record and write the note read below (D13).
         let family = CustodyIdentity::connect_declared_as(CUSTODY_APP, app_declaration(), None)
             .map_err(pending)?;
         let family_profile = family
@@ -204,7 +147,6 @@ impl LocalIdentity {
                     "djinn has not adopted Hocket's own identity yet; nothing is signed until it does",
                 ));
             }
-            // No identity of Hocket's own ever existed: the family persona.
             return Ok(Self {
                 speaker: family,
                 home: IdentityHome::Family {
@@ -247,14 +189,6 @@ impl LocalIdentity {
         })
     }
 
-    /// Join the family persona: speak as it from now on, and remember that the
-    /// user agreed to this key.
-    ///
-    /// **This is the rotation.** The contact token changes, so every peer
-    /// holding the old one can no longer address a hand-off here until it is
-    /// re-shared. Callers must have said so before calling. Consent is written
-    /// before the switch, so an identity that cannot record the decision does
-    /// not quietly make it.
     pub fn family_offer(&self) -> Result<(String, String), IdentityError> {
         let IdentityHome::Apart { family_profile, .. } = &self.home else {
             return Err(IdentityError::Backend(
@@ -282,9 +216,6 @@ impl LocalIdentity {
         ))
     }
 
-    /// Join only the exact profile and key shown in the staged offer. The
-    /// current Hocket key is checked too, so a replaced identity invalidates
-    /// the original consent prompt.
     pub fn join_family(
         &mut self,
         profile: &str,
@@ -324,8 +255,6 @@ impl LocalIdentity {
         Ok(())
     }
 
-    /// The family persona this identity could join, and by joining, become.
-    /// `None` when there is nothing to join.
     pub fn family_to_join(&self) -> Option<&str> {
         match &self.home {
             IdentityHome::Apart { family_profile, .. } => Some(family_profile.as_str()),
@@ -333,12 +262,10 @@ impl LocalIdentity {
         }
     }
 
-    /// Where this identity lives, for the circle to report.
     pub fn home(&self) -> &IdentityHome {
         &self.home
     }
 
-    /// Short display fingerprint of the public key. This is not an address.
     pub fn fingerprint(&self) -> String {
         self.speaker
             .master_public_key()
@@ -349,15 +276,11 @@ impl LocalIdentity {
             .collect()
     }
 
-    /// The whole public key as a copyable contact token: 64 lowercase hex
-    /// characters. Unlike [`fingerprint`](Self::fingerprint), this is the full
-    /// key, so a peer can address a hand-off back to this identity.
     pub fn contact_token(&self) -> String {
         encode_contact_token(&self.speaker.master_public_key())
     }
 }
 
-/// Encode a public key as a contact token: 64 lowercase hex characters.
 pub fn encode_contact_token(key: &Ed25519PublicKey) -> String {
     key.to_bytes()
         .iter()
@@ -365,9 +288,6 @@ pub fn encode_contact_token(key: &Ed25519PublicKey) -> String {
         .collect()
 }
 
-/// Parse a contact token (as pasted, whitespace tolerated) back into a public
-/// key. Errors carry a human-facing reason, since a mistyped or truncated token
-/// is the common failure a peer needs told about.
 pub fn parse_contact_token(token: &str) -> Result<Ed25519PublicKey, String> {
     let cleaned: String = token.chars().filter(|c| !c.is_whitespace()).collect();
     if cleaned.len() != 64 {
@@ -390,7 +310,6 @@ impl IdentityProvider for LocalIdentity {
         self.speaker.master_public_key()
     }
 
-    /// The key djinn releases for `salt` (a hand-off's session signer).
     fn derive_keypair(&self, salt: &[u8]) -> Result<Ed25519Keypair, IdentityError> {
         self.speaker.derive_keypair(salt)
     }
@@ -425,8 +344,6 @@ fn legacy_data_root() -> Option<PathBuf> {
     std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share/strophe"))
 }
 
-/// Move a pre-rename data directory to the Hocket one, once, so djinn finds
-/// the identity it adopts where it looks. A move only: nothing is opened.
 fn adopt_legacy_data_root(data_root: &Path) -> Result<(), IdentityError> {
     if data_root.exists() {
         return Ok(());
@@ -457,7 +374,6 @@ mod tests {
         let token = encode_contact_token(&key);
         assert_eq!(token.len(), 64);
         assert_eq!(parse_contact_token(&token).unwrap(), key);
-        // Pasted tokens carry stray whitespace; tolerate it.
         assert_eq!(parse_contact_token(&format!("  {token}\n")).unwrap(), key);
         assert!(parse_contact_token("too short").is_err());
         assert!(parse_contact_token(&"z".repeat(64)).is_err());
@@ -553,7 +469,6 @@ mod tests {
 #[path = "identity/receipts.rs"]
 mod dr_c_receipts;
 
-/// Theme exports cannot overwrite identity/custody metadata, including absent files.
 pub(crate) fn protected_data_directories() -> Vec<PathBuf> {
     [default_data_root().ok(), legacy_data_root()]
         .into_iter()
@@ -561,7 +476,6 @@ pub(crate) fn protected_data_directories() -> Vec<PathBuf> {
         .collect()
 }
 
-/// Appearance overrides must not use the existing custody destinations.
 pub(crate) fn protected_appearance_destinations() -> Vec<PathBuf> {
     protected_data_directories()
         .into_iter()

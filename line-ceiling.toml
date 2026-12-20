@@ -1,4 +1,3 @@
-# mere/design_docs/mere_docs/implementation_strategy/2026-10-30_house_style_plan.md (H2); all physical source lines count.
 ceiling = 600
 
 [[exclude]]
@@ -60,10 +59,6 @@ reason = "Application appearance over Tabard's choice store and authoring worksh
 [[exception]]
 path = "ports/hocket/crates/hocket-genet/src/state.rs"
 reason = "Standalone application services around the reusable Hocket recorder. Existing source-size debt; a responsibility split must preserve ProjectStatus, PersonaSwitch, PendingProject and existing module visibility."
-
-[[exception]]
-path = "ports/hocket/crates/hocket-genet/src/update.rs"
-reason = "Auto-update: policy, honest status, and the transport seam. Existing source-size debt; a responsibility split must preserve UpdatePolicy, UpdateChannel, UpdateSettings and existing module visibility."
 
 [[exception]]
 path = "ports/redshank/desktop/src/headed_receipt.rs"
@@ -144,14 +139,6 @@ reason = "The protocol driver: everything above the wire, and nothing that touch
 [[exception]]
 path = "ports/ringdown/crates/ringdown/src/compress.rs"
 reason = "The vendor's JSON compression, as used by the LLT2 transport. Existing source-size debt; a responsibility split must preserve NibbleWriter, NibbleReader, EncodeError and existing module visibility."
-
-[[exception]]
-path = "ports/ringdown/crates/ringdown/src/effects.rs"
-reason = "The effect vocabulary and the typed bank model. Existing source-size debt; a responsibility split must preserve ParamError, Parameter, Control and existing module visibility."
-
-[[exception]]
-path = "ports/ringdown/crates/ringdown/src/loopfile.rs"
-reason = "Loop recordings: the WAV header the instrument writes, and the tempo in it. Existing source-size debt; a responsibility split must preserve LoopMeta, Format, LoopHeader and existing module visibility."
 
 [[exception]]
 path = "ports/ringdown/crates/ringdown/src/rpc.rs"

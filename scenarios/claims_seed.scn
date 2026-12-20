@@ -1,7 +1,3 @@
-# Seed two independent personal reasons through the normal Claims controls,
-# audition a generated directed reason, withdraw one exact ID, and save a
-# capture-directory receipt for fresh-process identity comparison. The native
-# runner supplies an isolated WOODSHED_DATA_DIR and sealed Keeper persona.
 settle 3
 act claims-open-major-major7
 settle 3
@@ -37,7 +33,6 @@ assert snap personal-withdrawn-count == 0
 assert text Independent reason one
 assert text Independent reason two
 
-# The exact Set serialization is compared around an ordinary UI audition.
 act claims-remember-set
 click role:button Audition chord:Major → chord:Major 7
 settle 3
@@ -47,8 +42,6 @@ act claims-assert-set-unchanged
 assert event claims-set-unchanged true
 capture 02_claims_ordered_audition
 
-# The action button is advertised only for the current persona's held
-# assertion. Its host intent carries the exact owner, source UUID and endpoints.
 click role:button @data-assertion-action=withdraw
 settle 3
 assert snap personal-retained-count == 2

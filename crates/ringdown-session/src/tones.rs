@@ -1,7 +1,3 @@
-//! Tones over the app link (GUI plan R6): per-slot state (local, sent,
-//! unknown; never "read from the guitar"), Apply, live edits coalesced per
-//! knob, the snapshot file and its restore, and the USB bank import, which
-//! fills local only.
 use super::*;
 use crate::app_link::{SlotOutcome, ToneEdit};
 use crate::link::{Answer, Pending, classify};
@@ -13,22 +9,15 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-/// At most one live write per knob (or gain, or sustain) per slot this often,
-/// and never while that knob's previous write is unanswered.
 pub const LIVE_GAP: Duration = Duration::from_millis(100);
 
-/// The snapshot file's name beside the settings file.
 pub const TONES_FILE: &str = "tones.json";
 
 #[derive(Clone, Default)]
 pub(crate) struct Slot {
     tone: Option<ToneSpec>,
     state: ToneState,
-    /// Bumped by every local change, so an answer to an older write cannot
-    /// mark a newer edit sent.
     revision: u64,
-    /// The guitar holds this slot as last applied (plus acknowledged live
-    /// edits). Live writes address chain positions, so they need it.
     baseline: bool,
     result: Option<String>,
 }
@@ -38,15 +27,9 @@ pub(crate) struct Tones {
     slots: [Slot; TONE_SLOTS as usize],
     pub notice: Option<String>,
     last_sent: BTreeMap<(u8, String), Instant>,
-    /// Knobs with a newer value waiting for their gap or for their write in
-    /// flight to end. The value is the slot's tone when it goes out, so the
-    /// latest wins and nothing queues behind it.
     pending: BTreeSet<(u8, String)>,
 }
 impl Tones {
-    /// The link went Off or Lost: waiting writes are dropped, and since the
-    /// vendor app may rewrite the profile meanwhile, no slot keeps its
-    /// baseline. Live writes after a reconnect need an Apply first.
     pub fn link_lost(&mut self) {
         self.pending.clear();
         for slot in &mut self.slots {
@@ -81,7 +64,6 @@ impl Tones {
     }
 }
 
-/// The snapshot file: the nine slots in grid order.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TonesFile {
@@ -174,14 +156,11 @@ impl Inner {
         s.state = ToneState::Local;
         s.result = None;
         let Some(key) = live_key(change, s.tone.as_ref()) else {
-            // A shape change: chain positions may no longer match the guitar.
             s.baseline = false;
             self.app.tones.drop_pending(slot);
             return Ok(());
         };
         if !live || !s.baseline {
-            // This edit stays local, so the guitar no longer holds what the
-            // slot shows: only an Apply can make it Sent again.
             s.baseline = false;
             self.app.tones.drop_pending(slot);
             if self.settings.live_apply_tone_edits {
@@ -242,8 +221,6 @@ impl Inner {
         );
     }
 
-    /// A knob may be written now: its gap has passed and its previous write
-    /// was answered (a slow link builds no backlog of stale values).
     fn live_due(&self, slot: u8, key: &str, now: Instant) -> bool {
         let in_flight =
             self.app.outstanding.values().any(
@@ -258,7 +235,6 @@ impl Inner {
                 .is_none_or(|at| now.saturating_duration_since(*at) >= LIVE_GAP)
     }
 
-    /// Live writes that waited out their gap and their write in flight.
     pub(crate) fn flush_live(&mut self) {
         let now = self.now();
         let due: Vec<(u8, String)> = self
@@ -274,7 +250,6 @@ impl Inner {
             if self.app_ready() && self.app.tones.slots[usize::from(key.0)].baseline {
                 self.send_live(key.0, key.1);
             } else {
-                // The waiting edit never went out: the slot needs an Apply.
                 let s = &mut self.app.tones.slots[usize::from(key.0)];
                 s.baseline = false;
                 s.state = ToneState::Local;
@@ -300,7 +275,6 @@ impl Inner {
         Ok(())
     }
 
-    /// An answer to an Apply, a live edit or a restore.
     pub(crate) fn tone_answer(&mut self, pending: Pending, event: &AppEvent) {
         let (slot, revision, live) = match pending {
             Pending::Push { slot, revision } => (slot, revision, false),
@@ -443,7 +417,6 @@ impl Inner {
         Ok(())
     }
 
-    /// The banks in the volume's `config_user.json`, into local only.
     fn import_tones(&mut self) -> Result<(), String> {
         let volume = crate::usb::find_volume(self.settings.usb_volume_override.as_deref())
             .ok_or_else(|| format!("No {} volume found", crate::usb::LABEL))?;
@@ -485,8 +458,6 @@ fn read_banks(volume: &Path) -> Result<Vec<Value>, String> {
         .ok_or_else(|| format!("{} has no user_banks list", path.display()))
 }
 
-/// A stored bank in the shape the app writes (`name`, `gain`, `effects`,
-/// `fbk_onoff`). Anything else is refused by name rather than guessed at.
 fn bank_tone(bank: &Value) -> Result<ToneSpec, String> {
     if bank.is_null() {
         return Err("empty slot".into());
@@ -545,7 +516,6 @@ fn bank_tone(bank: &Value) -> Result<ToneSpec, String> {
     })
 }
 
-/// The coalescing key, with the knob in its canonical spelling.
 fn live_key(change: &ToneChange, tone: Option<&ToneSpec>) -> Option<String> {
     if let ToneChange::Param { index, key, .. } = change {
         let canonical = tone?

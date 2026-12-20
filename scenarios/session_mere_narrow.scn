@@ -1,4 +1,3 @@
-# Narrow presentation against the persisted session from session_mere.scn.
 settle 3
 ui-zoom 0.85
 click .workspace-panel Overview

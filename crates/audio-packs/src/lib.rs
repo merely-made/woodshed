@@ -1,7 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! One admission path for bundled, directory and retained data-defined kits.
-//! All parsing/decoding happens on the caller's control side. The result is
-//! immutable source custody plus prepared samples, with no audio device or UI.
 #![forbid(unsafe_code)]
 
 mod definition;
@@ -46,8 +42,6 @@ impl From<audio_pattern::PatternError> for PackError {
     }
 }
 
-/// A successfully admitted immutable definition and its resolved sample bank.
-/// Prepare a replacement first, then swap the owning product's current value.
 #[derive(Debug)]
 pub struct LoadedPack {
     snapshot: PackSnapshot,
@@ -66,7 +60,6 @@ impl LoadedPack {
         &self.snapshot
     }
 
-    /// Produce a hydrated copy of the one authoritative authored pattern.
     pub fn pattern(&self, id: &str) -> Result<SequencerPattern, PackError> {
         let mut pattern = self.authored_pattern(id)?.clone();
         let resolved = self.bank.rehydrate_pattern(&mut pattern);
@@ -91,8 +84,6 @@ impl LoadedPack {
             .ok_or_else(|| PackError(format!("Unknown pattern: {id}")))
     }
 
-    /// Revalidate retained bytes and identity, then decode. Installation paths
-    /// and later edits/uninstallations cannot change this captured definition.
     pub fn from_snapshot(snapshot: PackSnapshot) -> Result<Self, PackError> {
         snapshot.validate_bounds()?;
         let definition = snapshot.parse_definition()?;
@@ -131,8 +122,6 @@ impl LoadedPack {
         })
     }
 
-    /// A manually installed directory is portable across desktop hosts. Exactly
-    /// one manifest format is allowed, and every captured asset stays inside it.
     #[cfg(feature = "filesystem")]
     pub fn from_directory(path: impl AsRef<Path>) -> Result<Self, PackError> {
         let root = path.as_ref().canonicalize()?;
@@ -168,7 +157,6 @@ impl LoadedPack {
     }
 }
 
-/// Embedded resources enter the same snapshot admission/decoding path as disk.
 pub fn bundled_drum_kit() -> Result<LoadedPack, PackError> {
     let source = include_bytes!("../../../assets/audio-packs/basic-drums/audio-pack.json").to_vec();
     let assets = BTreeMap::from([

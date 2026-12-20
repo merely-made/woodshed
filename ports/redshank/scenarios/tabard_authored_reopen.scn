@@ -1,4 +1,3 @@
-# Fresh process after tabard_authored_roles.scn, using its isolated profile.
 assert snap appearance-id == user:role-fixture
 assert snap appearance-mode == custom:garden
 assert snap transport == IDLE

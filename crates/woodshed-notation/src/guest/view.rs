@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! A block's saved notation as a view: a vector sheet to paint and a scene of regions.
 use super::exports::mere::script::block_adapter::{Block, ViewAsk, ViewResult};
 use super::map;
 use super::sheet::{ACCENT, INK, from_paint};
@@ -25,7 +19,6 @@ fn reading(mode: &str) -> Result<NotationView, String> {
     }
 }
 
-/// The accessible name of one event, as the host pane has always labelled its buttons.
 fn event_label(score: &Score, bar: usize, event: usize) -> String {
     let note = &score.measures[bar].events[event];
     format!(
@@ -45,8 +38,6 @@ fn event_label(score: &Score, bar: usize, event: usize) -> String {
     )
 }
 
-/// One item per authored event (its footprint the hit rectangle) and one labelled
-/// region per event over that item. The scene carries no rendered content.
 fn scene(leaf: &NotationLeaf, score: &Score, width: f32, height: f32) -> Scene {
     let mut scene = Scene::new();
     for (bar, event, (x, y, w, h)) in leaf.event_rects() {

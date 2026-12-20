@@ -1,6 +1,5 @@
 use super::*;
 
-/// The shared title bar owns native insets, drag regions and caption actions.
 pub(super) fn desktop_chrome(commands: &WindowCommands, frame: WindowFrame) -> UiChild {
     if frame == WindowFrame::Host {
         return Box::new(String::new());

@@ -1,8 +1,6 @@
 use super::*;
 use sceno::SourceIx;
 
-/// Instance and relation slots belong to one live Overview. Deleted slots stay
-/// vacant until a new epoch begins, so an old selection cannot hit another Card.
 pub struct OverviewProjection {
     epoch: SceneEpoch,
     nodes: Slots<OverviewNodeId>,
@@ -57,8 +55,6 @@ impl OverviewProjection {
         }
     }
 
-    /// Revisions advance only when the projected facts or display order change.
-    /// A cold start or compaction establishes a fresh identity for the slot table.
     pub fn project(&mut self, overview: &OverviewSnapshot) -> &SceneSnapshot {
         if self
             .previous
@@ -174,7 +170,6 @@ impl OverviewProjection {
     }
 }
 
-/// One-shot export. Repeated live projections should retain an OverviewProjection.
 pub fn overview_scene(overview: &OverviewSnapshot) -> SceneSnapshot {
     let digest = blake3::hash(&serde_json::to_vec(overview).expect("serializable Overview"));
     let epoch = SceneEpoch(u64::from_le_bytes(

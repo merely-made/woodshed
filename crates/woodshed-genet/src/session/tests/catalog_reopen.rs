@@ -1,5 +1,3 @@
-/// The production filesystem backend and restore path, exercised in two
-/// processes so an in-memory roundtrip cannot satisfy reopening by accident.
 #[test]
 fn connected_session_reopens_in_a_fresh_process() {
     let dir = tempfile::tempdir().unwrap();
@@ -37,7 +35,7 @@ fn connected_session_receipt_worker() {
     if mode == "seed" {
         let mut ui = UiState::new();
         ui.stage.set_lens(Lens::Chords);
-        ui.stage.set_root(3); // C in the A-first picker.
+        ui.stage.set_root(3);
         ui.root_dd.selected = 3;
         let index = ui
             .stage
@@ -49,8 +47,6 @@ fn connected_session_receipt_worker() {
         ui.stage_current(None);
         ui.step_card_shape(1);
         ui.set.cards[0].setting.capo = Some(2);
-        // Re-select after changing setup; the persisted shape fingerprint
-        // then describes the actual capoed instruction.
         ui.clear_selected_card_shape();
         ui.step_card_shape(1);
         ui.set.cards[0].timing.bpm = Some(90.0);

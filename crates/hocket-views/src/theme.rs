@@ -1,16 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Scoped recorder layout and warm defaults. Hosts can append their authored
-//! semantic role mapping without changing project or track colours.
-
 pub fn sheet() -> &'static str {
-    r#"/* This palette is local to a recorder mount; surrounding host styles do not
-   receive generic table, transport, lane or mono rules. */
-.hocket-recorder {
+    r#".hocket-recorder {
   box-sizing: border-box; font-family: sans-serif; font-size: 15px;
   --ground:#17130e; --surface:#201a12; --surface-2:#2b2318; --raised:#342a1c;
   --line:#3a3020; --line-soft:#2e2619; --text:#ece3d2; --text-dim:#a3937a; --text-faint:#6f6350;
@@ -20,7 +9,6 @@ pub fn sheet() -> &'static str {
 .hocket-recorder-surface { display:flex; flex-direction:column; width:100%; height:100%; min-height:0; min-width:0; }
 .hocket-recorder-mono { font-family:monospace; }
 .hocket-recorder-eyebrow { color:var(--text-faint); font-size:10px; text-transform:uppercase; letter-spacing:2px; padding:0 6px 10px; }
-/* loop table */
 .hocket-recorder-table { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; min-height: 0;
          padding: 12px 20px 8px; overflow: scroll; }
 .hocket-recorder-table-head { display: flex; padding: 0 2px 6px; }
@@ -64,7 +52,6 @@ pub fn sheet() -> &'static str {
              border: 1px dashed var(--line); border-radius: 14px; }
 .hocket-recorder-add-track:hover { color: var(--text-dim); border-color: var(--text-faint); }
 
-/* transport */
 .hocket-recorder-transport { display: flex; align-items: center; padding: 12px 24px 14px; flex-shrink: 0;
              border-top: 1px solid var(--line-soft); background-color: var(--surface); }
 .hocket-recorder-t-left { display: flex; align-items: center; flex-grow: 1; }
@@ -112,9 +99,6 @@ pub fn sheet() -> &'static str {
 .hocket-recorder-mseg { height: 3px; margin-top: 2px; border-radius: 1px; }
 .hocket-recorder-mpeak { color: var(--text-dim); font-size: 11px; }
 
-/* Compact changes arrangement only; all recorder actions and real leaves stay. */
-/* One compact scroll surface keeps the transport after every lane, even when
-   its wrapped controls are taller than the available recorder viewport. */
 .hocket-recorder-compact.hocket-recorder-surface { overflow:auto; }
 .hocket-recorder-compact.hocket-recorder-table { flex:0 0 auto; overflow:visible; padding:8px; }
 .hocket-recorder-compact .hocket-recorder-lane { flex-direction:column; padding:10px; }

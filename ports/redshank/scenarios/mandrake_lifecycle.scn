@@ -1,5 +1,3 @@
-# Fixture: empty. Named acts, visible-tab selector clicks, and final captures.
-# The tab is already visible: this does not prove clipped-target scrolling.
 settle 2
 assert snap item-count == 0
 capture lifecycle-listen

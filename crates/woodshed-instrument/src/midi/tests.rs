@@ -1,8 +1,6 @@
 use super::*;
 use std::time::Duration;
 
-// === Parse tests ===
-
 #[test]
 fn pedal_input_sequence_consumes_identical_timestamps_once_and_detects_overflow() {
     let mut state = MidiInState::default();
@@ -39,7 +37,7 @@ fn pedal_input_rejects_truncated_and_non_data_bytes() {
 
 #[test]
 fn parse_note_on_with_velocity() {
-    let bytes = [0x91, 60, 96]; // channel 1, middle C, vel 96
+    let bytes = [0x91, 60, 96];
     let ev = parse_message(&bytes).unwrap();
     assert_eq!(
         ev,
@@ -81,7 +79,7 @@ fn parse_explicit_note_off() {
 
 #[test]
 fn parse_control_change() {
-    let bytes = [0xB0, 7, 100]; // ch 0, volume, value 100
+    let bytes = [0xB0, 7, 100];
     let ev = parse_message(&bytes).unwrap();
     assert_eq!(
         ev,
@@ -106,15 +104,10 @@ fn parse_realtime_messages() {
 
 #[test]
 fn parse_unknown_returns_none() {
-    // Program Change is 0xC0..=0xCF; we don't model it.
     assert!(parse_message(&[0xC0, 5]).is_none());
     assert!(parse_message(&[]).is_none());
 }
 
-// === Clock sync tests ===
-
-/// Build a sequence of ticks spaced `interval_ms` apart starting
-/// from `now`. Returns the corresponding Instant series.
 fn tick_series(start: Instant, count: usize, interval_ms: u64) -> Vec<Instant> {
     (0..count)
         .map(|i| start + Duration::from_millis(interval_ms * i as u64))
@@ -123,11 +116,8 @@ fn tick_series(start: Instant, count: usize, interval_ms: u64) -> Vec<Instant> {
 
 #[test]
 fn clock_sync_120_bpm_from_simulated_ticks() {
-    // 120 BPM, 24 PPQN: secs_per_beat = 0.5s, secs_per_tick =
-    // 0.5 / 24 ≈ 20.833 ms. Use that as interval.
     let mut sync = MidiClockSync::new();
     let start = Instant::now();
-    // Use fractional milliseconds via micros.
     let interval = Duration::from_micros(20_833);
     for i in 0..48 {
         sync.record_tick(start + interval * i);
@@ -138,7 +128,6 @@ fn clock_sync_120_bpm_from_simulated_ticks() {
 
 #[test]
 fn clock_sync_60_bpm_from_simulated_ticks() {
-    // 60 BPM: secs_per_beat = 1s, secs_per_tick = 1/24 ≈ 41.667ms.
     let mut sync = MidiClockSync::new();
     let start = Instant::now();
     let interval = Duration::from_micros(41_667);
@@ -170,9 +159,6 @@ fn clock_sync_reset_clears_state() {
 
 #[test]
 fn list_ports_does_not_panic() {
-    // Don't assert anything about port counts — the test
-    // environment may or may not have MIDI. We just verify the
-    // call doesn't panic.
     let _ = list_input_ports();
     let _ = list_output_ports();
 }

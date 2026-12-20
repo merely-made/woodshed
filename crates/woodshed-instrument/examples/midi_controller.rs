@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Explicit virtual controller fixture for native input qualification, not a driver.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use midir::{MidiOutput, MidiOutputConnection, os::unix::VirtualOutput};

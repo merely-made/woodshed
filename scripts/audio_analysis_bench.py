@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Score normalized audio-analysis predictions against known observations.
-
-This smoke scorer is intentionally dependency-free. It gives model adapters a
-stable local contract while mir_eval remains the reference for published AMT
-metrics.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -13,6 +6,13 @@ import json
 import math
 from pathlib import Path
 from typing import Any
+
+CLI_DESCRIPTION = """Score normalized audio-analysis predictions against known observations.
+
+This smoke scorer is intentionally dependency-free. It gives model adapters a
+stable local contract while mir_eval remains the reference for published AMT
+metrics.
+"""
 
 
 SCHEMA_VERSION = 1
@@ -231,7 +231,7 @@ def score_documents(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("reference", type=Path)
     parser.add_argument("prediction", type=Path)
     parser.add_argument("--compact", action="store_true", help="emit one-line JSON")

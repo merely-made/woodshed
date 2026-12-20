@@ -3,8 +3,6 @@ use crate::persona::PracticeSeal;
 
 #[test]
 fn the_persona_line_names_who_is_practising_and_what_holds_the_key() {
-    // The gap this closes: Settings offered to switch a persona it could
-    // not name.
     let mut ui = UiState::new();
     ui.seal = Some(PracticeSeal::Sealed {
         persona: "work".into(),
@@ -35,8 +33,6 @@ fn a_pending_session_says_so_and_says_why() {
 
 #[test]
 fn a_declined_gate_outranks_any_seal_left_on_the_state() {
-    // Declining opens no store, so a seal from before the decline would be
-    // a stale claim that this session is being kept.
     let mut ui = UiState::new();
     ui.seal = Some(PracticeSeal::Sealed {
         persona: "work".into(),

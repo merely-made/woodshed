@@ -1,10 +1,3 @@
-//! The per-frame drive: everything that advances because time passed.
-//!
-//! The tuner's reading, the song's bar, the rehearsal dwell clock, the arpeggio
-//! and exercise step clocks, incoming MIDI, and the latency calibration poll.
-//! Returns whether any of them wants another frame — the host keeps frames
-//! coming while it does, and sleeps when it does not.
-
 use woodshed_core::audio::{AudioBackend, CalibrationStatus, TRANSPORT_MAX_BPM, TRANSPORT_MIN_BPM};
 use woodshed_core::midi::MidiBackend as _;
 use woodshed_playback::{AudioObservation, observe_audio};
@@ -14,8 +7,6 @@ use woodshed_views::stage::UiState;
 
 use crate::shared::Shared;
 
-/// The host supplies event timestamps even while the view is idle between
-/// frames. Portable UI tests retain their deterministic supplied timestamps.
 pub fn wall_time_ms() -> Option<u64> {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -23,12 +14,6 @@ pub fn wall_time_ms() -> Option<u64> {
         .map(|since| since.as_millis() as u64)
 }
 
-/// Whether a graph drag still needs the full time-driven state pass.
-///
-/// Pointer dispatch has already rebuilt the retained tree for the moved node.
-/// A static practice surface can therefore paint that result directly. Live
-/// audio, transport, calibration, and MIDI surfaces still need their ordinary
-/// frame updates while the pointer is held.
 pub fn requires_live_frame(shared: &Shared, ui: &UiState) -> bool {
     (ui.guitar.snapshot.diagnostics.recording
         && ui.section == woodshed_core::storage::AppSection::Guitar)
@@ -48,8 +33,6 @@ pub fn requires_live_frame(shared: &Shared, ui: &UiState) -> bool {
             && (ui.midi.clock_slave || ui.section == woodshed_core::storage::AppSection::Settings))
 }
 
-/// Service the context even if every UI transport is stopped. Completed PCM
-/// reaches its current owner before a subsequent dispatch can replace backing.
 pub fn poll_audio(shared: &mut Shared) -> Option<AudioObservation> {
     let backend = shared.backend.as_mut()?;
     let mut observation = observe_audio(backend);
@@ -57,8 +40,6 @@ pub fn poll_audio(shared: &mut Shared) -> Option<AudioObservation> {
     Some(observation)
 }
 
-/// Advance the live clocks against `ui`. Returns `true` while something is
-/// animating.
 pub fn frame(shared: &mut Shared, ui: &mut UiState) -> bool {
     if !crate::capture_persistence::session_current(shared, ui) {
         if let Some(backend) = shared.backend.as_mut() {
@@ -86,13 +67,9 @@ pub fn frame(shared: &mut Shared, ui: &mut UiState) -> bool {
         observation.apply(ui);
     }
     crate::capture_persistence::persist_if_changed(shared, ui);
-    // Poll the MIDI seam (immutable) before borrowing the backend.
     let midi_in_connected = shared.midi.connected_input().is_some();
     let midi_clock_bpm = shared.midi.clock_bpm();
     let midi_events = shared.midi.recent_events();
-    // Refresh frame observations from the host clock. Interaction handlers
-    // independently sample the injected event clock, since an idle view may
-    // have no intervening frames for a long pause.
     ui.now_ms = wall_time_ms();
 
     let Some(backend) = shared.backend.as_mut() else {
@@ -113,7 +90,6 @@ pub fn frame(shared: &mut Shared, ui: &mut UiState) -> bool {
     animating |= ui.song_playing || backend.needs_service();
     animating |= backend.sync_practice_clock(ui);
 
-    // MIDI: reflect polled state; slave the transport to incoming clock.
     ui.midi.clock_bpm = midi_clock_bpm;
     ui.midi.events = midi_events;
     if midi_in_connected
@@ -130,8 +106,6 @@ pub fn frame(shared: &mut Shared, ui: &mut UiState) -> bool {
             }
         }
     }
-    // Latency calibration: poll while a run is active; drop out of active on any
-    // terminal status.
     if ui.calib_active {
         let status = backend.calibration_poll();
         ui.calib_status = status;
@@ -141,15 +115,8 @@ pub fn frame(shared: &mut Shared, ui: &mut UiState) -> bool {
         }
     }
     ui.latency_ms = backend.latency_ms();
-    // Track the neck-window settings + instrument into the stage before the
-    // leaf/dots read fret_start/fret_count this frame.
     ui.sync_neck();
-    // Two-way the card-rename buffer: adopt the selected card's label when the
-    // selection moves, else commit what was typed.
     ui.sync_card_rename();
-    // Device-originated Card starts/completions can arrive without an input
-    // dispatch. Publish their history/cursor through the ordinary guarded save
-    // path, including the final completion after the user presses Next.
     if ui.practice_history.len() != previous_history || ui.rehearsal_set().cursor != previous_cursor
     {
         crate::capture_persistence::persist(shared, ui);
@@ -157,14 +124,10 @@ pub fn frame(shared: &mut Shared, ui: &mut UiState) -> bool {
     animating
 }
 
-/// The clock-out master values this frame, for the MIDI seam. Read after
-/// [`frame`], because the transport may have moved during it.
 pub fn clock_out(ui: &UiState) -> (bool, bool, f32) {
     (ui.midi.clock_out, ui.transport.playing, ui.transport.bpm)
 }
 
-/// An occurrence edit, cursor change, tempo change or resume starts a fresh
-/// dwell. The old instruction's elapsed time must not advance its replacement.
 #[cfg(test)]
 fn refresh_rehearsal_clock(
     last: &mut Option<std::time::Instant>,
@@ -192,8 +155,6 @@ fn refresh_rehearsal_clock(
 
 #[cfg(test)]
 fn service_card_requests(ui: &mut UiState, backend: &mut impl CardPreviewAdmission) {
-    // Consume only the leading audition/Card/cancel commands; other requests keep
-    // their ordering and remain for the ordinary dispatch tail.
     loop {
         match ui.audio_requests.first() {
             Some(woodshed_core::audio::AudioRequest::Audition(_)) => {
@@ -224,8 +185,6 @@ fn service_card_requests(ui: &mut UiState, backend: &mut impl CardPreviewAdmissi
     }
 }
 
-/// The rehearsal set's dwell transport: hold each card for its own dwell, then
-/// advance and voice what you land on.
 #[cfg(test)]
 fn rehearsal_dwell(
     last: &mut Option<std::time::Instant>,
@@ -250,7 +209,7 @@ fn rehearsal_dwell(
         Some(Ok(None)) => {
             *last = None;
             return true;
-        }, // admitted Manual
+        },
         Some(Err(error)) => {
             ui.stop_rehearsal();
             ui.card_timing_notice = Some(error.to_string());

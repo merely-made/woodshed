@@ -59,8 +59,6 @@ try {
         foreach ($port in @(8766)) {
             if (Test-ReceiptPort $port) { throw "Port $port belongs to an existing process; this runner will not reuse or stop it." }
         }
-        # Build only receipt-owned fixture data from the committed empty model.
-        # Nothing depends on the separate, uncommitted real-transcript lane.
         $fixtureHttpRoot = Join-Path $outputRoot 'http-fixtures'
         New-Item -ItemType Directory -Path $fixtureHttpRoot | Out-Null
         $audioPath = Join-Path $fixtureHttpRoot 'fixture.wav'
@@ -123,7 +121,6 @@ try {
         if ($png.Length -lt 24 -or [BitConverter]::ToString($png, 0, 8) -ne '89-50-4E-47-0D-0A-1A-0A') { throw "Missing or invalid capture: $name" }
     }
     if ($Case -eq 'transcript') {
-        # Published generations end in .json; .json.pending is not durable.
         $latest = Get-ChildItem -LiteralPath $dataRoot -File |
             Where-Object Name -Match '^state-\d{20}\.json$' |
             Sort-Object Name -Descending | Select-Object -First 1
@@ -139,7 +136,6 @@ try {
             throw 'Latest published model does not contain the expected saved synthetic transcript and fetch receipt.'
         }
         $persistedTranscriptGeneration = $latest.FullName
-        # Reopen the published model after stopping our transcript origin.
         foreach ($process in $httpProcesses) { if (-not $process.HasExited) { $process.Kill(); if (-not $process.WaitForExit(10000)) { throw 'Owned transcript origin did not stop.' } } }
         $offlineDeadline = [DateTime]::UtcNow.AddSeconds(3)
         while (Test-ReceiptPort 8766) {

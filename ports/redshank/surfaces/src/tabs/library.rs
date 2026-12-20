@@ -1,6 +1,3 @@
-//! The library tab body: subscription roster, episode list, quiet field.
-//! Lane S2 owns this file.
-
 use super::rows;
 use crate::{
     CompactCommand, FeedRow, FullView, ItemRow, MenuTarget, RedshankSurfaceState, Scene,
@@ -83,7 +80,6 @@ fn feed_row(state: &RedshankSurfaceState, feed: &FeedRow) -> FullView {
     )
 }
 
-/// The `Local audio` row: everything that hangs off no feed.
 fn local_row(state: &RedshankSurfaceState) -> FullView {
     let local: Vec<&ItemRow> = state
         .items
@@ -135,8 +131,6 @@ fn local_row(state: &RedshankSurfaceState) -> FullView {
     )
 }
 
-/// The quiet subscribe field. The wrapper keeps `redshank-feed-url`: the
-/// desktop's focused-text hook keys on that class.
 fn subscribe_field() -> FullView {
     let field = Box::new(
         el(
@@ -191,7 +185,6 @@ fn status_word(item: &ItemRow) -> String {
     }
 }
 
-/// Play / Resume / Replay / Playing — exactly one primary per row.
 fn primary(state: &RedshankSurfaceState, item: &ItemRow) -> FullView {
     let current = state
         .compact
@@ -398,8 +391,6 @@ fn episode_section(state: &RedshankSurfaceState) -> FullView {
     )
 }
 
-/// The phone feed page: the scene segment and the selected projection. The
-/// wide sheet hides `rs-library-scene`; the phone query shows it.
 fn scene_block(state: &RedshankSurfaceState) -> FullView {
     let options = Scene::ALL
         .iter()
@@ -723,7 +714,6 @@ mod tests {
         );
     }
 
-    /// The title the episode-row tests open a menu for.
     const EPISODE: &str = "214 · The backlog";
 
     fn markup_of(runner: &crate::tabs::tests_support::Runner) -> String {

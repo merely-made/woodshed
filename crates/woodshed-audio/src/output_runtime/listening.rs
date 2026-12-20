@@ -4,8 +4,6 @@ use std::io::Cursor;
 
 pub const MAX_LISTENING_WAV_BYTES: usize = 16 * 1024 * 1024;
 
-/// State published after a processed block. The region cursor names the next
-/// output frame to render, relative to the selected region's start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ListeningWavObservation {
     pub stream_epoch: u64,
@@ -49,9 +47,6 @@ impl PreparedListening {
         if !state.playing {
             return [0.0; 2];
         }
-        // Use the loop period, rather than an accumulating fractional phase,
-        // so each wrap starts at the same source frame. Interpolate across
-        // the seam using only PCM inside the marked region.
         let phase = u128::from(state.region_cursor) * self.source_frames as u128;
         let period = u128::from(state.region_frames);
         let index = (phase / period) as usize;
@@ -107,7 +102,6 @@ fn open_region(
     if end > u128::from(reader.duration()) || end <= start {
         return Err(err("marked listening region is outside the WAV frames"));
     }
-    // Hound trusts the data chunk's declared length until a read reaches it.
     reader
         .seek(reader.duration() - 1)
         .map_err(|error| err(format!("listening WAV: {error}")))?;
@@ -135,7 +129,6 @@ impl OutputRuntime {
         open_region(bytes, Some((start_ms, end_ms))).map(|_| ())
     }
 
-    /// Load a bounded PCM16 region paused at its first frame.
     pub fn set_listening_wav(
         &mut self,
         bytes: &[u8],
@@ -145,7 +138,6 @@ impl OutputRuntime {
         self.load_wav(bytes, Some((start_ms, end_ms)))
     }
 
-    /// Every frame of a saved excerpt, including its final fractional millisecond.
     pub fn set_extracted_wav(&mut self, bytes: &[u8]) -> Result<(), OutputError> {
         self.load_wav(bytes, None)
     }

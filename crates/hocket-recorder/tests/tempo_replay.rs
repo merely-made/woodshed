@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use hocket_model::{Edit, Layer, Phrase, PlaybackMode};
@@ -198,8 +192,6 @@ fn successful_nudges_replay_only_currently_eligible_live_voices_in_order() {
     assert_eq!(audio.active[&key(&recorder, 0, 1)].gain, 0.6);
     assert_eq!(audio.active[&key(&recorder, 1, 1)].samples, vec![0.6]);
 
-    // Mute one summed voice and solo the Sum track. Only the remaining live,
-    // audible Sum voice should be restarted by tempo changes.
     recorder.toggle_layer_mute(0, 0);
     service(&mut recorder, &mut audio);
     recorder.toggle_solo(0);
@@ -348,7 +340,6 @@ fn refused_stop_or_replay_reports_only_accepted_voices() {
     );
     assert_eq!(recorder.audio_status_label(), "stop refused");
 
-    // A fresh, non-pending accepted key remains live if keyed replacement is refused.
     let mut recorder = Recorder::default();
     append_layer(&mut recorder, 0, &[0.3], 48_000, 0.7);
     append_layer(&mut recorder, 0, &[0.4], 44_100, 0.8);

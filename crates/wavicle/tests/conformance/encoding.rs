@@ -1,16 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// M4 gate. For each generated integer buffer: (1) our encode then our decode
-/// reproduces the input (self round-trip, runs everywhere), and (2) our encode
-/// then the reference `wvunpack -r` reproduces the input, proving a real
-/// decoder accepts our stream. The reference leg is skipped when the pinned
-/// CLI is not present (the same Layer-0/Layer-1 split as decode).
 #[cfg(feature = "encode")]
 #[test]
 fn encode_round_trips_losslessly_through_ourselves_and_the_reference() {
@@ -85,7 +74,6 @@ fn encode_round_trips_losslessly_through_ourselves_and_the_reference() {
         },
     ];
 
-    // Locate the pinned reference wvunpack, if present.
     let tool = reference_tool("wvunpack");
     let have_ref = tool.exists();
     let mut ref_checked = 0;
@@ -94,7 +82,6 @@ fn encode_round_trips_losslessly_through_ourselves_and_the_reference() {
         let wv = encode_int(case.params, &case.samples)
             .unwrap_or_else(|e| panic!("{}: encode failed: {e}", case.name));
 
-        // (1) self round-trip
         let decoded = wavicle::decode_stream(&wv)
             .unwrap_or_else(|e| panic!("{}: self-decode failed: {e}", case.name));
         assert_eq!(
@@ -103,7 +90,6 @@ fn encode_round_trips_losslessly_through_ourselves_and_the_reference() {
             case.name
         );
 
-        // (2) reference round-trip
         if have_ref {
             let dir = std::env::temp_dir();
             let wv_path = dir.join(format!("wavicle_m4_{}.wv", case.name.replace(' ', "_")));
@@ -154,11 +140,6 @@ fn encode_round_trips_losslessly_through_ourselves_and_the_reference() {
     }
 }
 
-/// M5 gate. Float encode must round-trip bit-exactly: our encode then our
-/// decode reproduces the exact f32 patterns, our encode then the reference
-/// `wvunpack -r` reproduces them, and the BLAKE3 of the decoded f32 bytes
-/// matches the input's (the media-identity invariant Hocket keys on). Includes
-/// the adversarial specials (signed zero, denormals, NaN payloads, infinities).
 #[cfg(feature = "encode")]
 #[test]
 fn float_encode_round_trips_bit_exact_with_blake3_identity() {
@@ -228,7 +209,6 @@ fn float_encode_round_trips_bit_exact_with_blake3_identity() {
         let wv = encode_float(case.channels, case.rate, &case.samples)
             .unwrap_or_else(|e| panic!("{}: encode failed: {e}", case.name));
 
-        // Self round-trip: decode gives back the exact bit patterns.
         let decoded = wavicle::decode_stream(&wv)
             .unwrap_or_else(|e| panic!("{}: self-decode failed: {e}", case.name));
         assert!(decoded.is_float, "{}: float flag", case.name);
@@ -241,7 +221,6 @@ fn float_encode_round_trips_bit_exact_with_blake3_identity() {
             );
         }
 
-        // BLAKE3 identity over the decoded f32 LE bytes.
         let want_bytes: Vec<u8> = want_bits.iter().flat_map(|b| b.to_le_bytes()).collect();
         let got_bytes: Vec<u8> = got_bits.iter().flat_map(|b| b.to_le_bytes()).collect();
         assert_eq!(
@@ -251,7 +230,6 @@ fn float_encode_round_trips_bit_exact_with_blake3_identity() {
             case.name
         );
 
-        // Reference round-trip.
         if have_ref {
             let dir = std::env::temp_dir();
             let wv_path = dir.join(format!("wavicle_m5_{}.wv", case.name.replace(' ', "_")));
@@ -287,15 +265,11 @@ fn float_encode_round_trips_bit_exact_with_blake3_identity() {
     }
 }
 
-/// Multi-block gate. Inputs longer than one block must split into several
-/// contiguous blocks that round-trip losslessly through our own decoder and
-/// the reference `wvunpack`, for both integer and float.
 #[cfg(feature = "encode")]
 #[test]
 fn long_inputs_split_into_blocks_and_round_trip() {
     use wavicle::{EncodeParams, encode_float, encode_int};
 
-    // ~2.5 blocks at 32768 frames/block.
     let n = 80_000usize;
     let int_samples: Vec<i32> = (0..n)
         .map(|i| (4000.0 * (i as f64 * 0.02).sin()) as i32)
@@ -328,7 +302,6 @@ fn long_inputs_split_into_blocks_and_round_trip() {
         raw
     };
 
-    // Integer, mono, 16-bit.
     let params = EncodeParams {
         channels: 1,
         sample_rate: 48000,
@@ -352,7 +325,6 @@ fn long_inputs_split_into_blocks_and_round_trip() {
         assert_eq!(ref_s, int_samples, "int16 multi-block reference mismatch");
     }
 
-    // Float, mono.
     let wv = encode_float(1, 48000, &float_samples).unwrap();
     let info = wavicle::StreamInfo::scan(&wv).unwrap();
     assert!(
@@ -378,14 +350,12 @@ fn long_inputs_split_into_blocks_and_round_trip() {
     }
 }
 
-/// A non-standard sample rate must round-trip via the ID_SAMPLE_RATE sub-block
-/// (header index 0xF), so wavicle is a drop-in for any capture rate.
 #[cfg(feature = "encode")]
 #[test]
 fn non_standard_sample_rate_round_trips() {
     use wavicle::{EncodeParams, encode_float, encode_int};
 
-    let rate = 37_800; // a real but non-table rate (old CD-ROM-XA)
+    let rate = 37_800;
     let ints: Vec<i32> = (0..2000)
         .map(|i| (3000.0 * (i as f64 * 0.03).sin()) as i32)
         .collect();
@@ -412,7 +382,6 @@ fn non_standard_sample_rate_round_trips() {
     let want: Vec<u32> = floats.iter().map(|f| f.to_bits()).collect();
     assert_eq!(got, want);
 
-    // And the reference agrees on the rate.
     let tool = reference_tool("wvunpack");
     if tool.exists() {
         let dir = std::env::temp_dir();
@@ -432,9 +401,6 @@ fn non_standard_sample_rate_round_trips() {
     }
 }
 
-/// The fixed cascade should compress real-ish audio meaningfully below raw and
-/// within a reasonable factor of the reference's tuned encoder. This guards
-/// against a decorrelation regression that would silently balloon file sizes.
 #[cfg(feature = "encode")]
 #[test]
 fn encoded_size_is_reasonable_versus_raw_and_reference() {
@@ -442,7 +408,6 @@ fn encoded_size_is_reasonable_versus_raw_and_reference() {
 
     let r = 48000u32;
     let n = 24000usize;
-    // Deterministic representative audio: harmonics + light LCG noise + decay.
     let mut lcg: u32 = 7;
     let samples: Vec<f32> = (0..n)
         .map(|i| {
@@ -459,7 +424,6 @@ fn encoded_size_is_reasonable_versus_raw_and_reference() {
 
     let raw_len = samples.len() * 4;
     let wv = encode_float(1, r, &samples).unwrap();
-    // Must still be lossless.
     let got: Vec<u32> = wavicle::decode_stream(&wv)
         .unwrap()
         .samples
@@ -469,7 +433,6 @@ fn encoded_size_is_reasonable_versus_raw_and_reference() {
     let want: Vec<u32> = samples.iter().map(|f| f.to_bits()).collect();
     assert_eq!(got, want, "size test must stay lossless");
 
-    // Beats raw comfortably.
     assert!(
         wv.len() < raw_len * 9 / 10,
         "ours {} vs raw {}",

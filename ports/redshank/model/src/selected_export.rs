@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native note export retains time units and representation evidence. Hosts
-//! supply voice-body bytes separately; this model neither reads nor fetches.
-
 use crate::{AnnotationId, ModelError, NotePrivacy, RedshankModel};
 
 pub const SCHEMA: &str = "redshank.selected-note/v1";
@@ -18,8 +9,6 @@ pub enum SelectedNoteExportError {
 }
 
 impl RedshankModel {
-    /// Export one explicitly selected shareable note. This does not grant
-    /// disclosure of its recording or access to a saved playback handle.
     pub fn export_selected_note(
         &self,
         id: &AnnotationId,

@@ -1,9 +1,3 @@
-//! The note clock: twelve pitch classes on a circle of fifths, C at the top.
-//!
-//! One material is the filled shape; a second may be compared over it. This
-//! module owns the geometry and the shared/added classification, and leaves
-//! size, colour and text to the view.
-
 use std::collections::BTreeSet;
 
 use woodshedding::pitch::PitchClass;
@@ -11,23 +5,19 @@ use woodshedding::pitch::PitchClass;
 use crate::harmony::KeyedCatalogRef;
 use crate::{RelatedTarget, StageState};
 
-/// The twelve pitch classes clockwise from the top: C G D A E B F# C# G# D# A# F.
 pub fn clockwise() -> [PitchClass; 12] {
     std::array::from_fn(|hour| PitchClass::new((hour * 7 % 12) as u8))
 }
 
-/// Steps clockwise from C, in fifths.
 pub fn hour(pitch: PitchClass) -> u8 {
     pitch.value() * 7 % 12
 }
 
-/// The pitch class's place on a unit circle, y down, C at `(0, -1)`.
 pub fn position(pitch: PitchClass) -> (f32, f32) {
     let angle = f32::from(hour(pitch)) / 12.0 * std::f32::consts::TAU;
     (angle.sin(), -angle.cos())
 }
 
-/// A set's members in clock order, so joining them never crosses the shape.
 pub fn outline(notes: &BTreeSet<PitchClass>) -> Vec<PitchClass> {
     clockwise()
         .into_iter()
@@ -35,7 +25,6 @@ pub fn outline(notes: &BTreeSet<PitchClass>) -> Vec<PitchClass> {
         .collect()
 }
 
-/// A set's members rising from `root`, the order a player names them in.
 pub fn rising_from(root: PitchClass, notes: &BTreeSet<PitchClass>) -> Vec<PitchClass> {
     (0..12)
         .map(|step| PitchClass::new((root.value() + step) % 12))
@@ -43,17 +32,14 @@ pub fn rising_from(root: PitchClass, notes: &BTreeSet<PitchClass>) -> Vec<PitchC
         .collect()
 }
 
-/// What one hour of the clock is to the current material and the compared one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NoteRole {
     Root,
     Material,
-    /// In the compared material only.
     Added,
     Outside,
 }
 
-/// The current material and, optionally, one suggestion laid over it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct NoteClock {
     pub root: PitchClass,
@@ -62,7 +48,6 @@ pub struct NoteClock {
 }
 
 impl NoteClock {
-    /// `None` when the material has no fixed pitch-class set.
     pub fn of(material: &KeyedCatalogRef) -> Option<Self> {
         Some(Self {
             root: material.root,
@@ -89,7 +74,6 @@ impl NoteClock {
         }
     }
 
-    /// Compared notes the current material already has.
     pub fn shared(&self) -> BTreeSet<PitchClass> {
         self.compared
             .as_ref()
@@ -97,7 +81,6 @@ impl NoteClock {
             .unwrap_or_default()
     }
 
-    /// Compared notes the current material lacks.
     pub fn added(&self) -> BTreeSet<PitchClass> {
         self.compared
             .as_ref()
@@ -107,21 +90,18 @@ impl NoteClock {
 }
 
 impl StageState {
-    /// The selected material at the current root.
     pub fn keyed_material(&self) -> Option<KeyedCatalogRef> {
         self.keyed_at_root(self.catalog_id()?)
     }
 
-    /// A suggestion as choosing it would sound it: at the current root.
     pub fn keyed_related(&self, target: RelatedTarget) -> Option<KeyedCatalogRef> {
         self.keyed_at_root(self.related_target_id(target))
     }
 
-    /// `None` for progressions and exercises, which fix no pitch-class set.
     pub fn keyed_at_root(&self, formula_id: String) -> Option<KeyedCatalogRef> {
         let keyed = KeyedCatalogRef {
             formula_id,
-            root: PitchClass::new(9 + self.root_idx as u8), // A = pc 9
+            root: PitchClass::new(9 + self.root_idx as u8),
         };
         keyed.to_material().map(|_| keyed)
     }
@@ -152,16 +132,15 @@ mod tests {
         let near = |(x, y): (f32, f32), (ex, ey): (f32, f32)| {
             assert!((x - ex).abs() < 1e-5 && (y - ey).abs() < 1e-5, "{x} {y}");
         };
-        near(position(PitchClass::new(0)), (0.0, -1.0)); // C, top
-        near(position(PitchClass::new(9)), (1.0, 0.0)); // A, right
-        near(position(PitchClass::new(6)), (0.0, 1.0)); // F#, bottom
-        near(position(PitchClass::new(3)), (-1.0, 0.0)); // D#, left
+        near(position(PitchClass::new(0)), (0.0, -1.0));
+        near(position(PitchClass::new(9)), (1.0, 0.0));
+        near(position(PitchClass::new(6)), (0.0, 1.0));
+        near(position(PitchClass::new(3)), (-1.0, 0.0));
     }
 
     #[test]
     fn a_major_scale_is_seven_neighbouring_hours() {
         let notes = keyed("scale:Major", 0).pitch_classes().unwrap();
-        // C G D A E B, then F just before noon.
         assert_eq!(values(outline(&notes)), [0, 7, 2, 9, 4, 11, 5]);
         assert_eq!(
             values(rising_from(PitchClass::new(0), &notes)),
@@ -195,7 +174,7 @@ mod tests {
     #[test]
     fn scales_chords_and_arpeggios_have_a_clock_and_other_lenses_do_not() {
         let mut stage = StageState::new();
-        stage.root_idx = 3; // C
+        stage.root_idx = 3;
         for lens in [Lens::Scales, Lens::Chords, Lens::Arpeggios] {
             stage.set_lens(lens);
             let keyed = stage.keyed_material().expect("a keyed material");

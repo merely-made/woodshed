@@ -88,7 +88,7 @@ fn triplet_brackets_and_incomplete_groups() {
     assert_eq!(d.musicxml.matches("<tuplet type=\"start\"").count(), 2);
     assert_eq!(d.musicxml.matches("<tuplet type=\"stop\"").count(), 2);
     let events = &mut s.measures[1].events;
-    events.swap(1, 3); // still exactly four beats; isolated triplet runs unsupported.
+    events.swap(1, 3);
     assert!(s.validate().unwrap_err().contains("adjacent groups"));
 }
 #[test]

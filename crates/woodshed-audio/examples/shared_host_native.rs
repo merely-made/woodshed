@@ -1,22 +1,3 @@
-//! Native check: two audible surfaces on one device stream, then device loss.
-//!
-//! Run `cargo run -p woodshed-audio --example shared_host_native`.
-//! Add `-- --no-unplug` to stop after the shared-stream phases.
-//!
-//! One `AudioHost` opens one native output stream. Woodshed's practice graph
-//! mounts on it and plays a 100 BPM click; a second mount plays a quiet 220 Hz
-//! tone. The phases print as they start:
-//!
-//! 1. Click and tone together (6 s).
-//! 2. Woodshed unmounted: tone only, click gone (4 s).
-//! 3. Woodshed remounted: click and tone again (4 s).
-//! 4. Unplug or disable the output device within 60 s. The host should report
-//!    the stopped stream, then reopen on the new default device within 30 s,
-//!    remount both surfaces, and play them for 5 s.
-//!
-//! Exit status 0 means every phase completed. A system mixer such as
-//! PipeWire may keep the stream alive and move it to another output instead;
-//! phase 4 then ends after 60 s with "no device loss reported".
 use audio_runtime::{AudioHost, MountNeeds, RuntimeConfig, available_audio_devices};
 use firewheel::{FirewheelConfig, Volume, nodes::beep_test::BeepTestNode};
 use std::time::{Duration, Instant};
@@ -67,8 +48,6 @@ fn mount_woodshed(host: &AudioHost) -> Res<OutputRuntime> {
     Ok(woodshed)
 }
 
-/// Service the host and the Woodshed mount for `span`. Returns false if the
-/// stream stopped, after printing what the host reported.
 fn run(host: &AudioHost, woodshed: Option<&mut OutputRuntime>, span: Duration) -> Res<bool> {
     let mut woodshed = woodshed;
     let end = Instant::now() + span;

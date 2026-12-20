@@ -1,4 +1,3 @@
-//! Application context wrapper over woodshedding's shared notation conversion.
 use crate::StageState;
 use woodshedding::{card_shapes::ShapeContext, notation::Score, rehearsal::Set};
 pub fn score_from_set(

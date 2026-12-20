@@ -1,5 +1,3 @@
-# One real guided Set through the shipping Run control and output processor.
-# The actual output-device sample rate is included in the Taproot snapshot.
 settle 90
 ui-zoom 1
 assert snap p5clock-sample-rate >= 1
@@ -14,8 +12,6 @@ assert snap p5clock-status == playing
 act p6-audio-observation card2
 capture 01_card2_playing
 
-# Card 2 is the two-second Guided scale. The remaining guided Card is allowed
-# to end naturally; no loop, pause, or stop action is issued.
 act p6-await-complete
 wait 4000
 assert snap p5clock-card-index == 2

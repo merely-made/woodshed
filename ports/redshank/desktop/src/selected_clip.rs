@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Owner-side selected-note disclosure. No recording acquisition or model writes.
 use gather::portable_clip::{CaptureContext, ClipLimits};
 use redshank_model::{AnnotationId, NoteBody, RedshankModel};
 use std::{
@@ -261,7 +258,6 @@ mod tests {
         assert!(!output.parent().unwrap().exists());
     }
 
-    /// The process receipt consumes this exact owner-generated package.
     #[test]
     #[ignore]
     fn selected_voice_process_fixture() {

@@ -1,5 +1,3 @@
-//! Every request over the scripted link from `ringdown-client`: what reaches
-//! the wire, what comes back, and that an unknown outcome is never resent.
 use super::*;
 use ringdown_client::testing::{ScriptLog, ScriptedLink};
 use ringdown_client::{Guitar, Transport};
@@ -24,7 +22,6 @@ fn spawn(script: Vec<Option<Value>>) -> (AppLinkWorker, ScriptLog) {
     let log = link.log();
     (AppLinkWorker::spawn_with(Scripted(Some(link))), log)
 }
-/// Send one request and collect events until it is answered.
 pub(super) fn ask(link: &mut AppLinkWorker, id: u64, request: AppRequest) -> Vec<AppEvent> {
     link.request(id, request);
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -75,7 +72,6 @@ pub(super) fn octave() -> ToneSpec {
         ..ToneSpec::new("Octave", 20.0)
     }
 }
-/// The request ids `ReadConfig` would need are never written.
 fn no_read_config(log: &ScriptLog) {
     assert!(
         !log.methods()
@@ -111,7 +107,6 @@ fn connect_release_and_nothing_without_a_connection() {
             AppEvent::Done { request_id: 2 },
         ]
     );
-    // The scripted guitar was handed back; a second connect finds none.
     assert!(matches!(
         last(ask(&mut link, 3, AppRequest::Connect)),
         AppEvent::Refused { request_id: 3, .. }
@@ -193,7 +188,6 @@ fn live_edits_write_one_call_each_and_refuse_unknown_knobs_before_the_wire() {
         log.methods(),
         ["UpdateEffect", "SetGainBank", "SustainKiller"]
     );
-    // Canonical key spelling on the wire.
     assert!(
         log.written()[0].contains(r#""key":"Shift""#),
         "{}",
@@ -219,7 +213,6 @@ fn live_edits_write_one_call_each_and_refuse_unknown_knobs_before_the_wire() {
 
 #[test]
 fn push_slot_drains_then_writes_chain_name_and_gain() {
-    // Two effects drained (true, true, false), then add, name, gain.
     let script = vec![yes(), yes(), Some(Value::Bool(false)), yes(), yes(), yes()];
     let (mut link, log) = connected(script);
     let event = last(ask(
@@ -252,7 +245,6 @@ fn push_slot_drains_then_writes_chain_name_and_gain() {
 
 #[test]
 fn restore_reports_each_slot_and_stops_at_the_first_unknown() {
-    // Slot 1: drain (false) and three writes; slot 3: silence on its drain.
     let script = vec![
         Some(Value::Bool(false)),
         yes(),
@@ -310,7 +302,6 @@ fn metronome_start_stop_and_set_never_write_the_beat_unit() {
     );
 }
 
-/// A minimal loop file: the vendor's six values in `JUNK`, then four bytes.
 fn loop_wav() -> Vec<u8> {
     let mut bytes = Vec::new();
     let u32le = |v: u32| v.to_le_bytes();
@@ -387,7 +378,6 @@ fn a_timeout_is_unknown_and_the_request_is_sent_once() {
     assert_eq!(request_id, 2);
     assert!(detail.contains("timed out"), "{detail}");
     assert_eq!(log.methods(), ["SwitchBank"], "sent once, not retried");
-    // The connection stays; the next request is its own.
     assert_eq!(
         last(ask(&mut link, 3, AppRequest::SwitchSlot(6))),
         AppEvent::Sent {
@@ -413,7 +403,6 @@ fn the_catalog_lists_the_thirteen_kinds_and_states_no_ranges() {
             .all(|p| p.min.is_none() && p.max.is_none() && p.default.is_none() && p.unit.is_none())
     );
     assert_eq!(catalog.default_gain_db, Some(20.0));
-    // Tones built against the catalog convert and round-trip.
     let tone = octave();
     tone.validate(&catalog).unwrap();
     let mut back = super::tone(&bank(&tone).unwrap());

@@ -1,27 +1,3 @@
-//! Woodshed's desktop application.
-//!
-//! There is no native host in this crate any more. `cambium-genet-winit-host`
-//! owns the winit lifecycle, the genet surface, the retained layout, the paint
-//! pass, hit testing, pointer/keyboard/IME/wheel routing, the overlay-scrollbar
-//! fade, and the AccessKit install-before-show lifecycle — all of it extracted
-//! from this file, which woodshed was the donor for. Woodshed is now its first
-//! consumer.
-//!
-//! What is left here is woodshed: which views to render, which state they run
-//! over, the audio and MIDI seams, persistence, the custom-paint leaves, and
-//! the self-drive lane. It reaches the host through seven plain closures
-//! ([`HostHooks`]) with its own state in their captured environment.
-//!
-//! | hook | woodshed's half |
-//! |------|-----------------|
-//! | `frame` | advance the transports and the tuner ([`drive`]), refresh the leaves ([`leaves`]) |
-//! | `after_dispatch` | push state through the backend, MIDI, chrome, and persistence seams ([`sync`]) |
-//! | `after_frame` | pump the scenario one step ([`scenario`]) |
-//! | `after_wake` | service output, preview completions and accepted transport status |
-//! | `close_request` | finish capture storage and WAV work, then honor appearance changes |
-//! | `focused_text` | the focused product or shared workshop text field ([`text`]) |
-//! | `key_intercept` | Escape closes an open dropdown |
-
 mod appearance;
 mod arrangement;
 mod capture_persistence;
@@ -77,8 +53,6 @@ use crate::window_geometry::{initial_window_geometry, persist_window_geometry};
 use crate::window_geometry::{to_host_geometry, to_window_settings};
 use woodshed_playback::CpalBackend;
 
-/// One preservation path for native close, explicit retry/discard, and the
-/// completion of another product close decision such as appearance.
 fn prepare_close(
     shared: &mut Shared,
     ctx: &mut Ctx<'_>,
@@ -110,8 +84,6 @@ fn prepare_close(
         .unwrap_or_else(|| appearance::close_request(ctx))
 }
 
-/// Every product-requested exit, including scenario completion after a frame,
-/// passes the same preservation decision as a native window close.
 fn guard_requested_close(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     if *ctx.close {
         *ctx.close = false;
@@ -119,9 +91,6 @@ fn guard_requested_close(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     }
 }
 
-/// Build the starting state: the audio backend, the restored session, and the
-/// application settings. Runs once, inside the host, after the window exists
-/// but before the first frame.
 fn boot_state(
     shared: &Rc<RefCell<Shared>>,
     window: &dyn cambium_genet_winit_host::HostWindow,
@@ -160,22 +129,13 @@ fn boot_state(
         .as_ref()
         .and_then(|backend| backend.error().map(String::from));
 
-    // Restore the artifact session and the separate application settings, when
-    // there is a store to restore from. There is not, on a machine whose vault
-    // holds several personas with none chosen: the gate goes up instead, and
-    // `persona::after_dispatch` restores once the question is answered.
     match shared.storage.as_ref() {
         Some(storage) => session::restore(storage, &mut ui),
         None => persona::seed(&mut shared, &mut ui),
     }
     guitar::import_legacy(&shared);
     ui.guitar.snapshot = shared.guitar.snapshot();
-    // Outside the match, deliberately. This lived inside `seed`, which only
-    // runs on the gate path, so on every ordinary launch Settings reported no
-    // persona while the store was sealed to one. One assignment, both paths,
-    // and they cannot drift apart again.
     ui.seal = shared.seal.clone();
-    // A pending identity saves nothing (D12), so the notice says so.
     if matches!(
         ui.seal,
         Some(woodshed_views::persona::PracticeSeal::Pending { .. })
@@ -191,7 +151,6 @@ fn boot_state(
     shared.text_scale = ui.app_settings.accessibility.text_scale.clone();
     let sheet = appearance::stylesheet(&ui);
     shared.appearance_sheet = Some(sheet.clone());
-    // Populate the MIDI port pickers with what's plugged in now.
     if !device_free_receipt {
         ui.midi.input_ports = shared.midi.input_ports();
         ui.midi.output_ports = shared.midi.output_ports();
@@ -208,8 +167,6 @@ fn boot_state(
     }
 }
 
-/// Refresh the shared view's transient width band after a resize or DPI change.
-/// Returns whether the retained root actually needed rebuilding.
 fn sync_viewport(ctx: &mut Ctx<'_>) -> bool {
     let (width, height) = ctx.logical_size;
     let changed = {
@@ -222,19 +179,11 @@ fn sync_viewport(ctx: &mut Ctx<'_>) -> bool {
         return false;
     }
     ctx.runner.update(|ui| {
-        // `|` not `||`: both must run, and either change needs a rebuild (the
-        // height bounds a vertical board's scroll viewport).
         let _ = ui.set_viewport_width(width) | ui.set_viewport_height(height);
     });
     true
 }
 
-/// What Escape means, window-wide.
-///
-/// An intercept rather than a view handler because it is a policy, not a
-/// control's behaviour: it runs before dispatch and does not care what has the
-/// caret. Named rather than inline so a test drives the shipping decision
-/// instead of a copy of it.
 fn escape_policy(
     guitar: Option<&ringdown_session::Session>,
     runner: &mut Runner<UiState, Logic, UiChild>,
@@ -304,8 +253,6 @@ fn hooks(
                 !drag_active || drive::requires_live_frame(&shared, ctx.runner.state());
             if drive_rebuilt {
                 ctx.runner.update(|ui| {
-                    // The native text seam can update a field between ordinary
-                    // dispatch tails. Refresh derived scenes before binding them.
                     ui.sync_arrangement_scene();
                     animating |= drive::frame(&mut shared, ui)
                         | ui.tick_overview_dynamics()
@@ -344,9 +291,6 @@ fn hooks(
             if !ctx.runner.state().practice_discard_close {
                 sync::after_dispatch(&mut shared, ctx);
             } else {
-                // Appearance is a separate close guard. Its confirmation may
-                // finish or cancel this transaction; neither may autosave the
-                // explicitly discarded practice while the decision is pending.
                 let appearance_was_closing = ctx.runner.state().appearance_close_app;
                 appearance::after_dispatch(ctx);
                 if appearance_was_closing && !*ctx.close && !ctx.runner.state().appearance_close_app
@@ -499,13 +443,10 @@ fn main() {
     let frame = platform_window_frame();
     let options = HostOptions {
         title: "Woodshed".into(),
-        // The host and retained row share one frame choice, including native Mac controls.
         window_frame: frame,
         maximize_control_label: CaptionLabels::default().maximize,
         initial_logical_size: (1_100.0, 664.0),
         initial_geometry,
-        // A scenario run asks for a deterministic window: a receipt captured at
-        // a different size is a different layout.
         size_env: Some(("WOODSHED_WIDTH".into(), "WOODSHED_HEIGHT".into())),
         ..Default::default()
     };

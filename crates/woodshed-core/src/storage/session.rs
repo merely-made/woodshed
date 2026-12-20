@@ -1,5 +1,3 @@
-//! The persisted session document: what survives a restart, and its decoder.
-
 use serde::{Deserialize, Serialize};
 
 use crate::arpeggio::ArpeggioDirection;
@@ -9,8 +7,6 @@ use crate::saved_arrangements::SessionSet;
 use crate::settings::AppSettings;
 use crate::{Lens, StageState};
 
-/// The top-level product section. Legacy Practice and Song values migrate at
-/// deserialization into Stage and Looper respectively.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum AppSection {
     #[default]
@@ -19,7 +15,6 @@ pub enum AppSection {
     Rehearsal,
     #[serde(alias = "Song")]
     Looper,
-    /// The guitar remote: Ringdown's shared screens (GUI plan R3).
     Guitar,
     Tools,
     Settings,
@@ -47,13 +42,9 @@ impl AppSection {
     }
 }
 
-/// The assembled practice state used by live views and flat file exchange.
-/// Local saves partition it into an authored music record and its device
-/// presentation. Application preferences use their own checkpoint.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PersistedSession {
-    /// Exact kit assets and the editable sequencer pattern, not an installation path.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio_pack: Option<audio_packs::PackSelection>,
     #[serde(alias = "tab")]
@@ -70,67 +61,37 @@ pub struct PersistedSession {
     pub progression_expanded: usize,
     pub exercise_idx: usize,
     pub exercise_starting_fret: u8,
-    /// The rehearsal set (cards + cursor + loop mode).
     pub set: woodshedding::rehearsal::Set,
-    /// Explicit retained instruction snapshots, distinct from the working Set.
     pub retained_sets: crate::retained_sets::RetainedSets,
     #[serde(default = "crate::working_sets::WorkingSets::legacy")]
     pub working_sets: crate::working_sets::WorkingSets,
     pub catalog_explorations: crate::catalog_explorations::CatalogExplorations,
-    /// Authored nearby catalog material, separate from view presentation.
     pub musical_context: crate::musical_context::MusicalContext,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_exploration: Option<crate::catalog_explorations::CatalogExplorationState>,
-    /// The song lane: bars + song-level flags.
     pub song: crate::song::SongDoc,
-    /// Source selection and explicit clock; derived plans are transient.
-    /// Absent on legacy saves, which retain their backing song.
     #[serde(
         default,
         skip_serializing_if = "crate::loop_plan::LooperConfig::is_default"
     )]
     pub looper: crate::loop_plan::LooperConfig,
-    /// Owner-qualified Set takes whose exact PCM lives in companion blobs.
-    /// Missing/corrupt references remain authored data until explicitly cleared.
     #[serde(default, skip_serializing_if = "LoopCaptureManifest::is_empty")]
     pub loop_captures: LoopCaptureManifest,
-    /// Links from Cards to takes owned by the hosted Hocket session, plus
-    /// Woodshed's timing and the active take per Card. Legacy `loop_captures`
-    /// entries migrate here on open and that manifest shrinks to empty.
     #[serde(default, skip_serializing_if = "crate::loop_capture::TakeLinks::is_empty")]
     pub recorder_links: crate::loop_capture::TakeLinks,
-    /// Session-local links from Card occurrences to this machine's setups.
     #[serde(default, skip_serializing_if = "GuitarLinks::is_empty")]
     pub guitar_links: GuitarLinks,
-    /// Typed catalog engagement used by Related ranking and future history
-    /// views. Defaults empty for sessions written before the field existed.
     pub practice_history: crate::history::PracticeHistory,
-    /// Provenance of accepted practice suggestions. Replay bytes live in sealed companions.
     #[serde(default, skip_serializing_if = "crate::suggestions::SuggestionLedger::is_empty")]
     pub suggestions: crate::suggestions::SuggestionLedger,
-    /// Desktop-host workspace presentation policy, encoded by Woodshed's view
-    /// layer. The portable core retains these opaque bytes in the existing
-    /// session slot without learning the shared Workbench schema.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workspace_json: Option<String>,
-    /// Woodshed-owned contextual route history. The core preserves this opaque
-    /// payload so the view layer can validate durable owner and Card ids.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scope_navigation_json: Option<String>,
-    /// Shared relational recipe snapshot plus its bounded disclosed evidence.
-    /// An embedding validates this payload through the shared compiler when
-    /// mounting it. Persistence retains the opaque bytes beside the owner's
-    /// Sets and does not acquire any foreign source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relationship_reading_json: Option<String>,
-    /// View-owned Overview camera, arrangement and presentation roles. This payload
-    /// cannot mutate the retained musical material.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub overview_presentation_json: Option<String>,
-    /// Session-owned personal relation assertions. The journal, not a cached
-    /// graph projection, is the authority for retained assertion lifecycle.
-    /// Missing in legacy sessions; the trusted host assigns and persists a
-    /// source UUID before enabling personal relation writes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub personal_relations: Option<crate::personal_relations::PersistedPersonalRelationJournal>,
 }
@@ -148,8 +109,6 @@ impl Default for PersistedSession {
 }
 
 impl PersistedSession {
-    /// Validate the full music snapshot at the authored-record boundary. Local
-    /// recovery may still display an unavailable optional take for repair.
     pub fn validate_music_candidate(
         &self,
         projects: &[music_domain::ProjectBundle],
@@ -178,7 +137,6 @@ impl PersistedSession {
         }
     }
 
-    /// Prune links to removed Cards from the save snapshot, not the live table.
     pub fn retain_guitar_links(&mut self) {
         if self.guitar_links.is_empty() {
             return;
@@ -204,7 +162,6 @@ impl PersistedSession {
             .retained(|owner, id| live.contains(&(owner, id)));
     }
 
-    /// Snapshot the persistable subset of the app state.
     pub fn capture(
         stage: &StageState,
         section: AppSection,
@@ -248,9 +205,6 @@ impl PersistedSession {
         }
     }
 
-    /// Restore the persisted subset onto a fresh state. Indices route
-    /// through the clamping setters so a session written against a larger
-    /// future catalog degrades instead of panicking.
     pub fn restore(&self, stage: &mut StageState, settings: &AppSettings) {
         stage.set_lens(self.lens);
         stage.set_tuning(settings.tuning.tuning_idx);
@@ -270,16 +224,12 @@ impl PersistedSession {
     }
 }
 
-/// A split checkpoint or flat exchange yields an assembled session. Old
-/// combined files may also carry settings for the host's separate slot.
 #[derive(Debug)]
 pub struct SessionLoad {
     pub session: PersistedSession,
     pub legacy_settings: Option<AppSettings>,
 }
 
-/// Decode the current session format and detect the pre-C5 flattened settings
-/// payload without making those fields part of the new session type.
 pub fn decode_session(contents: &str) -> Result<SessionLoad, serde_json::Error> {
     let mut value: serde_json::Value = serde_json::from_str(contents)?;
     if value.get("woodshed_checkpoint").is_some() {
@@ -297,9 +247,6 @@ pub fn decode_session(contents: &str) -> Result<SessionLoad, serde_json::Error> 
         pack.validate()
             .map_err(|e| <serde_json::Error as serde::de::Error>::custom(e.to_string()))?;
     }
-    // Retained snapshots preserve source Card IDs, and legacy owners can share
-    // counter values. Within one Set, ambiguity is a decode error
-    // so the host retains/quarantines the original instead of adopting it.
     let admit = |set: &mut woodshedding::rehearsal::Set, owner: String| {
         set.admit_card_ids().map_err(|error| {
             <serde_json::Error as serde::de::Error>::custom(format!("{owner}: {error}"))

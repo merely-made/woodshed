@@ -1,4 +1,3 @@
-//! Selected recording owns one immutable segment index until capture retirement.
 use super::*;
 
 fn selected_song() -> Song {
@@ -101,7 +100,6 @@ fn selected_bars_and_seconds_repeat_replace_or_overdub_only_the_original_target(
                     ));
                 }
             }
-            // Stop releases pinning, without resetting the selected clock.
             render(&mut r, duration - 8);
             if target == 1 {
                 assert_eq!(r.snapshot().cursor.bar_idx, 2);
@@ -123,8 +121,6 @@ fn selection_and_stale_seek_or_rewind_cannot_redirect_a_reserved_or_active_take(
     assert!(r.queue(PendingChange::SeekTo { bar_idx: 2 }).is_err());
     assert!(r.rewind().is_err());
     assert!(r.arm_selected_capture(2).is_err());
-    // Model commands already in flight: processor protection is independent
-    // of the immediate control-side refusal, before and after the first wrap.
     r.send_boundary(Command::Boundary(PendingChange::SeekTo { bar_idx: 2 }))
         .unwrap();
     r.send(Command::Rewind).unwrap();
@@ -144,7 +140,6 @@ fn selection_and_stale_seek_or_rewind_cannot_redirect_a_reserved_or_active_take(
     r.stop_capture_now().unwrap();
     r.service().unwrap();
     render(&mut r, 1);
-    // Inspect the actual completion envelope, not a synthesized host result.
     let completed = r.returns.pop().expect("one selected completion");
     assert!(completed.stamp.valid);
     assert_eq!(completed.storage.scope, RecordingScope::Selected(1));
@@ -170,7 +165,7 @@ fn selected_arm_waits_through_count_in_and_boundary_without_recording_lead_input
     s.record_replace = true;
     r.set_song(s).unwrap();
     r.service().unwrap();
-    render(&mut r, 4); // Six count-in frames and ten body frames remain.
+    render(&mut r, 4);
     r.arm_selected_capture(1).unwrap();
     producer.push_samples(&[0.9; 16]);
     r.service().unwrap();
@@ -204,7 +199,7 @@ fn selected_invalid_input_never_publishes_partial_pcm_or_changes_other_takes() {
         let (mut producer, original) = begin_selected(&mut r, 1, true);
         producer.push_samples(&[0.25; 7]);
         r.service().unwrap();
-        render(&mut r, 7); // Six discarded lead frames, then one admitted sample.
+        render(&mut r, 7);
         if overflow {
             producer.push_samples(&vec![0.5; 5000]);
         }

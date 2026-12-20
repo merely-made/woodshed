@@ -1,33 +1,3 @@
-//! Woodshed in a browser.
-//!
-//! The views here are `woodshed-views`, the module the desktop binary draws:
-//! the same `stage_root` over the same `UiState`, rendered by the same Cambium,
-//! genet-layout and netrender onto a canvas instead of a window. The custom
-//! paint leaves, the bundled faces, the text seam and the keyboard policy are
-//! shared with the desktop host too. Nothing about the interface is
-//! reimplemented in JavaScript.
-//!
-//! | | desktop | here |
-//! |---|---|---|
-//! | source | `cambium-genet-winit-host` | `cambium-genet-web-host` |
-//! | entry | `run` owns the thread | `mount` returns, listeners keep it alive |
-//! | state | `Shared::boot`: settings, MIDI, sealed store | a fresh `UiState` |
-//!
-//! Sound is `woodshed-playback`, the desktop's own audio backend, reaching Web
-//! Audio through CPAL. See `audio`.
-//!
-//! ## What the browser build does not have yet
-//!
-//! The microphone (tuner, recording, latency calibration), MIDI and saving.
-//! CPAL's Web Audio host has no input, Web MIDI is not behind the MIDI seam,
-//! and muniment's IndexedDB backend is not behind the store. Until they land, a
-//! session starts fresh on every load.
-//!
-//! ## Building it
-//!
-//! `scripts/build-web.sh` builds the `web-release` profile and runs wasm-bindgen. The
-//! page needs a `<canvas>` sized by CSS; the host reads that box and sizes the
-//! backing store to physical pixels itself.
 #![cfg(target_arch = "wasm32")]
 
 mod audio;
@@ -43,24 +13,17 @@ use woodshed_views::appearance::appearance_stylesheet;
 use woodshed_views::leaf_sync::{self, LeafSync};
 use woodshed_views::stage::{UiChild, UiState, ViewportClass, stage_root};
 
-/// The canvas this looks for when none is named.
 const DEFAULT_CANVAS_ID: &str = "woodshed";
 
 type Logic = fn(&UiState) -> UiChild;
 
-/// Milliseconds since the epoch from the browser clock; `SystemTime` has no
-/// source on `wasm32-unknown-unknown`.
 fn browser_time_ms() -> Option<u64> {
     Some(js_sys::Date::now() as u64)
 }
 
-/// IBM Plex Sans, the face the CSS generics resolve to here.
 const PLEX_SANS: &[u8] =
     include_bytes!("../../../assets/fonts/ibm-plex-sans/IBMPlexSans-Regular.ttf");
 
-/// The bundled faces under their own names, plus a face for each CSS generic
-/// the sheets name. A desktop resolves `sans-serif` from the system; a tab has
-/// no system fonts, so without these bindings generic text has no glyphs.
 fn browser_fonts() -> Vec<HostFont> {
     let [mono, _, _, _, serif, _] = woodshed_views::fonts::bundled_font_bytes();
     let named = woodshed_views::fonts::bundled_font_bytes()
@@ -83,17 +46,12 @@ fn browser_fonts() -> Vec<HostFont> {
         .collect()
 }
 
-/// What the hooks keep between frames.
 #[derive(Default)]
 struct WebShared {
     leaf_sync: LeafSync,
     sheet: String,
 }
 
-/// Mount Woodshed onto a canvas.
-///
-/// Returns once the application is up; the listeners and frame callback it
-/// installed keep it running.
 #[wasm_bindgen]
 pub async fn start(canvas_id: Option<String>) -> Result<(), JsValue> {
     console_error_panic_hook::set_once();
@@ -108,7 +66,6 @@ pub async fn start(canvas_id: Option<String>) -> Result<(), JsValue> {
 
     let options = HostOptions {
         title: "Woodshed".into(),
-        // A tab has no frame to draw.
         decorations: true,
         ..Default::default()
     };
@@ -157,7 +114,6 @@ pub async fn start(canvas_id: Option<String>) -> Result<(), JsValue> {
         after_frame: Box::new(|_ctx| {}),
         prepare_presentation: Box::new(|_, _| None),
         after_wake: Box::new(|_ctx| {}),
-        // Nothing closes a tab from inside the application.
         close_request: Box::new(|_ctx, _request| CloseDisposition::KeepVisible),
         focused_text: Box::new(woodshed_views::text_fields::focused_text),
         key_intercept: Box::new(woodshed_views::host_keys::policy),

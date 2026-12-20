@@ -1,50 +1,23 @@
-//! The fretboard as a Sprigging paint leaf.
-//!
-//! CSS could not render the board well: gradient strings read as a soft glow,
-//! crisp thin lines and real spacing are out of reach, and pseudo-element tricks
-//! do not render. A paint leaf draws the neck with `fill_rect`, which is crisp
-//! and exact — the sanctioned tool for custom visuals.
-//!
-//! The host registers a [`FretboardLeaf`] under [`FRETBOARD_LEAF_KEY`] in its
-//! `LeafRegistry` and feeds it the board model; the view places a `custom_leaf`
-//! box of [`fretboard_px_size`] for it. Note labels stay as the CSS marker grid
-//! overlaid on top (text in a leaf needs font shaping, a later step); this leaf
-//! draws the neck and the coloured note markers.
-
 use sprigging::{ColorF, Leaf, PaintCx, Size, SizeHint};
 
-/// Stable leaf key shared by the host registry and the view's `custom_leaf`.
-pub const FRETBOARD_LEAF_KEY: u64 = 0x5753_4642; // "WSFB"
+pub const FRETBOARD_LEAF_KEY: u64 = 0x5753_4642;
 
-/// The Rehearsal screen's board is a second, independently fed leaf (it shows
-/// the card under the cursor, not the live Stage lens). Distinct key so the two
-/// boards never fight over one registry slot; only one is ever on screen.
-pub const REHEARSAL_FRETBOARD_LEAF_KEY: u64 = 0x5753_4652; // "WSFR"
+pub const REHEARSAL_FRETBOARD_LEAF_KEY: u64 = 0x5753_4652;
 
-// Geometry, device px. Shared by the leaf and [`fretboard_px_size`] so the
-// custom_leaf box and the painted content agree.
 const PAD: f32 = 6.0;
-/// Open-string column, left of the nut.
 const OPEN_W: f32 = 30.0;
 const FRET_W: f32 = 42.0;
 const STRING_SP: f32 = 30.0;
 
-/// One placed note on the board (label lives in the CSS overlay for now).
 #[derive(Clone, Copy)]
 pub struct Dot {
     pub string_index: usize,
     pub fret: u8,
     pub is_root: bool,
-    /// Selected by the player on the editable (Rehearsal) board: drawn with an
-    /// accent ring. Neutral on its own; `excluded` is what the mode does with it.
     pub marked: bool,
-    /// Silenced by the current mark mode (Solo hides the unmarked, Mute hides
-    /// the marked): painted dim so it reads as "off but still here". Always
-    /// false on the read-only Stage board.
     pub excluded: bool,
 }
 
-/// How the note markers are drawn. Exposed as a setting; Sharp is the default.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum MarkerStyle {
     Sharp,
@@ -64,8 +37,6 @@ impl MarkerStyle {
     }
 }
 
-/// A rounded-rectangle path (lines + quadratic corners) in the leaf's local
-/// coordinates, for the Rounded marker style.
 fn rounded_rect(x: f32, y: f32, w: f32, h: f32, radius: f32) -> sprigging::PathData {
     let r = radius.min(w / 2.0).min(h / 2.0);
     sprigging::Path::new()
@@ -82,11 +53,6 @@ fn rounded_rect(x: f32, y: f32, w: f32, h: f32, radius: f32) -> sprigging::PathD
         .build()
 }
 
-/// Which way the neck runs. Horizontal (default) lays the frets left-to-right
-/// with the strings stacked high-E-on-top; Vertical stands the neck up — nut at
-/// the top, frets running down, low E on the left — the way a chord diagram
-/// reads. Orientation is the *only* thing that changes which screen axis the
-/// neck and the strings map to; everything else is shared.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Orientation {
     Horizontal,
@@ -102,8 +68,6 @@ impl Orientation {
     }
 }
 
-/// Subtle, fixed dark-theme ink (like the neighbourhood leaf; palette-derived
-/// theming is a later step). Quieter and less saturated than the old CSS board.
 const C_STRING: ColorF = ColorF {
     r: 0.50,
     g: 0.52,
@@ -140,42 +104,30 @@ const C_ROOT: ColorF = ColorF {
     b: 0.36,
     a: 1.0,
 };
-/// The note sounding right now during a run/arpeggiation: a bright warm accent
-/// so the step reads at a glance.
 const C_ACTIVE: ColorF = ColorF {
     r: 0.97,
     g: 0.80,
     b: 0.44,
     a: 1.0,
 };
-/// A note the current mark mode silences (Solo's unmarked, Mute's marked):
-/// faint and desaturated so it reads as present-but-off, still clickable.
 const C_EXCLUDED: ColorF = ColorF {
     r: 0.28,
     g: 0.30,
     b: 0.35,
     a: 0.55,
 };
-/// The selection ring around a marked note: a cool bright accent, distinct from
-/// the warm root/active tones so "selected" never reads as "sounding".
 const C_MARK: ColorF = ColorF {
     r: 0.42,
     g: 0.80,
     b: 0.94,
     a: 1.0,
 };
-/// The colorblind root outline: a bright warm-neutral that reads as "this is the
-/// root" by shape, independent of hue.
 const C_ROOT_RING: ColorF = ColorF {
     r: 0.95,
     g: 0.93,
     b: 0.86,
     a: 1.0,
 };
-/// The touch's path trail: a translucent warm line threaded through the markers
-/// in visit order, so the treatment (which way the run climbs) is shown, not
-/// just named. Shares the active accent's hue so the trail and the sounding step
-/// read as one gesture.
 const C_PATH: ColorF = ColorF {
     r: 0.93,
     g: 0.74,
@@ -183,15 +135,9 @@ const C_PATH: ColorF = ColorF {
     a: 0.55,
 };
 
-/// Marker box size (device px). The CSS label overlay reuses these so each label
-/// sits exactly over its painted marker.
 pub const MARKER_W: f32 = FRET_W * 0.7;
 pub const MARKER_H: f32 = STRING_SP * 0.62;
 
-/// Every board position in one place, so the leaf's paint and the view's CSS
-/// overlay agree — and so a single orientation flag transposes both. The neck
-/// runs along one axis, the strings across the other; `to_xy` is the only place
-/// orientation decides which screen axis each maps to.
 #[derive(Clone, Copy)]
 pub struct BoardGeom {
     pub string_count: usize,
@@ -201,23 +147,18 @@ pub struct BoardGeom {
 }
 
 impl BoardGeom {
-    /// The lowest fret drawn as a *cell*. Fret 0 is the open-string column, not a
-    /// cell, so a nut-anchored window's first cell is fret 1.
     fn first_cell_fret(&self) -> f32 {
         self.fret_start.max(1) as f32
     }
-    /// Width of the open-string column — present only for a nut-anchored window.
     fn open_off(&self) -> f32 {
         if self.fret_start == 0 { OPEN_W } else { 0.0 }
     }
     fn cell_count(&self) -> f32 {
         (self.fret_count as f32 - self.first_cell_fret() + 1.0).max(0.0)
     }
-    /// Content length along the neck (no pad).
     fn neck_len(&self) -> f32 {
         self.open_off() + self.cell_count() * FRET_W
     }
-    /// Content length across the strings (no pad).
     fn cross_len(&self) -> f32 {
         self.string_count as f32 * STRING_SP
     }
@@ -226,8 +167,6 @@ impl BoardGeom {
         fret >= self.fret_start && fret <= self.fret_count
     }
 
-    /// Distance along the neck to a note at `fret` — the open column for fret 0,
-    /// else the centre of its cell.
     fn fret_axis(&self, fret: u8) -> f32 {
         if fret == 0 && self.fret_start == 0 {
             OPEN_W / 2.0
@@ -235,13 +174,9 @@ impl BoardGeom {
             self.open_off() + (fret as f32 - self.first_cell_fret() + 0.5) * FRET_W
         }
     }
-    /// Distance along the neck to fret `fret`'s wire (its cell's far edge).
     fn wire_axis(&self, fret: u8) -> f32 {
         self.open_off() + (fret as f32 - self.first_cell_fret() + 1.0) * FRET_W
     }
-    /// Distance across to string `i`'s centre. High E on top (horizontal) puts
-    /// the low string at the far edge; low E on the left (vertical) puts it at
-    /// the near edge.
     fn string_cross(&self, i: usize) -> f32 {
         let row = match self.orientation {
             Orientation::Horizontal => self.string_count.saturating_sub(1).saturating_sub(i),
@@ -250,8 +185,6 @@ impl BoardGeom {
         row as f32 * STRING_SP + STRING_SP / 2.0
     }
 
-    /// Map (along-neck, across-strings) content coords to screen (x, y),
-    /// including the pad. This is the whole of what orientation does.
     fn to_xy(&self, along: f32, cross: f32) -> (f32, f32) {
         match self.orientation {
             Orientation::Horizontal => (PAD + along, PAD + cross),
@@ -259,12 +192,10 @@ impl BoardGeom {
         }
     }
 
-    /// Centre of the marker for `(string_index, fret)`, device px.
     pub fn note_pos(&self, i: usize, fret: u8) -> (f32, f32) {
         self.to_xy(self.fret_axis(fret), self.string_cross(i))
     }
 
-    /// The leaf's box size, device px.
     pub fn size(&self) -> (f32, f32) {
         let (along, cross) = (2.0 * PAD + self.neck_len(), 2.0 * PAD + self.cross_len());
         match self.orientation {
@@ -278,8 +209,6 @@ impl BoardGeom {
         (w.ceil() as u32, h.ceil() as u32)
     }
 
-    /// Marker box (w, h): the fret-cell extent along the neck, the string spacing
-    /// across. Swaps with orientation so the marker fits its cell either way.
     pub fn marker_size(&self) -> (f32, f32) {
         match self.orientation {
             Orientation::Horizontal => (MARKER_W, MARKER_H),
@@ -291,34 +220,25 @@ impl BoardGeom {
 const INLAY_FRETS: [u8; 8] = [3, 5, 7, 9, 15, 17, 19, 21];
 const OCTAVE_FRETS: [u8; 2] = [12, 24];
 
-/// Lower strings (smaller index, as tunings read low to high) render thicker,
-/// like a wound bass string next to a plain treble string.
 fn string_thickness(i: usize, n: usize) -> f32 {
     if n <= 1 {
         return 1.4;
     }
-    let t = i as f32 / (n - 1) as f32; // 0 at the lowest string, 1 at the highest
-    2.2 - t * 1.4 // 2.2px (low) down to 0.8px (high)
+    let t = i as f32 / (n - 1) as f32;
+    2.2 - t * 1.4
 }
 
 pub struct FretboardLeaf {
     note_ink: ColorF,
     root_ink: ColorF,
     string_count: usize,
-    /// The neck window: the board draws frets `fret_start..=fret_count`.
     fret_start: u8,
     fret_count: u8,
     orientation: Orientation,
-    /// Colorblind aid: outline the root note so it reads by shape, not color.
     distinguish_root: bool,
     dots: Vec<Dot>,
     marker_style: MarkerStyle,
-    /// The (string, fret) sounding right now during a run, painted with the
-    /// active accent. Pushed live by the host each step, like the neighbourhood
-    /// leaf's values.
     active: Vec<(usize, u8)>,
-    /// The touch's path, as an ordered visit list of `(string, fret)`. Drawn as
-    /// a trail when `show_path` is on, so the treatment is visible.
     path: Vec<(usize, u8)>,
     show_path: bool,
     size: Size,
@@ -383,14 +303,10 @@ impl FretboardLeaf {
         }
     }
 
-    /// Set the note sounding now (host pushes this each step). Repaints only on
-    /// change so idle boards stay cached.
     pub fn set_active(&mut self, active: Option<(usize, u8)>) {
         self.set_active_contacts(active.as_slice());
     }
 
-    /// A sounding chord can have several physical contacts. Event identity
-    /// remains in the host; the leaf paints the complete observed group.
     pub fn set_active_contacts(&mut self, active: &[(usize, u8)]) {
         if self.active != active {
             self.active.clear();
@@ -399,8 +315,6 @@ impl FretboardLeaf {
         }
     }
 
-    /// Set the touch's ordered path and whether to draw it. The host pushes both
-    /// when the board or the Path toggle changes.
     pub fn set_path(&mut self, path: Vec<(usize, u8)>, show: bool) {
         if self.show_path != show || self.path != path {
             self.path = path;

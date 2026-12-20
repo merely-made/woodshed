@@ -1,4 +1,3 @@
-"""Preview a local WAV for Turnstone using the Windows audio device's own cursor."""
 import ctypes
 from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
@@ -57,7 +56,6 @@ class WavPreview:
             self.command("pause piano")
         state = dict(ok=True, position_ms=int(self.command("status piano position")),
                      playing=self.command("status piano mode") == "playing")
-        # Retain a bounded sample of requests, including both endpoints of long sessions.
         if len(self.observations) == 128:
             self.observations.pop(1)
         row = {"action": action, **state}

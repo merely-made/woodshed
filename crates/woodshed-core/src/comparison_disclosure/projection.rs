@@ -1,4 +1,3 @@
-//! JSON schema construction over already resolved musical facts.
 use super::{
     DISCLOSURE_ADAPTER, FULL_COMPARISON_METHOD, PITCH_CONTAINMENT, PITCH_EQUALITY,
     SHARED_PITCH_CLASSES, SelectedOccurrence, SharedPitchRelationship, TONE_DIFFERENCES,

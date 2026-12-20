@@ -1,9 +1,6 @@
-//! Action, profile, setup and policy edits. Each edit is validated whole
-//! against the list it produces, disarms inputs, and is saved. None sends.
 use super::*;
 use ringdown_model::{ActionKind, Evidence, Profile, Setup};
 
-/// A slug from free text: lowercase letters and digits, single hyphens.
 fn slug(text: &str, fallback: &str) -> String {
     let mut slug = String::new();
     for c in text.chars().flat_map(char::to_lowercase) {
@@ -54,7 +51,6 @@ impl Inner {
                     name: name(&text, "Profile name")?,
                     ..Profile::seed()
                 };
-                // A new profile matches the others once app actions joined.
                 if s.app_actions_seeded {
                     crate::link::add_app_actions(&mut profile);
                 }
@@ -203,7 +199,6 @@ impl Inner {
         })
     }
 
-    /// Apply to a copy, validate the whole list, then commit and save.
     fn actions_edit(
         &mut self,
         edit: impl FnOnce(&mut Vec<ActionDef>) -> Result<(), String>,
@@ -215,9 +210,6 @@ impl Inner {
             edit(&mut profile.actions)?;
             ringdown_model::validate_actions(&profile.actions)
                 .map_err(|error| error.to_string())?;
-            // The saved list lets an app action share an input with another
-            // action (a host without the link cannot see it). This host
-            // refuses an edit that makes a clash among what it acts on.
             match ringdown_model::duplicate_mapping(&ringdown_model::live_actions(
                 &profile.actions,
                 linked,

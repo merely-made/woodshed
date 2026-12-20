@@ -1,4 +1,3 @@
-//! Opt-in JSONL control of the running desktop owner. No second MIDI session.
 use super::{Outcome, Report, pedal::PedalHandle};
 use serde::Deserialize;
 use serde_json::json;
@@ -14,11 +13,8 @@ enum Command {
     },
     Trigger {
         id: String,
-        /// An action id. `effect-next` and `effect-previous` keep the
-        /// spelling they had before actions were data.
         action: String,
         output_revision: u64,
-        /// Required JSON key; null for an OS port, integer for BLE.
         generation: serde_json::Value,
     },
 }
@@ -32,7 +28,6 @@ pub(crate) fn start(handle: PedalHandle) {
     });
 }
 
-/// The production stream loop is also exercised with bounded in-memory streams.
 fn run(handle: &PedalHandle, input: &mut impl BufRead, output: &mut impl Write) {
     let mut used = HashSet::new();
     loop {
@@ -136,7 +131,6 @@ fn find(handle: &PedalHandle, id: &str) -> Option<ringdown_model::ActionDef> {
         .find(|action| action.id.as_str() == id)
         .cloned()
 }
-/// A trigger naming no current action is refused by name and consumes no id.
 fn unknown_action(handle: &PedalHandle, command: &Command) -> Option<String> {
     match command {
         Command::Trigger { action, .. } if find(handle, action).is_none() => Some(action.clone()),
@@ -144,8 +138,6 @@ fn unknown_action(handle: &PedalHandle, command: &Command) -> Option<String> {
     }
 }
 
-/// Bound each line before allocation; drain an oversized line so it cannot
-/// become several commands. EOF closes the input lane, not the desktop app.
 fn read_line(input: &mut impl BufRead) -> std::io::Result<Option<Vec<u8>>> {
     let mut line = Vec::new();
     let mut oversized = false;

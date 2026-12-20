@@ -1,11 +1,7 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Shared kit controls routed through the existing project actor and recorder.
 use super::{AppState, ProjectCommand};
 use std::path::PathBuf;
 
 impl AppState {
-    /// Shared kit controls mutate only this project's local draft. A rendered
-    /// contribution enters the recorder's normal AppendLayer history path.
     pub fn pack_action(&mut self, action: audio_pack_views::PackAction) {
         if self.is_recording() || self.is_project_io_active() {
             self.pack_notice =

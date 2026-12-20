@@ -1,17 +1,12 @@
 [workspace]
 resolver = "3"
-# An ordinary build ships the standards-based CLI and the desktop app.
-# Workspace-wide builds are explicit research builds and also select the
-# private protocol members.
 default-members = ["apps/probe", "apps/ringdown"]
 members = [
     "crates/ringdown",
     "crates/ringdown-client",
     "crates/ringdown-ble",
-    # Private: the app link behind ringdown-desktop's `hyvibe-rpc` (GUI plan R6).
     "crates/ringdown-app-link",
     "apps/probe",
-    # The thin desktop app over the shared root crates (GUI plan R4).
     "apps/ringdown",
 ]
 
@@ -21,19 +16,12 @@ license = "MPL-2.0"
 authors = ["Mark <sgt.mark3@gmail.com>"]
 repository = "https://github.com/merely-made/woodshed/tree/main/ports/ringdown"
 
-# Floor for the published protocol core. Not yet measured against a real build
-# — set it from `cargo msrv` (or a pinned-toolchain CI job) once the crate has
-# code, and hold it in CI thereafter. Until then this is a placeholder, not a
-# promise: see the retinue workspace for how the family states and enforces one.
-
 rust-version = "1.97.1"
 
 [workspace.dependencies]
 ringdown = { path = "crates/ringdown", version = "0.1.0" }
 ringdown-client = { path = "crates/ringdown-client" }
 
-# The shared Ringdown crates live in the root library workspace; the app is a
-# thin host over them (GUI plan R4).
 ringdown-model = { path = "../../crates/ringdown-model", version = "0.1.0" }
 midi-runtime = { path = "../../crates/midi-runtime", version = "0.1.0", default-features = false }
 ringdown-session = { path = "../../crates/ringdown-session", version = "0.1.0", default-features = false }
@@ -42,19 +30,13 @@ audio-runtime = { path = "../../crates/audio-runtime", version = "0.1.0" }
 audio-packs = { path = "../../crates/audio-packs", version = "0.1.0" }
 audio-pack-views = { path = "../../crates/audio-pack-views", version = "0.1.0" }
 
-# One Cambium, Genet and Firewheel source identity with the root workspace, so
-# the shared views and their host share types. Git-first, as in the root.
 cambium = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 cambium-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.1" }
 taproot = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 firewheel = { git = "https://github.com/mark-ik/firewheel.git", branch = "main", default-features = false, features = ["std", "cpal"] }
-# The platform folder chooser the host's save dialog already uses.
 light-file-dialog = { package = "cambium-dialog", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 
-# Mirror of the root workspace's [patch.crates-io], which the app's Cambium,
-# Genet and Netrender graph needs: patches are per workspace root and are not
-# inherited through path or git dependencies. Keep in step with the root.
 [patch.crates-io]
 document-session-api = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 hodograph = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
@@ -65,13 +47,6 @@ netrender-vello = { git = "https://github.com/mark-ik/vello", branch = "mark-ik/
 netrender-vello-encoding = { git = "https://github.com/mark-ik/vello", branch = "mark-ik/all-vellos" }
 netrender-vello-shaders = { git = "https://github.com/mark-ik/vello", branch = "mark-ik/all-vellos" }
 
-# Mirrors the root workspace's dev profile for the app's Cambium graph (profiles
-# are per workspace root). The app remains an ordinary debuggable dev build,
-# but the retained UI and renderer beneath it are runtime infrastructure. At opt-level 0 a headed
-# 2464x1504 drag receipt spends tens of milliseconds per presented frame in
-# this stack after Woodshed's own work has fallen below one millisecond. Keep
-# the application crates quick to rebuild while compiling the hot layout,
-# paint, and GPU submission path as the code it is meant to exercise.
 [profile.dev.package.cambium]
 opt-level = 2
 [profile.dev.package.cambium-rootstock]
@@ -80,8 +55,6 @@ opt-level = 2
 opt-level = 2
 [profile.dev.package.genet-scripted-dom]
 opt-level = 2
-# Current Genet package names own the hot layout/text path. The legacy
-# netrender overrides below cover packages still present elsewhere in the stack.
 [profile.dev.package.genet-render]
 opt-level = 2
 [profile.dev.package.genet-livery]

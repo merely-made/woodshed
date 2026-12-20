@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Device-free integration harness. Each product keeps its own allocator guard
-//! for actual adapter execution; this binary guards the shared seams together.
 use audio_primitives::capture::{
     BarCountdown, CompletedTake, InputFeed, TakeAccumulator, WriteMode,
 };
@@ -21,8 +16,6 @@ fn count() {
         }
     });
 }
-// SAFETY: allocation and destruction delegate unchanged to System; counting
-// uses thread-local Cells without allocating, including during teardown.
 unsafe impl GlobalAlloc for CountingAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         count();
@@ -80,19 +73,19 @@ fn borrowed_feed_countdown_and_completion_move_without_allocation_or_free() {
 #[test]
 fn countdown_rejects_jitter_and_strict_half_bar_gap_and_refreshes_during_suppression() {
     let mut countdown = BarCountdown::new(2, 90);
-    assert!(!countdown.observe(89, 100, false)); // jitter
-    assert!(!countdown.observe(39, 100, false)); // exactly half a bar
+    assert!(!countdown.observe(89, 100, false));
+    assert!(!countdown.observe(39, 100, false));
     assert_eq!(countdown.remaining(), 2);
     assert!(!countdown.observe(99, 100, false));
-    assert!(!countdown.observe(0, 100, true)); // restart is suppressed
-    assert!(!countdown.observe(10, 100, false)); // refreshed baseline
+    assert!(!countdown.observe(0, 100, true));
+    assert!(!countdown.observe(10, 100, false));
     assert_eq!(countdown.remaining(), 2);
     assert!(!countdown.observe(99, 100, false));
     assert!(!countdown.observe(0, 100, false));
     assert_eq!(countdown.remaining(), 1);
     assert!(!countdown.observe(99, 100, false));
     assert!(countdown.observe(0, 100, false));
-    assert!(countdown.observe(99, 100, false)); // saturated ready
+    assert!(countdown.observe(99, 100, false));
 }
 
 #[test]

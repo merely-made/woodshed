@@ -1,4 +1,3 @@
-# Capture an authored scale pattern; saved instructions survive removal of its source.
 settle 3
 act mere-scale-pattern-example
 click .workspace-panel Overview

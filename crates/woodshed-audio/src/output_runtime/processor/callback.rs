@@ -90,11 +90,9 @@ impl Processor {
         } else {
             self.invalid = true;
             self.shared.boundaries.fetch_sub(1, Ordering::Release);
-        } // Retired resources use deferred GC.
+        }
     }
 
-    /// Includes queued selected arms so later controls cannot redirect an
-    /// accepted reservation while it waits for its first boundary/count-in.
     pub(super) fn selected_capture_bar(&self) -> Option<usize> {
         self.take
             .as_ref()
@@ -140,8 +138,6 @@ impl Processor {
                     },
                     Boundary::Change(PendingChange::StopRecording) => {
                         self.finish_take();
-                        // A boundary stop cancels earlier queued arms as well
-                        // as an active take. Later arms retain FIFO semantics.
                         for slot in &mut self.pending[..retained] {
                             if matches!(slot, Some(Boundary::Arm { .. })) {
                                 *slot = None;
@@ -188,8 +184,6 @@ impl Processor {
     }
 
     pub(super) fn click_trigger(&mut self, accent: bool, song: bool) {
-        // Backing always uses the same pre-rendered quarter click as the
-        // root metronome's default; calibration patterns affect only its lane.
         let pcm = self.backing_click[usize::from(!accent)].clone();
         if song {
             trigger(&mut self.song_voices, pcm);
@@ -246,8 +240,6 @@ impl Processor {
                 let measure = self.cursor.sample_in_bar / bar.measure;
                 if self.backing_rhythm && self.backing.as_ref().unwrap().click {
                     if let Some(rhythm) = &self.click {
-                        // Position comes from the admitted backing bar, never
-                        // the UI clock. Scale its notated beat to the kit unit.
                         let unit = u128::from(bar.beat)
                             .saturating_mul(u128::from(bar.beat_unit))
                             .max(1);

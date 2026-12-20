@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Hocket's Genet desktop host.
-//!
-//! The shared `cambium-genet-winit-host` owns the winit lifecycle, retained
-//! Livery/Buckram layout, paint, input routing, and accessibility projection.
-//! Hocket supplies its state, views, custom leaves, workers, and scenario
-//! policy through the host hooks below.
-
 mod appearance;
 #[cfg(test)]
 mod appearance_tests;
@@ -44,9 +31,6 @@ use view::{Child, root};
 type Logic = fn(&AppState) -> Child;
 type AppRunner = Runner<AppState, Logic, Child>;
 
-/// The app-owned side of the host boundary. Worker handles move into
-/// [`AppState`]; only their UI-thread receivers and the waveform cache stay
-/// here, where the host hooks can service them.
 struct Runtime {
     project_updates: Option<Receiver<ProjectReply>>,
     stem_updates: Option<Receiver<stems_io::StemReply>>,
@@ -146,8 +130,6 @@ fn hooks(runtime: &Rc<RefCell<Runtime>>) -> HostHooks<AppState, Logic, Child> {
     let close_runtime = runtime.clone();
     HostHooks {
         prepare_presentation: Box::new(|_, _| None),
-        // Firewheel's meter/capture promotion and Hocket's custom leaves are
-        // live frame work, so retain the original 60 fps tick policy.
         frame: Box::new(move |ctx| {
             let mut runtime = frame_runtime.borrow_mut();
             drain_worker_updates(ctx, &runtime);
@@ -164,8 +146,6 @@ fn hooks(runtime: &Rc<RefCell<Runtime>>) -> HostHooks<AppState, Logic, Child> {
             true
         }),
         after_dispatch: Box::new(move |ctx| {
-            // Accept recorder actions before another input can snapshot a
-            // project for Save/Export; the frame hook still services live audio.
             ctx.runner.update(AppState::tick);
             appearance_dispatch(ctx);
             guard_exit(ctx, &dispatch_runtime);
@@ -238,8 +218,6 @@ fn close_admission(state: &mut AppState) -> bool {
     state.request_project_close()
 }
 
-/// Native, caption, appearance, save continuation and scenario exits all pass
-/// the same project admission before Mesquite may interrupt/read back and exit.
 fn guard_exit(ctx: &mut AppCtx<'_, AppState, Logic, Child>, runtime: &Rc<RefCell<Runtime>>) {
     if !*ctx.close && !ctx.runner.state().project_close_ready() {
         return;
@@ -256,9 +234,6 @@ fn guard_exit(ctx: &mut AppCtx<'_, AppState, Logic, Child>, runtime: &Rc<RefCell
     }
 }
 
-/// An accepted close still owes the scenario's pending pixels and outcome.
-/// Mesquite marks unfinished scenarios interrupted and closes after readback.
-/// Appearance cancellation reaches neither this function nor that interruption.
 fn defer_scenario_close(runtime: &Rc<RefCell<Runtime>>) -> bool {
     let mut runtime = runtime.borrow_mut();
     let Some(lane) = runtime.scenario.as_mut().filter(|lane| !lane.finished()) else {
@@ -302,7 +277,6 @@ fn appearance_dispatch(ctx: &mut AppCtx<'_, AppState, Logic, Child>) {
     }
 }
 
-/// The update transport this run uses: none is compiled in.
 fn build_transport() -> Box<dyn update::UpdateTransport> {
     Box::new(update::NoTransport)
 }

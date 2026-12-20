@@ -1,9 +1,3 @@
-//! Canonical durable persona settings.
-//!
-//! Subsections match the product's Settings routes. Each subsection is
-//! flattened for serialization so sessions written before `AppSettings`
-//! continue to read the same `theme`, `tuning_idx`, `bpm`, and related keys.
-
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
@@ -58,8 +52,6 @@ impl SettingsPage {
 #[serde(default)]
 pub struct AppearanceSettings {
     pub theme: String,
-    /// Shared Tabard identity and explicit presentation mode. Older sessions
-    /// contain only `theme`; hosts migrate that named Woodshed seed set lazily.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub theme_choice: Option<tabard::theme::choice::ThemeChoice>,
 }
@@ -73,8 +65,6 @@ impl Default for AppearanceSettings {
     }
 }
 
-/// Instrument-family preferences gain fields when the picker lands. Keeping
-/// the typed home now prevents them being scattered into host state later.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InstrumentSettings {}
 
@@ -107,14 +97,10 @@ impl RelatedGraphScope {
     }
 }
 
-/// How the Related swatch draws the current material and its suggestions.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RelatedReading {
-    /// Notes on a circle of fifths. Material without a fixed pitch-class set
-    /// (progressions, exercises) shows the Graph instead.
     #[default]
     NoteClock,
-    /// Materials as nodes, placed by [`RelatedSettings::arrangement`].
     Graph,
 }
 
@@ -141,8 +127,6 @@ pub struct RelatedSettings {
     pub show_neighborhood: bool,
     pub dismissed_ids: Vec<String>,
     pub reading: RelatedReading,
-    /// Whether the swatch shows the joined whole mere or an N-depth
-    /// neighborhood around the current material.
     pub graph_scope: RelatedGraphScope,
     pub relation_depth: u8,
     pub arrangement: GraphArrangement,
@@ -198,7 +182,6 @@ impl StageGraphReading {
     }
 }
 
-/// Preferences for musical context; explored candidates and focus are transient.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct StageContextSettings {
@@ -225,26 +208,12 @@ impl StageContextSettings {
 #[serde(default)]
 pub struct StageSettings {
     pub related: RelatedSettings,
-    /// Musical reading chooses both the relevant context and its coordinates.
-    /// The existing geometric arrangement remains the Set reading's layout.
     pub set_graph_reading: StageGraphReading,
     pub context: StageContextSettings,
-    /// Arrangement for the staged Set surface. The same ten-item catalog is
-    /// available to the joined-mere swatch above.
     pub set_arrangement: GraphArrangement,
-    /// User-sized expanded Set canvas in logical pixels. The direct resize
-    /// handle and the Settings reset both write these durable values.
     pub set_graph_width: u32,
     pub set_graph_height: u32,
-    /// Which projected relation families the Set graph draws. A set rather
-    /// than a flag per family, so the harmonic, evidence, and suggestion
-    /// layers join it by becoming members. Visibility is a view state: hiding
-    /// a family draws fewer edges and changes no Set truth.
     pub visible_set_relations: BTreeSet<SetGraphEdgeKind>,
-    /// Legacy key (sessions written 2026-07-21..24 carried one boolean for
-    /// all sequence edges). Read once by
-    /// [`StageSettings::adopt_legacy_relation_visibility`] and dropped on the
-    /// next save.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub show_set_sequence_edges: Option<bool>,
 }
@@ -284,8 +253,6 @@ impl StageSettings {
         self.set_graph_height = DEFAULT_SET_GRAPH_HEIGHT;
     }
 
-    /// Fold the pre-P4a boolean into the relation set. Idempotent: the legacy
-    /// field is taken, so a later save writes only the set.
     pub fn adopt_legacy_relation_visibility(&mut self) {
         let Some(shown) = self.show_set_sequence_edges.take() else {
             return;
@@ -307,7 +274,6 @@ impl StageSettings {
         }
     }
 
-    /// The visible families, in a stable order, for filtering a projection.
     pub fn visible_relations(&self) -> Vec<SetGraphEdgeKind> {
         self.visible_set_relations.iter().copied().collect()
     }
@@ -317,19 +283,11 @@ impl StageSettings {
 #[serde(default)]
 pub struct FretboardSettings {
     pub board_layout: String,
-    /// How the painted board draws its note markers: "Sharp" or "Rounded".
     pub marker_style: String,
-    /// The neck window's first fret — the board shows `neck_start ..= neck_end`.
-    /// 0 includes the open strings and the nut.
     #[serde(default)]
     pub neck_start: u8,
-    /// The neck window's last fret, or `None` for the instrument's full standard
-    /// neck ([`woodshedding::tuning::Instrument::standard_fret_count`]). A
-    /// per-instrument default that a player can override with any range
-    /// (0-12, 8-16, 2-22).
     #[serde(default)]
     pub neck_end: Option<u8>,
-    /// How the neck is laid out: "Horizontal" (default) or "Vertical".
     #[serde(default = "default_orientation")]
     pub orientation: String,
 }
@@ -344,7 +302,6 @@ impl Default for FretboardSettings {
             board_layout: "Two pane".into(),
             marker_style: "Sharp".into(),
             neck_start: 0,
-            // The instrument's own full neck, until a player picks a range.
             neck_end: None,
             orientation: default_orientation(),
         }
@@ -363,16 +320,12 @@ impl Default for MetronomeSettings {
     }
 }
 
-// Routes without durable knobs keep empty typed subsections. Pedal actions,
-// bindings and mappings live in Ringdown's per-machine settings (GUI plan R3);
-// MIDI connections remain host-owned runtime state.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TunerSettings {}
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RehearsalSettings {}
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LooperSettings {
-    /// Which Looper transport action each host-targeted guitar press drives.
     #[serde(default)]
     pub guitar_events: GuitarEvents,
 }
@@ -382,15 +335,10 @@ pub struct AudioMidiSettings {}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AccessibilitySettings {
-    /// Suppress non-essential motion (the CSS hover/active fades). Functional
-    /// feedback like the stepping run stays.
     #[serde(default)]
     pub reduce_motion: bool,
-    /// Distinguish the root note by an outline, not color alone, for colorblind
-    /// players.
     #[serde(default)]
     pub distinguish_root: bool,
-    /// UI text size: "Normal", "Large", or "Larger".
     #[serde(default = "default_text_scale")]
     pub text_scale: String,
 }
@@ -409,10 +357,6 @@ impl Default for AccessibilitySettings {
     }
 }
 
-/// Desktop window placement remembered by the device-local host preferences.
-///
-/// This stays free of host types; it is deliberately absent from
-/// [`AppSettings`], so persona settings never carry a machine's window layout.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WindowSettings {
     pub x: f64,
@@ -526,7 +470,6 @@ mod tests {
         let saved = settings.clone().into_local_checkpoint().unwrap();
         assert_eq!(crate::storage::partition::decode_settings(&saved).unwrap(), settings);
 
-        // A checkpoint written before the field existed still opens.
         let mut wire: serde_json::Value = serde_json::from_str(&saved).unwrap();
         wire["device"]["stage"]["related"]
             .as_object_mut()

@@ -1,4 +1,3 @@
-//! Native destination selection for the frozen MusicXML draft export.
 use crate::sync::Ctx;
 use std::path::{Path, PathBuf};
 #[cfg(target_os = "macos")]
@@ -188,7 +187,6 @@ mod tests {
             2,
             "click adds a simultaneous tone"
         );
-        // Undo in place retains the empty fret's native focus for keyboard entry.
         h.update(|ui| ui.music_undo());
         h.relayout();
         h.key_char(" ");

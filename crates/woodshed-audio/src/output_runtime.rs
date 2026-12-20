@@ -1,12 +1,3 @@
-//! One output device, one Firewheel graph clock, and control-owned projections.
-//!
-//! Native input remains independently lazy. Capture presently requires equal
-//! nominal input/output rates; this does not imply synchronized hardware clocks.
-//! Commands are bounded to 64 outstanding operations, preview envelopes to 16,
-//! and prepared backing PCM to 16,777,216 frames across at most 256 segments.
-//! Allocation, synthesis, resource collection and completed-take publication
-//! run on the control thread. The processor owns its mutable recording storage.
-
 use crate::{
     SampleBuffer, SequencerPattern, Sound,
     chord_audio::{ChordRender, render_chord},
@@ -72,15 +63,11 @@ fn err(message: impl Into<String>) -> OutputError {
     OutputError(message.into())
 }
 
-/// Coherent processor publication, measured in graph/device frames.
-/// `processing_blocks` counts node processing blocks, not CPAL callbacks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct OutputSnapshot {
     pub device_frames: u64,
     pub processing_blocks: u64,
-    /// Callback-applied backing, play, stop or seek changes.
     pub transport_revision: u64,
-    /// Linear gain applied by the callback, represented as f32 bits.
     pub output_gain_bits: u32,
     pub cursor: SongCursor,
     pub playing: bool,
@@ -88,8 +75,6 @@ pub struct OutputSnapshot {
     pub capture_armed: bool,
     pub capture_invalid: bool,
     pub preview_voices: usize,
-    /// PCM previews admitted by the processor, including ones already ended.
-    /// This is software admission evidence, not physical audibility.
     pub preview_starts: u64,
     pub click_playing: bool,
     pub click_step: usize,
@@ -132,7 +117,6 @@ impl OutputRuntime {
         Self::build(&host, true)
     }
 
-    /// Production graph/control without device enumeration or a native stream.
     pub fn offline(rate: u32) -> Result<Self, OutputError> {
         valid_rate(rate)?;
         let host =
@@ -140,15 +124,10 @@ impl OutputRuntime {
         Self::build(&host, true)
     }
 
-    /// Attach the practice graph to a host serviced by the embedding application.
-    ///
-    /// # Errors
-    /// Returns an error if the host cannot accept a stereo practice graph.
     pub fn mount(host: &AudioHost) -> Result<Self, OutputError> {
         Self::build(host, false)
     }
 
-    /// The process owner can lend this host to other product surfaces.
     pub fn host(&self) -> &AudioHost {
         self.mount.host()
     }
@@ -205,15 +184,12 @@ impl OutputRuntime {
     pub fn sample_rate(&self) -> u32 {
         self.rate
     }
-    /// Process-local diagnostic scope. Never a retained song or Card identity.
     pub fn observation_id(&self) -> u64 {
         self.observation_id
     }
     pub fn native_stream_count(&self) -> usize {
         usize::from(self.mount.is_current() && self.host().is_native())
     }
-    /// CPAL status messages observed by control-side service, including messages
-    /// that did not stop the device. This is independent of capture-loss errors.
     pub fn device_error_count(&self) -> u64 {
         self.host().device_message_count()
     }
@@ -249,10 +225,7 @@ impl OutputRuntime {
             || s.preview_voices != 0
     }
 
-    /// Publish completed takes and queue pending preview work. Standalone instances
-    /// also service their host. Embedders call this before the process-wide service.
     pub fn service(&mut self) -> Result<(), OutputError> {
-        // Completed media belongs to the product even after its host closes.
         self.collect_takes();
         self.mount.with(|_| ())?;
         if let Some(completion) = (self.shared.commands.load(Ordering::Acquire) < COMMAND_BOUND)
@@ -361,15 +334,12 @@ impl OutputRuntime {
         self.send_with(|| Ok(command))
     }
 
-    // Acquire the graph and reserve capacity before taking a one-shot input feed.
     fn send_with(
         &mut self,
         command: impl FnOnce() -> Result<Command, OutputError>,
     ) -> Result<(), OutputError> {
         self.mount.with(|m| {
             let pending = &self.shared.commands;
-            // Only this control handle submits commands. The processor only
-            // decreases the count, so space remains available while we prepare.
             if pending.load(Ordering::Acquire) >= COMMAND_BOUND {
                 return Err(err("output command queue is full"));
             }
@@ -443,8 +413,6 @@ impl crate::calibration::ClickControl for OutputRuntime {
     }
 }
 
-/// In a tab the graph renders on the page's own thread, two blocks ahead, so a
-/// block has to outlast a slow repaint. Natively it has its own thread.
 const OUTPUT_BLOCK_FRAMES: Option<u32> = if cfg!(target_arch = "wasm32") {
     Some(4096)
 } else {

@@ -1,12 +1,3 @@
-//! Pictograph's lifted canvas controls over Woodshed's Cambium graph canvases.
-//!
-//! The Graphshell stack lift (Mere P2) moved the camera commands, gestures and
-//! face measurement into `cartography::canvas`, generic over a host camera.
-//! Woodshed's session Overview, Related graph and relationship editor
-//! keep Cambium's [`GraphViewport`] as their camera; [`SurfaceCamera`] presents
-//! that viewport as a pictograph [`CameraView`] so the same commands drive it.
-//! Cameras are presentation only: no command here edits a Set or a mere.
-
 use cambium::{GraphCanvasSwatch, GraphViewport, WheelEvent, clickable, el, text};
 use cartography::canvas::CameraView;
 use cartography::canvas::camera_host::{CameraHost, FaceGeometry, FitHost, ScreenRect};
@@ -17,10 +8,8 @@ use sprigging::Size;
 
 use super::{UiChild, UiState};
 
-/// The zoom range every Woodshed graph canvas has used.
 pub const ZOOM_RANGE: (f32, f32) = (0.25, 8.0);
 
-/// The Woodshed surfaces that host pictograph's canvas controls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CanvasSurface {
     Overview,
@@ -28,7 +17,6 @@ pub enum CanvasSurface {
     Relationship,
 }
 
-/// The leaf box [`GraphViewport::project`] maps normalized points into.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LeafGeometry {
     pub size: (f32, f32),
@@ -55,9 +43,6 @@ impl LeafGeometry {
     }
 }
 
-/// A [`GraphViewport`] read as pictograph's top-down camera. World space is a
-/// normalized point scaled by the inner box, so leaf-local px are
-/// `world * zoom + offset` with `offset = inset + (0.5 - 0.5 zoom + pan) * inner`.
 pub fn camera_of(viewport: GraphViewport, leaf: LeafGeometry) -> CameraView {
     let zoom = viewport.zoom.max(0.01);
     let inner = leaf.inner();
@@ -70,7 +55,6 @@ pub fn camera_of(viewport: GraphViewport, leaf: LeafGeometry) -> CameraView {
     }
 }
 
-/// The inverse of [`camera_of`], clamping zoom to [`ZOOM_RANGE`].
 pub fn viewport_of(camera: CameraView, leaf: LeafGeometry) -> GraphViewport {
     let zoom = if camera.zoom.is_finite() {
         camera.zoom.clamp(ZOOM_RANGE.0, ZOOM_RANGE.1)
@@ -87,7 +71,6 @@ pub fn viewport_of(camera: CameraView, leaf: LeafGeometry) -> GraphViewport {
     }
 }
 
-/// Frame normalized positions with a small margin, about their centre.
 pub fn fit_viewport(positions: impl IntoIterator<Item = (f32, f32)>) -> GraphViewport {
     let mut min = (f32::INFINITY, f32::INFINITY);
     let mut max = (f32::NEG_INFINITY, f32::NEG_INFINITY);
@@ -109,7 +92,6 @@ pub fn fit_viewport(positions: impl IntoIterator<Item = (f32, f32)>) -> GraphVie
     }
 }
 
-/// One surface's camera, borrowed from the UI state for a single command.
 pub struct SurfaceCamera<'a> {
     ui: &'a mut UiState,
     surface: CanvasSurface,
@@ -194,8 +176,6 @@ impl FitHost for SurfaceCamera<'_> {
         self.fit_to_content();
     }
 
-    /// Centre the overview's focused node at the current zoom. Related and
-    /// the relationship editor have no camera selection to frame.
     fn fit_selection(&mut self) {
         if self.surface != CanvasSurface::Overview {
             return;
@@ -233,14 +213,12 @@ impl FitHost for SurfaceCamera<'_> {
     }
 }
 
-/// Run one pictograph canvas command against a Woodshed surface's camera.
 pub fn apply_canvas_command(ui: &mut UiState, surface: CanvasSurface, command: CanvasCommand) {
     let mut camera = SurfaceCamera::new(ui, surface);
     let viewport = camera.leaf().viewport_px();
     command.apply(&mut camera, viewport);
 }
 
-/// Zoom by `factor` about the canvas centre, as the surfaces' zoom buttons do.
 pub fn zoom_by(ui: &UiState, surface: CanvasSurface, factor: f32) -> CanvasCommand {
     let zoom = match surface {
         CanvasSurface::Overview => ui.overview_viewport.zoom,
@@ -252,8 +230,6 @@ pub fn zoom_by(ui: &UiState, surface: CanvasSurface, factor: f32) -> CanvasComma
     }
 }
 
-/// A keyboard-style pan that travels `fraction` of the canvas's inner box
-/// once its glide completes.
 pub fn pan_by_fraction(
     ui: &UiState,
     surface: CanvasSurface,
@@ -266,8 +242,6 @@ pub fn pan_by_fraction(
     }
 }
 
-/// The camera buttons the Related graph and relationship editor share: the
-/// same commands the overview's camera controls send.
 pub fn camera_controls(surface: CanvasSurface, prefix: &'static str) -> Vec<UiChild> {
     [
         ("Fit", "fit"),
@@ -301,9 +275,6 @@ pub fn camera_controls(surface: CanvasSurface, prefix: &'static str) -> Vec<UiCh
     .collect()
 }
 
-/// One wheel notch over a surface, under pictograph's wheel policy: plain
-/// wheel zooms at the pointer, Ctrl/Meta always zoom (trackpad pinch), and a
-/// notch the policy leaves to the page keeps the host's scroll default.
 pub fn apply_wheel(ui: &mut UiState, surface: CanvasSurface, event: &WheelEvent) {
     match wheel_use(
         WheelMode::default(),
@@ -316,8 +287,6 @@ pub fn apply_wheel(ui: &mut UiState, surface: CanvasSurface, event: &WheelEvent)
                 return;
             }
             event.prevent_default();
-            // Cambium's positive y scrolls toward the top; pictograph takes
-            // the DOM sign, positive down.
             wheel_zoom(
                 &mut SurfaceCamera::new(ui, surface),
                 event.local,
@@ -336,9 +305,6 @@ pub fn apply_wheel(ui: &mut UiState, surface: CanvasSurface, event: &WheelEvent)
     }
 }
 
-/// A swatch's view-layer hit targets (faces) against the nodes its painted
-/// leaf draws (bodies). The two come from Cambium's view projection and
-/// Sprigging's paint projection respectively.
 pub struct SwatchFaces {
     zoom: f32,
     faces: Vec<(ScreenRect, Option<ScreenRect>)>,
@@ -390,7 +356,6 @@ impl FaceGeometry for SwatchFaces {
     }
 }
 
-/// Measure one surface's current face alignment.
 pub fn measure_surface_faces(ui: &UiState, surface: CanvasSurface) -> Option<FaceAlignment> {
     let measure = |faces: SwatchFaces, leaf: LeafGeometry| faces.measure(leaf.viewport_px());
     match surface {
@@ -398,7 +363,6 @@ pub fn measure_surface_faces(ui: &UiState, surface: CanvasSurface) -> Option<Fac
             let swatch = super::overview::overview_swatch(ui);
             Some(measure(SwatchFaces::of(&swatch), LeafGeometry::of(&swatch)))
         },
-        // The note clock has no nodes and no camera to align.
         CanvasSurface::Related if super::note_clock::note_clock_face(ui).is_some() => None,
         CanvasSurface::Related => {
             let swatch = super::related_swatch(ui);

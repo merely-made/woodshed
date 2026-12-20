@@ -1,5 +1,3 @@
-//! A frozen accepted backing snapshot rendered by the production output graph.
-
 use std::io::{BufWriter, Seek, Write};
 
 use crate::output_runtime::{MAX_BARS, MAX_PCM_FRAMES};
@@ -11,7 +9,6 @@ const CHUNK_FRAMES: usize = 4096;
 pub struct SongExportReport {
     pub frames: u64,
     pub sample_rate: u32,
-    /// This export is mono, matching the backing's mono mix before device fanout.
     pub channels: u16,
 }
 
@@ -51,21 +48,6 @@ impl From<hound::Error> for SongExportError {
     }
 }
 
-/// Export one complete accepted backing cycle from bar zero as mono 32-bit
-/// IEEE-float WAV. The writer must be an empty, seekable destination positioned
-/// at zero; the host owns temporary-file publication and cleanup on I/O error.
-///
-/// Completed per-bar captures, variable clocks, chord strikes, backing click,
-/// live default gain (0.8), and clipping use the production Firewheel processor.
-/// Count-in, previews and the independent metronome lane are excluded. The end
-/// is exactly the final segment boundary, with no appended envelope/reverb tail,
-/// whether the original source loops or is one-shot. Snapshot cursor/play state
-/// and unrelated queued transport commands do not alter the complete cycle.
-///
-/// The whole snapshot and production graph preparation are checked before the
-/// first writer operation. Active/queued capture is refused. Render and write
-/// buffers stay bounded; this creates no native input or output device and never
-/// mutates a live runtime or the caller's snapshot.
 pub fn export_song_wav_to<W: Write + Seek>(
     song: &Song,
     sample_rate: u32,
@@ -74,8 +56,6 @@ pub fn export_song_wav_to<W: Write + Seek>(
     export_song_wav_with_pattern_to(song, sample_rate, None, writer)
 }
 
-/// The same export with a frozen admitted kit pattern for the backing click.
-/// The independent metronome stays stopped; the backing owns its own tempo.
 pub fn export_song_wav_with_pattern_to<W: Write + Seek>(
     song: &Song,
     sample_rate: u32,
@@ -94,8 +74,6 @@ pub fn export_song_wav_with_pattern_to<W: Write + Seek>(
         runtime.set_pack_pattern_playing(pattern.clone(), false)?;
     }
     runtime.set_song(frozen)?;
-    // Rewind is processed after backing admission. It retains Playing(true),
-    // clears its normal count-in, and starts the first bar on the first frame.
     runtime.rewind()?;
     runtime.service()?;
 
@@ -112,7 +90,6 @@ pub fn export_song_wav_with_pattern_to<W: Write + Seek>(
         let block_frames = remaining.min(CHUNK_FRAMES as u64) as usize;
         runtime.render_offline(&mut scratch[..block_frames * 2])?;
         for frame in scratch[..block_frames * 2].chunks_exact(2) {
-            // The live backing is mono and duplicates this value to channels.
             if !frame[0].is_finite() {
                 return Err(invalid("Backing renderer produced nonfinite PCM."));
             }
@@ -165,7 +142,6 @@ fn validate(song: &Song, sample_rate: u32) -> Result<u64, SongExportError> {
         {
             return Err(invalid("Backing export contains an invalid segment clock."));
         }
-        // Match the live processor's exact rounded clock and minimum frame.
         let duration = bar.checked_duration_frames(sample_rate).map_err(invalid)?;
         frames = frames
             .checked_add(duration)

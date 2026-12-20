@@ -1,60 +1,20 @@
-//! Fretboard mapping: scale and chord positions on any tuning.
-//!
-//! A [`Fretboard`] is a [`Tuning`] plus a fret count. It answers:
-//!
-//! - **Where does a scale appear?** [`Fretboard::positions_for_scale`]
-//!   returns every (string, fret) where a scale degree sounds, with
-//!   the scale's preferred spelling.
-//! - **Where do chord tones appear?** [`Fretboard::positions_for_chord`]
-//!   does the same for chord tones.
-//! - **What chord shapes are playable?** [`Fretboard::find_chord_voicings`]
-//!   enumerates voicings within a fret window — combinations of one
-//!   position per string (or muted) where all chord tones appear and
-//!   the root is in the bass.
-//!
-//! The first two are pure data layout. The third is a search problem
-//! that scales with `(options_per_string)^string_count` — bounded but
-//! non-trivial. Voicings are returned in discovery order; callers can
-//! sort by `fret_span()`, lowest-fret, etc.
-//!
-//! # Example
-//!
-//! ```
-//! use woodshedding::pitch::{NoteName, Pitch};
-//! use woodshedding::tuning::{Instrument, Tuning};
-//! use woodshedding::scale::catalog as scale_catalog;
-//! use woodshedding::fretboard::Fretboard;
-//!
-//! let std_guitar = Tuning::find_for("Standard", Instrument::Guitar).unwrap();
-//! let board = Fretboard::new(std_guitar, 22);
-//! let major = scale_catalog().iter().find(|s| s.name == "Major").unwrap();
-//! let positions = board.positions_for_scale(major, Pitch::natural(NoteName::C, 4)).unwrap();
-//! assert!(!positions.is_empty());
-//! ```
-
 use crate::chord::ChordFormula;
 use crate::interval::Interval;
 use crate::pitch::{Accidental, NoteName, Pitch, TranspositionError};
 use crate::scale::ScaleFormula;
 use crate::tuning::Tuning;
 
-/// A fret position that produces a particular pitch.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Position {
     pub string_index: usize,
     pub fret: u8,
     pub pitch: Pitch,
-    /// If derived from a scale or chord, the interval from the named root.
     pub interval_from_root: Option<Interval>,
 }
 
-/// One string's contribution to a chord voicing.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum StringPlay {
     Muted,
-    /// `fret == 0` means open string. `interval_from_root` is `None`
-    /// when the played pitch is a slash-chord bass that is not a
-    /// chord tone (e.g. the F# in Cmaj7/F#).
     Played {
         fret: u8,
         pitch: Pitch,
@@ -80,15 +40,11 @@ impl StringPlay {
     }
 }
 
-/// A chord voicing: one [`StringPlay`] per string in tuning order.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChordVoicing {
     pub strings: Vec<StringPlay>,
 }
 
-/// Result of a bounded voicing search. `complete` is false when the caller's
-/// work or result budget was reached, so an interactive picker never presents
-/// an incomplete prefix as its full candidate set.
 #[derive(Clone, Debug)]
 pub struct BoundedVoicingSearch {
     pub voicings: Vec<ChordVoicing>,
@@ -96,8 +52,6 @@ pub struct BoundedVoicingSearch {
 }
 
 impl ChordVoicing {
-    /// Distance between the lowest and highest fretted strings (open
-    /// strings excluded). Returns 0 if no strings are fretted.
     pub fn fret_span(&self) -> u8 {
         let frets: Vec<u8> = self
             .strings
@@ -113,8 +67,6 @@ impl ChordVoicing {
         frets.iter().max().copied().unwrap() - frets.iter().min().copied().unwrap()
     }
 
-    /// Lowest fret used by any fretted string (open strings excluded).
-    /// Returns 0 if no fretted notes (e.g. all open or muted).
     pub fn lowest_fretted_position(&self) -> u8 {
         self.strings
             .iter()
@@ -130,24 +82,15 @@ impl ChordVoicing {
         self.strings.iter().filter(|s| s.is_played()).count()
     }
 
-    /// Convenience for tests: `[Some(0), None, Some(2), ...]` per string.
     pub fn fret_pattern(&self) -> Vec<Option<u8>> {
         self.strings.iter().map(|s| s.fret()).collect()
     }
 }
 
-/// What note is allowed in the bass (lowest sounding string) of a chord
-/// voicing.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum BassConstraint {
-    /// Bass must be the chord root. The traditional "root position" voicing.
     Root,
-    /// Bass must be a chord tone — any inversion (1st = 3rd in bass,
-    /// 2nd = 5th in bass, 3rd = 7th in bass for sevenths).
     AnyChordTone,
-    /// Bass must have this specific pitch class. Used for slash chords
-    /// like C/G (pitch class 7) or Cmaj7/F# (pitch class 6, not a
-    /// chord tone). The bass pitch class need not be a chord tone.
     Pitch(u8),
 }
 
@@ -162,19 +105,12 @@ impl Fretboard {
         Self { tuning, fret_count }
     }
 
-    /// Pitch produced by stopping `string_index` at `fret`. Spelling
-    /// uses sharps for chromatic positions; for spelling derived from
-    /// a specific scale or chord, use [`Self::positions_for_scale`] or
-    /// [`Self::positions_for_chord`].
     pub fn pitch_at(&self, string_index: usize, fret: u8) -> Pitch {
         let open = self.tuning.strings[string_index];
         let target_midi = open.midi() + fret as i32;
         Pitch::from_midi(target_midi, crate::pitch::Spelling::Sharps)
     }
 
-    /// All positions on the fretboard whose pitch class matches a
-    /// degree of the scale rooted at `root`. Spelling is taken from
-    /// the scale's pitches (so D major scale positions display F# not Gb).
     pub fn positions_for_scale(
         &self,
         scale: &ScaleFormula,
@@ -184,8 +120,6 @@ impl Fretboard {
         Ok(self.positions_for_pitch_set(&pitches, scale.intervals))
     }
 
-    /// All positions whose pitch class matches a chord tone of `chord`
-    /// rooted at `root`. Spelling is taken from the chord's pitches.
     pub fn positions_for_chord(
         &self,
         chord: &ChordFormula,
@@ -217,10 +151,6 @@ impl Fretboard {
         result
     }
 
-    /// Enumerate chord voicings playable in the fret window
-    /// `[lowest_fret, lowest_fret + max_fret_span]` with the bass note
-    /// being the chord root. Convenience wrapper around
-    /// [`Self::find_chord_voicings_for_bass`] with `BassConstraint::Root`.
     pub fn find_chord_voicings(
         &self,
         chord: &ChordFormula,
@@ -237,9 +167,6 @@ impl Fretboard {
         )
     }
 
-    /// Like [`Self::find_chord_voicings`], but explicitly bounds enumeration
-    /// work and returned candidates for interactive consumers. A non-complete
-    /// result is not a valid complete picker inventory.
     pub fn find_chord_voicings_bounded(
         &self,
         chord: &ChordFormula,
@@ -260,21 +187,6 @@ impl Fretboard {
         )
     }
 
-    /// Enumerate chord voicings with a specific bass requirement.
-    ///
-    /// - [`BassConstraint::Root`] — root in bass (default voicings)
-    /// - [`BassConstraint::AnyChordTone`] — any inversion (1st, 2nd,
-    ///   3rd inversion all allowed)
-    /// - [`BassConstraint::Pitch(pc)`] — slash chord with that pitch
-    ///   class as bass; the slash bass need not be a chord tone
-    ///   (e.g. Cmaj7/F# uses pitch class 6)
-    ///
-    /// Constraints:
-    /// - All chord pitch classes appear somewhere in the voicing
-    /// - Lowest sounding string satisfies the [`BassConstraint`]
-    /// - Each fretted note is in `[lowest_fret, lowest_fret + max_fret_span]`
-    /// - Fret span among fretted notes ≤ `max_fret_span`
-    /// - At least 3 strings played
     pub fn find_chord_voicings_for_bass(
         &self,
         chord: &ChordFormula,
@@ -296,7 +208,6 @@ impl Fretboard {
             .voicings)
     }
 
-    /// Bounded form of [`Self::find_chord_voicings_for_bass`].
     pub fn find_chord_voicings_for_bass_bounded(
         &self,
         chord: &ChordFormula,
@@ -314,8 +225,6 @@ impl Fretboard {
             s.dedup();
             s
         };
-        // Pitch classes positions can use: chord tones, plus the slash
-        // bass if specified and not already a chord tone.
         let mut allowed_pcs = required_pcs.clone();
         if let BassConstraint::Pitch(pc) = bass {
             if !allowed_pcs.contains(&pc) {
@@ -343,9 +252,6 @@ impl Fretboard {
                     if !allowed_pcs.contains(&target_pc) {
                         continue;
                     }
-                    // Use the chord's spelling if this is a chord tone;
-                    // otherwise (slash bass non-chord-tone) fall back
-                    // to the root's accidental preference for spelling.
                     let (pitch, interval_from_root) = match chord_pitches
                         .iter()
                         .position(|p| p.pitch_class() == target_pc)
@@ -358,7 +264,6 @@ impl Fretboard {
                             )
                         },
                         None => {
-                            // Slash bass non-chord-tone. Spell with sharps by default.
                             (
                                 Pitch::from_midi(target_midi, crate::pitch::Spelling::Sharps),
                                 None,
@@ -428,9 +333,6 @@ impl Fretboard {
         if played_count < 3 {
             return None;
         }
-        // Written string order is not necessarily low-to-high (high-G ukulele
-        // and five-string banjo are re-entrant). Bass means the lowest sounding
-        // MIDI pitch, never simply the first written string.
         let lowest_played = combo
             .iter()
             .filter_map(|s| match s {
@@ -469,9 +371,6 @@ impl Fretboard {
     }
 }
 
-/// Construct a [`Pitch`] with the given letter+accidental that sounds at
-/// `target_midi`. The octave is chosen so the resulting pitch's MIDI
-/// number equals `target_midi`.
 fn respell_at_midi(name: NoteName, accidental: Accidental, target_midi: i32) -> Pitch {
     let semitone_in_octave = name.semitone_offset() + accidental.semitone_offset();
     let octave = (target_midi - semitone_in_octave).div_euclid(12) - 1;

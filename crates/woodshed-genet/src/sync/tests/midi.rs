@@ -16,7 +16,6 @@ fn midi_sync_keeps_requested_and_accepted_output_distinct() {
     assert_eq!(ui.midi.error.as_deref(), Some("B refused"));
     backend.completion = Some("B".into());
     backend.error = None;
-    // An ordinary frame observes completion without a new input dispatch.
     poll_midi_state(&mut ui, &mut backend);
     assert_eq!(ui.midi.connected_out.as_deref(), Some("B"));
     assert!(ui.midi.error.is_none());

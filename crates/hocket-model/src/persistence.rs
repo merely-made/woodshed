@@ -1,53 +1,14 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Save / load support for sessions.
-//!
-//! Sessions serialize as canonical CBOR::Core (RFC 8949 §4.2.1) through
-//! cbor-core, the family's one codec (Mere engine split D209). CBOR is
-//! self-describing and cross-language, so a saved
-//! project is inspectable without Hocket, and it is the serialization
-//! Moothold uses — the same bytes persist locally and travel on a
-//! hand-off. This replaced postcard at the FT8 serialization migration
-//! (2026-07-14); postcard had been the FT2 choice (compact, but Rust-only
-//! and not self-describing).
-//!
-//! cbor-core sorts every map's keys, struct fields included, and writes
-//! shortest integers, lengths and floats, so the same logical state encodes
-//! to the same bytes every time. That determinism is a prerequisite for
-//! content-addressing the project bundle itself later.
-//!
-//! Decoding is strict. A manifest saved before D209, which ciborium wrote
-//! with struct fields in declaration order, is refused: a clean break (D239).
-//!
-//! Encoding is not carried in `format_version`: that field tracks the
-//! payload *schema*, which this migration did not change, and it cannot be
-//! read without first knowing the encoding. Pre-CBOR postcard bundles are
-//! simply not decodable, which is a clean break — no such file exists on
-//! disk (DOC_POLICY section 3).
-
 use cbor_core::{DecodeOptions, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::history::{History, HistoryError};
 use crate::session::Session;
 
-/// On-disk representation of a saved project. Session + history.
-///
-/// Media buffers are *not* part of this bundle. They live in a
-/// content-addressed store keyed by `MediaRef` and travel separately
-/// (e.g. via Moothold blob storage).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ProjectBundle {
-    /// Schema version for the manifest payload. A future incompatible schema
-    /// gets a new version rather than being decoded under false assumptions.
     pub format_version: u16,
     pub session: Session,
     pub history: History,
-    /// Local editable kit draft; handoff playback uses rendered recorder media.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio_pack: Option<audio_packs::PackSelection>,
 }
@@ -76,7 +37,6 @@ impl std::fmt::Display for PersistenceError {
 impl std::error::Error for PersistenceError {}
 
 impl ProjectBundle {
-    /// Current serialized project-manifest schema.
     pub const FORMAT_VERSION: u16 = 1;
 
     pub fn new(session: Session, history: History) -> Self {
@@ -88,8 +48,6 @@ impl ProjectBundle {
         }
     }
 
-    /// Check schema and retained history topology without changing the bundle.
-    /// This does not replay edits or change snapshot equality semantics.
     pub fn validate(&self) -> Result<(), PersistenceError> {
         if self.format_version != Self::FORMAT_VERSION {
             return Err(PersistenceError::UnsupportedVersion(self.format_version));
@@ -98,7 +56,6 @@ impl ProjectBundle {
         self.history.validate().map_err(PersistenceError::History)
     }
 
-    /// Encode to canonical CBOR bytes.
     pub fn to_bytes(&self) -> Result<Vec<u8>, PersistenceError> {
         self.validate()?;
         Value::serialized(self)
@@ -106,7 +63,6 @@ impl ProjectBundle {
             .map_err(|error| PersistenceError::Encode(error.to_string()))
     }
 
-    /// Decode from canonical CBOR bytes; anything else is refused.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, PersistenceError> {
         let bundle: Self = DecodeOptions::new()
             .decode(bytes)
@@ -118,7 +74,6 @@ impl ProjectBundle {
     }
 }
 
-/// Raw bytes for a bundle, bypassing validation: hostile durable input.
 #[cfg(test)]
 pub(crate) fn unvalidated_bytes(bundle: &ProjectBundle) -> Vec<u8> {
     Value::serialized(bundle).unwrap().encode()
@@ -155,14 +110,11 @@ mod tests {
         assert_eq!(bundle.history.nodes.len(), 3);
     }
 
-    /// FT2 validation criterion: build a session with multiple layers
-    /// across multiple tracks, save, reload — bit-identical.
     #[test]
     fn session_with_layers_round_trips() {
         let mut session = Session::new_default();
         let mut history = History::new();
 
-        // Append two layers to track 0, one layer to track 1.
         for (track_idx, layer_count) in &[(0_usize, 2_usize), (1, 1)] {
             let track_id = session.tracks[*track_idx].id;
             for i in 0..*layer_count {
@@ -193,10 +145,9 @@ mod tests {
         assert_eq!(restored.session.phrases.len(), 3);
         assert_eq!(restored.session.tracks[0].layers.len(), 2);
         assert_eq!(restored.session.tracks[1].layers.len(), 1);
-        assert_eq!(restored.history.nodes.len(), 4); // root + 3 appends
+        assert_eq!(restored.history.nodes.len(), 4);
     }
 
-    /// Bytes are deterministic — same input always produces same output.
     #[test]
     fn encoding_is_deterministic_for_equal_input() {
         let session = Session::new_default();
@@ -217,7 +168,6 @@ mod tests {
         );
     }
 
-    /// A manifest the pre-D209 code wrote with ciborium (captured 2026-11-25).
     fn ciborium_manifest() -> Vec<u8> {
         let hex: String = include_str!("../tests/fixtures/ciborium_manifest_v1.hex")
             .split_whitespace()
@@ -229,7 +179,6 @@ mod tests {
     fn a_manifest_ciborium_wrote_is_refused() {
         let legacy = ciborium_manifest();
         assert!(matches!(ProjectBundle::from_bytes(&legacy), Err(PersistenceError::Decode(_))));
-        // Control: the same bundle, decoded leniently and written canonically, loads.
         let bundle: ProjectBundle = DecodeOptions::new()
             .strictness(cbor_core::Strictness::LENIENT)
             .decode(&legacy)
@@ -246,7 +195,6 @@ mod tests {
     fn other_non_canonical_manifests_are_refused() {
         let canonical = ProjectBundle::new(Session::new_default(), History::new()).to_bytes().unwrap();
         assert!(ProjectBundle::from_bytes(&canonical).is_ok(), "control");
-        // The top-level map head widened to two bytes: well-formed, not canonical.
         assert!((0xa0..0xb8).contains(&canonical[0]), "a short map head");
         let mut wide = vec![0xb9, 0x00, canonical[0] & 0x1f];
         wide.extend_from_slice(&canonical[1..]);

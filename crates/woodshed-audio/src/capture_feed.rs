@@ -1,10 +1,3 @@
-//! Bounded mono input handoff to the output processor.
-//!
-//! The input analyzer owns the sole producer and the output processor owns
-//! the sole consumer. Allocation and consumer extraction happen on control
-//! threads. Queue operations never lock or allocate. A dropped sample is
-//! counted explicitly: an armed/recording take must fail if that count changes.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
@@ -15,8 +8,6 @@ struct Frame {
 }
 
 struct State {
-    // Even generations are disabled; odd generations are enabled. Frames
-    // carry this token so reset/disable cannot expose an earlier take.
     generation: AtomicU64,
     source_rate: AtomicU32,
     overflow: AtomicU64,
@@ -74,13 +65,11 @@ impl CaptureFeedProducer {
     }
 }
 
-/// Move-only consumer owned by the output processor after attachment.
 pub struct CaptureFeedConsumer {
     queue: rtrb::Consumer<Frame>,
     control: CaptureFeedControl,
 }
 
-/// Capture currently requires matching, known input and output rates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CaptureRateMismatch {
     pub source_rate: u32,
@@ -100,8 +89,6 @@ impl std::fmt::Display for CaptureRateMismatch {
 impl std::error::Error for CaptureRateMismatch {}
 
 impl CaptureFeedConsumer {
-    /// Pop one current-generation sample. At most the currently queued
-    /// slots are examined, even if the producer is concurrently active.
     pub fn pop_sample(&mut self) -> Option<f32> {
         for _ in 0..self.queue.slots() {
             let frame = self.queue.pop().ok()?;
@@ -113,22 +100,16 @@ impl CaptureFeedConsumer {
         None
     }
 
-    /// Lifetime count of rejected samples. Snapshot before arming and
-    /// compare throughout the take, including before publishing its buffer.
     pub fn overflow_count(&self) -> u64 {
         self.control.0.overflow.load(Ordering::Acquire)
     }
 
-    /// Discard a bounded snapshot of pending samples. To reset concurrently
-    /// produced audio as well, call `LooperCaptureHandle::clear` first.
     pub fn discard_pending(&mut self) {
         for _ in 0..self.queue.slots() {
             let _ = self.queue.pop();
         }
     }
 
-    /// Actual CPAL input configuration, published before the stream starts.
-    /// Zero means the analyzer has not yet been prepared.
     pub fn source_rate(&self) -> u32 {
         self.control.source_rate()
     }
@@ -184,7 +165,6 @@ mod tests {
         assert_eq!(consumer.pop_sample(), None);
         producer.push_samples(&[0.5]);
         assert_eq!(consumer.pop_sample(), Some(0.5));
-        // Draining does not erase the evidence that the take lost frames.
         assert_eq!(consumer.overflow_count() - before, 2);
     }
 

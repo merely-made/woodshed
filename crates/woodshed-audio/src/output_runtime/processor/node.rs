@@ -112,11 +112,6 @@ impl AudioNodeProcessor for Processor {
                             self.listening = None;
                             self.program_replacement = None;
                             if self.program.is_some() {
-                                // Session replacement silences the old
-                                // program at this callback boundary. If an
-                                // earlier transition awaits observation,
-                                // retain a dedicated stop request so it
-                                // cannot be displaced by ordinary controls.
                                 for voice in &mut self.program_voices {
                                     *voice = None;
                                 }
@@ -210,7 +205,6 @@ impl AudioNodeProcessor for Processor {
                         }
                     },
                     Command::Rewind => {
-                        // A stale queued rewind cannot redirect a selected take.
                         if self.selected_capture_bar().is_some() {
                             self.handled_commands += 1;
                             continue;
@@ -280,9 +274,6 @@ impl AudioNodeProcessor for Processor {
                         take,
                     } => {
                         if let Some(take) = take.take() {
-                            // This is a new accepted attempt, not the prior
-                            // invalidated take's waiting phase. Queue refusal
-                            // below still publishes its own invalid result.
                             self.invalid = false;
                             self.push_boundary(Boundary::Arm {
                                 bar: *bar_idx,
@@ -460,8 +451,6 @@ impl AudioNodeProcessor for Processor {
         _: &mut ProcExtra,
     ) -> ProcessStatus {
         self.flush_return();
-        // Waiting/count-in input is not part of a take. It must not fill the
-        // bounded feed and poison the take that begins at a future boundary.
         if self.take.is_none() && !self.playing {
             if let Some(feed) = self.feed.as_mut() {
                 feed.discard_pending();

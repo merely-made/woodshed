@@ -1,4 +1,3 @@
-# Separate process, same isolated production session/settings files as seed.
 settle 3
 ui-zoom 0.8
 click .pill Looper

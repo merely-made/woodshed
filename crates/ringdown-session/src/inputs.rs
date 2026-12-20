@@ -1,4 +1,3 @@
-//! Arming, triggers, keys and learning. One admission gate; nothing replayed.
 use super::*;
 use ringdown_model::{
     ActionKind, Binding, ControllerEvent, ControllerKind, LearnKind, MappingTarget, MessageKind,
@@ -67,8 +66,6 @@ impl Inner {
                     self.input_notice = Some("Only pedal actions have a MIDI binding".into());
                     return;
                 }
-                // The learning cursor starts at the click: earlier presses
-                // are discarded so the first new press is the one learned.
                 if self.pedal.input_events().invalidated {
                     self.input_notice =
                         Some("Controller connection changed; start learning again".into());
@@ -85,8 +82,6 @@ impl Inner {
         self.input_notice = Some(notice.into());
     }
 
-    /// Pads always work; keys, controllers and scripts need arming (G8).
-    /// The pedal gate's report, when the action reached it.
     pub(crate) fn trigger(
         &mut self,
         id: &ActionId,
@@ -122,7 +117,6 @@ impl Inner {
             },
         }
         let report = match (target, edge) {
-            // The pad is the old Trigger button: one tap, current receiver.
             (None, _) => self.pedal.trigger(&action),
             (Some(target), KeyEdge::Down) => self.pedal.press(&action, Some(target)),
             (Some(target), _) => self.pedal.trigger_for_target(&action, target),
@@ -146,9 +140,6 @@ impl Inner {
     }
 
     pub(crate) fn key(&mut self, key: &Shortcut, edge: KeyEdge) -> bool {
-        // The key that pressed a held momentary action releases it, whatever
-        // happened since (disarm, suspend, learning, the action's removal).
-        // Modifiers may be let go first, so the key alone matches.
         if edge == KeyEdge::Up {
             if let Some((_, action)) = self.key_hold.take_if(|(held, _)| held.key == key.key) {
                 self.release_def(&action);
@@ -202,7 +193,6 @@ impl Inner {
             || format!("key={}; edge={edge:?}; action={}", key.label(), action.id),
         );
         match edge {
-            // Fresh key-down only; releasing the key permits the next press.
             KeyEdge::Repeat => {},
             KeyEdge::Up => self.release(&action.id),
             KeyEdge::Down => {
@@ -245,8 +235,6 @@ impl Inner {
         self.save();
     }
 
-    /// Learning and host-targeted controllers read the drained history.
-    /// Live controller actions were already admitted on the input callback.
     pub(crate) fn poll_inputs(&mut self) {
         let batch = self.pedal.input_events();
         if batch.invalidated {
@@ -293,8 +281,6 @@ impl Inner {
             self.host_events.push(id);
             return;
         }
-        // The gate admits pedal actions on the input callback; app-link
-        // actions are the session's (R6). One send per press.
         if let Some(action) = live.iter().find(|action| {
             action.mapping_target == MappingTarget::Ringdown
                 && action.route() == Route::App
@@ -331,8 +317,6 @@ impl Inner {
         self.save();
     }
 
-    /// A real pedal's press becomes the binding. Enabled state, release
-    /// value and delay stay as they were; nothing is sent.
     fn capture_binding(&mut self, id: &ActionId, event: ControllerEvent) {
         let Some(action) = self.settings.active_mut().and_then(|p| p.action_mut(id)) else {
             return;

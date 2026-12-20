@@ -1,5 +1,3 @@
-//! Explicitly kept musical context. Keeping material associates it with a Set
-//! owner, without adding a Card or claiming harmonic derivation.
 use crate::{
     captured_arpeggio::CapturedRecipe, harmony::KeyedCatalogRef, working_sets::WorkingSetId,
 };
@@ -65,9 +63,6 @@ pub fn is_supported_subject(subject: &KeyedCatalogRef) -> bool {
 }
 
 impl MusicalContext {
-    /// Normalize imported structure while retaining stale catalog references.
-    /// First occurrences win; malformed duplicate/zero IDs and over-capacity
-    /// entries cannot create ambiguous targets or an unbounded scene.
     pub fn normalized(&self) -> Self {
         let mut identities = BTreeSet::new();
         let mut subjects = BTreeSet::new();
@@ -98,8 +93,6 @@ impl MusicalContext {
         &self.entries
     }
 
-    /// Refuse ambiguous imported occurrence identities rather than acting on
-    /// whichever entry happens to be first.
     pub fn get(&self, id: ContextItemId) -> Option<&MusicalContextItem> {
         let mut matches = self.entries.iter().filter(|item| item.id == id);
         let item = matches.next()?;

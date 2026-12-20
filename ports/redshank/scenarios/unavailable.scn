@@ -1,4 +1,3 @@
-# Fixture: unavailable. The item-scoped message and its retry, not a global toast.
 settle 30
 act select:gone
 act play

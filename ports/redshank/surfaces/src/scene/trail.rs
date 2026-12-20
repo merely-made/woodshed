@@ -1,16 +1,9 @@
-//! The trail projection (2g). Lane S3 owns this file.
-//!
-//! Listening sessions newest first, sectioned by the host's day label. Each
-//! card is washed from where the session started to where it stopped, with the
-//! notes made in it sitting on the wash.
-
 use crate::{
     CompactCommand, FullView, ListeningSessionRow, RedshankSurfaceState, format_span, format_time,
     percent,
 };
 use cambium::{PointerClick, button_with, el, text};
 
-/// `0:00 → 12:40 · now · 3 notes · completed`.
 fn meta_line(session: &ListeningSessionRow) -> String {
     let stop = match session.duration_ms {
         Some(duration) if session.completed && session.stop_ms >= duration => "end".to_owned(),
@@ -122,7 +115,6 @@ fn day_head(label: &str, listened_ms: u64) -> FullView {
 pub fn panel(state: &RedshankSurfaceState) -> FullView {
     let mut children: Vec<FullView> = Vec::new();
     let mut index = 0;
-    // Sessions arrive newest first; a day is a run of equal labels.
     while index < state.sessions.len() {
         let label = state.sessions[index].day_label.clone();
         let day: Vec<&ListeningSessionRow> = state.sessions[index..]
@@ -164,7 +156,6 @@ mod tests {
         assert_eq!(markup.matches("rs-trail-card").count(), 6);
         assert_eq!(markup.matches("aria-label=\"Day ").count(), 3);
         assert!(markup.contains("aria-label=\"Day TODAY\""));
-        // TODAY carries two sessions: 12:40 plus 17:01.
         assert_eq!(markup.matches("aria-label=\"Session 21").count(), 6);
         assert!(markup.contains("29m"));
         assert!(markup.contains("1h 10m this week"));

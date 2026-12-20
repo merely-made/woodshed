@@ -1,4 +1,3 @@
-//! The existing output worker, with its transition step exposed to fault tests.
 use super::{ClockCmd, Outcome, OutputState, pedal::Request};
 use std::sync::{
     Arc, Mutex,
@@ -82,8 +81,6 @@ impl Clock {
             );
         }
         if generation != self.generation || !ready {
-            // A replacement can occur entirely between polls. Readiness alone
-            // cannot establish that this is the subscriber we armed for.
             self.armed = false;
             self.transport = false;
         }
@@ -138,7 +135,6 @@ impl Clock {
         state.status = Some(status);
     }
     fn retire<P: Connection>(&mut self, mut out: P, state: &mut OutputState) {
-        // Stop only the same ready connection; never send it to a replacement.
         if self.transport && out.ready() && out.generation() == self.generation {
             Self::record_send(&mut out, state, &[0xfc], self.generation);
         }
@@ -207,7 +203,6 @@ fn run_with<P: Connection>(
                         });
                     }
                     if let Some(name) = target {
-                        // Do not hold the readout mutex through OS initialization.
                         let result = open(&name);
                         if revision != selection.load(Ordering::Acquire) {
                             if let Ok(previous) = result {
@@ -296,9 +291,6 @@ fn run_with<P: Connection>(
     }
 }
 
-// Each message uses the same selected connection and subscriber generation.
-// Release is scheduled in this worker at the binding's `release_ms`, so the
-// gap does not block clock.
 pub(crate) fn pedal_step<P: Connection>(
     request: &mut Request,
     out: &mut P,
@@ -372,8 +364,6 @@ pub(crate) fn pedal_step<P: Connection>(
     }
 }
 
-// OS work can take hundreds of milliseconds. Publish a new snapshot afterward,
-// without holding the readout mutex and blocking the UI through that operation.
 fn with_state(output: &Mutex<OutputState>, work: impl FnOnce(&mut OutputState)) {
     let mut state = output.lock().unwrap().clone();
     work(&mut state);

@@ -1,10 +1,6 @@
 use super::*;
 
 impl StageState {
-    /// The chord / scale tones of the active lens as frequencies (Hz),
-    /// lowest first — the raw material for the "♪ Hear" preview. Empty
-    /// for the Exercise lens (a fingering pattern, not one voiceable
-    /// chord) and before a progression is picked.
     pub fn voicing_pitches(&self) -> Vec<f32> {
         fn to_hz(ps: Vec<Pitch>) -> Vec<f32> {
             ps.iter().map(|p| p.frequency() as f32).collect()
@@ -33,8 +29,6 @@ impl StageState {
         }
     }
 
-    /// The active lens's material as an on-demand preview: `(pitches Hz,
-    /// duration secs, strum offset ms)`. Empty pitches = nothing to voice.
     pub fn voicing_preview(&self) -> (Vec<f32>, f32, f32) {
         let pitches = self.voicing_pitches();
         if pitches.is_empty() {
@@ -44,8 +38,6 @@ impl StageState {
         (pitches, dur, strum)
     }
 
-    /// Tones of the expanded progression chord (Hz) — the Progression
-    /// arm of [`Self::voicing_pitches`].
     pub(super) fn progression_expanded_pitches(&self) -> Option<Vec<f32>> {
         let idx = self.progression_idx?;
         let prog = progression_catalog().get(idx)?;
@@ -60,9 +52,6 @@ impl StageState {
         Some(ps.iter().map(|p| p.frequency() as f32).collect())
     }
 
-    /// A rehearsal card's material as a preview `(pitches Hz, duration
-    /// secs, strum offset ms)` — the Rehearsal-tab counterpart to
-    /// [`Self::voicing_preview`]. Riff cards don't voice (empty).
     pub fn card_voicing(&self, card: &Card) -> CardPreviewResult {
         resolve_card_timing(&card.timing, 120.0)?;
         if matches!(card.material, Material::ChordApproach { .. }) {
@@ -111,9 +100,6 @@ impl StageState {
             },
             Material::Riff { .. } => (Vec::new(), false),
             Material::Path { .. } => {
-                // A drawn path is inherently sequential: sound it as an
-                // ascending-style cascade *in drawn order* (its order is the
-                // material), not as a block.
                 let Ok(notes) = self.path_contact_pitches(card) else {
                     return Ok((Vec::new(), 0.0, 0.0));
                 };
@@ -127,20 +113,11 @@ impl StageState {
         if pitches.is_empty() {
             return Ok((pitches, 0.0, 0.0));
         }
-        // Walk is a behaviour, not a label: it visits the notes one at a time
-        // (the cascade shape) rather than sounding them together.
         let scale_like = scale_like || matches!(card.touch, Touch::Walk);
         let (dur, strum) = voicing_shape(pitches.len(), scale_like);
         Ok((pitches, dur, strum))
     }
 
-    /// The card's *effective* sound, after its mark mode is applied — the
-    /// audible half of mark + solo/mute. Off (or nothing marked) is the plain
-    /// voicing; Solo plays only the marked positions' pitches; Mute plays the
-    /// voicing minus the marked notes' pitch classes. Same shape tuple as
-    /// [`Self::card_voicing`]. This is what the "hear it" paths resolve to.
-    /// Resolve inherited rehearsal tempo before articulation and dwell are
-    /// calculated, so a Card without a BPM uses the same clock as its runner.
     pub fn card_sounding_pitches_at_tempo(
         &self,
         card: &Card,
@@ -176,8 +153,6 @@ impl StageState {
         match card.setting.mark_mode {
             MarkMode::Off => self.card_voicing(card),
             MarkMode::Solo => {
-                // Play only the marked positions, as their actual fretboard
-                // pitches — isolate the shape you selected.
                 let set: std::collections::HashSet<(usize, u8)> = marked.iter().copied().collect();
                 let contacts = match self.card_contact_pitches(card) {
                     Ok(contacts) => contacts,
@@ -204,8 +179,6 @@ impl StageState {
                 Ok((hz, dur, strum))
             },
             MarkMode::Mute => {
-                // Drop the marked notes' pitch classes from the clean voicing,
-                // so the chord keeps voicing nicely minus the muted note(s).
                 let contacts = self.card_contact_pitches(card).unwrap_or_default();
                 let muted_pcs: std::collections::HashSet<u8> = marked
                     .iter()
@@ -231,8 +204,6 @@ impl StageState {
         }
     }
 
-    /// Frequency (Hz) of the exercise step-through's current note.
-    /// `None` if the exercise generates no steps.
     pub fn exercise_current_pitch_hz(&self) -> Option<f32> {
         let ex = self.exercise();
         let params = ExerciseParams {

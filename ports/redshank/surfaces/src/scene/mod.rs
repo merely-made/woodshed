@@ -1,11 +1,3 @@
-//! Feed-node projections for the Overview tab and the phone feed page. Lane S3 owns this directory.
-//!
-//! One structure, three projections: the chain (1g wide, 2c phone), the orrery
-//! (2f), and the trail (2g). The scene header selects among them; the header,
-//! the summary, and the legend live here because all three share them.
-//!
-//! Hosts must append [`SCENE_CSS`] to the Redshank stylesheet.
-
 pub mod card;
 pub mod chain;
 pub mod geometry;
@@ -15,15 +7,10 @@ pub mod trail;
 use crate::{CompactCommand, FullView, RedshankSurfaceState, Scene, format_bytes, format_span};
 use cambium::{PointerClick, button, el, text};
 
-/// Whether the scene shows every feed at once (the Overview) or one feed.
-///
-/// `current_feed()` falls back to the first feed, so it is `None` only for an
-/// empty library; the overview is keyed off an unset `selected_feed` instead.
 pub fn is_overview(state: &RedshankSurfaceState) -> bool {
     state.selected_feed.is_none()
 }
 
-/// `1,260`.
 fn grouped(value: usize) -> String {
     let digits = value.to_string();
     let mut out = String::new();
@@ -36,7 +23,6 @@ fn grouped(value: usize) -> String {
     out
 }
 
-/// The header's right-hand fact: the whole library, one feed, or the week.
 fn summary(state: &RedshankSurfaceState) -> String {
     if state.scene == Scene::Trail {
         let listened: u64 = state
@@ -128,7 +114,6 @@ fn header(state: &RedshankSurfaceState) -> FullView {
     Box::new(el("div", row).attr("class", "rs-scene-head"))
 }
 
-/// listened / in progress / now / note, for the wide chain.
 fn legend() -> FullView {
     let entries: Vec<FullView> = [
         ("rs-node rs-node-listened", "listened"),
@@ -157,7 +142,6 @@ fn legend() -> FullView {
     )
 }
 
-/// The scene the state selects, over the current feed.
 pub fn panel(state: &RedshankSurfaceState) -> FullView {
     let mut children: Vec<FullView> = vec![header(state)];
     match state.scene {
@@ -177,8 +161,6 @@ pub fn panel(state: &RedshankSurfaceState) -> FullView {
     )
 }
 
-/// Scene-local rules. The shell appends this to the Redshank stylesheet;
-/// only `--t-*`, `--font-*`, `--space-*`, and `--text-*` tokens appear here.
 pub const SCENE_CSS: &str = r#"
 .rs-scene { display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-12); }
 .rs-scene-head { display: flex; align-items: center; gap: var(--space-12); }
@@ -187,7 +169,6 @@ pub const SCENE_CSS: &str = r#"
 .rs-scene-refresh { font-size: var(--text-label); color: var(--t-text); background: var(--t-bg);
   border: 0; padding: var(--space-4) var(--space-8); box-shadow: inset 0 0 0 1px var(--t-surface-2); }
 
-/* Nodes. Sizes are scene facts, so they are scoped to the scene. */
 .rs-scene .rs-node { display: block; width: 20px; height: 20px; background: var(--t-surface);
   box-shadow: inset 0 0 0 1px var(--t-surface-2); }
 .rs-scene .rs-node-listened { background: var(--t-text-dim); }
@@ -202,7 +183,6 @@ pub const SCENE_CSS: &str = r#"
   font-family: var(--font-mono); font-size: var(--text-label); color: var(--t-text-dim);
   overflow: hidden; white-space: nowrap; }
 
-/* Chain, wide (1g): one relative row per feed, connectors as 1px boxes. */
 .rs-chain { display: flex; flex-direction: column; gap: var(--space-8); }
 .rs-chain-row { position: relative; height: 108px; }
 .rs-chain-node { position: absolute; transform: translate(-50%, -50%); }
@@ -219,7 +199,6 @@ pub const SCENE_CSS: &str = r#"
 .rs-chain-feed-title { position: absolute; left: 0; top: 56px; font-size: var(--text-label);
   color: var(--t-text); white-space: nowrap; overflow: hidden; width: 80px; }
 
-/* Chain, vertical (2c): node column plus an episode card. */
 .rs-chain-vertical { display: grid; grid-template-columns: 28px 1fr; gap: var(--space-8); align-items: center; }
 .rs-chain-cell { display: grid; place-items: center; }
 .rs-chain-card { display: flex; align-items: center; gap: var(--space-8);
@@ -238,7 +217,6 @@ pub const SCENE_CSS: &str = r#"
   font-size: var(--text-label); color: var(--t-text-dim); }
 .rs-chain-legend-item { display: flex; align-items: center; gap: var(--space-4); }
 
-/* Orrery (2f): a fixed relative box, everything placed from the centre. */
 .rs-orrery { position: relative; height: 380px; }
 .rs-orrery-ring { position: absolute; left: 50%; top: 190px; width: 280px; height: 280px;
   transform: translate(-50%, -50%); border: 1px dashed var(--t-surface-2); border-radius: 50%; }
@@ -253,7 +231,6 @@ pub const SCENE_CSS: &str = r#"
   white-space: nowrap; }
 .rs-orrery-older { background: color-mix(in srgb, var(--t-text-dim) 35%, transparent); }
 
-/* Trail (2g): a washed card per session, sectioned by day. */
 .rs-trail { display: flex; flex-direction: column; gap: var(--space-8); }
 .rs-trail-day { display: flex; align-items: center; gap: var(--space-8); font-family: var(--font-mono);
   font-size: var(--text-label); color: var(--t-text-dim); }
@@ -273,7 +250,6 @@ pub const SCENE_CSS: &str = r#"
 .rs-trail-action { border: 0; background: var(--t-bg); color: var(--t-text);
   font-size: var(--text-label); padding: var(--space-4) var(--space-8); }
 
-/* Context card, shared by chain and orrery. */
 .rs-scene .rs-card { display: flex; flex-direction: column; gap: var(--space-8); max-width: 320px;
   padding: var(--space-12); background: var(--t-surface); box-shadow: inset 0 0 0 1px var(--t-surface-2); }
 .rs-card-title { font-size: var(--text-ui-13); color: var(--t-text); overflow: hidden; white-space: nowrap; }
@@ -285,9 +261,6 @@ pub const SCENE_CSS: &str = r#"
   font-size: var(--text-label); padding: var(--space-4) var(--space-8); }
 "#;
 
-/// The one fixture the three projections are checked against: a feed of six
-/// episodes (two completed, one in progress, one playing, two unplayed), three
-/// notes on the playing episode, and six listening sessions over three days.
 #[cfg(test)]
 pub(super) mod test_fixture {
     use crate::{
@@ -512,7 +485,6 @@ pub(super) mod test_fixture {
         }
     }
 
-    /// A runner over the scene panel alone.
     pub fn runner(state: RedshankSurfaceState) -> Runner {
         let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
         Runner::new(dom, super::panel as FullLogic, state)
@@ -551,8 +523,6 @@ mod tests {
         let orrery = markup(Scene::Orrery);
         let trail = markup(Scene::Trail);
         assert_eq!(chain.matches("class=\"rs-chain-card").count(), 6);
-        // Episode squares only: the dashed next node and the three note
-        // satellites ride the same field.
         let squares = orrery.matches("class=\"rs-node").count();
         assert_eq!(squares - orrery.matches("rs-node-next").count(), 6);
         assert_eq!(orrery.matches("class=\"rs-gnode").count(), 3);

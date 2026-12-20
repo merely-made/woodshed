@@ -1,4 +1,3 @@
-# Fresh-process reopen uses the same frozen host and sealed store.
 settle 5
 ui-zoom 0.8
 assert snap overview-active == true

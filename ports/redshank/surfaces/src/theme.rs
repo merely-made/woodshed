@@ -1,26 +1,9 @@
-//! Seeds, tokens, and the one Redshank stylesheet.
-//!
-//! Lane S1 owns this file. Both seeds derive through `tinct`; the sheet
-//! consumes only `--t-*`, `--font-*`, `--space-*`, and `--text-*` tokens.
-//!
-//! The brand shell seed derives from `tinct` exactly — its canvas values are
-//! themselves a `tinct` dark ladder off the shell neutral `#1B1523`. The
-//! wetland seed is not: the canvas author placed the greens off `tinct`'s dark
-//! lightness ladder (canvas OKLCH L 0.197 / 0.234 / 0.332 / 0.362 against
-//! `tinct`'s 0.16 / 0.21 / 0.26 / 0.32), and `tinct` steps one chroma through
-//! the whole ladder while the canvas saturates as it lightens. The best fit
-//! still misses by up to 24/255 per channel, so the wetland **dark** neutral
-//! and text roles are overridden with the endorsed canvas values; structure,
-//! accents, `on_*` picks, and every other wetland mode stay derived.
-
 use crate::{Mode, Seed};
 use tinct::{ModeProfile, Palette, Seeds, Srgb, color_to_hex, derive_palette_with};
 
 const EMBER: Srgb = Srgb::rgb(0xC7, 0x80, 0x2F);
 const SUCCESS: Srgb = Srgb::rgb(0x4F, 0xB3, 0x6E);
 
-/// Wetland: the launch seed. Neutral is the canvas surface, so hue and chroma
-/// of the derived modes stay the canvas green.
 fn wetland_seeds() -> Seeds {
     Seeds {
         primary: Srgb::rgb(0xD3, 0xE8, 0xDC),
@@ -35,7 +18,6 @@ fn wetland_seeds() -> Seeds {
     }
 }
 
-/// Brand shell: oxblood, lake, ember over the shell neutral.
 fn brand_seeds() -> Seeds {
     Seeds {
         primary: Srgb::rgb(0x6E, 0x17, 0x12),
@@ -50,9 +32,6 @@ fn brand_seeds() -> Seeds {
     }
 }
 
-/// The canvas-authored wetland dark neutrals, which `tinct`'s ladder cannot
-/// reach (see the module note). Order: bg, surface, surface-2, surface-hover,
-/// text, text-dim, text-disabled.
 const WETLAND_DARK_NEUTRALS: [Srgb; 7] = [
     Srgb::rgb(0x10, 0x17, 0x16),
     Srgb::rgb(0x17, 0x20, 0x1F),
@@ -72,7 +51,6 @@ fn profile(mode: Mode) -> ModeProfile {
     }
 }
 
-/// Existing endorsed product seeds, also used when forking a shared theme.
 pub fn seeds(seed: Seed) -> Seeds {
     match seed {
         Seed::Wetland => wetland_seeds(),
@@ -80,14 +58,10 @@ pub fn seeds(seed: Seed) -> Seeds {
     }
 }
 
-/// The `tinct` derivation with no Redshank correction applied. Public so a test
-/// can measure the drift the overrides stand in for.
 pub fn derived_palette(seed: Seed, mode: Mode) -> Palette {
     derive_palette_with(&seeds(seed), profile(mode))
 }
 
-/// The palette a scope class ships: derived, then corrected where the endorsed
-/// canvas is off the ladder.
 pub fn palette(seed: Seed, mode: Mode) -> Palette {
     let mut palette = derived_palette(seed, mode);
     if let (Seed::Wetland, Mode::Dark) = (seed, mode) {
@@ -104,7 +78,6 @@ pub fn palette(seed: Seed, mode: Mode) -> Palette {
     palette
 }
 
-/// Every seed and mode, in scope-class order.
 pub const SCOPES: [(Seed, Mode); 8] = [
     (Seed::Wetland, Mode::Dark),
     (Seed::Wetland, Mode::Light),
@@ -116,8 +89,6 @@ pub const SCOPES: [(Seed, Mode); 8] = [
     (Seed::BrandShell, Mode::HcLight),
 ];
 
-/// The scope class a seed and mode pair carries, mirroring
-/// [`RedshankSurfaceState::scope_class`](crate::RedshankSurfaceState::scope_class).
 pub fn scope_class(seed: Seed, mode: Mode) -> &'static str {
     match (seed, mode) {
         (Seed::Wetland, Mode::Dark) => "t-redshank",
@@ -131,7 +102,6 @@ pub fn scope_class(seed: Seed, mode: Mode) -> &'static str {
     }
 }
 
-/// The `--t-*` role block for one palette, without the braces.
 fn roles(palette: &Palette) -> String {
     let hex = color_to_hex;
     [
@@ -158,8 +128,6 @@ fn roles(palette: &Palette) -> String {
     .join(" ")
 }
 
-/// Exact product roles for a saved CSS-authoritative fork. This preserves
-/// Wetland's endorsed dark overrides without deriving a second color ladder.
 pub fn tabard_role_css(seed: Seed, mode: Mode) -> String {
     format!(
         ":root {{ {} }}",
@@ -167,9 +135,6 @@ pub fn tabard_role_css(seed: Seed, mode: Mode) -> String {
     )
 }
 
-/// Map a composing host's Tabard semantic roles onto the existing Redshank
-/// tokens. Omitted host roles preserve this seed/mode's exact endorsed colors.
-/// The host owns choice and stylesheet publication; this function has no store.
 pub fn host_role_css(seed: Seed, mode: Mode) -> String {
     let values = roles(&palette(seed, mode));
     let mut mapped = String::new();
@@ -184,14 +149,6 @@ pub fn host_role_css(seed: Seed, mode: Mode) -> String {
     format!(".rs-app {{ {mapped} }}")
 }
 
-/// The faces `--font-ui` and `--font-mono` name, bundled rather than assumed:
-/// neither Plex family is installed on a stock Windows, macOS, or Linux box.
-/// Each entry pins its bytes to a CSS family name, so the three weights of one
-/// family arrive as one family with three weights. A host hands this straight
-/// to the Cambium `Init.fonts` seam.
-///
-/// IBM Plex is under the SIL Open Font License 1.1; `assets/fonts/OFL.txt`
-/// travels with the faces.
 pub const FONTS: &[(&str, &[u8])] = &[
     (
         "IBM Plex Sans",
@@ -219,9 +176,6 @@ pub const FONTS: &[(&str, &[u8])] = &[
     ),
 ];
 
-/// The design-system tokens the sheet spends: families, type scale, tracking,
-/// and the spacing step. Emitted on the root and on the app element, because
-/// the scope class rides the app element itself.
 fn tokens() -> &'static str {
     concat!(
         ":root, .rs-app { ",
@@ -238,8 +192,6 @@ fn tokens() -> &'static str {
     )
 }
 
-/// The full stylesheet: scope classes for every seed and mode, tokens, and
-/// the `rs-*` component rules from `redshank.css`.
 pub fn sheet() -> String {
     let mut sheet = String::new();
     for (seed, mode) in SCOPES {
@@ -272,8 +224,6 @@ mod tests {
         tinct::color_from_hex(hex).expect("canvas hex")
     }
 
-    /// The shipped wetland dark palette is the endorsed canvas, within a few
-    /// points on every role.
     #[test]
     fn wetland_dark_matches_the_canvas() {
         let palette = palette(Seed::Wetland, Mode::Dark);
@@ -302,8 +252,6 @@ mod tests {
         }
     }
 
-    /// The brand shell needs no correction: its canvas values are a `tinct`
-    /// ladder off the shell neutral, so the raw derivation is exact.
     #[test]
     fn brand_dark_derives_exactly_from_tinct() {
         let palette = derived_palette(Seed::BrandShell, Mode::Dark);
@@ -316,8 +264,6 @@ mod tests {
             (palette.text_dim, "#ADA6B8"),
             (palette.text_disabled, "#716A7B"),
         ];
-        // `tinct`'s OKLCH round trip lands a channel off by one on the hover
-        // step; every other role is exact.
         for (got, want) in pairs {
             let want = canvas(want);
             assert!(
@@ -329,8 +275,6 @@ mod tests {
         }
     }
 
-    /// Records the drift the wetland override stands in for, so the day the
-    /// seeds or `tinct`'s ladder change the number is visible.
     #[test]
     fn wetland_derivation_drift_is_recorded() {
         let derived = derived_palette(Seed::Wetland, Mode::Dark);
@@ -366,11 +310,9 @@ mod tests {
         assert!(sheet.contains("--font-ui"));
     }
 
-    /// Livery has no `outline`; active rings are inset box-shadows.
     #[test]
     fn sheet_uses_no_outline_and_no_ellipsis() {
         let sheet = sheet();
-        // The banner comment names both; the rules must not use either.
         let rules = sheet
             .lines()
             .filter(|line| !line.trim_start().starts_with('*') && !line.contains("/*"))

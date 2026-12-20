@@ -118,7 +118,6 @@ fn seconds_take_refuses_clock_edits_without_touching_pcm_until_explicit_clear() 
                 .is_none()
         );
     }
-    // Duration itself is independent of BPM/meter before capture exists.
     let bank = LoopCaptures::default();
     let mut plan = seconds_plan(&take);
     let before = bank.prepare(&plan).unwrap().bars[0].duration_samples(44_100.0);

@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Shared pack export and standard MIDI commands. Private diagnostics are opt-in.
-
 #[cfg(feature = "packetlogger")]
 mod pklg;
 #[cfg(feature = "hyvibe-rpc")]
@@ -116,7 +113,6 @@ fn midi_command(command: &str, args: &[OsString]) -> Result<(), String> {
         return Ok(());
     }
     let (port, bytes) = parse_midi_send(args)?;
-    // Validate the complete command before opening a port or sending bytes.
     let mut output = MidiOut::connect_by_name(&port).map_err(|e| e.to_string())?;
     output.send_raw(&bytes).map_err(|e| e.to_string())?;
     println!("MIDI {bytes:02x?} accepted by output {port:?}; instrument action unconfirmed");

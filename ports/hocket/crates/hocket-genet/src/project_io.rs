@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Background project save/open work for the Genet host.
-//!
-//! The host kernel keeps the live audio engine and session state. This actor
-//! receives cloned save snapshots or a project path, performs zip-archive
-//! project I/O away from the kernel thread, then reports a typed result for the
-//! next frame to apply.
-
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
@@ -24,8 +11,6 @@ use muniment::ZipBackend;
 use personae::Ed25519PublicKey;
 use std::collections::BTreeSet;
 
-/// Host-owned replacement/identity generation plus persisted session identity.
-/// Neither value is serialized into a project or handoff envelope.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProjectScope {
     pub generation: u64,
@@ -62,16 +47,10 @@ pub enum ProjectCommand {
         solo: BTreeSet<TrackId>,
         length: ExportLength,
     },
-    /// Serialize an already-signed hand-off envelope and write it to `path`.
-    /// The main thread builds the envelope (signing needs the private identity);
-    /// the worker only pays the CBOR-over-media serialization and the file I/O.
     WriteHandoff {
         path: PathBuf,
         envelope: HandoffEnvelope,
     },
-    /// Read a hand-off file, authenticate it against `recipient`, and
-    /// materialize its snapshot for review. Verification needs only the
-    /// recipient's public key, so the whole receive runs off the kernel thread.
     ReadHandoff {
         path: PathBuf,
         recipient: Ed25519PublicKey,
@@ -92,12 +71,9 @@ pub enum ProjectUpdate {
     Exported {
         path: PathBuf,
     },
-    /// A hand-off envelope was serialized and written to `path`.
     HandoffWritten {
         path: PathBuf,
     },
-    /// An incoming hand-off authenticated and materialized, ready to stage for
-    /// review. It is not applied to the live session until the host accepts it.
     HandoffReceived {
         received: ReceivedHandoff,
     },
@@ -419,8 +395,6 @@ mod tests {
             _ => panic!("expected hand-off written"),
         }
 
-        // A hand-off addressed to someone else must surface an error, and the
-        // worker must survive it (a later read still gets served).
         assert!(send(
             &worker,
             ProjectCommand::ReadHandoff {
@@ -490,7 +464,6 @@ mod tests {
             assert!(matches!(reply.update.value, ProjectUpdate::Failed { .. }));
         }
     }
-    /// Explicit filesystem fixture; never opens a device or user identity.
     #[test]
     #[ignore = "requires an owned HOCKET_PROJECT_NATIVE_FIXTURE_DIR"]
     fn prepare_native_project_fixture() {

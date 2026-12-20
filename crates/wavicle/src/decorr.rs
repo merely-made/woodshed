@@ -1,21 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Inverse decorrelation: metadata parsing and the mono/stereo passes.
-//!
-//! Portions derived from WavPack (dbry/WavPack, `decorr_utils.c`, `unpack.c`,
-//! and the weight macros in `wavpack_local.h`), Copyright (c) David Bryant /
-//! Conifer Software, BSD-3-Clause; see ATTRIBUTION.md.
-//!
-//! Terms, weights, and sample history arrive in metadata sub-blocks stored in
-//! the *opposite* order from the pass array (last pass first), and every
-//! arithmetic step below must match the reference bit-for-bit: the weight
-//! application rounding, the sign-trick weight updates, and the +/-1024 clip
-//! used by the cross-channel terms.
-
 #[cfg(feature = "decode")]
 use crate::entropy::wp_exp2s;
 use crate::error::Error;
@@ -33,7 +15,6 @@ pub struct DecorrPass {
     pub samples_b: [i32; MAX_TERM],
 }
 
-/// Parse `ID_DECORR_TERMS`. `passes[0]` receives the *last* stored byte.
 #[cfg(feature = "decode")]
 pub fn read_decorr_terms(data: &[u8], mono: bool) -> Result<Vec<DecorrPass>, Error> {
     if data.len() > MAX_NTERMS {
@@ -57,7 +38,6 @@ pub fn read_decorr_terms(data: &[u8], mono: bool) -> Result<Vec<DecorrPass>, Err
     Ok(passes)
 }
 
-/// `restore_weight` from `entropy_utils.c`.
 #[cfg(feature = "decode")]
 fn restore_weight(weight: i8) -> i32 {
     let mut result = i32::from(weight) * 8;
@@ -67,7 +47,6 @@ fn restore_weight(weight: i8) -> i32 {
     result
 }
 
-/// Parse `ID_DECORR_WEIGHTS`: stored from the last pass backward.
 #[cfg(feature = "decode")]
 pub fn read_decorr_weights(
     data: &[u8],
@@ -88,8 +67,6 @@ pub fn read_decorr_weights(
     Ok(())
 }
 
-/// Parse `ID_DECORR_SAMPLES`: history from the last pass backward, layout
-/// depending on each pass's term.
 #[cfg(feature = "decode")]
 pub fn read_decorr_samples(
     data: &[u8],
@@ -141,22 +118,18 @@ pub fn read_decorr_samples(
     Ok(())
 }
 
-/// `apply_weight`: the reference's dual path, chosen per sample magnitude.
 #[inline]
 fn apply_weight(weight: i32, sample: i32) -> i32 {
     if sample != i32::from(sample as i16) {
-        // apply_weight_f: split multiply to survive 32-bit overflow.
         ((((sample & 0xffff).wrapping_mul(weight)) >> 9)
             .wrapping_add(((sample & !0xffff) >> 9).wrapping_mul(weight))
             .wrapping_add(1))
             >> 1
     } else {
-        // apply_weight_i
         (weight.wrapping_mul(sample).wrapping_add(512)) >> 10
     }
 }
 
-/// `update_weight`: nudge by delta toward agreement of signs.
 #[inline]
 fn update_weight(weight: &mut i32, delta: i32, source: i32, result: i32) {
     if source != 0 && result != 0 {
@@ -165,7 +138,6 @@ fn update_weight(weight: &mut i32, delta: i32, source: i32, result: i32) {
     }
 }
 
-/// `update_weight_clip`: as above but clipped to +/-1024 (cross-channel terms).
 #[inline]
 #[cfg(feature = "decode")]
 fn update_weight_clip(weight: &mut i32, delta: i32, source: i32, result: i32) {
@@ -179,9 +151,6 @@ fn update_weight_clip(weight: &mut i32, delta: i32, source: i32, result: i32) {
     }
 }
 
-/// One forward mono pass (`decorr_mono_buffer` for a single term), the exact
-/// inverse of [`decorr_mono_pass`]. Positive terms 1..8 and 17/18. Sample
-/// history is left un-normalized, which is fine for single-block encoding.
 #[cfg(feature = "encode")]
 pub fn forward_decorr_mono_pass(dpp: &mut DecorrPass, buffer: &mut [i32]) {
     let delta = dpp.delta;
@@ -218,8 +187,6 @@ pub fn forward_decorr_mono_pass(dpp: &mut DecorrPass, buffer: &mut [i32]) {
     dpp.weight_a = weight;
 }
 
-/// One forward stereo pass, the exact inverse of [`decorr_stereo_pass`], for
-/// positive terms 1..8 and 17/18 (no cross-channel terms at this milestone).
 #[cfg(feature = "encode")]
 pub fn forward_decorr_stereo_pass(dpp: &mut DecorrPass, buffer: &mut [i32]) {
     let delta = dpp.delta;
@@ -267,7 +234,6 @@ pub fn forward_decorr_stereo_pass(dpp: &mut DecorrPass, buffer: &mut [i32]) {
     }
 }
 
-/// One inverse pass over a mono buffer (`decorr_mono_pass`).
 #[cfg(feature = "decode")]
 pub fn decorr_mono_pass(dpp: &mut DecorrPass, buffer: &mut [i32]) {
     let delta = dpp.delta;
@@ -322,7 +288,6 @@ pub fn decorr_mono_pass(dpp: &mut DecorrPass, buffer: &mut [i32]) {
     dpp.weight_a = weight;
 }
 
-/// One inverse pass over an interleaved stereo buffer (`decorr_stereo_pass`).
 #[cfg(feature = "decode")]
 pub fn decorr_stereo_pass(dpp: &mut DecorrPass, buffer: &mut [i32]) {
     let delta = dpp.delta;

@@ -1,9 +1,3 @@
-//! Bounded nearby catalog candidates for the musical Stage readings.
-//!
-//! Candidate ranking is a read model. It never changes Set membership or the
-//! scene's placement policy, and keeps the reading distance separate from the
-//! optional exact pitch-motion comparison.
-
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use woodshedding::pitch::PitchClass;
@@ -28,12 +22,6 @@ pub struct StageCandidate {
     pub pitch_motion: Option<crate::harmony::PitchClassMotion>,
 }
 
-/// Rank the 24 major/minor triads for the selected musical reading.
-///
-/// `omit` represents authored foreground material. The focused realization is
-/// also omitted from suggestions. Exact pitch motion is retained as a separate
-/// metric and becomes unavailable when the focus is not an equal-cardinality
-/// triad; unavailable is never encoded as zero.
 pub fn ranked_candidates(
     reading: StageGraphReading,
     focus: &KeyedCatalogRef,
@@ -108,8 +96,6 @@ fn metric_cmp<T: Ord>(left: Option<T>, right: Option<T>) -> std::cmp::Ordering {
 }
 
 fn fifth_sector(keyed: &KeyedCatalogRef) -> u8 {
-    // Multiplication by seven walks clockwise through the fifths; 7 is its
-    // own inverse modulo 12, so this also maps a pitch class to its sector.
     let root = if keyed.formula_id.contains("Minor") {
         PitchClass::new(keyed.root.value() + 3)
     } else {

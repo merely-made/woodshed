@@ -112,7 +112,6 @@ fn a_detached_lease_allows_a_new_import_without_granting_new_or_stale_controls()
     assert!(!lease.permits(2, &Command::Play));
     assert!(lease.permits(1, &Command::Play));
 
-    // After a successful import, the new peer owns the new recording.
     lease.peer = 2;
     lease.owner = WorkingSetId(2);
     assert!(lease.permits(2, &Command::Attach));

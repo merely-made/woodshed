@@ -12,7 +12,6 @@ fn takes_are_owner_qualified_navigation_nodes_and_orphans_stay_unassigned() {
     other.push(riff("Bridge"));
     let bridge = other.cards[0].id;
     let second = sets.create(&mut set, "Second", other);
-    // Parallel staging on separate owners mints distinct occurrence IDs.
     assert_ne!(verse, bridge);
     let missing_set = WorkingSetId(999);
     let mut manifest = LoopCaptureManifest {
@@ -89,7 +88,6 @@ fn takes_are_owner_qualified_navigation_nodes_and_orphans_stay_unassigned() {
             }]
         );
     }
-    // Admission only changes lane disclosure; it never adds or moves takes.
     let mut plan = admitted_plan(second);
     plan.segments[0].id.card = bridge;
     let admitted = take_overview(&set, &sets, Some(&plan), &manifest);
@@ -153,7 +151,6 @@ fn refused_manifest_keeps_references_visible_and_explained() {
             )
         })
         .collect();
-    // Duplicate identities never mint ambiguous navigation targets.
     assert_eq!(takes.len(), 1);
     assert!(takes[0].detail.contains("manifest is refused"));
 }
@@ -223,7 +220,6 @@ fn hosted_takes_appear_only_while_active() {
         session: SessionId::new(),
         links: vec![
             TakeLink { id: segment(0), track: TrackId::new(), phrase: verse, timing: timing.clone() },
-            // Cleared: linked, not active.
             TakeLink { id: segment(1), track: TrackId::new(), phrase: chorus, timing },
         ],
         active: vec![ActiveTake { id: segment(0), phrase: verse }],

@@ -1,15 +1,9 @@
-//! Tones (R6, app link only): the 3 by 3 slot grid, the chain editor from
-//! the link's effect catalog, slot gain, feedback suppression and sustain
-//! kill, Apply, Snapshot, Restore and Import from USB. Every slot says what
-//! Ringdown knows of it: local, sent or unknown. Nothing is read from the
-//! guitar.
 use crate::{Child, Ctx, ViewState, line, live};
 use cambium::{TextInput, clickable, el};
 use ringdown_model::{
     Command, EffectCatalog, Snapshot, ToneChange, ToneSlotView, ToneSpec, ToneState,
 };
 
-/// Shown on the screen at all times: the vendor app replaces the profile.
 pub const VENDOR_WARNING: &str = "The vendor app replaces the guitar's whole tone profile \
     when it connects. Snapshot your slots first; Restore puts them back.";
 
@@ -81,7 +75,6 @@ fn edit(slot: u8, change: ToneChange) -> Command {
     Command::EditTone { slot, change }
 }
 
-// One row per effect, each knob beside it: one screen's worth of controls.
 #[allow(clippy::too_many_lines)]
 fn chain<S: 'static, F>(
     slot: u8,

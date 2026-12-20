@@ -1,4 +1,3 @@
-# Fixture: local-playing. The pass-2 states, photographed through named acts.
 settle 30
 act tab:listen
 settle 10
@@ -7,7 +6,6 @@ capture listen-menus-shut
 act menu:queue:local-stereo
 settle 10
 capture listen-menu-open
-# One menu at a time: opening a note's menu closes the queue's.
 act menu:note:note-a
 settle 10
 capture note-menu-open

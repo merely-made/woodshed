@@ -1,9 +1,6 @@
 use super::*;
 
 impl UiState {
-    /// Focus a catalog material from the context graph. Selection updates the
-    /// board so the surrounding graph can be recomputed, but this never adds a
-    /// card to the Set.
     pub fn focus_context_catalog(&mut self, material: KeyedCatalogRef) -> bool {
         if material.formula_id.starts_with("arpeggio:") {
             let source = self.current_card().and_then(|card| {
@@ -58,8 +55,6 @@ impl UiState {
         true
     }
 
-    /// Hear the currently focused context material. Audition is intentionally
-    /// separate from both focus and Add to Set.
     pub fn audition_context_focus(&mut self) {
         if let Some(material) = self.context_focus.clone() {
             if self.is_inspected_chord_approach(&material) {
@@ -120,8 +115,6 @@ impl UiState {
         }
     }
 
-    /// Add the focused context material to the Set, preserving the existing
-    /// provenance path used by the Related panel's explicit Stage action.
     pub fn add_context_focus_to_set(&mut self) {
         let Some(material) = self.context_focus.clone() else {
             return;
@@ -154,8 +147,6 @@ impl UiState {
         }
     }
 
-    /// Clear only the context focus. The current board selection and Set stay
-    /// intact, which makes this safe for a small dismiss affordance.
     pub fn clear_context_focus(&mut self) {
         self.context_focus = None;
     }
@@ -182,9 +173,6 @@ impl UiState {
             .min(36);
     }
 
-    /// Disclose the next reading-owned candidates without changing Set
-    /// membership or auditioning anything. Existing positions remain the
-    /// scene's responsibility; these keys only widen the read model.
     pub fn show_nearby_context(&mut self) {
         let Some(focus) = self.context_focus.clone().or_else(|| {
             self.set
@@ -230,8 +218,6 @@ impl UiState {
         {
             retained.insert(focus.clone());
         }
-        // Retain manually placed context if a reading supplies it. Fixed musical
-        // readings normally have no such overrides.
         retained.extend(
             displayed
                 .iter()

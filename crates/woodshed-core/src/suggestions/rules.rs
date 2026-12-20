@@ -35,10 +35,6 @@ impl RuleReason {
     }
 }
 
-/// Three groups take turns: history seen at least `stale_after_days` ago
-/// (oldest first), graph neighbors of the focus, then catalog progressions.
-/// Taking turns keeps a long history from crowding out the other groups.
-/// Catalog identity resolves every tie inside a group.
 pub fn menu(
     session: &PersistedSession,
     stage: &StageState,
@@ -121,7 +117,6 @@ pub fn menu(
         groups[usize::from(group)].push_back((id, why));
     }
 
-    // Materialize only the offered entries, with the same staging path as the lens.
     let mut builder = StageState::new();
     builder.set_root(stage.root_idx);
     builder.set_tuning(stage.tuning_idx);
@@ -141,7 +136,6 @@ pub fn menu(
             catalog_id: id,
         })
     };
-    // Each group's turn yields its next entry that survives the filters.
     let limit = limit.min(MAX_MENU);
     let mut menu = Vec::new();
     while menu.len() < limit && groups.iter().any(|group| !group.is_empty()) {

@@ -1,5 +1,3 @@
-//! Device-local desktop preferences, independent of the selected persona.
-
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -39,8 +37,6 @@ fn decode(bytes: &[u8]) -> Result<DesktopSettings, String> {
     Ok(settings)
 }
 
-/// Load only `root/desktop.json`. An absent file has no persisted preferences;
-/// an unreadable or invalid file remains untouched and is reported to the host.
 pub(crate) fn load(root: &Path) -> Result<DesktopSettings, String> {
     let path = path(root);
     let metadata = match std::fs::symlink_metadata(&path) {
@@ -58,12 +54,8 @@ pub(crate) fn load(root: &Path) -> Result<DesktopSettings, String> {
     decode(&bytes)
 }
 
-/// Replace valid preferences through a synced sibling file. Existing corrupt,
-/// unreadable, or nonregular destinations are retained for explicit recovery.
-/// Both the prepared bytes and the published bytes are verified before success.
 pub(crate) fn save(root: &Path, settings: &DesktopSettings) -> Result<(), String> {
     validate(settings)?;
-    // Do not turn the host's default after a failed load into an implicit reset.
     load(root)?;
     let bytes = serde_json::to_vec_pretty(settings)
         .map_err(|error| format!("Could not encode desktop preferences: {error}"))?;
@@ -86,8 +78,6 @@ pub(crate) fn save(root: &Path, settings: &DesktopSettings) -> Result<(), String
     temporary
         .persist(path(root))
         .map_err(|error| format!("Could not publish desktop preferences: {error}"))?;
-    // Atomic publication has committed. Directory syncing is best effort, as in
-    // the practice backend; a failed sync cannot roll back that publication.
     #[cfg(unix)]
     if let Ok(directory) = std::fs::File::open(root) {
         let _ = directory.sync_all();

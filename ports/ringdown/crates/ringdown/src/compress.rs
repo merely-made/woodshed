@@ -1,48 +1,5 @@
-//! The vendor's JSON compression, as used by the LLT2 transport.
-//!
-//! Firmware from 1.2.2 onward carries large messages through a bespoke codec
-//! rather than raw JSON. It is not a general-purpose compressor: it knows this
-//! protocol's vocabulary by heart and encodes JSON structurally, four bits at a
-//! time.
-//!
-//! - Structural tokens (`{`, `}`, `,`, `:`, `[`, `]`, `true`, `false`, `null`)
-//!   cost **one nibble** each.
-//! - A string in [`KEYWORDS`] costs a nibble plus a byte, so `"jsonrpc"`
-//!   travels in 12 bits rather than 72.
-//! - Any other string carries a length, then its UTF-8 bytes.
-//! - Numbers are packed as BCD, one nibble per character, so `-3.5` is five
-//!   nibbles including its sign and point.
-//!
-//! # Provenance, and one deliberate divergence
-//!
-//! Recovered from the vendor's `JsonCompressor` and `NibbleList`. The encoder
-//! there is unambiguous and is reproduced faithfully. Its *decoder*, as
-//! decompiled, advances one nibble too many for every multi-nibble token:
-//! `BT_STRING_DICT` consumes four nibbles where the encoder writes three, and
-//! the same off-by-one appears in all four variable-length branches while
-//! single-nibble tokens are correct.
-//!
-//! Correct for the simple case and uniformly wrong by one for the compound
-//! ones is the signature of a decompiler mis-hoisting a loop increment, not of
-//! a real protocol quirk — and a decoder matching it could not read its own
-//! encoder's output. So [`decode`] is written as the exact inverse of
-//! [`encode`] and the pair is tested by round-trip. The peer that matters is
-//! the firmware, which must accept what the vendor's encoder emits.
-//!
-//! **Unverified against hardware.** No compressed payload has been captured
-//! from the instrument yet; every reply so far arrived uncompressed. This is a
-//! careful reading, not a confirmed fact, until a device answers a compressed
-//! request.
-
 use alloc::{string::String, vec::Vec};
 
-/// Every string the firmware knows by index.
-///
-/// Order is load-bearing: an entry's position *is* its encoding, so this must
-/// never be sorted, deduplicated, or otherwise tidied. It happens to arrive in
-/// codepoint order, which is what allowed the ten entries stored as symbolic
-/// constants in the vendor's source to be resolved and then checked by the
-/// position they had to occupy.
 pub const KEYWORDS: [&str; 163] = [
     "2.0",
     "ActivateSpkFilter",
@@ -209,7 +166,6 @@ pub const KEYWORDS: [&str; 163] = [
     "wireless",
 ];
 
-/// The four-bit tag opening every token.
 mod block {
     pub const START: u8 = 0;
     pub const LEFT_BRACE: u8 = 1;
@@ -228,16 +184,12 @@ mod block {
     pub const END: u8 = 15;
 }
 
-/// The longest string the short form's four-bit length can describe.
 pub const SHORT_STRING_MAX: usize = 15;
 
-/// The longest string the long form's twelve-bit length can describe.
 pub const LONG_STRING_MAX: usize = 4095;
 
-/// The most characters a number may have, given its four-bit length.
 pub const NUMBER_MAX_CHARS: usize = 15;
 
-/// The BCD encoding of a character a number may contain.
 fn to_bcd(c: char) -> Option<u8> {
     Some(match c {
         '0'..='9' => c as u8 - b'0',
@@ -250,7 +202,6 @@ fn to_bcd(c: char) -> Option<u8> {
     })
 }
 
-/// The inverse of [`to_bcd`].
 fn from_bcd(b: u8) -> Option<char> {
     Some(match b {
         0..=9 => (b + b'0') as char,
@@ -263,11 +214,8 @@ fn from_bcd(b: u8) -> Option<char> {
     })
 }
 
-/// Writes 4, 8 and 12-bit fields, tracking half-byte alignment so that a
-/// nibble never pads out to a whole byte.
 struct NibbleWriter {
     bytes: Vec<u8>,
-    /// True when the next write begins a fresh byte.
     aligned: bool,
 }
 
@@ -312,7 +260,6 @@ impl NibbleWriter {
     }
 }
 
-/// Reads the fields [`NibbleWriter`] writes, indexed by nibble rather than byte.
 struct NibbleReader<'a> {
     bytes: &'a [u8],
     at: usize,
@@ -354,21 +301,14 @@ impl<'a> NibbleReader<'a> {
     }
 }
 
-/// Why a document could not be compressed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EncodeError {
-    /// A string exceeded what the twelve-bit length field can describe.
     StringTooLong(usize),
-    /// A number had more characters than the four-bit length field allows.
     NumberTooLong(usize),
-    /// A character appeared where the grammar does not allow one.
     Unexpected {
-        /// Character offset into the input.
         at: usize,
-        /// The offending character.
         found: char,
     },
-    /// A string was opened and never closed.
     UnterminatedString,
 }
 
@@ -391,12 +331,6 @@ impl core::fmt::Display for EncodeError {
 
 impl core::error::Error for EncodeError {}
 
-/// Compress a JSON document.
-///
-/// Works on the JSON *source text*, so string contents travel exactly as
-/// written, escapes included. `\"` is consumed as a unit rather than read as a
-/// closing quote — the vendor's encoder does not do this and terminates such a
-/// string early, which is a fault in it rather than a property of the format.
 pub fn encode(json: &str) -> Result<Vec<u8>, EncodeError> {
     let src: Vec<char> = json.chars().collect();
     let mut w = NibbleWriter::new();
@@ -430,8 +364,6 @@ pub fn encode(json: &str) -> Result<Vec<u8>, EncodeError> {
                 w.push4(block::COLON);
                 i += 1;
             }
-            // The literals are recognised by their first character and skipped
-            // whole, exactly as the vendor does.
             't' => {
                 w.push4(block::TRUE);
                 i += 4;
@@ -457,7 +389,6 @@ pub fn encode(json: &str) -> Result<Vec<u8>, EncodeError> {
                 w.push4(block::NUMBER);
                 w.push4(text.chars().count() as u8);
                 for ch in text.chars() {
-                    // scan_number accepts only characters to_bcd knows.
                     w.push4(to_bcd(ch).unwrap_or(0));
                 }
                 i = next;
@@ -475,7 +406,6 @@ pub fn encode(json: &str) -> Result<Vec<u8>, EncodeError> {
     Ok(w.bytes)
 }
 
-/// Collect a string's source characters, from its opening quote to its close.
 fn scan_string(src: &[char], start: usize) -> Result<(String, usize), EncodeError> {
     let mut out = String::new();
     let mut i = start + 1;
@@ -483,8 +413,6 @@ fn scan_string(src: &[char], start: usize) -> Result<(String, usize), EncodeErro
         match src[i] {
             '"' => return Ok((out, i + 1)),
             '\\' => {
-                // Keep the escape intact and step over both characters, so an
-                // escaped quote is not mistaken for the end of the string.
                 out.push('\\');
                 if let Some(next) = src.get(i + 1) {
                     out.push(*next);
@@ -500,7 +428,6 @@ fn scan_string(src: &[char], start: usize) -> Result<(String, usize), EncodeErro
     Err(EncodeError::UnterminatedString)
 }
 
-/// Collect a number's source characters.
 fn scan_number(src: &[char], start: usize) -> (String, usize) {
     let mut out = String::new();
     let mut i = start;
@@ -511,7 +438,6 @@ fn scan_number(src: &[char], start: usize) -> (String, usize) {
     (out, i)
 }
 
-/// Emit a string in whichever of the three forms fits it.
 fn encode_string(w: &mut NibbleWriter, text: &str) -> Result<(), EncodeError> {
     if let Some(index) = KEYWORDS.iter().position(|k| *k == text) {
         w.push4(block::STRING_DICT);
@@ -534,12 +460,6 @@ fn encode_string(w: &mut NibbleWriter, text: &str) -> Result<(), EncodeError> {
     Ok(())
 }
 
-/// Decompress a document produced by [`encode`].
-///
-/// Returns `None` for anything that is not this format — in particular for
-/// input whose first nibble is not the start marker. That check is what lets a
-/// caller tell a compressed frame from a plain JSON reply arriving on the same
-/// characteristic, so it is a feature rather than mere validation.
 pub fn decode(bytes: &[u8]) -> Option<String> {
     let mut r = NibbleReader::new(bytes);
     if r.read4()? != block::START {
@@ -550,11 +470,6 @@ pub fn decode(bytes: &[u8]) -> Option<String> {
     loop {
         match r.read4()? {
             block::END => return Some(out),
-            // A zero nibble in token position is padding, not a second START.
-            // The instrument emits one before the closing brace of at least
-            // some replies (captured from `ReadBank`), and rejecting it threw
-            // away a perfectly good message. Skipping it yields well-formed
-            // JSON; treating it as an error does not.
             block::START => {}
             block::LEFT_BRACE => out.push('{'),
             block::RIGHT_BRACE => out.push('}'),
@@ -590,7 +505,6 @@ pub fn decode(bytes: &[u8]) -> Option<String> {
     }
 }
 
-/// Read `len` bytes of string body and append them, quoted.
 fn read_string(r: &mut NibbleReader<'_>, len: usize, out: &mut String) -> Option<()> {
     let mut bytes = Vec::with_capacity(len);
     for _ in 0..len {
@@ -615,14 +529,12 @@ mod tests {
 
     #[test]
     fn the_dictionary_is_the_size_the_format_assumes() {
-        // An 8-bit index caps the dictionary at 256 entries.
         assert_eq!(KEYWORDS.len(), 163);
         assert!(KEYWORDS.len() <= 256);
     }
 
     #[test]
     fn the_dictionary_has_no_duplicates() {
-        // A duplicate would make encoding ambiguous and silently pick one.
         for (i, a) in KEYWORDS.iter().enumerate() {
             assert!(
                 !KEYWORDS[i + 1..].contains(a),
@@ -631,9 +543,6 @@ mod tests {
         }
     }
 
-    /// Order is the encoding, so this pins a few positions that the wire
-    /// depends on. A reordering that kept every entry would still break the
-    /// protocol, and only a test like this would notice.
     #[test]
     fn dictionary_positions_are_pinned() {
         assert_eq!(KEYWORDS[0], "2.0");
@@ -667,8 +576,6 @@ mod tests {
         );
     }
 
-    /// The analysis reply is the densest real payload seen: nested arrays of
-    /// signed decimals, which exercises BCD and bracket handling together.
     #[test]
     fn the_captured_analysis_round_trips() {
         round_trip("[[4,106,-3.3,6],[4,228,-6.8,3.75],[4,545,-7.8,8.1],[4,3760,-3.8,6]]");
@@ -685,10 +592,8 @@ mod tests {
 
     #[test]
     fn dictionary_strings_compress_to_twelve_bits() {
-        // Tag nibble plus an 8-bit index, inside a start/end pair.
         let encoded = encode("\"jsonrpc\"").unwrap();
         assert_eq!(decode(&encoded).unwrap(), "\"jsonrpc\"");
-        // START + DICT + index(2) + END = 5 nibbles = 3 bytes.
         assert_eq!(encoded.len(), 3);
     }
 
@@ -714,9 +619,6 @@ mod tests {
         round_trip(&format!("{{\"a\":\"{}\"}}", "x".repeat(1000)));
     }
 
-    /// Both string forms must survive odd nibble alignment, since a preceding
-    /// token can leave the writer mid-byte. This is where an alignment bug
-    /// hides.
     #[test]
     fn strings_round_trip_from_either_alignment() {
         for pad in 0..2 {
@@ -735,8 +637,6 @@ mod tests {
         round_trip("{\"a\":\"🎸\"}");
     }
 
-    /// The vendor's encoder ends a string at an escaped quote, losing the rest.
-    /// Ours does not, and this is the case that distinguishes them.
     #[test]
     fn escaped_quotes_do_not_end_a_string() {
         round_trip("{\"a\":\"say \\\"hi\\\" now\"}");
@@ -745,8 +645,6 @@ mod tests {
 
     #[test]
     fn decode_rejects_input_that_is_not_this_format() {
-        // The start-marker check is how a caller tells a compressed frame from
-        // a plain JSON reply on the same characteristic.
         assert!(decode(b"{\"jsonrpc\":\"2.0\"}").is_none());
         assert!(decode(&[]).is_none());
         assert!(decode(&[0xff, 0xff]).is_none());
@@ -756,7 +654,6 @@ mod tests {
     fn decode_rejects_a_truncated_document() {
         let encoded = encode("{\"jsonrpc\":2.0,\"id\":1}").unwrap();
         for cut in 1..encoded.len() {
-            // Truncation must fail cleanly rather than panic or invent data.
             let _ = decode(&encoded[..cut]);
         }
     }
@@ -784,7 +681,6 @@ mod tests {
 
     #[test]
     fn every_dictionary_entry_round_trips_by_index() {
-        // Catches an entry that is unencodable for some reason of its own.
         for (i, word) in KEYWORDS.iter().enumerate() {
             let json = format!("\"{word}\"");
             let encoded = encode(&json).unwrap_or_else(|e| panic!("encode {word}: {e}"));
@@ -839,7 +735,6 @@ mod tests {
 
     #[test]
     fn decode_survives_arbitrary_bytes_without_panicking() {
-        // A hostile or corrupt frame must return None, never panic.
         let mut data = vec![0x00];
         for b in 0u8..=255 {
             data.push(b);
@@ -859,10 +754,6 @@ mod tests {
 
 #[cfg(test)]
 mod captured_replies {
-    /// A real `ReadBank` reply, byte for byte off the instrument on
-    /// 2026-08-29. Ringdown rejected this for a stray zero nibble before the
-    /// closing brace and reported the call as unanswered, which read as the
-    /// device having gone silent. It had not.
     const READBANK_REPLY: [u8; 30] = [
         0x01, 0xb7, 0x6a, 0x73, 0x6f, 0x6e, 0x72, 0x70, 0x63, 0x4b, 0x33, 0x22, 0xe3, 0x03, 0xb2,
         0x69, 0x64, 0x4e, 0x14, 0x3b, 0x67, 0x26, 0x57, 0x37, 0x56, 0xc7, 0x44, 0xb0, 0x02, 0xf0,
@@ -879,14 +770,6 @@ mod captured_replies {
 
 #[cfg(test)]
 mod nested_params {
-    /// An effect carrying parameters: an array of objects, nested two deep
-    /// inside the params object, which nothing else in the fixture set has.
-    ///
-    /// The instrument rejects every such message, and this test is half of why
-    /// that is known to be the firmware's doing rather than ours: the codec
-    /// round-trips the shape exactly. The other half is that the same message
-    /// is refused identically over plain-JSON LLT, where no compression runs at
-    /// all. See the founding doc, H26.
     #[test]
     fn an_effect_with_parameters_round_trips() {
         let json = concat!(

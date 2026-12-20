@@ -1,5 +1,3 @@
-//! Tone slot state over the scripted app link: a slot reads Sent only when
-//! every edit since the last acknowledged write reached the guitar.
 use super::link_tests::{Fake, applied_octave, linked, ready, sent};
 use super::*;
 use crate::app_link::{AppEvent, AppRequest, ToneEdit};
@@ -20,8 +18,6 @@ fn a_slot_reads_sent_only_when_every_edit_reached_the_guitar() {
         slot: 0,
         change: ToneChange::Gain(gain_db),
     };
-    // Shift with live apply off, then Gain with it on: Gain alone would
-    // reach the guitar, so nothing is written and the slot stays local.
     session.send(Command::EditTone {
         slot: 0,
         change: ToneChange::Param {
@@ -44,8 +40,6 @@ fn a_slot_reads_sent_only_when_every_edit_reached_the_guitar() {
     fake.answer(&session, sent(true));
     assert_eq!(session.snapshot().tone_slots[0].state, ToneState::Sent);
 
-    // An edit while the link is down stays local, and a reconnect does not
-    // restore the baseline: the vendor app may have rewritten the profile.
     fake.push(AppEvent::Phase {
         phase: Phase::Lost,
         detail: "link dropped".into(),
@@ -84,7 +78,6 @@ fn a_reconnect_needs_an_apply_before_live_writes() {
     assert_eq!(session.snapshot().tone_slots[0].state, ToneState::Local);
 }
 
-/// The outstanding live writes, oldest first.
 fn live_writes(session: &Session) -> Vec<u64> {
     let inner = session.0.borrow();
     inner
@@ -125,21 +118,17 @@ fn one_live_write_per_knob_in_flight_and_the_latest_value_wins() {
     };
     session.send(shift(-10.0));
     assert_eq!(writes(&fake).len(), 1);
-    // A slow link: gaps pass, but the knob's write is still in flight, so
-    // nothing more goes out for it and only the latest value is kept.
     for value in [-9.0, -8.0, -7.0] {
         later(&session);
         session.send(shift(value));
         later(&session);
     }
     assert_eq!(writes(&fake).len(), 1, "no backlog behind the first write");
-    // Another knob is its own key.
     session.send(Command::EditTone {
         slot: 0,
         change: ToneChange::Gain(12.0),
     });
     assert_eq!(writes(&fake).len(), 2);
-    // The first write ends: the latest waiting value goes out at once.
     let first = live_writes(&session)[0];
     fake.push(AppEvent::Sent {
         request_id: first,
@@ -162,7 +151,6 @@ fn one_live_write_per_knob_in_flight_and_the_latest_value_wins() {
     later(&session);
     assert_eq!(writes(&fake).len(), 3, "nothing stale lands afterwards");
     assert_eq!(session.snapshot().tone_slots[0].state, ToneState::Sent);
-    // A timeout is unknown; the value waiting behind it is never sent.
     session.send(shift(-6.0));
     session.send(shift(-5.0));
     assert_eq!(writes(&fake).len(), 4);

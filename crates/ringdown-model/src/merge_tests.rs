@@ -62,7 +62,6 @@ fn each_host_keeps_its_own_edits_to_different_actions() {
     assert_eq!(mapped(&merged, "effect-next").as_deref(), Some("n"));
     assert_eq!(mapped(&merged, "effect-previous").as_deref(), Some("p"));
     assert_eq!(merged.validate(), Ok(()));
-    // Our change wins over the file's for the same action.
     map(&mut fresh, "effect-next", "m");
     let merged = Settings::merged(&base, &ours, &fresh);
     assert_eq!(mapped(&merged, "effect-next").as_deref(), Some("n"));

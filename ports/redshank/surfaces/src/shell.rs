@@ -1,10 +1,3 @@
-//! Header, destinations, layout switch, work area, phone bar. Lane S1 owns this.
-//!
-//! One markup for both dock families: `Layout::Dock` puts the destinations in
-//! the header and the dock under the work area (with the phone bar under that,
-//! shown only by the phone media query); `Layout::Rail` puts the transport rail
-//! beside a column whose top is the tab strip.
-
 use crate::{
     CompactCommand, CompactPlayerState, FullView, Layout, RedshankSurfaceState, SurfaceTab, dock,
     rail, scene, tabs,
@@ -49,7 +42,6 @@ fn destinations(active: SurfaceTab, class: &str, button_class: &str, label: &str
     )
 }
 
-/// The header: the Merely mark reduction, the name, and the destinations.
 fn header(state: &RedshankSurfaceState) -> FullView {
     let children: Vec<FullView> = vec![
         Box::new(
@@ -73,7 +65,6 @@ fn panel(state: &RedshankSurfaceState) -> FullView {
     }
 }
 
-/// Only the active tab's panel is in the tree; hidden panels are not rendered.
 fn work(state: &RedshankSurfaceState) -> FullView {
     Box::new(
         el("div", panel(state))
@@ -118,8 +109,6 @@ fn recovery_action(label: &'static str, command: CompactCommand, copying: bool) 
     )
 }
 
-/// Kept separate from ordinary status messages so a transient command result
-/// cannot hide the nonwriting session or its recovery-copy outcome.
 fn recovery(state: &RedshankSurfaceState) -> Vec<FullView> {
     let Some(recovery) = &state.recovery else {
         return Vec::new();
@@ -180,9 +169,6 @@ fn recovery(state: &RedshankSurfaceState) -> Vec<FullView> {
     )]
 }
 
-/// The dock, lensed onto the compact state so it is the same view a host can
-/// mount alone. The slot is `display: contents`, so the DOM holds exactly one
-/// `.rs-dock`.
 fn dock_slot() -> FullView {
     Box::new(
         el(
@@ -363,8 +349,6 @@ mod tests {
         assert!(markup.contains("class=\"rs-phone-bar\""));
     }
 
-    /// Segment law: the selected destination is `--t-text` on `--t-bg`, which
-    /// the sheet paints from `rs-segment-on` alone.
     #[test]
     fn segment_law_marks_the_selected_destination() {
         let mut runner = runner(state_with(TransportState::Playing));
@@ -522,8 +506,6 @@ mod tests {
         }
     }
 
-    /// Does Livery mount an `svg` element at all? The mark is a styled span
-    /// until this says otherwise.
     #[test]
     fn svg_elements_mount() {
         let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -540,8 +522,6 @@ mod tests {
         println!("svg probe: {markup}");
         assert!(markup.contains("<svg"));
     }
-
-    // --- dock height invariance -------------------------------------------
 
     fn fixtures() -> Vec<(&'static str, RedshankSurfaceState)> {
         let mut empty = RedshankSurfaceState::default();
@@ -585,8 +565,6 @@ mod tests {
         panic!("missing dock");
     }
 
-    /// The dock's laid-out height is identical in every transport state, in a
-    /// real headless layout (the winit host's windowless `Harness`).
     #[test]
     fn dock_height_is_identical_in_every_transport_state() {
         let mut heights = Vec::new();
@@ -609,8 +587,6 @@ mod tests {
         assert!(first > 100.0, "dock collapsed to {first}");
     }
 
-    /// The same invariance at phone width, where the transport row re-flows
-    /// into the thumb grid.
     #[test]
     fn dock_height_is_identical_at_phone_width() {
         let mut heights = Vec::new();
@@ -645,31 +621,8 @@ mod tests {
         let _ = (Seed::Wetland, Mode::Dark);
     }
 
-    // --- artwork probe -----------------------------------------------------
-
-    /// Does a `.rs-face` with `background-image: url(<a real PNG>)` paint any
-    /// differently from one without?
-    ///
-    /// **It does not, and it cannot as the stack stands.** Livery parses
-    /// `url(...)` into `BackgroundImage::Url` and `paint.rs::image_key_for`
-    /// resolves it one of two ways: a `data:` URL is decoded inline, and
-    /// anything else is looked up in the caller-supplied
-    /// `ImageSources = HashMap<String, Vec<u8>>`. Cambium's only paint call —
-    /// `cambium-rootstock/src/owned_layout.rs::emit_paint_list_with_leaves` —
-    /// passes `&HashMap::new()`, a hardcoded empty map with no `Init` field or
-    /// setter behind it. So a file or http URL finds no bytes, `image_key_for`
-    /// returns `None`, and `emit_background_image_in` returns having emitted
-    /// nothing. Silently: no error, no fallback paint.
-    ///
-    /// This test can only show the half a windowless harness can see — that
-    /// the declaration changes no geometry. `Harness` exposes `painted_rect`
-    /// and no paint list; `read_frame` needs a wgpu `Surface`, which a
-    /// windowless harness has not got, so there is no headless pixel readback
-    /// to compare. The finding above is read off the source, and the seam it
-    /// asks for is an `Init.images` field forwarded into that call.
     #[test]
     fn artwork_background_image_changes_no_geometry_and_paints_nothing() {
-        // A real file URL, independent of the developer's machine or assets.
         let directory = tempfile::tempdir().unwrap();
         let file = directory.path().join("artwork.png");
         const PNG: &[u8] = &[

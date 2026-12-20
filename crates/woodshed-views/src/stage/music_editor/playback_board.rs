@@ -1,5 +1,3 @@
-//! Read-only playback context. Contacts come from all events in the requested
-//! bars; the current event only changes their emphasis, never the context.
 use super::{Score, UiChild, UiState, music_width, note_name};
 use cambium::{el, text};
 use std::{collections::BTreeSet, ops::RangeInclusive};
@@ -84,7 +82,6 @@ fn fret_range(contacts: &BTreeSet<Contact>) -> (u8, u8) {
     }
 }
 fn fret_sections(first: u8, last: u8, width: f32) -> Vec<(u8, u8)> {
-    // Keep labels readable at narrow widths by wrapping neck segments vertically.
     let columns = ((width - 48.0) / 44.0).floor().max(1.0) as u8;
     let mut sections = Vec::new();
     let mut start = first;
@@ -99,8 +96,6 @@ fn fret_sections(first: u8, last: u8, width: f32) -> Vec<(u8, u8)> {
     sections
 }
 
-/// Display the contact union for the chosen zero-based inclusive bar range.
-/// Playback emphasis is independent of authoring selection and has no inputs.
 pub(super) fn board(
     ui: &UiState,
     score: &Score,
@@ -175,8 +170,6 @@ pub(super) fn board(
         for (row, open) in score.tuning.iter().enumerate() {
             let string = (row + 1) as u8;
             let y = top + row as f32 * row_h;
-            // Use physical string identity, never pitch sorting: reentrant
-            // strings retain their instrument order even when their pitch rises.
             neck.push(Box::new(el("span",text(format!("{} {}",string,note_name(*open)))).attr("data-music-playback-string",string.to_string()).attr("style",format!("position:absolute;left:0;top:{}px;width:46px;font-size:11px;color:{dim}",y+8.0))));
             neck.push(Box::new(el("div", ()).attr(
                 "style",
@@ -353,7 +346,7 @@ mod tests {
         assert_eq!(score.tuning, vec![69, 64, 60, 67]);
     }
     #[test]
-    #[allow(clippy::reversed_empty_ranges)] // Deliberate empty scope tests the defensive path.
+    #[allow(clippy::reversed_empty_ranges)]
     fn wide_necks_wrap_readably_and_scopes_stay_bounded() {
         let contacts = BTreeSet::from([(1, 12), (4, 36)]);
         let (first, last) = fret_range(&contacts);

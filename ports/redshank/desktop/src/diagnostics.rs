@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! An opt-in bounded copy of persistence owner observations. No domain data,
-//! paths, model text or raw errors enter this payload or its causal references.
-
 use apparatus_core::{
     Admission, Batch, Cursor, ObservationMetadata, ObservationStore, OperationId, RecordRef,
     RetentionLimits, RunId, SourceId,
@@ -128,8 +122,6 @@ impl Diagnostics {
         self.enabled
     }
 
-    /// Admission context only. This neither reads records nor advances a
-    /// receipt reader, and is not a causal reference or durability acknowledgement.
     fn capture_cut(&self) -> Result<Option<serde_json::Value>, String> {
         if !self.enabled {
             return Ok(None);
@@ -153,8 +145,6 @@ impl Diagnostics {
         })))
     }
 
-    /// The returned reference identifies this occurrence even when retention
-    /// rejects it; later readers see that omission as a gap.
     pub fn record(&self, payload: SaveObservation, cause: Option<RecordRef>) -> Option<RecordRef> {
         if !self.enabled {
             return None;
@@ -169,8 +159,6 @@ impl Diagnostics {
         };
         let operation = (payload.phase != Phase::DirtyRevisionObserved)
             .then(|| OperationId(format!("save:{}", payload.revision)));
-        // Sample receipt time under the lock. Worker and desktop acquisition
-        // order, not an earlier producer timestamp, defines store admission.
         let now = collector.started.elapsed();
         match collector.store.record(
             payload,
@@ -233,8 +221,6 @@ impl Diagnostics {
     }
 }
 
-/// Product-local capture identity and read-only owner handle. Each request
-/// reuses this run; the callback samples the UI and persistence only at seal.
 #[derive(Clone)]
 pub(crate) struct CaptureContext {
     run: Result<String, &'static str>,
@@ -271,8 +257,6 @@ impl CaptureContext {
     pub(crate) fn observer(&self) -> mandrake::CaptureObserver<crate::scenario::Product> {
         let capture = self.clone();
         mandrake::CaptureObserver {
-            // Failure is propagated by the observer rather than silently
-            // selecting legacy uncorrelated capture behavior.
             run: self
                 .run
                 .clone()
@@ -294,9 +278,6 @@ impl CaptureContext {
     }
 }
 
-/// Fixed schema: no text, paths, feed/item/note identities, raw failures or
-/// editable content. Counts are scalar, so collection size does not grow this
-/// projection. Persistence is owner-time state, distinct from rendered UI.
 fn capture_projection(
     state: &redshank_surfaces::RedshankSurfaceState,
     persistence: &crate::Persistence,

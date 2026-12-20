@@ -1,8 +1,5 @@
 use super::*;
 
-/// MIDI device panel (audio-depth slice 13): port pickers, clock-slave /
-/// clock-master toggles, and a live status + event readout. The host
-/// realizes the selections through the `MidiBackend` seam.
 pub(super) fn midi_panel(ui: &UiState) -> UiChild {
     let in_opts: Vec<&str> = std::iter::once("None")
         .chain(ui.midi.input_ports.iter().map(|s| s.as_str()))
@@ -60,8 +57,6 @@ pub(super) fn midi_panel(ui: &UiState) -> UiChild {
                 ),
             )
             .attr("class", "header-row")
-            // Open menus overlap the following clock row; painting and hit
-            // testing must keep these options above its controls.
             .attr("style", "position: relative; z-index: 20;"),
             el(
                 "div",
@@ -110,9 +105,6 @@ pub(super) fn midi_panel(ui: &UiState) -> UiChild {
     ))
 }
 
-/// Latency-calibration panel (audio-depth slice 14): measure the
-/// input→output round-trip lag by playing clicks the player taps along
-/// to. The host drives the `CalibrationSession` through the audio seam.
 pub(super) fn calibration_panel(ui: &UiState) -> UiChild {
     let latency_line = match ui.latency_ms {
         Some(ms) => format!("Latency: {ms:.0} ms round-trip"),

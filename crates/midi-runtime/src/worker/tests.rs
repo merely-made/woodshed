@@ -65,7 +65,7 @@ fn started() -> (Clock, Fake, OutputState) {
 #[test]
 fn replacement_between_polls_pauses_without_replay() {
     let (mut clock, mut out, mut state) = started();
-    out.generation = Some(2); // no observed false-ready poll
+    out.generation = Some(2);
     for _ in 0..4 {
         clock.step(&mut out, &mut state);
     }
@@ -473,7 +473,6 @@ fn pedal_disconnect_replacement_selection_and_expiry_after_press_cancel_release(
                 .contains("1 message(s) accepted")
         );
         drop(r);
-        // Ordinary disconnect and reconnect status must not erase the incomplete gesture.
         let mut clock = Clock::default();
         with_state(&d.state, |state| clock.step(&mut out, state));
         assert_eq!(
@@ -495,7 +494,6 @@ fn pedal_disconnect_replacement_selection_and_expiry_after_press_cancel_release(
                 .unwrap()
                 .contains("1 message(s) accepted")
         );
-        // The replacement receives no retained release. Only a fresh explicit action can proceed.
         out.ready = true;
         out.generation = Some(9);
         assert!(!d.busy.load(Ordering::Acquire));
@@ -573,7 +571,6 @@ fn release_fires_at_a_non_default_release_ms() {
     assert!(gap >= Duration::from_millis(300), "{gap:?}");
     assert!(gap < Duration::from_millis(400), "{gap:?}");
     assert_eq!(r.expires, r.due + Duration::from_millis(100));
-    // Not before the configured delay, then exactly once.
     std::thread::sleep(Duration::from_millis(150));
     assert!(!pedal_step(&mut r, &mut out, &d.state, &d.selection, 1));
     assert_eq!(out.sent.len(), 1);

@@ -1,4 +1,3 @@
-//! Event-loop ownership of suggestion jobs, reviewed proposals, and acceptance.
 mod sources;
 mod worker;
 
@@ -172,8 +171,6 @@ impl SuggestHost {
     ) -> Result<(), String> {
         let review = self.review.as_ref().ok_or("Ask for a suggestion first.")?;
         ui.refresh_event_time();
-        // Check the current Set before writing any private companion. Publish
-        // authored fields together after the companion's checked write.
         let mut session = ui.to_persisted();
         suggestions::accept(
             &mut session,

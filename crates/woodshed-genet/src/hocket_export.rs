@@ -1,7 +1,3 @@
-//! Export to Hocket: a one-way copy of the hosted takes as a `.hock` file
-//! that standalone Hocket opens. Track names are Card labels. Hocket plays
-//! every track's active layer at once, so the file is a multi-track snapshot
-//! of the Cards rather than Set-order playback.
 use std::path::PathBuf;
 
 use crate::sync::Ctx;
@@ -52,8 +48,6 @@ pub(crate) fn after_dispatch_with(
     });
 }
 
-/// Write beside the destination, then move into place, so a failed write
-/// never leaves a partial `.hock` under the chosen name.
 pub(crate) fn export(
     shared: &crate::shared::Shared,
     path: &std::path::Path,

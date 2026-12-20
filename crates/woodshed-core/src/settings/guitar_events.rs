@@ -1,22 +1,12 @@
-//! What a host-targeted guitar mapping does in Woodshed (GUI plan R7).
-//!
-//! Ringdown hands Woodshed the id of each press on a mapping whose target is
-//! the host. This table, part of the Looper settings, says which Looper
-//! transport action that press drives. The player edits it; ids with no row
-//! do nothing.
-
 use ringdown_model::ActionId;
 use serde::{Deserialize, Serialize};
 
-/// A Looper transport action a guitar press can drive. Each goes through
-/// Hocket's host policy like the Looper's own buttons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum LooperTransport {
     PlayPause,
     Stop,
     Rewind,
-    /// Record on the selected Card.
     Record,
     Click,
 }
@@ -46,14 +36,11 @@ pub struct GuitarEventRoute {
     pub transport: LooperTransport,
 }
 
-/// One row per guitar action id.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct GuitarEvents(pub Vec<GuitarEventRoute>);
 
 impl Default for GuitarEvents {
-    /// The guitar's own looper presses drive the Looper's matching actions
-    /// once the player points their mappings at Woodshed.
     fn default() -> Self {
         let row = |id: &str, transport| GuitarEventRoute {
             action: ActionId::new(id).expect("a seed id"),
@@ -73,7 +60,6 @@ impl GuitarEvents {
             .find(|row| &row.action == action)
             .map(|row| row.transport)
     }
-    /// Point `action` at `transport`, or remove its row with `None`.
     pub fn set(&mut self, action: &ActionId, transport: Option<LooperTransport>) {
         match (
             self.0.iter_mut().find(|row| &row.action == action),

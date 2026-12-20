@@ -1,20 +1,13 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Per-machine Ringdown settings (G5): profiles, setups, evidence and policy.
-//! Plain data; the session owns the file and its atomic writes.
 use crate::{ActionId, Profile, ValidationError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::PathBuf;
 
-/// Stable slug naming a setup, same shape as an [`ActionId`]. Woodshed
-/// catalog items link to a setup by this id (G6).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct SetupId(String);
 impl SetupId {
-    /// # Errors
-    /// Refuses an id that is not a 1–48 character slug.
     pub fn new(id: impl Into<String>) -> Result<Self, String> {
         let id = id.into();
         ActionId::new(id.as_str())
@@ -51,18 +44,14 @@ pub struct Setup {
     pub tone_slot: Option<u8>,
     #[serde(default)]
     pub bpm: Option<f32>,
-    /// Beats per bar and beat unit.
     #[serde(default)]
     pub meter: Option<(u8, u8)>,
-    /// A reminder; nothing selects it remotely.
     #[serde(default)]
     pub pattern: Option<String>,
     #[serde(default)]
     pub note: String,
 }
 impl Setup {
-    /// # Errors
-    /// Names the first field outside its range.
     pub fn validate(&self) -> Result<(), String> {
         if self.tone_slot.is_some_and(|slot| slot > 8) {
             return Err("Tone slot must be 0–8".into());
@@ -96,7 +85,6 @@ pub enum Evidence {
     },
 }
 
-/// Guitar identity and firmware pair when known, else [`FirmwareKey::UNKNOWN`].
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct FirmwareKey(pub String);
@@ -107,7 +95,6 @@ impl FirmwareKey {
     }
 }
 
-/// What the player has seen each action do, per guitar and firmware.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Capabilities(pub BTreeMap<FirmwareKey, BTreeMap<ActionId, Evidence>>);
@@ -119,7 +106,6 @@ impl Capabilities {
             .cloned()
             .unwrap_or_default()
     }
-    /// Record evidence; `Untested` clears the entry.
     pub fn mark(&mut self, key: FirmwareKey, action: ActionId, evidence: Evidence) {
         if evidence == Evidence::Untested {
             if let Some(actions) = self.0.get_mut(&key) {
@@ -134,7 +120,6 @@ impl Capabilities {
     }
 }
 
-/// G4: whether the pedal link and the app link may be held together.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "mode", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum LinkPolicy {
@@ -145,7 +130,6 @@ pub enum LinkPolicy {
     },
 }
 
-/// BLE pairing mode, always explicit; never downgraded silently.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Pairing {
@@ -178,12 +162,10 @@ impl Default for GuitarExport {
     }
 }
 
-/// A file Ringdown wrote to the guitar's disk (G7). Anything else is locked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WrittenFile {
     pub name: String,
-    /// Lowercase hex SHA-256 of the bytes read back after writing.
     pub sha256: String,
 }
 
@@ -201,20 +183,11 @@ pub struct Settings {
     pub usb_volume_override: Option<PathBuf>,
     pub guitar_export: GuitarExport,
     pub written_files: Vec<WrittenFile>,
-    /// The app-link actions were added to the profiles once. Later installs
-    /// add nothing, so an app action the player removed stays removed.
     pub app_actions_seeded: bool,
-    /// Personas whose pedal bindings Woodshed stored before Ringdown owned
-    /// them and that were imported here, each as its own profile.
     pub legacy_imports: Vec<String>,
 }
 impl Settings {
-    /// 2 adds `app_actions_seeded` and `legacy_imports`; a version 1 file is
-    /// read and upgraded.
     pub const VERSION: u32 = 2;
-    /// Bring an older file's data to [`Self::VERSION`]. A version 1 file
-    /// whose profiles already hold app-link actions was seeded by an
-    /// earlier build. Any other version is left for [`Self::validate`].
     pub fn upgrade(&mut self) {
         if self.version == 1 {
             let app: Vec<ActionId> = Profile::app_link_actions()
@@ -234,8 +207,6 @@ impl Settings {
     pub fn active_mut(&mut self) -> Option<&mut Profile> {
         self.profiles.get_mut(self.active_profile)
     }
-    /// # Errors
-    /// The first problem found, naming its action or setup where it has one.
     pub fn validate(&self) -> Result<(), ValidationError> {
         let plain = |message: String| ValidationError {
             action: None,

@@ -15,7 +15,6 @@ click role:button @data-action=back-to-hocket
 click role:button @data-action=toggle-appearance
 settle 3
 capture recorder_after_save
-# Save preserves the installed snapshot even for the same identity.
 viewport-pixels-same recorder_before_edit recorder_after_save
 click role:button @data-action=toggle-appearance
 click role:button @data-action=edit-appearance

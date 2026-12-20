@@ -27,13 +27,9 @@ use crate::{
 pub(super) const BUFFER_LOW_WATER_SECONDS: f64 = 0.40;
 
 fn stream_buffer_config() -> ResamplingChannelConfig {
-    // The maintained bridge budgets output frames and reserves actual packet
-    // headroom. Decoding retains/retries every source frame under backpressure.
     media_channel_config(1.0)
 }
 
-/// One gain authority shared by episode and voice-note backends. Desired gain
-/// exists before a device does, so whichever stream opens output applies it.
 pub(super) struct Output {
     destination: Destination,
     volume_percent: u8,
@@ -41,7 +37,6 @@ pub(super) struct Output {
 }
 
 enum Destination {
-    // A standalone worker opens the default device only after decoding a packet.
     Standalone(Option<PlaybackGraph>),
     Hosted(HostedClient),
 }
@@ -147,12 +142,10 @@ impl Output {
     pub(super) fn remove_sink(&mut self, sink: Sink) -> Result<()> {
         match &mut self.destination {
             Destination::Standalone(Some(graph)) => graph.remove_sink(sink),
-            // A hosted writer's lease has expired. Its driver removes the node on its next tick.
             _ => sink.stop(),
         }
     }
 
-    /// Called once per worker iteration, including while a voice preview is active.
     pub(super) fn tick(&mut self) -> Result<()> {
         if let Destination::Standalone(slot) = &mut self.destination
             && let Some(graph) = slot
@@ -168,7 +161,6 @@ impl Output {
     }
 }
 
-/// Redshank's episode and preview share this gain, then feed their mount's bus.
 pub(super) struct PlaybackGraph {
     pub(super) mount: AudioMount,
     generation: Arc<()>,
@@ -181,7 +173,6 @@ impl PlaybackGraph {
     pub(super) fn mount(host: &AudioHost, gain: u8) -> Result<Self> {
         let mount = host.mount("Redshank", MountNeeds::default())?;
         let volume_params = VolumeNode::from_percent(f32::from(gain));
-        // A native device may expose fewer channels than the graph, or vice versa.
         let stream_channels = host.stream_info().map(|info| info.num_stream_out_channels);
         let (volume, output_channels) = mount.with(|cx| -> Result<_> {
             let output_channels = cx

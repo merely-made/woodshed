@@ -1,11 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Ringdown's screens, shared by every host (GUI plan R3).
-//!
-//! A plain [`Snapshot`] in, session [`Command`]s out, and host-owned
-//! [`ViewState`] for tabs, open editors and text drafts. Views do no I/O and
-//! hold no device state. Woodshed docks this as its Guitar section; the
-//! Ringdown app hosts it in its own window. `theme::sheet()` is the CSS.
-
 use cambium::{AnyView, GenetCtx, GenetElement, SelectState, TextInput, clickable, el, text};
 use ringdown_model::{ActionDef, ActionId, Command, MessageKind, Screen, SetupId, Snapshot};
 
@@ -23,15 +15,11 @@ pub use patterns::PatternRequest;
 
 pub type Child<S> = Box<dyn AnyView<S, (), GenetCtx, GenetElement>>;
 
-/// The screens. Tones shows only with an app link
-/// ([`Snapshot::app_link_present`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tab {
     #[default]
     Play,
     Tones,
-    /// Shown only where the host carries out [`PatternRequest`]s
-    /// ([`PatternsHost::enabled`]).
     Patterns,
     Inputs,
     Connection,
@@ -53,25 +41,19 @@ impl Tab {
             Self::Connection => "Connection",
         }
     }
-    /// Patterns and Connection read the guitar's volume while shown.
     pub fn watches_usb(self) -> bool {
         matches!(self, Self::Patterns | Self::Connection)
     }
 }
 
-/// The Patterns screen's host-side projection: the session-owned kit
-/// selection (which the shared kit panel draws) and the audition state.
 #[derive(Clone, Debug, Default)]
 pub struct PatternsHost {
-    /// The host carries out pattern requests; otherwise the tab is hidden.
     pub enabled: bool,
     pub kit: Option<audio_packs::PackSelection>,
     pub auditioning: bool,
     pub audition_notice: Option<String>,
 }
 
-/// Text drafts. A field's key is its `data-ringdown-field` attribute, which a
-/// host's text seam uses to find the focused draft.
 #[derive(Clone, Debug, Default)]
 pub struct Fields {
     pub label: TextInput,
@@ -118,27 +100,19 @@ impl Fields {
     ];
 }
 
-/// Host-owned UI state: selected tab, the open binding editor and drafts.
 #[derive(Clone, Debug)]
 pub struct ViewState {
     pub tab: Tab,
-    /// The action whose binding editor is open.
     pub editing: Option<ActionId>,
     pub fields: Fields,
     pub kind: SelectState,
-    /// A draft refused on commit, shown beside the editor.
     pub error: Option<String>,
     pub show_history: bool,
     pub patterns: PatternsHost,
-    /// Patterns-screen work for the host, oldest first.
     pub pattern_requests: Vec<PatternRequest>,
-    /// The tone slot open in the Tones editor, 0..=8.
     pub tone_slot: u8,
-    /// The knob whose value draft is open: chain position and key.
     pub tone_param: Option<(usize, String)>,
-    /// The setups list under Play is open.
     pub show_setups: bool,
-    /// The setup whose editor is open.
     pub editing_setup: Option<SetupId>,
 }
 impl Default for ViewState {
@@ -210,7 +184,6 @@ impl ViewState {
             _ => return None,
         })
     }
-    /// Open the editor on an action, seeding every draft from it.
     pub fn open_editor(&mut self, action: &ActionDef) {
         self.editing = Some(action.id.clone());
         self.error = None;
@@ -231,7 +204,6 @@ impl ViewState {
     }
 }
 
-/// What every control needs: how to reach the view state and how to send.
 pub(crate) struct Ctx<S, F> {
     pub lens: fn(&mut S) -> &mut ViewState,
     pub dispatch: F,
@@ -248,7 +220,6 @@ impl<S: 'static, F> Ctx<S, F>
 where
     F: Fn(&mut S, Command) + Clone + 'static,
 {
-    /// A button that sends `command`; disabled buttons do nothing.
     pub fn send(&self, label: &str, aria: &str, enabled: bool, command: Command) -> Child<S> {
         let dispatch = self.dispatch.clone();
         let element = button(label, aria, "rd-btn", enabled);
@@ -258,7 +229,6 @@ where
             }
         }))
     }
-    /// A button that changes only the view state.
     pub fn view(
         &self,
         label: &str,
@@ -272,7 +242,6 @@ where
             move |state: &mut S, _| change(lens(state)),
         ))
     }
-    /// A labelled draft field the host's text seam can find by `key`.
     pub fn field(&self, key: &'static str, label: &str, input: &TextInput) -> Child<S> {
         let lens = self.lens;
         let field = cambium::map_state(cambium::text_field(input), move |state: &mut S| {
@@ -323,7 +292,6 @@ pub(crate) fn live<S: 'static>(content: String) -> Child<S> {
     )
 }
 
-/// The whole surface: route strip, tab row and the selected screen.
 pub fn surface<S: 'static, F>(
     snapshot: &Snapshot,
     view: &ViewState,
@@ -342,7 +310,6 @@ where
         .map(|tab| {
             let lens = ctx.lens;
             let dispatch = ctx.dispatch.clone();
-            // The link policy may switch links by screen (R6).
             let screen = match tab {
                 Tab::Play if linked => Some(Screen::Play),
                 Tab::Tones => Some(Screen::Tones),

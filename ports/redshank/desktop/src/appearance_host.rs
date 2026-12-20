@@ -1,5 +1,3 @@
-//! Native seams for the embedded shared editor, over Redshank's existing host.
-
 use crate::appearance::{Child, DesktopState, Logic};
 use cambium_genet_winit_host::{AppCtx, choose_save_path};
 
@@ -54,8 +52,6 @@ pub fn after_dispatch_with_exporter(
     }
 }
 
-/// The workshop resolves its own dirty-close decision before the listener
-/// host starts its existing asynchronous shutdown.
 pub fn prepare_close(state: &mut DesktopState) -> bool {
     if state.appearance.editor_open {
         state.appearance.close_app = true;

@@ -1,4 +1,3 @@
-# Fixture: cluster. Ten notes inside one second plus one span.
 settle 30
 act tab:notes
 settle 15

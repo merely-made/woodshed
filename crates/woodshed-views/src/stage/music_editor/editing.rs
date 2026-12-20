@@ -5,8 +5,6 @@ impl UiState {
         self.music_editor.practice.stop();
         self.leave_music_owner_view();
     }
-    /// Leave owner-local editing gestures while a navigation route selects a
-    /// different Set. The captured practice run remains bound to its owner.
     pub(in super::super) fn leave_music_owner_view(&mut self) {
         self.music_editor.active_tone = None;
         self.music_editor.fret_gesture = None;
@@ -208,7 +206,6 @@ impl UiState {
             if self.set.music != d.base {
                 return Err("Saved music changed. Reopen it before saving this draft.".to_owned());
             }
-            // Preserve exact source bytes when the working reading is unchanged.
             if !d.dirty() {
                 return Ok(d.base.clone());
             }
@@ -284,7 +281,6 @@ impl UiState {
             Err(e) => self.music_editor.notice = Some(e),
         }
     }
-    /// Explicit fixture for native qualification only; ordinary starts use Set material.
     pub fn music_example(&mut self, rhythm: bool) {
         self.begin_music(if rhythm {
             Score::rhythm_example()

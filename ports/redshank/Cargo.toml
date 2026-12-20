@@ -17,18 +17,11 @@ timed-text = { path = "../../crates/timed-text", version = "0.1.0" }
 cambium = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 cambium-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 tinct = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-# Redshank and its embedding host share the surface contract from Cambium.
 surface-api = { version = ">=0.3.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 genet-scripted-dom = { git = "https://github.com/merely-made/genet.git", branch = "main" }
-# Named genet-probe until genet 7baa554c (2026-09-14); same crate, new name.
 taproot = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "main" }
-# Genet's playback controller without its media fork (Eidetic's convergence
-# plan D15), so a host linking servo builds one servo-media.
 genet-media-controller = { git = "https://github.com/merely-made/genet.git", branch = "main" }
-# Shared pure-std DSP primitives from the woodshed root, consumed through
-# the explicit shared-crate boundary as Hocket does: the WSOLA stretcher
-# behind the playback-rate dock lives there, not in a port-local copy.
 audio-primitives = { path = "../../crates/audio-primitives", version = "0.1.0" }
 audio-runtime = { path = "../../crates/audio-runtime", version = "0.1.0" }
 redshank-model = { path = "model" }
@@ -45,34 +38,18 @@ blake3 = "1"
 firewheel = { git = "https://github.com/mark-ik/firewheel", branch = "main", default-features = false, features = ["std", "cpal", "stream_nodes", "tracing"] }
 hound = "3.5"
 symphonia = { version = "0.6", default-features = false, features = ["aac", "isomp4", "mp3", "pcm", "wav"] }
-# The host's fetch handle: one HTTP policy (cookies, cache, HSTS, transport)
-# for streaming, downloads and feeds. The Graphshell fetcher defaults
-# off: a listener takes the handle over netfetcher and none of the page actor.
 fetch = { package = "mere-fetch", git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false }
 rfd = "0.17"
 errand = { version = "0.4.0", git = "https://github.com/merely-made/errand.git", branch = "main" }
 url = "2.5"
 
-# Root patches do not cross a git dependency boundary, so a standalone Redshank
-# build restates Mere's exact immutable patch.
-#
-# No parley/fontique rows: as of genet 5ae30cad the forks are published as
-# `genet-parley` and `genet-fontique`, so nothing in genet answers to the name
-# `parley` and a row here would match no package and fail resolution. Mere
-# dropped its own rows at 767664df for the same reason; genet-livery reaches the
-# fork by path inside the git checkout.
 [patch.crates-io]
-# The local ontology reader uses Mere's RDF engine. Mirror its parser family.
 oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxrdfio = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxrdfxml = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxttl = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-# Mirror the document-session supplier; workspace patches are not inherited
-# from Mere or Genet Git dependencies.
 document-session-api = { git = "https://github.com/merely-made/genet.git", branch = "main" }
-# Promoted sources shared with immutable older Mere suppliers.
-# Canonical promoted families; keep registry and Git consumers type-identical.
 fieldbook = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 hodograph = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 periplus = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
@@ -88,11 +65,7 @@ nex-protocol = { git = "https://github.com/merely-made/errand.git", branch = "ma
 scroll-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
 spartan-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
 muniment = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
-# Dependency workspaces do not propagate patches. Keep the renderer and both
-# shader packages on the published Classic 0.11/wgpu-30 provider.
 
-# Keep the actor and apparatus-core on one published Armillary source identity
-# when older Git suppliers refer to its www.github.com URL.
 [workspace.lints.clippy]
 missing_errors_doc = "warn"
 missing_panics_doc = "warn"

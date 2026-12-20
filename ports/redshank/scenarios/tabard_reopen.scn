@@ -1,4 +1,3 @@
-# Fresh process using the saved isolated authoring profile, still device-free.
 assert snap transport == IDLE
 assert snap item-count == 0
 assert snap appearance-id == theme:copy-1

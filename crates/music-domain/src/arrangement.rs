@@ -1,4 +1,3 @@
-//! Validate the stored alignment against the Card occurrences owned by its Set.
 use std::collections::HashSet;
 use woodshedding::rehearsal::{
     Set,
@@ -19,8 +18,6 @@ pub fn validate_alignment(set: &Set, saved: &SavedProgressionArrangement) -> Res
     Ok(())
 }
 
-/// Bindings can survive removal of their Card. Keep the old identity so only an
-/// explicit repair can attach this saved arrangement to another occurrence.
 pub fn validate_retained_alignment(
     set: &Set,
     saved: &SavedProgressionArrangement,

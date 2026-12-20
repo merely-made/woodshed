@@ -1,4 +1,3 @@
-//! Editable fretted score profile. MusicXML remains the saved document authority.
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 
@@ -396,8 +395,6 @@ fn pitch_xml(p: u8) -> String {
     } else {
         1
     };
-    // MusicXML octaves span 0..=9. Extreme MIDI pitches retain their exact
-    // sound through an enharmonic alteration at that notation boundary.
     let octave = i16::from(p) / 12 - 1;
     let bounded_octave = octave.clamp(0, 9);
     let alter = alter + (octave - bounded_octave) * 12;
@@ -406,7 +403,6 @@ fn pitch_xml(p: u8) -> String {
 #[cfg(test)]
 mod tests;
 
-/// Explicit authored-notation conversion; never called by a read-only view.
 pub mod draft;
 
 mod musicxml;

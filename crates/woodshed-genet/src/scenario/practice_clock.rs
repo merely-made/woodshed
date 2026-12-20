@@ -1,5 +1,3 @@
-//! Native scenario controls and receipts for the device-owned practice clock.
-
 use std::{
     cell::RefCell,
     path::PathBuf,

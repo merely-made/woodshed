@@ -91,7 +91,6 @@ fn momentary_press_then_release_sends_exactly_two_admissions() {
     assert_eq!(pressed.outcome, Outcome::Queued);
     let mut press = pedal(&rx);
     assert_eq!(press.messages, [vec![0xb0, 70, 127]]);
-    // Key up before the press completes would find the slot busy.
     press.report.accepted_messages = 1;
     press.finish(Outcome::Accepted, "fixture: OS accepted the press");
     assert_eq!(reply.unwrap().recv().unwrap().outcome, Outcome::Accepted);
@@ -106,10 +105,8 @@ fn momentary_press_then_release_sends_exactly_two_admissions() {
     assert_eq!(release.messages, [vec![0xb0, 70, 0]]);
     release.finish(Outcome::Accepted, "fixture");
     assert!(rx.try_recv().is_err());
-    // Nothing is held any more: a second key up sends nothing.
     assert!(d.release(&def, None).is_none());
     assert!(rx.try_recv().is_err());
-    // A tap action has no release admission at all.
     assert!(d.release(&next(binding()), None).is_none());
 }
 #[test]
@@ -121,7 +118,6 @@ fn release_for_a_refused_press_is_dropped() {
     d.state.lock().unwrap().ready = true;
     assert!(d.release(&def, None).is_none());
     assert!(rx.try_recv().is_err());
-    // Admitted, then refused by the worker before any byte was sent.
     assert_eq!(d.press(&def, None).0.outcome, Outcome::Queued);
     drop(pedal(&rx));
     assert!(d.release(&def, None).is_none());
@@ -135,7 +131,6 @@ fn held_momentary_ends_on_output_loss_and_is_never_re_pressed() {
     let mut press = pedal(&rx);
     press.report.accepted_messages = 1;
     press.finish(Outcome::Accepted, "fixture");
-    // The subscriber disappears and a new one arrives.
     {
         let mut state = d.state.lock().unwrap();
         state.ready = false;
@@ -146,11 +141,9 @@ fn held_momentary_ends_on_output_loss_and_is_never_re_pressed() {
     assert_eq!(ended.outcome, Outcome::Refused);
     assert!(ended.detail.contains("press not repeated"));
     d.state.lock().unwrap().ready = true;
-    // Key up after reconnect: no release to the replacement, no new press.
     assert!(d.release(&def, None).is_none());
     assert!(!d.drop_stale_hold());
     assert!(rx.try_recv().is_err());
-    // A fresh explicit press is a new admission for the new receiver.
     let (fresh, _) = d.press(&def, None);
     assert_eq!(fresh.outcome, Outcome::Queued);
     assert_eq!(pedal(&rx).generation, Some(8));
@@ -177,7 +170,6 @@ fn release_during_its_own_press_is_sent_once_the_press_completes() {
     let def = momentary();
     d.press(&def, None);
     let mut press = pedal(&rx);
-    // Key up while the press still occupies the one slot.
     let (waiting, reply) = d.release(&def, None).expect("held press");
     assert_eq!(waiting.outcome, Outcome::Queued);
     assert!(reply.is_none());
@@ -199,7 +191,6 @@ fn release_behind_another_tap_waits_for_the_slot() {
     let def = momentary();
     d.press(&def, None);
     pedal(&rx).finish(Outcome::Accepted, "fixture");
-    // A pad tap takes the slot; the key up arrives meanwhile.
     assert_eq!(d.submit(&next(binding())).0.outcome, Outcome::Queued);
     let mut tap = pedal(&rx);
     assert_eq!(d.release(&def, None).unwrap().0.outcome, Outcome::Queued);
@@ -215,11 +206,9 @@ fn waiting_release_is_dropped_with_a_refused_press_or_a_changed_output() {
     d.press(&def, None);
     let press = pedal(&rx);
     d.release(&def, None).unwrap();
-    // The worker refuses the press before any byte: nothing to release.
     drop(press);
     assert!(rx.try_recv().is_err());
     assert!(!d.held_by(&def));
-    // A press that went out, then the receiver changes before the slot frees.
     d.press(&def, None);
     let mut press = pedal(&rx);
     d.release(&def, None).unwrap();

@@ -50,8 +50,6 @@ pub(super) fn save_final(ctx: &mut super::super::Ctx<'_>, shared: &Rc<RefCell<Sh
     ];
     let mut event_pairs = serde_json::Map::new();
     let mut occurrence_ids = std::collections::BTreeSet::new();
-    // `recent` is newest first; validate lifecycle order chronologically while
-    // retaining the exact original order in the sealed comparison/report.
     for event in history.iter().rev() {
         let Some(snapshot) = event
             .provenance

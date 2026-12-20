@@ -1,5 +1,3 @@
-//! Listening notes on the same recording clock as the current transcript passage.
-
 use crate::{
     CompactCommand, FullView, NoteSummaryBody, NowPlaying, RedshankSurfaceState, format_time,
 };
@@ -11,7 +9,6 @@ pub(super) fn section(
     now: &NowPlaying,
     transcript: &timed_text::Transcript,
 ) -> Option<FullView> {
-    // Active cues all contain the playhead, so their union is one interval.
     let (start, end) = transcript
         .cues
         .iter()

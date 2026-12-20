@@ -1,7 +1,3 @@
-# P4e receipt: one Stage graph changes deterministic arrangements through
-# its visible picker. Horizontal and vertical layouts publish different
-# label-clear anchors while preserving graph contents and independent routes.
-
 log P4e: selectable Stage arrangements and label-clear relation lanes
 settle 3
 

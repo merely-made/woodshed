@@ -1,7 +1,5 @@
 use super::*;
 
-// A reproducible sequence of changing tone mixtures, not donor audio and
-// not a substitute for spoken-word or codec acceptance fixtures.
 fn track(seconds: usize, sample_rate: usize, seed: u32) -> Vec<f32> {
     (0..seconds * sample_rate)
         .map(|sample| {
@@ -24,7 +22,6 @@ fn reference(pcm: &[f32]) -> Fingerprint {
         },
     )
     .unwrap();
-    // Deliberately split away from feature boundaries.
     for chunk in pcm.chunks(317) {
         builder.push(chunk).unwrap();
     }

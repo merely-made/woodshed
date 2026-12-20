@@ -3,8 +3,6 @@ use std::sync::atomic::Ordering;
 use std::cell::Cell;
 use std::rc::Rc;
 
-/// Production graph/control and analyzer construction with device opens
-/// replaced. Request routes still run; no native devices are needed.
 fn backend(factory: InputFactory) -> CpalBackend {
     CpalBackend::offline_with_input(factory)
 }
@@ -107,8 +105,6 @@ fn observed_audition_credits_only_actual_complete_admission_and_preserves_output
 fn ordinary_synchronization_and_polls_do_not_open_microphone() {
     let mut audio = backend(Box::new(|| panic!("unexpected microphone open")));
     for _ in 0..10 {
-        // These are the backend operations ordinary UI dispatch and frame
-        // polling perform, including an appearance edit with tuner off.
         audio.set_metronome(TransportState::default());
         audio.set_tuner_enabled(false);
         audio.set_song(&SongDoc::default());
@@ -210,8 +206,6 @@ fn availability_keeps_stream_facts_independent_of_input_and_operation_failures()
     audio.set_tuner_enabled(false);
     assert_eq!(audio.availability().input, AudioStreamStatus::Admitted);
     assert!(!audio.availability().tuner_active);
-    // This is an operation refusal on a still-present software output,
-    // rather than a device-stream failure.
     audio.preview_note(440.0, f32::NAN);
     assert!(
         audio
@@ -239,8 +233,6 @@ fn post_admission_input_failure_wakes_and_requires_fresh_explicit_reenable() {
     let old_health = audio.input.as_ref().unwrap().health.clone();
     let wakes = Arc::new(AtomicUsize::new(0));
     let wake_count = wakes.clone();
-    // Install the same native health wake without creating an output
-    // heartbeat; input callbacks must independently wake an idle host.
     old_health.set_wake(Arc::new(move || {
         wake_count.fetch_add(1, Ordering::SeqCst);
     }));
@@ -293,7 +285,6 @@ fn input_failure_retires_a_running_calibration_without_reopening() {
         .unwrap()
         .health
         .report_failure("microphone disconnected during calibration");
-    // Poll must refuse retained onset history even before ordinary service.
     assert_eq!(audio.calibration_poll(), CalibrationStatus::Unavailable);
     assert_eq!(
         audio.calib.phase(),
@@ -489,8 +480,6 @@ fn selected_card_recording_stays_on_its_owner_and_preserves_neighbor_takes() {
         .map(|index| {
             let mut segment = base.clone();
             segment.id.card = woodshedding::rehearsal::CardId((index + 7) as u128);
-            // Accelerated deterministic musical clocks keep this host-route
-            // test small; the processor suite covers authored Bars/Seconds.
             segment.bpm = 6_000.0;
             segment.beats = index as u8 + 1;
             segment.bars = 1;
@@ -580,7 +569,6 @@ fn recorder_observation_uses_completed_pcm_without_input_or_export_and_freezes_a
     assert!(armed.recording_bar.is_none());
     assert_eq!(armed.input_rate, Some(48000));
     assert!(audio.export_backing().is_err());
-    // A failed or pending stop is not an invented idle observation.
     audio.loop_stop_record();
     let pending = audio.recorder_observation(None);
     assert!(pending.capture_busy);
@@ -830,7 +818,6 @@ fn hydration_finishes_pending_identity_reset_before_installing_reused_ids() {
     }
     audio.clear_loop_session();
     assert!(audio.session_reset_pending);
-    // Pending identity resets must not export the old session's takes.
     assert!(audio.capture_snapshot().is_empty());
     let incoming = stored_take(1, 48000, 0.7);
     assert!(audio.restore_loop_captures(vec![incoming.clone()]).is_err());
@@ -1033,8 +1020,6 @@ fn preview_completion_wakes_control_and_services_the_real_graph_without_input() 
     }));
     audio.preview_pitches(&[217.3, 281.6, 336.2], 0.2, 0.0);
     received
-        // Complete before the one-second idle heartbeat can mask a
-        // missing worker notification.
         .recv_timeout(Duration::from_millis(750))
         .expect("preview completion did not wake control");
     audio.service();
@@ -1060,8 +1045,6 @@ fn failed_calibration_stop_invalidates_cache_and_retries_ordinary_click_atomical
     render(&mut audio, 32);
     assert!(audio.output_snapshot().unwrap().click_playing);
     assert!(audio.input.as_ref().unwrap().onset.is_enabled());
-    // Refuse both the session's terminal stop and the host restoration.
-    // Neither may leave the old cached ordinary request suppressing retry.
     while audio.output.as_mut().unwrap().set_output_gain(0.5).is_ok() {}
     audio.calibration_cancel();
     assert!(audio.error().is_some());
@@ -1094,7 +1077,7 @@ fn unsupported_saved_clock_is_refused_without_normalizing_the_authored_payload()
 fn saved_song_silence_omits_only_audio_and_unmute_retains_exact_authored_voicing() {
     let mut doc = SongDoc::default();
     doc.bars.push(Default::default());
-    doc.bars[0].formula_name.clear(); // custom imported material, not a catalog lookup
+    doc.bars[0].formula_name.clear();
     doc.bars[0].chord_label = "Authored voicing".into();
     doc.bars[0].root_freq_hz = 217.3;
     doc.bars[0].pitches_hz = vec![217.3, 281.6, 336.2];

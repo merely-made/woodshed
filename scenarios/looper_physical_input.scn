@@ -1,4 +1,3 @@
-# Isolated actual microphone and output; no synthetic take injection.
 settle 90
 ui-zoom 1
 assert snap practice-saved == true
@@ -7,16 +6,11 @@ settle 8
 click role:switch @aria-label=Select Card 2
 click role:button @aria-label=Play backing
 act physical-backing-dwell-start
-# Polling frame cap only: the action requires 5 monotonic seconds AND rate*5 frames.
 wait 15000
 act physical-dwell-assert
 capture 01_backing_before_microphone
 click role:switch @aria-label=Record
 act physical-capture-dwell-start
-# Polling frame cap only. Armed/count-in time is excluded. Require 15 actual
-# active-recording seconds AND rate*15 frames, with admitted input and no
-# capture-invalid/overflow latch. Timeout or cap exhaustion fails the assert.
-# Actual recording bar and output cursor must remain on selected Card 2.
 wait 15000
 act physical-dwell-assert
 capture 02_live_input_recording

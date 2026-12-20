@@ -376,9 +376,6 @@ fn recent_reads_newest_first_and_reports_the_stated_reason() {
 #[test]
 fn the_stated_reason_and_the_walked_path_are_separate_facts() {
     let mut history = PracticeHistory::default();
-    // Practice moved Major -> Minor 7 along the path, but the player named
-    // Dorian as the reason for the second one (a suggestion taken from a
-    // frontier while the focus sat elsewhere).
     history.record(
         Some(1),
         "scale:Major",
@@ -394,17 +391,14 @@ fn the_stated_reason_and_the_walked_path_are_separate_facts() {
         None,
     );
 
-    // The stated reason ranks the suggestion...
     assert_eq!(
         history.related_transition_count("scale:Dorian", "chord:Minor 7"),
         1
     );
-    // ...and is not confused with a traversal that never happened.
     assert_eq!(
         history.traversals("scale:Dorian", "chord:Minor 7"),
         (0, None)
     );
-    // The walked path is its own fact, with its own recency.
     assert_eq!(
         history.traversals("scale:Major", "chord:Minor 7"),
         (1, Some(2))

@@ -1,22 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Ringdown's app link (GUI plan R6): the session's [`AppLink`] seam over
-//! the HyVibe app protocol. Private, and reached only through
-//! `ringdown-desktop`'s explicit `hyvibe-rpc` feature; default builds carry
-//! none of it (G1).
-//!
-//! One worker thread owns a tokio runtime and the held
-//! [`ringdown_ble::instrument::Session`]. Requests arrive over a channel and
-//! are carried out one at a time, in order; events go back over another, and
-//! the session drains them once per frame. Every request is answered once,
-//! also when the worker thread dies: whatever it held ends as unknown.
-//! A request whose outcome is unknown (no answer in time, a broken link) is
-//! answered [`AppEvent::Timeout`] and is never retried. `ReadConfig` is not
-//! reachable from any request.
-//!
-//! Dropping the handle (quitting) tells the worker to skip what is queued
-//! and hand the guitar back, then waits for it at most [`RELEASE_WAIT`]: a
-//! release that hangs never holds the quit.
-
 mod convert;
 mod worker;
 
@@ -33,10 +14,8 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-/// How long dropping the link (quitting) waits for the guitar's release.
 pub const RELEASE_WAIT: Duration = Duration::from_secs(2);
 
-/// Finds a guitar over Bluetooth and holds it as an instrument session.
 pub struct Ble {
     pub scan: Duration,
 }
@@ -67,33 +46,21 @@ impl Device for instrument::Session {
     }
 }
 
-/// The session's handle on the worker.
 pub struct AppLinkWorker {
     requests: Option<Sender<(u64, AppRequest)>>,
     events: Receiver<AppEvent>,
-    /// Answers made here when the worker is gone, so no request waits forever.
     local: Vec<AppEvent>,
-    /// Requests handed to the worker and not yet answered.
     open: BTreeSet<u64>,
     catalog: EffectCatalog,
-    /// Set when the handle drops: queued requests are skipped.
     quit: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl AppLinkWorker {
-    /// The Bluetooth app link. Nothing is opened until the session asks.
-    ///
-    /// # Panics
-    /// When the operating system refuses a thread or a runtime.
     pub fn spawn() -> Self {
         Self::spawn_with(Ble::default())
     }
 
-    /// A worker over any opener: a scripted link under test.
-    ///
-    /// # Panics
-    /// When the operating system refuses a thread or a runtime.
     pub fn spawn_with<O: Opener + Send + 'static>(opener: O) -> Self {
         let (requests, inbox) = channel::<(u64, AppRequest)>();
         let (outbox, events) = channel();
@@ -117,7 +84,6 @@ impl AppLinkWorker {
                     }
                     runtime.block_on(worker.handle(id, request, &mut emit));
                 }
-                // The session is gone: hand the guitar back.
                 runtime.block_on(worker.shutdown());
             })
             .expect("an app-link thread");
@@ -134,10 +100,7 @@ impl AppLinkWorker {
 }
 
 impl AppLinkWorker {
-    /// The worker is gone (it panicked, or its channel closed): every request
-    /// it held, running or queued, ends once as unknown, and the link is Lost.
     fn worker_stopped(&mut self) {
-        // Answers the worker sent before it stopped still count.
         for event in self.events.try_iter() {
             if let Some(id) = event.answers() {
                 self.open.remove(&id);
@@ -161,10 +124,6 @@ impl AppLinkWorker {
 }
 
 impl Drop for AppLinkWorker {
-    /// Quitting: skip what is queued, close the channel so the worker wakes
-    /// and releases the guitar, and wait for it at most [`RELEASE_WAIT`]. A
-    /// request still running or a release that hangs is left to finish on
-    /// its own; the quit goes on.
     fn drop(&mut self) {
         self.quit.store(true, Ordering::Release);
         self.requests = None;

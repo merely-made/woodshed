@@ -75,7 +75,6 @@ impl OutputRuntime {
         Ok(())
     }
 
-    /// Prepare and admit the pattern and play state as one bounded operation.
     pub fn set_click_pattern_playing(
         &mut self,
         pattern: SequencerPattern,
@@ -84,8 +83,6 @@ impl OutputRuntime {
         self.set_rhythm_pattern(pattern, playing, false)
     }
 
-    /// A pack uses the existing metronome and backing lanes; prepared sample
-    /// steps are admitted together, without callback decoding or a second clock.
     pub fn set_pack_pattern_playing(
         &mut self,
         pattern: SequencerPattern,
@@ -158,7 +155,6 @@ impl OutputRuntime {
         self.song.bars.len()
     }
 
-    /// Move one bar from the callback's current cursor, keeping play state.
     pub fn step_bar(&mut self, forward: bool) -> Result<(), OutputError> {
         if self.program_owns_output() || self.capture_busy() {
             return Err(err(

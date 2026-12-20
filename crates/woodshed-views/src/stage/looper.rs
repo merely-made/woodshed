@@ -90,7 +90,6 @@ fn song_bar_ops(_ui: &UiState) -> UiChild {
     )
 }
 
-/// Per-bar chord / tempo / meter / section editor for the cursor bar.
 fn song_bar_editor(ui: &UiState) -> UiChild {
     let cursor = ui
         .song_edit_cursor
@@ -195,7 +194,6 @@ fn recorder_mount(ui: &UiState) -> UiChild {
 }
 
 impl UiState {
-    /// Select an owner without copying Cards into the legacy backing song.
     pub fn loop_working_set(&mut self, owner: WorkingSetId) {
         if self.song_recording && self.looper.source != LooperSource::Set(owner) {
             self.loop_notice =
@@ -209,8 +207,6 @@ impl UiState {
         }
     }
 
-    /// Whether the Card has a stored take: an active Hocket take, or a legacy
-    /// reference not yet migrated.
     pub fn stored_take(&self, id: LoopSegmentId) -> bool {
         self.recorder_links.active_phrase(id).is_some()
             || self.loop_captures.takes.iter().any(|take| take.id == id)
@@ -233,16 +229,12 @@ impl UiState {
         LoopPlan::lower(owner, name, set, &self.stage, &self.looper)
     }
 
-    /// Navigation opens the owner/Card setup; it does not retarget rehearsal.
     pub fn open_loop_card(&mut self, id: LoopSegmentId) {
         if self.activate_working_set(id.set) {
             self.set.select_id(id.card);
         }
     }
 
-    /// Navigate from a retained take into the Looper. Only the requested
-    /// backing and lane selection change; the take, its PCM and the admitted
-    /// plan are left to the host. A missing owner is reported, not retargeted.
     pub fn open_loop_take(&mut self, id: LoopSegmentId) {
         self.select_app_section(woodshed_core::storage::AppSection::Looper);
         if self
@@ -257,7 +249,6 @@ impl UiState {
             ));
             return;
         }
-        // Refuses (and explains) while capture is armed for another source.
         self.loop_working_set(id.set);
         if self.looper.source != LooperSource::Set(id.set) {
             return;
@@ -459,7 +450,6 @@ fn export_controls(ui: &UiState) -> UiChild {
     ))
 }
 
-/// Purge (with a confirming step) and the one-way export to a `.hock` file.
 fn take_controls(ui: &UiState) -> UiChild {
     let mut controls: Vec<UiChild> = Vec::new();
     if ui.loop_purge_confirm {

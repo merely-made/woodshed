@@ -1,10 +1,7 @@
-//! Immutable model decision checkpoints. Only the accepted record references a
-//! companion, and only the host holding the persona's session store publishes one.
 use super::SessionStore;
 use crate::suggestions::ReplayRef;
 use muniment::Backend;
 
-/// Bound the checkpoint, including the expanded output grammar, prompt and tokens.
 pub const MAX_SUGGESTION_REPLAY_BYTES: usize = 16 * 1024 * 1024;
 
 pub fn suggestion_replay_key(digest: &str) -> Result<String, String> {
@@ -35,7 +32,6 @@ impl<B: Backend> SessionStore<B> {
         Ok(bytes)
     }
 
-    /// Publish and read back the companion before accepting the reference.
     pub fn try_write_suggestion_replay(&self, bytes: &[u8]) -> Result<ReplayRef, String> {
         self.writable().map_err(|e| e.to_string())?;
         if !(1..=MAX_SUGGESTION_REPLAY_BYTES).contains(&bytes.len()) {
@@ -49,8 +45,6 @@ impl<B: Backend> SessionStore<B> {
             None => {},
         }
         let put = pollster::block_on(self.backend.put(&key, bytes));
-        // The immutable native slot may have been published by another writer
-        // between the read and put. Identical verified plaintext is sufficient.
         match self.try_read_suggestion_replay(&reference) {
             Ok(stored) if stored == bytes => Ok(reference),
             Ok(_) => Err("Suggestion replay write differs on readback.".into()),

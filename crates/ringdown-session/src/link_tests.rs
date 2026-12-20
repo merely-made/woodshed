@@ -1,5 +1,3 @@
-//! R6: the session over a scripted app link. The link records every request
-//! and answers only what a test pushes, so "sent once" is countable.
 use super::*;
 use crate::app_link::{AppEvent, AppRequest, GuitarStatus, MetronomeRequest, SlotOutcome};
 use midi_runtime::testing::Bench;
@@ -26,7 +24,6 @@ impl Fake {
     pub(super) fn push(&self, event: AppEvent) {
         self.events.borrow_mut().push(event);
     }
-    /// Answer the newest request.
     pub(super) fn answer(&self, session: &Session, make: impl FnOnce(u64) -> AppEvent) {
         self.push(make(self.last_id()));
         session.poll();
@@ -87,7 +84,6 @@ pub(super) fn linked() -> (Session, Bench, tempfile::TempDir, Fake) {
     session.set_app_link(Box::new(fake.clone()));
     (session, bench, dir, fake)
 }
-/// Connect, report Ready, answer the status read the session makes.
 pub(super) fn ready(session: &Session, fake: &Fake) {
     session.send(Command::Connect(Route::App));
     assert_eq!(fake.sent().last(), Some(&AppRequest::Connect));
@@ -108,7 +104,6 @@ pub(super) fn ready(session: &Session, fake: &Fake) {
         },
     });
 }
-/// Slot 1 holds an applied Pitch chain.
 pub(super) fn applied_octave(session: &Session, fake: &Fake) {
     for change in [
         ToneChange::New,
@@ -147,7 +142,6 @@ fn app_link_pads_switch_slots_and_status_keys_evidence() {
         .unwrap();
     assert_eq!(tone3.unavailable.as_deref(), Some("App link not connected"));
     assert_eq!(snapshot.tone_slots.len(), 9);
-    // Not connected: refused here, nothing reaches the link.
     session.send(Command::Trigger {
         action: id("tone-slot-3"),
         source: Source::Pad,
@@ -181,7 +175,6 @@ fn app_link_pads_switch_slots_and_status_keys_evidence() {
         fake.sent().last(),
         Some(&AppRequest::Metronome(MetronomeRequest::Start))
     );
-    // Evidence is keyed to the guitar the link read.
     session.send(Command::MarkEvidence {
         action: id("tone-slot-3"),
         evidence: ringdown_model::Evidence::Confirmed { on: "today".into() },
@@ -231,7 +224,6 @@ fn one_link_at_a_time_releases_the_other_first() {
     session.send(Command::SetLinkPolicy(LinkPolicy::OneAtATime {
         auto_switch_by_screen: true,
     }));
-    // The pedal output is ready: the app connect waits for its release.
     session.send(Command::ScreenShown(Screen::Tones));
     assert_eq!(
         session.take_route_requests(),
@@ -248,7 +240,6 @@ fn one_link_at_a_time_releases_the_other_first() {
         detail: String::new(),
     });
     session.poll();
-    // Play asks for the pedal: the app link is released first.
     session.send(Command::ScreenShown(Screen::Play));
     assert_eq!(fake.sent().last(), Some(&AppRequest::Release));
     assert!(session.take_route_requests().is_empty());
@@ -277,7 +268,6 @@ fn hold_both_suggests_the_other_policy_but_never_switches() {
     assert!(snapshot.link_notice.unwrap().contains("One link at a time"));
     assert_eq!(snapshot.link_policy, LinkPolicy::HoldBoth);
 
-    // Lost after the window: no notice.
     let (session, bench, _dir, _fake) = linked();
     session.send(Command::Connect(Route::App));
     session.poll();
@@ -306,13 +296,11 @@ fn live_edits_coalesce_to_one_write_per_knob_per_gap() {
             value,
         },
     };
-    // Live apply off: local only.
     session.send(shift(-11.0));
     assert_eq!(edits(&fake), 0);
     assert_eq!(session.snapshot().tone_slots[0].state, ToneState::Local);
 
     session.send(Command::SetLiveApply(true));
-    // That local edit never reached the guitar: Apply before live writes.
     session.send(Command::ApplyTone(0));
     fake.answer(&session, sent(true));
     session.send(shift(-10.0));
@@ -326,7 +314,6 @@ fn live_edits_coalesce_to_one_write_per_knob_per_gap() {
     assert_eq!(edits(&fake), 2, "another knob has its own gap");
     session.poll();
     assert_eq!(edits(&fake), 2, "the same knob waits");
-    // Its first write is answered; the gap still holds the next one back.
     let first = session.0.borrow().app.outstanding.keys().copied().min();
     fake.push(AppEvent::Sent {
         request_id: first.unwrap(),
@@ -347,7 +334,6 @@ fn live_edits_coalesce_to_one_write_per_knob_per_gap() {
     skew(&session, LIVE_GAP);
     session.poll();
     assert_eq!(edits(&fake), 3, "nothing pending, nothing sent");
-    // Answer every write: the slot is sent again.
     let ids: Vec<u64> = session.0.borrow().app.outstanding.keys().copied().collect();
     for request_id in ids {
         fake.push(AppEvent::Sent {
@@ -357,7 +343,6 @@ fn live_edits_coalesce_to_one_write_per_knob_per_gap() {
     }
     session.poll();
     assert_eq!(session.snapshot().tone_slots[0].state, ToneState::Sent);
-    // A shape change stops live writes until the next Apply.
     session.send(Command::EditTone {
         slot: 0,
         change: ToneChange::AddEffect {
@@ -388,7 +373,6 @@ fn with_song(session: &Session) {
 
 #[test]
 fn setups_apply_part_by_part_and_stop_on_the_first_unknown() {
-    // No app link in this build: every part is skipped.
     let dir = tempfile::tempdir().unwrap();
     let plain = Session::open(Bench::new().handle.clone(), dir.path().join("s.json"));
     with_song(&plain);
@@ -402,7 +386,6 @@ fn setups_apply_part_by_part_and_stop_on_the_first_unknown() {
 
     let (session, _bench, _dir, fake) = linked();
     with_song(&session);
-    // A link that is not connected is no route.
     session.send(Command::LoadSetup(song().id));
     let notice = session.snapshot().notice.unwrap();
     assert!(notice.contains("skipped (no route)"), "{notice}");
@@ -484,7 +467,6 @@ fn snapshot_restore_and_usb_import_report_per_slot() {
     );
     assert!(snapshot.tone_notice.unwrap().contains("Restore finished"));
 
-    // USB import fills local only.
     let volume = tempfile::tempdir().unwrap();
     std::fs::create_dir(volume.path().join("Drums")).unwrap();
     std::fs::write(
@@ -522,8 +504,6 @@ fn snapshot_restore_and_usb_import_report_per_slot() {
 fn a_build_without_a_link_shows_no_app_actions() {
     let (session, _bench, dir, _fake) = linked();
     session.send(Command::SetLinkPolicy(LinkPolicy::HoldBoth));
-    // The appended actions are data in the file now; a default build reading
-    // it shows none of them.
     let plain = Session::open(
         Bench::new().handle.clone(),
         dir.path().join("settings.json"),

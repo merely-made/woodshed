@@ -45,25 +45,20 @@ fn accepted_one_shot_status_stops_the_ui_without_restarting_or_retargeting_backi
     let mut backend = woodshed_playback::CpalBackend::offline_for_test();
     backend.set_loop_plan(&plan).unwrap();
     backend.set_song_transport(true);
-    // Before a graph block, queued Play remains the accepted control fact.
     observe_audio(&mut backend).apply(&mut ui);
     assert!(ui.song_playing);
     for _ in 0..3 {
         backend.process_for_test(4096);
     }
-    // An unrelated dispatch may arrive before any wake/frame publication.
-    // Its stale true is not an explicit new Play request.
     backend.set_song_transport(ui.song_playing);
     assert!(!backend.song_playing());
     let stopped = observe_audio(&mut backend);
     assert!(stopped.changed(&ui));
     stopped.apply(&mut ui);
     assert!(!ui.song_playing);
-    // Ordinary dispatch now sees false rather than reissuing stale Play.
     backend.set_song_transport(ui.song_playing);
     backend.process_for_test(256);
     assert!(!backend.song_playing());
-    // After stopped status has reached the UI, a new Play is authoritative.
     backend.set_song_transport(true);
     assert!(backend.song_playing());
     backend.process_for_test(256);
@@ -123,8 +118,6 @@ fn background_dwell_keeps_its_owner_clock_cursor_and_inherited_sound() {
     ui.stage_current(None);
     for card in &mut ui.set.cards {
         card.timing.hold = Hold::Seconds(0.5);
-        // Both absent identities inherit the runner's Stage setup. An
-        // explicit Guitar with no tuning selects that instrument's default.
         card.setting.instrument.clear();
         card.setting.tuning = None;
         card.setting.mark_mode = MarkMode::Solo;
@@ -142,8 +135,6 @@ fn background_dwell_keeps_its_owner_clock_cursor_and_inherited_sound() {
     refresh_rehearsal_clock(&mut last, &mut instruction, &ui);
     last = Some(began);
 
-    // A different editor owner may have the same legacy CardId; neither its
-    // edits nor its visible setup may alter the running owner's dwell.
     let mut other = Set::default();
     let mut card = ui.set.cards[0].clone();
     card.label = "Foreground instruction".into();
@@ -231,9 +222,6 @@ fn refused_next_card_stops_at_that_owner_card_without_credit_then_retry_is_admit
     assert_eq!(backend.admissions, 1);
     assert_eq!(ui.practice_history.len(), initial_history + 1);
 
-    // Completing the admitted first Card advances to the second. Its
-    // preview is refused, so the run stops on that Card and opens no
-    // observation span or practice event for it.
     ui.now_ms = Some(1_600);
     assert!(!rehearsal_dwell(
         &mut last,
@@ -269,8 +257,6 @@ fn refused_next_card_stops_at_that_owner_card_without_credit_then_retry_is_admit
             .contains("PCM frame budget exceeded")
     );
 
-    // Retrying the same owner and current Card after the transient host
-    // refusal succeeds; it does not skip ahead or inherit a foreign Set.
     ui.now_ms = Some(2_000);
     last = None;
     ui.toggle_rehearsal();

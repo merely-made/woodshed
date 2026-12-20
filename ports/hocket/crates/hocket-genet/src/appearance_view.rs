@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Reachable application controls and the existing shared workshop surface.
-
 use cambium::{PointerClick, button, el, lens, text};
 use tabard_workshop::embedded_workshop_view;
 
@@ -208,8 +200,6 @@ pub fn editor(state: &AppState) -> Child {
     )
 }
 
-// Keep the lens's existing focus/input state; the native adapter resolves
-// workshop fields through this same shared state, rather than adding widgets.
 pub fn sync_editor(state: &mut AppState, exit_requested: bool) -> bool {
     if !state.appearance.editor_open {
         return false;

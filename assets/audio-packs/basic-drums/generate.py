@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MPL-2.0
-"""Generate the original bundled kit; no imported samples or third-party assets."""
 from pathlib import Path
 import json
 import math

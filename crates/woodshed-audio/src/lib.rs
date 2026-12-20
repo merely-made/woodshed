@@ -1,32 +1,3 @@
-//! Audio engine for Woodshed.
-//!
-//! ## Output path
-//! - [`sequencer`] — pure data: patterns, tracks, steps, time signatures,
-//!   subdivisions. Serde-serializable for preset persistence.
-//! - [`sound`] — sample-by-sample synthesis: [`Sound::Click`] (sine
-//!   burst + envelope) and [`Sound::Sample`] (loaded WAV with gain +
-//!   pitch shift).
-//! - [`samples`] — [`SampleBank`] for loading WAV files into runtime
-//!   buffers.
-//! - [`output_runtime`] — one Firewheel graph/device clock with bounded
-//!   processor-owned click, preview, backing and recording lanes.
-//! - [`engine`] — shared native input operation errors.
-//!
-//! ## Input path
-//! - [`input`] — [`InputEngine`] owns one cpal input stream; analyzers
-//!   plug in via [`InputEngineBuilder`] and the [`input::Analyzer`] trait.
-//! - [`input::PitchAnalyzer`] — drives the tuner.
-//! - [`onset`] — [`onset::OnsetAnalyzer`] for transient detection, plus
-//!   the pure [`OnsetDetector`] + [`estimate_bpm`] for audio-tap-tempo.
-//!
-//! ## Cross-cutting
-//! - [`calibration`] — measures input-to-output round-trip latency by
-//!   correlating known click times against detected onsets. Reusable
-//!   widget shape; pure DSP helper + a driver session struct.
-//! - [`offline`] — render a pattern to a `Vec<f32>` or `.wav` without
-//!   going through cpal.
-//! - [`midi`] — MIDI in/out, clock-slave BPM derivation.
-
 pub mod backing_phrase;
 pub mod calibration;
 pub mod capture_feed;
@@ -37,7 +8,6 @@ pub use woodshed_instrument::midi;
 pub mod offline;
 pub mod onset;
 pub mod output_runtime;
-// These modules have one shared owner; keep the runtime's public audio facade.
 pub use audio_packs::samples;
 pub use audio_pattern::{sequencer, sound};
 pub mod song;

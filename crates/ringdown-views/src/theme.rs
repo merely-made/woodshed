@@ -1,9 +1,5 @@
-//! Scoped Ringdown layout and warm defaults. Hosts may override the custom
-//! properties on `.ringdown` to match their own theme.
-
 pub fn sheet() -> &'static str {
-    r#"/* Local to a Ringdown mount; surrounding host styles receive no rules. */
-.ringdown { box-sizing: border-box; display: flex; flex-direction: column; min-width: 0;
+    r#".ringdown { box-sizing: border-box; display: flex; flex-direction: column; min-width: 0;
   font-family: sans-serif; font-size: 14px; padding: 12px 16px;
   --rd-ground:#17130e; --rd-surface:#201a12; --rd-raised:#2b2318; --rd-line:#3a3020;
   --rd-text:#ece3d2; --rd-dim:#a3937a; --rd-ready:#7fb069; --rd-connecting:#e0a64b;

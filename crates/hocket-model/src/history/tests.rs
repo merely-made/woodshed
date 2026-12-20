@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::ids::MediaRef;
 
@@ -96,8 +90,6 @@ fn malformed_topology_is_refused_before_checkout_or_integration_mutation() {
         let mut session = Session::new_default();
         let before_session = session.clone();
         if case == "disconnected cycle" {
-            // Unrelated corruption is refused by admission/integration;
-            // checkout validates only the paths it will traverse.
             malformed.checkout(malformed.head, &mut session).unwrap();
             let cyclic = malformed
                 .nodes
@@ -121,7 +113,6 @@ fn malformed_topology_is_refused_before_checkout_or_integration_mutation() {
         }
         assert_eq!(session, before_session, "{case}");
         assert_eq!(malformed, before, "{case}");
-        // Same root exercises admission rather than DifferentRoot refusal.
         let mut local = History {
             root: malformed.root,
             head: malformed.root,
@@ -223,11 +214,10 @@ fn undo_redo_round_trips() {
     assert!(h.redo(&mut s));
     assert_eq!(s.bpm, 90.0);
 
-    // Undo back to root, then a further undo is a no-op.
     assert!(h.undo(&mut s));
     assert_eq!(s.bpm, 120.0);
-    assert!(!h.undo(&mut s)); // already at root
-    assert!(h.can_redo()); // but the edit is still redoable
+    assert!(!h.undo(&mut s));
+    assert!(h.can_redo());
 }
 
 #[test]
@@ -404,7 +394,6 @@ fn integrate_accepts_fragments_using_local_ancestors_without_moving_head() {
     );
     remote.nodes.retain(|id, _| *id == first || *id == second);
     assert!(remote.validate().is_err());
-    // A graph fragment is not a valid durable snapshot.
     assert!(
         crate::ProjectBundle::new(remote_session, remote.clone())
             .to_bytes()

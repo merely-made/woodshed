@@ -1,5 +1,3 @@
-//! Woodshed's session-owned links from Cards to Ringdown setups.
-
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -9,8 +7,6 @@ use crate::saved_arrangements::SessionSet;
 
 type LinkKey = (SessionSet, CardId);
 
-/// A Card's setup id in its portable text form. The target setup belongs to
-/// this machine and is not part of the Card or an exported Set.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct GuitarLinks(#[serde(with = "pairs")] BTreeMap<LinkKey, String>);
@@ -31,12 +27,10 @@ impl GuitarLinks {
         }
     }
 
-    /// Give the copy its own link to the same setup.
     pub fn copy(&mut self, from: (SessionSet, CardId), to: (SessionSet, CardId)) {
         self.set(to.0, to.1, self.0.get(&from).cloned());
     }
 
-    /// Copy corresponding occurrences, in Set order.
     pub fn copy_cards(
         &mut self,
         from: SessionSet,
@@ -49,7 +43,6 @@ impl GuitarLinks {
         }
     }
 
-    /// Keep entries for Cards still in a loaded Set bank when saving.
     pub fn retained(&self, live: impl Fn(SessionSet, CardId) -> bool) -> Self {
         Self(
             self.0
@@ -69,8 +62,6 @@ mod pairs {
     use super::*;
     use serde::{Deserializer, Serializer};
 
-    // CardId accepts numbers for old counter ids and strings for UUIDs.
-    // JSON object keys erase that distinction; tuples preserve both forms.
     pub(super) fn serialize<S: Serializer>(
         links: &BTreeMap<LinkKey, String>,
         serializer: S,

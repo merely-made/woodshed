@@ -471,8 +471,6 @@ fn clear_session_silences_and_retires_program_even_when_observer_queue_is_full()
     render(&mut r, 260);
     assert_eq!(r.snapshot().program.status, ProgramStatus::WaitingObserver);
 
-    // Session reset is a custody boundary: even though the observer must
-    // drain the earlier event first, old program PCM stops at this callback.
     r.clear_session().unwrap();
     r.service().unwrap();
     assert!(render(&mut r, 1).iter().all(|sample| *sample == 0.0));

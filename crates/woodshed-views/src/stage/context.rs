@@ -1,9 +1,3 @@
-//! View-only controls for the wider Stage context graph.
-//!
-//! The graph projection itself lives beside the Stage scene adapter. This
-//! module owns the interaction boundary: background focus is a selection aid,
-//! while hearing and adding to the Set are explicit actions.
-
 use cambium::{clickable, el, text};
 use woodshed_core::Lens;
 use woodshed_core::harmony::KeyedCatalogRef;
@@ -330,8 +324,6 @@ fn select_keyed_material(stage: &mut woodshed_core::StageState, keyed: &KeyedCat
     }
 }
 
-/// Compact action panel shared by the wider graph and any fallback context
-/// presentation. It intentionally exposes the three distinct user actions.
 fn more_button(ui: &UiState) -> UiChild {
     if !ui.app_settings.stage.context.enabled {
         return Box::new(el("div", ()));

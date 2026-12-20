@@ -1,13 +1,10 @@
 use super::*;
 
 impl OutputRuntime {
-    /// Validate and prepare the complete disposable schedule on the control
-    /// thread. This does not start playback or mutate a retained song.
     pub fn prepare_program(&self, plan: ProgramPlan) -> Result<PreparedProgram, OutputError> {
         PreparedProgram::prepare(plan, self.rate)
     }
 
-    /// Start an immutable prepared program at its declared start index.
     pub fn start_program(
         &mut self,
         prepared: PreparedProgram,
@@ -56,13 +53,6 @@ impl OutputRuntime {
         Ok(epoch)
     }
 
-    /// Queue an already-prepared complete program for the next natural segment
-    /// boundary. The current segment is unchanged. Revisions increase within an
-    /// epoch; the latest queued revision wins. After swapping, playback continues
-    /// at the next ordinal segment (the same ordinal for Card repeat), or at
-    /// segment zero if that ordinal no longer exists.
-    /// Pause defers the boundary. Seek, explicit advance, stop and session clear
-    /// cancel pending replacements. Loop controls remain independently applied.
     pub fn replace_program_at_boundary(
         &mut self,
         epoch: ProgramEpoch,
@@ -150,8 +140,6 @@ impl OutputRuntime {
         self.send(Command::ProgramTempo { epoch, card, bpm })
     }
 
-    /// Apply one tempo command to the complete active and pending programs.
-    /// Keeps the current tick phase and avoids one queue entry per segment.
     pub fn set_program_tempo_all(
         &mut self,
         epoch: ProgramEpoch,
@@ -170,8 +158,6 @@ impl OutputRuntime {
         self.send(Command::ProgramTempoAll { epoch, bpm })
     }
 
-    /// Change looping without restarting the current card or re-crediting its
-    /// Started transition. The command is fenced to the current program epoch.
     pub fn set_program_loop(
         &mut self,
         epoch: ProgramEpoch,
@@ -187,10 +173,6 @@ impl OutputRuntime {
         self.send(Command::ProgramAdvance { epoch })
     }
 
-    /// Seek to a card in the current program. If accepted seeks accumulate
-    /// behind an observer-blocked transition before that status is published,
-    /// they coalesce to the latest requested destination; a pending stop
-    /// always takes precedence.
     pub fn seek_program(&mut self, epoch: ProgramEpoch, card: usize) -> Result<(), OutputError> {
         if !self
             .program_card_count(epoch)
@@ -206,8 +188,6 @@ impl OutputRuntime {
         self.send(Command::ProgramSeek { epoch, card })
     }
 
-    /// Stop the current program. An accepted stop is retained independently
-    /// of the bounded seek queue and cannot be displaced by observer pressure.
     pub fn stop_program(&mut self, epoch: ProgramEpoch) -> Result<(), OutputError> {
         if self.snapshot().program.status == ProgramStatus::WaitingObserver {
             return Err(err("drain pending program transitions before stopping"));
@@ -215,7 +195,6 @@ impl OutputRuntime {
         self.send(Command::ProgramStop { epoch })
     }
 
-    /// Drain callback-originated card transitions on the control thread.
     pub fn drain_program_transitions(&mut self) -> Vec<ProgramTransition> {
         let mut transitions = Vec::new();
         while let Ok(transition) = self.program_transitions.pop() {

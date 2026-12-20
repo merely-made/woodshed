@@ -1,7 +1,3 @@
-//! Shared, device-free conversion of explicit event coordinates to frames.
-
-/// Relative event position. Beats use the caller's already-rounded beat clock;
-/// seconds use the output sample rate and never depend on tempo.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum EventTime {
     Beats(f64),
@@ -12,7 +8,6 @@ fn rounded_frames(value: f64, scale: f64) -> Result<u64, &'static str> {
     if !value.is_finite() || value < 0.0 || !scale.is_finite() || scale <= 0.0 {
         return Err("event time and frame scale must be finite and nonnegative");
     }
-    // Preserve the established Beats multiplication and rounding order.
     let frames = value * scale;
     if !frames.is_finite() || frames < 0.0 || frames >= u64::MAX as f64 {
         return Err("event frame is not representable");
@@ -25,8 +20,6 @@ fn rounded_frames(value: f64, scale: f64) -> Result<u64, &'static str> {
 }
 
 impl EventTime {
-    /// Round once to the nearest output frame. Zero is a valid onset. Resource
-    /// budgets, event ordering and segment bounds belong to the caller.
     pub fn to_frames(self, beat_frames: u64, rate: u32) -> Result<u64, &'static str> {
         match self {
             Self::Beats(beats) => rounded_frames(beats, beat_frames as f64),
@@ -35,8 +28,6 @@ impl EventTime {
     }
 }
 
-/// Admit an absolute duration and round once to output frames. Empty,
-/// sub-frame and unrepresentable durations are refused, never clamped.
 pub fn seconds_to_frames(seconds: f64, rate: u32) -> Result<u64, &'static str> {
     if !seconds.is_finite() || seconds <= 0.0 {
         return Err("duration seconds must be finite and positive");
@@ -90,7 +81,6 @@ mod tests {
     }
 }
 
-/// Constant pitch or a linear pitch trajectory, phase in cycles.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Envelope {
     pub duration: f64,

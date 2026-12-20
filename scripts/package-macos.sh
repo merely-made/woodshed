@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Package a native Woodshed release binary as an architecture-specific macOS
-# application bundle and checksummed ZIP. Signing and notarization are
-# deliberately outside this unsigned-alpha script.
 
 set -euo pipefail
 

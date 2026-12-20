@@ -1,15 +1,9 @@
-//! Settings, Looper: which Looper action each host-targeted guitar press
-//! drives (GUI plan R7). The table lives in the Looper settings; the host
-//! routes presses through it.
-
 use cambium::{clickable, el, text};
 use ringdown_model::{ActionId, MappingTarget};
 use woodshed_core::settings::LooperTransport;
 
 use super::super::{UiChild, UiState};
 
-/// Rows: every action pointed at Woodshed in the active Ringdown profile,
-/// then any table row whose action is not (kept, and marked).
 pub(super) fn panel(ui: &UiState) -> UiChild {
     let table = &ui.app_settings.looper.guitar_events;
     let actions = &ui.guitar.snapshot.actions;

@@ -13,14 +13,12 @@ use std::fs::File;
 
 use redshank_model::RedshankModel;
 
-/// Keep the current published state and two valid recovery generations.
 const RETAINED_GENERATIONS: usize = 3;
 
 #[derive(Debug)]
 pub enum StoreError {
     Io(io::Error),
     Encode(serde_json::Error),
-    /// Published generations exist, but none can establish a listener model.
     NoValidGeneration { paths: Vec<PathBuf> },
 }
 
@@ -37,16 +35,10 @@ impl From<serde_json::Error> for StoreError {
 }
 
 pub trait ModelStore {
-    /// `None` means no published generations, never failed recovery.
     fn load(&self) -> Result<Option<RedshankModel>, StoreError>;
     fn save(&self, model: &RedshankModel) -> Result<(), StoreError>;
 }
 
-/// A crash-tolerant local store made from immutable numbered generations.
-/// Pending or corrupt newer files are ignored, leaving the latest valid prior
-/// generation readable. Successful publication retains the newest three valid
-/// generations. Pending files are never pruned: another writer may still be
-/// publishing them. Failed recovery refuses publication before any writes.
 pub struct JsonDirectoryStore {
     root: PathBuf,
     #[cfg(test)]
@@ -118,9 +110,6 @@ impl JsonDirectoryStore {
         for (_, path) in generations.iter().rev() {
             let bytes = match read(path) {
                 Ok(bytes) => bytes,
-                // Another writer may prune a listed generation before this
-                // read. Keep trying older candidates, but retain the original
-                // inventory so exhausting them cannot be mistaken for empty.
                 Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
                 Err(error) => return Err(error.into()),
             };
@@ -133,10 +122,6 @@ impl JsonDirectoryStore {
         })
     }
 
-    /// Only run after the replacement has been flushed and published. Count
-    /// valid states rather than filenames so corruption cannot evict recovery
-    /// data. A cleanup error is returned to the caller, but does not roll back
-    /// the already-published replacement or remove retained recovery states.
     fn prune_generations(&self) -> Result<(), StoreError> {
         let mut retained = 0;
         let mut removed = false;
@@ -178,8 +163,6 @@ impl ModelStore for JsonDirectoryStore {
     }
 
     fn save(&self, model: &RedshankModel) -> Result<(), StoreError> {
-        // Publication and pruning require an empty or recoverable store. In
-        // particular, a default model must not replace failed recovery data.
         self.load()?;
         fs::create_dir_all(&self.root)?;
         let generation = self.next_generation()?;
@@ -219,9 +202,6 @@ fn sync_directory(path: &Path) -> Result<(), StoreError> {
     Ok(())
 }
 
-// Windows does not permit opening a directory with `File::open`. The pending
-// file is still flushed before its same-directory rename, and immutable older
-// generations remain available if publication is interrupted.
 #[cfg(windows)]
 fn sync_directory(_path: &Path) -> Result<(), StoreError> {
     Ok(())
@@ -485,7 +465,6 @@ mod tests {
     fn io_failure_refuses_load_and_save_without_publishing_or_pruning() {
         let directory = tempdir().unwrap();
         let store = JsonDirectoryStore::new(directory.path());
-        // Deterministic even when tests run with permission to bypass chmod.
         fs::create_dir(store.generation_path(1)).unwrap();
         let evidence = store.generation_path(1).join("retained-evidence");
         fs::write(&evidence, b"original bytes").unwrap();
@@ -670,7 +649,6 @@ mod tests {
     fn cleanup_error_reports_failure_without_rolling_back_published_state() {
         let directory = tempdir().unwrap();
         let store = JsonDirectoryStore::new(directory.path());
-        // An unreadable generation is an I/O error rather than JSON corruption.
         store.save(&populated_model()).unwrap();
         fs::create_dir(store.generation_path(0)).unwrap();
         let replacement = populated_model();

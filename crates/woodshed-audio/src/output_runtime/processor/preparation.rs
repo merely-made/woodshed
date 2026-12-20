@@ -101,7 +101,6 @@ impl PreparedBacking {
                 if pitches.iter().any(|f| !f.is_finite() || *f <= 0.0) {
                     return Err(err("backing chord pitches must be finite and positive"));
                 }
-                // The existing backing strikes once per measure, even for long blocks.
                 let duration_seconds = bar.chord_measure_secs();
                 let duration_seconds = duration_seconds.max(0.5).clamp(0.3, 2.0);
                 if !crate::chord_audio::chord_frequencies_render_finite(

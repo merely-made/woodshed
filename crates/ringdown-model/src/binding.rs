@@ -1,10 +1,6 @@
-// SPDX-License-Identifier: MPL-2.0
-//! The MIDI message a pedal action sends. Encoding only: no device or writer.
 use serde::{Deserialize, Serialize};
 
-/// Shortest and longest delay between a press and its scheduled release.
 pub const RELEASE_MS: std::ops::RangeInclusive<u16> = 10..=2000;
-/// The delay that was a fixed constant before it became a setting.
 pub const DEFAULT_RELEASE_MS: u16 = 50;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,15 +44,11 @@ impl MessageKind {
 #[serde(default, deny_unknown_fields)]
 pub struct Binding {
     pub enabled: bool,
-    /// Human-facing MIDI channel, 1–16.
     pub channel: u8,
     pub kind: MessageKind,
     pub number: u8,
     pub value: u8,
-    /// Optional release after `release_ms`: same CC, or Note Off for Note On.
-    /// Standalone Note Off and Program Change have no release.
     pub release: Option<u8>,
-    /// Delay before the release of a tap, [`RELEASE_MS`].
     pub release_ms: u16,
 }
 impl Default for Binding {
@@ -73,10 +65,6 @@ impl Default for Binding {
     }
 }
 impl Binding {
-    /// Range rules for stored data, enabled or not.
-    ///
-    /// # Errors
-    /// Names the first field outside its range.
     pub fn validate(&self) -> Result<(), String> {
         if !(1..=16).contains(&self.channel) {
             return Err("Channel must be 1–16".into());
@@ -97,11 +85,6 @@ impl Binding {
         Ok(())
     }
 
-    /// Validate even deserialized data immediately before admission. No guessed
-    /// manufacturer mapping; an enabled binding is an explicit user choice.
-    ///
-    /// # Errors
-    /// Refuses a disabled binding or any value outside its range.
     pub fn messages(&self) -> Result<Vec<Vec<u8>>, String> {
         if !self.enabled {
             return Err("Binding is disabled".into());
@@ -257,7 +240,6 @@ mod tests {
             assert!(binding.validate().unwrap_err().contains("Release delay"));
             assert!(binding.messages().is_err());
         }
-        // A binding stored before the delay was a setting reads the old constant.
         let old: Binding = serde_json::from_str(r#"{"enabled":true,"release":0}"#).unwrap();
         assert_eq!(old.release_ms, DEFAULT_RELEASE_MS);
     }

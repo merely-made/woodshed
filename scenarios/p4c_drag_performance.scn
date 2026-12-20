@@ -1,7 +1,3 @@
-# P4c performance receipt: deliver a captured node gesture one presented
-# frame at a time, so the host records the actual drag-frame pipeline rather
-# than draining a whole synthetic gesture in one turn.
-
 log P4c: frame-spaced Set graph drag performance
 settle 3
 act stage-related-pair

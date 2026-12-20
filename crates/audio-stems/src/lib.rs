@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Device-free stem separation for mono audio layers.
-
 use std::borrow::Cow;
 use std::path::PathBuf;
 
@@ -20,7 +12,6 @@ pub struct ModelPaths {
     pub config: PathBuf,
 }
 
-/// A loaded model. Loading takes seconds; keep one and reuse it.
 pub struct Separator {
     model: BsRoformer,
     stem_names: Vec<String>,
@@ -49,12 +40,6 @@ pub enum StemsError {
 }
 
 impl Separator {
-    /// Loads a BS-RoFormer checkpoint on the CPU.
-    ///
-    /// # Errors
-    ///
-    /// Returns a configuration or weights error if either file cannot be read
-    /// or the model settings cannot be used for separation.
     pub fn load(paths: &ModelPaths, precision: Precision) -> Result<Self, StemsError> {
         let config =
             Config::open(&paths.config).map_err(|err| StemsError::Config(err.to_string()))?;
@@ -78,13 +63,6 @@ impl Separator {
         self.model_rate
     }
 
-    /// Separates mono audio into one mono layer per model stem, at the model rate.
-    /// Progress runs from zero to one and is reported after each model chunk.
-    ///
-    /// # Errors
-    ///
-    /// Rejects empty or non-finite audio and zero sample rates. Reports
-    /// resampling failures and cancellation before or between model chunks.
     pub fn separate_mono(
         &self,
         samples: &[f32],
@@ -182,9 +160,6 @@ fn resample(
         return Ok(Cow::Borrowed(samples));
     }
 
-    // Exact synchronous FFTs need blocks in the ratio of the two rates.
-    // A malformed stored rate can otherwise force gigabyte allocations for
-    // even a one-frame clip. Bound the plan size on both sides of the FFT.
     let (mut gcd, mut remainder) = (input_rate, output_rate);
     while remainder != 0 {
         (gcd, remainder) = (remainder, gcd % remainder);

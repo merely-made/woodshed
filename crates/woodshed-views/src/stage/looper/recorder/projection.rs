@@ -1,7 +1,5 @@
 use super::*;
 
-/// Disposable view of ordered admitted segments. No Session/History conversion,
-/// phrase replay or global clock is introduced by this projection.
 pub fn projection(ui: &super::super::UiState) -> RecorderProjection<'_, RecorderKey> {
     let observed = &ui.recorder_observation;
     let context = context(ui);
@@ -115,9 +113,6 @@ pub fn projection(ui: &super::super::UiState) -> RecorderProjection<'_, Recorder
             },
         });
     }
-    // Inspection selection remains independent of an accepted Set capture.
-    // Its epoch-qualified owner, never a newly selected row, supplies busy
-    // transport focus. Lane recording indicators still use runtime truth above.
     let set_capture_busy = busy && matches!(context.source, LooperSource::Set(_));
     let accepted_set_capture = accepted_capture_key.as_ref().filter(|key| {
         context.admitted
@@ -200,7 +195,6 @@ pub fn projection(ui: &super::super::UiState) -> RecorderProjection<'_, Recorder
         )
         .into();
     if set_capture_busy {
-        // Keep the unavailable caption visible without targeting selection.
         transport.record = Some(command(
             accepted_set_capture.unwrap_or(&context).clone(),
             "Record",

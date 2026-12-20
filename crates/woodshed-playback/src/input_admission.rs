@@ -1,5 +1,3 @@
-//! Native stream ownership never crosses the worker boundary. UI service only
-//! polls cloned analyzer handles; cancellation never joins a blocked OS call.
 use super::*;
 use web_time::Instant;
 
@@ -102,8 +100,6 @@ impl Worker {
             let (requests, commands) = mpsc::channel();
             let (results, replies) = mpsc::channel();
             let wake = self.wake.clone();
-            // Neither InputSession nor InputEngine needs Send: both are created,
-            // retained, and finally dropped inside this closure.
             std::thread::Builder::new()
                 .name("woodshed-input-admission".into())
                 .spawn(move || {
@@ -118,8 +114,6 @@ impl Worker {
                         delivered
                     };
                     while commands.recv().is_ok() {
-                        // Only an explicit request reaches this point. Retire a
-                        // failed native session on its owning worker before reopening.
                         if session
                             .as_ref()
                             .is_some_and(|session| session.health.failure().is_some())
@@ -139,8 +133,6 @@ impl Worker {
                             match authorized {
                                 Err(error) => Err(error),
                                 Ok(()) => {
-                                    // Hardware time starts here, after explicit consent,
-                                    // rather than at UI dispatch or delayed UI polling.
                                     if !emit(Event::Opening(Instant::now())) {
                                         break;
                                     }
@@ -162,8 +154,6 @@ impl Worker {
                             break;
                         }
                     }
-                    // Native Drop, including a late successful open after backend
-                    // destruction, happens here. Never join this worker on UI Drop.
                 })
                 .map_err(|error| format!("Audio input worker: {error}"))?;
             self.requests = Some(requests);
@@ -184,8 +174,6 @@ impl Worker {
         if !self.in_flight {
             return None;
         }
-        // Apply queued phase events before comparing UI time. Their actual
-        // worker timestamps distinguish consent time from hardware-open time.
         loop {
             match self.replies.as_ref()?.try_recv() {
                 Ok(event) => {

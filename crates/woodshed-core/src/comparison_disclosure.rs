@@ -1,9 +1,3 @@
-//! Owner-local facts for the bounded cross-domain comparison recipe.
-//!
-//! This is a musical disclosure, not a scene or authoring model. The shared
-//! compiler receives an adapter's projection of these facts. Neither reading
-//! the facts nor compiling them authors Cards or starts a practice runner.
-
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
@@ -30,7 +24,6 @@ pub const DISCLOSURE_ADAPTER: &str = "woodshed.selected-material";
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SelectedMaterial {
     pub owner: WorkingSetId,
-    /// Supplied by the owning host, not inferred from a layout or clock.
     pub revision: String,
     pub occurrences: Vec<SelectedOccurrence>,
     pub relationship: SharedPitchRelationship,
@@ -42,7 +35,6 @@ pub struct SelectedOccurrence {
     pub occurrence_id: String,
     pub material: KeyedCatalogRef,
     pub label: String,
-    /// One-based position in the owner's authored Set, not selection order.
     pub order: usize,
 }
 
@@ -75,11 +67,6 @@ pub fn occurrence_id(owner: WorkingSetId, card: CardId) -> String {
     format!("set:{}:card:{}", owner.0, card.0)
 }
 
-/// Serialize into the shared relationship dataset's disclosure boundary.
-///
-/// JSON keeps this owner on its existing shared dependency revision while the
-/// receiving compiler owns its typed schema. No projection grammar is copied
-/// here. The original Stage fixture format is unaffected.
 pub fn projection_json(material: &SelectedMaterial) -> serde_json::Value {
     let mut value = projection::dataset(material.owner, &material.revision, &material.occurrences);
     value["relationships"] = serde_json::json!([projection::overlap(
@@ -91,9 +78,6 @@ pub fn projection_json(material: &SelectedMaterial) -> serde_json::Value {
     value
 }
 
-/// Richer owner-disclosed relationships over the same exact selected pair.
-/// Containment points from the container to the contained occurrence. Equality
-/// is distinct from material identity: a chord and its arpeggio can share tones.
 pub fn comparison_projection_json(material: &SelectedMaterial) -> serde_json::Value {
     use serde_json::json;
     let mut value = projection_json(material);
@@ -120,9 +104,6 @@ pub fn comparison_projection_json(material: &SelectedMaterial) -> serde_json::Va
     value
 }
 
-/// Compare adjacent selected occurrences in authored order, bounded by the host.
-/// A sparse selection is a selected-material sequence, not a claim of adjacency
-/// in the complete Set. Repeated materials keep their distinct occurrence IDs.
 pub fn passage_projection_json(
     owner: WorkingSetId,
     revision: &str,
@@ -143,15 +124,10 @@ pub fn passage_projection_json(
         .zip(ordered.get(1))
         .map(|(a, b)| (*a, *b))
         .ok_or(DisclosureError::EmptySelection)?;
-    // Preserve the passage's pair-selection error precedence, then resolve every
-    // selected identity/material once before constructing any returned passage.
     let selection = ResolvedSelection::capture(owner, revision, set, selected, pair)?;
     project_passage(owner, revision, &selection.occurrences)
 }
 
-/// Project a passage after checking an explicit comparison pair. The comparison
-/// comes before the passage bound, matching retained source reconstruction's
-/// established error order. This returns facts, not navigation authority.
 pub fn comparison_passage_projection_json(
     owner: WorkingSetId,
     revision: &str,
@@ -178,8 +154,6 @@ fn project_passage(
         let comparison = compare_pitch_sets(&left.material, &right.material)
             .ok_or(DisclosureError::UnsupportedMaterial(left.card))?;
         let relationship = shared_relationship(owner, left, right, &comparison);
-        // Adjacent occurrences are already in authored order, including the
-        // evidence ordering required by the legacy public projection wrapper.
         let overlap = projection::overlap(owner, revision, pair, &relationship);
         for mut relation in projection::comparison(owner, left, right, &comparison, overlap) {
             let label = |field: &str| {
@@ -204,9 +178,6 @@ fn project_passage(
     Ok(value)
 }
 
-/// Disclose selected catalog-backed material and one exact tone relationship.
-/// The caller selects the owner and pair; unavailable facts are refused rather
-/// than replaced by a similarly typed field or an inferred harmonic reading.
 pub fn disclose(
     owner: WorkingSetId,
     revision: &str,
@@ -217,8 +188,6 @@ pub fn disclose(
     disclose_pair(owner, revision, set, selected, pair, true)
 }
 
-/// Complete exact comparison, including pairs with no shared pitch classes.
-/// The legacy overlap-only disclosure remains unchanged for captured readings.
 pub fn disclose_comparison(
     owner: WorkingSetId,
     revision: &str,
@@ -260,8 +229,6 @@ fn disclose_pair(
     })
 }
 
-/// Operation-local facts. Construction keeps identity, endpoint and material
-/// validation in their existing order; it owns no source revision or cache.
 struct ResolvedSelection {
     occurrences: Vec<SelectedOccurrence>,
 }

@@ -1,5 +1,3 @@
-//! Named catalog configurations. Only inactive contexts live in the bank;
-//! callers capture the current Stage and its scoped preferences when parking it.
 use crate::{
     Lens, StageState,
     arpeggio::ArpeggioDirection,
@@ -60,8 +58,6 @@ impl CatalogExplorationState {
             context_focus: None,
         }
     }
-    /// Apply configuration only. Catalog transports and drawn paths are reset;
-    /// shared audio, appearance, accessibility and metronome remain untouched.
     pub fn apply(&self, stage: &mut StageState, settings: &mut AppSettings) {
         settings.tuning = self.tuning.clone();
         settings.fretboard = self.fretboard.clone();

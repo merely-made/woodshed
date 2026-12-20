@@ -1,6 +1,3 @@
-//! Chromatic approach recipes are anchored to an explicit adjacent chord pair.
-//! The exercise is appended independently; inspection never edits the passage.
-
 use cambium::{clickable, el, text};
 use woodshed_core::harmony::KeyedCatalogRef;
 use woodshed_core::history::{EngagementKind, ObservationProvenance, catalog_id_for_card};
@@ -242,9 +239,6 @@ pub(super) fn panel(ui: &UiState) -> UiChild {
         .current_card()
         .filter(|card| matches!(card.material, Material::Chord { .. }));
     let pair = ui.current_chord_approach_pair();
-    // A lone chord has no passage relation to disclose. Keep unavailable or
-    // inspected context visible, but don't displace the rehearsal board with
-    // an empty relationship panel.
     if pair.is_none() && ui.approach_source.is_none() && ui.approach_notice.is_none() {
         return Box::new(el("div", ()));
     }

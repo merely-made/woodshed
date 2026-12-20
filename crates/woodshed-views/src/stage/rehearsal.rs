@@ -16,9 +16,6 @@ fn recipe_line(recipe: &Recipe) -> String {
 }
 
 impl UiState {
-    /// Select a Card in the visible Set. A running managed Set receives a seek
-    /// command so the next clock observation cannot overwrite a local cursor
-    /// change; an inspected Set remains independent of a background runner.
     pub fn select_rehearsal_card(&mut self, index: usize) {
         if index >= self.set.cards.len() {
             return;
@@ -377,10 +374,6 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
         ),
     )
     .attr("class", "rehearsal-context");
-    // The measured filmstrip (redesign P5): every card with its tag,
-    // provenance, and touch; played cards dim behind the cursor
-    // (engine group opacity), the current card ringed; the strip is a
-    // horizontal scroll container (engine element scroll).
     let films: Vec<UiChild> = ui
         .set
         .cards
@@ -424,8 +417,6 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
             )) as UiChild
         })
         .collect();
-    // The same Card editor appears in Stage's Set tray and Rehearsal. Actions
-    // mutate the one persisted Set through UiState helpers.
     let editor = el("div", super::set_tray::card_editor(ui)).attr("class", "card-details");
     let scale_status: Option<UiChild> = ui.rehearsal_scale_status().map(|status| match status {
         Ok(message) => {

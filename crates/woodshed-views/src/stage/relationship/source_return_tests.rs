@@ -1,4 +1,3 @@
-//! Owner-scoped source-return regressions over real catalog material.
 use super::*;
 use serde_json::{Value, json};
 use woodshed_core::harmony::KeyedCatalogRef;
@@ -16,13 +15,11 @@ fn fixture(version: u32) -> UiState {
             .unwrap(),
         );
     }
-    // This fixture reopens legacy numbered occurrence references.
     ui.working_sets.active_id = WorkingSetId(1);
     for (index, card) in ui.set.cards.iter_mut().enumerate() {
         card.id = CardId(index as u128 + 1);
     }
     ui.open_relationship_recipe();
-    // Keep an unselected Card so currency covers more than the chosen pair.
     ui.relationship_cards.truncate(2);
     ui.bind_relationship_recipe(false).unwrap();
     let mut reading = ui.relationship_reading().unwrap().unwrap();

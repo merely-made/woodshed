@@ -1,6 +1,3 @@
-# Finite retained-input proof for the recorder model controls. Use a private
-# profile and HOCKET_APPEARANCE_RECEIPT=1, which explicitly admits device-free
-# scenarios. This does not qualify microphone capture or audible playback.
 settle 3
 assert snap appearance-device-free == true
 assert snap input-available == false

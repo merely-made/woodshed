@@ -1,9 +1,6 @@
 use super::*;
 
 impl StageState {
-    /// Lower all Cards in Set order. Each card resolves using its retained
-    /// setup and authored timing, with `fallback_bpm` used only when the Card
-    /// has no BPM of its own.
     pub fn practice_program(&self, set: &Set, fallback_bpm: f32) -> PracticeProgram {
         let mut program = PracticeProgram {
             cards: set
@@ -47,8 +44,6 @@ impl StageState {
         program
     }
 
-    /// Lower one transient Stage clock to its ordered contacts. `bpm` is
-    /// supplied by the host because tempo is not part of StageState.
     pub fn live_clock_card(&self, kind: LiveSequenceKind, bpm: f32) -> PracticeCard {
         let card = self.live_card_template(kind);
         let events = self.live_events(kind);
@@ -91,8 +86,6 @@ impl StageState {
         if let Err(error) = crate::resolve_card_timing(&card.timing, fallback_bpm) {
             return failed(error.to_string());
         }
-        // Riff Cards intentionally remain silent in the existing preview
-        // contract. The Exercise lens has its own live sequence lowering.
         if matches!(card.material, Material::Riff { .. }) {
             if let Material::Riff { name } = &card.material {
                 if !woodshedding::exercise::catalog()
@@ -176,9 +169,6 @@ impl StageState {
                 let phrase_beats = events.len().saturating_sub(1) as f64;
                 PracticeHold::Manual {
                     phrase_beats,
-                    // ordered_preview's sequential visit model reserves a
-                    // fixed 400ms final tail. Keep that authored articulation
-                    // invariant across tempo changes.
                     tail_seconds: 0.4,
                 }
             },
@@ -266,9 +256,6 @@ impl StageState {
                 .collect());
         }
 
-        // An unselected formula chord is the existing abstract voicing. Give
-        // each formula tone one deterministic exact physical realization in
-        // the Card's saved window; never choose a nearest pitch/contact.
         let tuning = self
             .resolve_card_tuning(card)
             .map_err(|error| error.to_string())?;
@@ -346,9 +333,6 @@ impl StageState {
                 if matches!(&card.material, Material::Chord { .. } if card.setting.voicing_idx.is_none())
                     || matches!(&card.material, Material::Scale { .. }) =>
             {
-                // These legacy previews define Solo as the selected fretboard
-                // contacts, sorted/deduplicated by pitch. The contact remains
-                // the authored selected physical position.
                 let mut selected = dots
                     .into_iter()
                     .filter(|(contact, _)| marked.contains(contact))
@@ -372,9 +356,6 @@ impl StageState {
                     .collect::<Vec<_>>();
                 let is_pattern = matches!(&card.material, Material::ScalePattern { .. });
                 visits.retain_mut(|visit| {
-                    // Pattern preview filters repeated recipe visits by the
-                    // pitches found at marked contacts. It does not replace a
-                    // recipe's physical contact with another equal-pitch dot.
                     if is_pattern {
                         selected
                             .iter()

@@ -10,49 +10,28 @@ description = "Woodshed's portable state/logic core: app state over the woodshed
 
 [dependencies]
 music-domain.workspace = true
-# The two-action pedal bindings Woodshed stored before R3, read once for the
-# import into Ringdown's settings (portable data, no driver).
 ringdown-model.workspace = true
 audio-packs.workspace = true
 audio-pattern.workspace = true
 audio-primitives = { workspace = true }
 woodshedding = { workspace = true }
 scenomise = { workspace = true, optional = true, features = ["djot"] }
-# Practice WAV keys and integrity checks name a recording by its BLAKE3 digest.
 blake3 = { workspace = true }
 woodshed-graph = { workspace = true }
-# The portable scene contract. woodshed owns the musical facts and
-# their typed relations; sceno owns placement, footprints, representation, and
-# routing. Sibling repo, like woodshed-graph's chartulary dep.
 sceno = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 sceno-backdrops = { git = "https://github.com/merely-made/graphshell.git", branch = "main", optional = true }
 scenotime = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-# Shared authored appearance definition in portable settings.
 tabard = { workspace = true }
 serde = { workspace = true }
 uuid = { workspace = true, features = ["js"] }
 serde_json = { workspace = true }
-# Persona-keyed encrypt-at-rest for the private practice session — the woodshed
-# pole of the personae suite adoption (one persona, many devices, sealed state).
-# Sibling repo, like woodshed-graph's chartulary path dep.
 personae = { git = "https://github.com/merely-made/dramatis.git", branch = "main" }
-# The portable persistence seam. woodshed's own Storage/SettingsStorage traits
-# were a two-slot, String-shaped restatement of muniment's SlotStore, with one
-# filesystem realization against muniment's shipped redb/zip/IndexedDB/memory.
 muniment = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 async-trait = "0.1"
-# muniment's Backend is async so a browser can await OPFS; woodshed's save path
-# is the sync event loop, and a filesystem backend returns ready futures, so
-# driving them to completion costs a poll.
 pollster = "1"
-# The lineage model the practice history is stored as (adopted 2026-07-26):
-# dated, branching engagements over stable catalog ids, with per-subject recency
-# and frequency maintained upstream. Already in the workspace through
-# woodshed-graph's catalog graph; the same sibling-repo git dep.
 hodograph = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 periplus = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 hex = "0.4"
-# Portable lossless companion storage; no audio driver or device dependency.
 wavicle.workspace = true
 
 [dev-dependencies]

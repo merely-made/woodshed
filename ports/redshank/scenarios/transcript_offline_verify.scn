@@ -1,6 +1,3 @@
-# Fixture: none; the data directory transcript_offline_seed left behind, with
-# both local origins stopped. The saved transcript must project from the store
-# with nothing to fetch from, and must still track an external seek.
 settle 30
 assert snap item-id == local-260925
 act pane:notes

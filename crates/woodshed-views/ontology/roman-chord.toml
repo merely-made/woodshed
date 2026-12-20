@@ -1,4 +1,3 @@
-# Term identity follows https://github.com/polifonia-project/roman-chord-ontology/blob/main/roman-chord.owl
 id = "pack:roman-chord"
 version = "0.1.0"
 kind = ["vocabulary"]

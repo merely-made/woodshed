@@ -30,9 +30,6 @@ pub(in super::super) fn claims_link_reading_for_pair(
     let key = LinkKey::new(LinkStratum::Surface, from, to);
     let mut grouped = std::collections::BTreeMap::<(String, String), Vec<LinkAssertion>>::new();
 
-    // Generated reasons remain source-owned read-only claims. Their stable
-    // IDs and directed endpoints come directly from the current mere snapshot;
-    // never convert them into Chartulary EdgeIds or infer write authority.
     let generated = super::super::opened_claims_mere_snapshot(ui, from);
     let mut generated_by_id: std::collections::BTreeMap<
         woodshed_core::mere::GeneratedClaimId,
@@ -47,8 +44,6 @@ pub(in super::super) fn claims_link_reading_for_pair(
     }) {
         if let Some(previous) = generated_by_id.get(&relation.claim_id) {
             if previous.provenance != relation.provenance {
-                // Conflicting source metadata for one stable claim identity is
-                // ambiguous; refuse to expose an arbitrary inverse alias.
                 return None;
             }
             continue;

@@ -1,4 +1,3 @@
-# Music Ontology, https://github.com/motools/musicontology/blob/master/rdf/musicontology.n3
 id = "pack:music-ontology"
 version = "0.1.0"
 kind = ["vocabulary"]

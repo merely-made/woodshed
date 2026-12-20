@@ -1,5 +1,3 @@
-//! Small physical necks for the position strip, Set and transition endpoints.
-//! Card contacts come from standalone playback, not every place a formula fits.
 use super::*;
 use woodshed_core::comparisons::{cells, pitch_class};
 

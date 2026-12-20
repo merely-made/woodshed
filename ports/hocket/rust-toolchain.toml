@@ -1,5 +1,4 @@
 [toolchain]
-# Match the parent Woodshed toolchain used for native host acceptance.
 
 channel = "1.99.1"
 components = ["clippy", "rustfmt"]

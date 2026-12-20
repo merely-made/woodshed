@@ -1,7 +1,5 @@
 use super::*;
 
-/// Sync dropdown state into the core, push the audio state through the backend
-/// seam, capture the skin settings, and persist.
 pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     let mut sheet = None;
     let mut persisted_settings: Option<String> = None;
@@ -23,8 +21,6 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
         shared.wav_export.revoke_session();
     }
 
-    // Set/Card ids are session-local. Every reset/open, including reopening
-    // the same persona, releases PCM custody before admitting incoming ids.
     let restore_notice = match crate::capture_persistence::begin_session(shared, ctx.runner.state())
     {
         Ok(notice) => notice,
@@ -37,7 +33,6 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
         },
     };
     if let Some(backend) = shared.backend.as_mut() {
-        // Retire capture/preview work before any source admission or command.
         backend.service();
     }
     ctx.runner.update(|ui| {
@@ -67,9 +62,6 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
         };
         if let Some(backend) = backend {
             push_continuous(ui, backend, last_song, last_loop_plan);
-            // Every one-shot command the views queued this frame, realized in
-            // the order the user asked for it. Draining here is the only place
-            // a request is consumed, so none can be left set or cleared twice.
             let mut capture_changed = false;
             for request in std::mem::take(&mut ui.audio_requests) {
                 if let AudioRequest::PreviewPhrase { before, after, .. } = &request {
@@ -81,7 +73,6 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
                         ));
                     }
                 }
-                // Recording and stored takes are this host's custody.
                 let Some(request) = realize_request(ui, backend, request) else {
                     continue;
                 };
@@ -220,12 +211,8 @@ pub(super) fn push_backend(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     });
 
     if let Some(sheet) = sheet.and_then(|sheet| shared.reskin_sheet(sheet)) {
-        // The host takes it from here: a new sheet forces a full relayout.
         *ctx.set_sheet = Some(sheet);
     }
-    // No store while the persona gate is up, and nothing worth saving either:
-    // what would be written is the empty state standing in for a session that
-    // has not been read.
     let Some(storage) = shared.storage.as_ref() else {
         return;
     };

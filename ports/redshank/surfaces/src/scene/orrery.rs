@@ -1,9 +1,3 @@
-//! The orrery projection (2f). Lane S3 owns this file.
-//!
-//! The feed sits at the centre of a 280px ring; the newest episodes run
-//! clockwise from twelve. Everything is placed absolutely inside a fixed
-//! 360x380 field so no `calc` or layout measurement is needed.
-
 use super::{card, chain, geometry};
 use crate::{FullView, RedshankSurfaceState};
 use cambium::{el, text};
@@ -14,7 +8,6 @@ const CENTRE_X: f32 = FIELD_W / 2.0;
 const CENTRE_Y: f32 = 190.0;
 const RADIUS: f32 = 140.0;
 const ORBIT: f32 = 28.0;
-/// At most this many episodes ride the ring; the rest collapse into `older`.
 const SLOTS: usize = 8;
 
 fn place(dx: f32, dy: f32) -> String {
@@ -32,7 +25,6 @@ fn label(dx: f32, dy: f32, words: String) -> FullView {
     )
 }
 
-/// `214 · cloud` or `212 · 44%` — the fact beside a ring node.
 fn ring_words(item: &crate::ItemRow, now: Option<&redshank_model::ItemId>) -> String {
     let head = geometry::short_label(item);
     let tail = match geometry::node_state(item, now) {
@@ -66,8 +58,6 @@ pub fn panel(state: &RedshankSurfaceState) -> FullView {
             .attr("style", format!("left:{CENTRE_X}px;")),
     )];
 
-    // Centre: the feed face and the caption drawn from the facts that exist —
-    // the episode count and the settings refresh schedule.
     let caption = format!(
         "{} ep · {} refresh",
         feed.episode_count,
@@ -115,7 +105,6 @@ pub fn panel(state: &RedshankSurfaceState) -> FullView {
         ));
         field.push(label(dx, dy, ring_words(item, now)));
 
-        // The playing episode carries its notes as satellites on a 56px orbit.
         if now == Some(&item.id) {
             field.push(Box::new(
                 el("span", ())
@@ -148,7 +137,6 @@ pub fn panel(state: &RedshankSurfaceState) -> FullView {
         ));
     }
 
-    // The dashed next node sits at twelve, just above the newest episode.
     if feed.last_refreshed_ms.is_some() {
         field.push(Box::new(
             el("span", ())
@@ -188,7 +176,6 @@ mod tests {
         }
     }
 
-    /// Every ring node as `(aria-label, top in px)`.
     fn placed(dom: &ScriptedDom, root: NodeId) -> Vec<(String, f32)> {
         let class = LocalName::from("class");
         let style = LocalName::from("style");

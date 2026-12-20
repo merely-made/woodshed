@@ -1,4 +1,3 @@
-//! Editable working Set owners.
 pub use music_domain::working_sets::*;
 
 #[cfg(test)]

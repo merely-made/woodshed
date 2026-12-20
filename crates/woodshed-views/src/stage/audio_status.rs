@@ -1,4 +1,3 @@
-//! Product wording over transient host observations; controls retain user intent.
 use super::UiState;
 use woodshed_core::audio::AudioStreamStatus;
 

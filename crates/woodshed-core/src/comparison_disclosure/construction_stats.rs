@@ -1,4 +1,3 @@
-//! Test-only, per-thread construction accounting; absent from product builds.
 use std::cell::Cell;
 thread_local! {
     static COUNTS: Cell<[usize; 3]> = const { Cell::new([0; 3]) };
@@ -67,7 +66,7 @@ fn source_reconstruction_reuses_the_pair_checked_selection() {
             LoopMode::Off,
         );
         let ids: Vec<_> = set.cards.iter().map(|c| c.id).collect();
-        let pair = (ids[count - 1], ids[0]); // Explicit, reversed and possibly nonadjacent.
+        let pair = (ids[count - 1], ids[0]);
         COUNTS.set([0; 3]);
         disclose_comparison(WorkingSetId(1), "source", &set, &ids, pair).unwrap();
         let expected = passage_projection_json(WorkingSetId(1), "source", &set, &ids).unwrap();

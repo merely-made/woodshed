@@ -342,7 +342,6 @@ fn loop_source_receipt_worker() {
     let backend: crate::storage::HostBackend = Box::new(crate::storage::FsBackend::at(&directory));
     let store = woodshed_core::storage::SessionStore::new(backend);
     let mut expected = ready_ui();
-    // Both processes independently construct the same authored test document.
     crate::scenario::number_fixture_cards(&mut expected);
     expected.loop_working_set(expected.working_sets.active_id);
     expected.song.bars[0].id = woodshedding::identity::BarId(73);

@@ -29,8 +29,6 @@ $stderrPath = Join-Path $receiptRoot 'stderr.log'
 $summaryPath = Join-Path $receiptRoot 'summary.json'
 $markerPath = Join-Path $receiptRoot 'fixture-owner.txt'
 
-# This fixture is ten seconds of 48 kHz mono 16-bit PCM silence. It exercises
-# the real decoder/output/seek path without requiring a downloaded recording.
 if (-not (Test-Path -LiteralPath $fixturePath)) {
     $samplesBytes = 48000 * 10 * 2
     $writer = [IO.BinaryWriter]::new([IO.File]::Open($fixturePath, [IO.FileMode]::CreateNew))

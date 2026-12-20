@@ -1,5 +1,3 @@
-//! Standalone-host microphone capture and durable voice blobs.
-
 use std::{
     fs::{self, File},
     io::BufReader,
@@ -76,7 +74,6 @@ impl LocalVoiceCapture {
         audio_runtime::default_input_available()
     }
 
-    /// The default input device's name, for the Capture settings readout.
     pub(super) fn label() -> Option<String> {
         audio_runtime::default_input_name()
     }
@@ -116,7 +113,6 @@ impl LocalVoiceCapture {
         Ok(())
     }
 
-    /// PCM custody ends only after the host observes durable model publication.
     pub(super) fn acknowledge_saved(&mut self) {
         self.active = None;
     }
@@ -221,8 +217,6 @@ impl AudioCaptureHost for LocalVoiceCapture {
             .samples
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        // An input failure stops acquisition; an explicit Finish may still
-        // preserve its accepted prefix. Blob failure leaves every sample here.
         write_blob(&self.root, active.sample_rate, &buffer.samples)
     }
 

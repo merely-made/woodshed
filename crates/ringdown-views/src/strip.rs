@@ -1,4 +1,3 @@
-//! The route strip: a lamp per route, the armed switch and the battery.
 use crate::{Child, Ctx, Tab, button};
 use cambium::{clickable, el, text};
 use ringdown_model::{Command, Phase, Route, Snapshot};

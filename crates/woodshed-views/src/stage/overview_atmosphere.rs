@@ -1,5 +1,3 @@
-//! View-owned atmosphere beneath the Overview graph. These simulations never own
-//! graph nodes, relationships, hit targets, or musical state.
 use cartography::canvas::{AmbientSim, GameOfLife, NBody};
 use serde::{Deserialize, Serialize};
 use sprigging::PaintCmd;
@@ -22,8 +20,6 @@ impl AtmosphereKind {
     }
 }
 
-/// Only the authored recipe is retained. Reopening starts the same seeded
-/// pattern; transient simulation history does not become session truth.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(default)]
 pub struct OverviewAtmosphere {
@@ -48,7 +44,6 @@ pub struct OverviewAmbient {
 }
 
 impl OverviewAmbient {
-    /// Rebuild only when the authored recipe changes, never on ordinary paint.
     pub fn reconcile(&mut self, descriptor: OverviewAtmosphere) -> bool {
         if self.descriptor == Some(descriptor) {
             return false;
@@ -63,8 +58,6 @@ impl OverviewAmbient {
         true
     }
 
-    /// The host supplies visibility, motion, and reduced-motion policy together.
-    /// A disabled frame preserves both the pattern and its revision exactly.
     pub fn tick(&mut self, enabled: bool) -> bool {
         if !enabled {
             return false;

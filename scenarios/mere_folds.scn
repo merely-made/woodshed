@@ -1,4 +1,3 @@
-# Isolated sealed session. Set, catalog and processes stay authoritative.
 settle 5
 ui-zoom 0.8
 act mere-example

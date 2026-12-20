@@ -149,7 +149,7 @@ fn snapshots_and_duplicates_remap_live_and_missing_alignment_without_aliasing() 
     let saved = s.retained_sets.save_snapshot(&set, "Study");
     let frozen = json(s.retained_sets.get(saved).unwrap());
     let original: Vec<_> = set.cards.iter().map(|c| c.id).collect();
-    set.remove(1); // Its alignment remains authored and unresolved.
+    set.remove(1);
     let mut bank = woodshed_core::working_sets::WorkingSets::default();
     let duplicate = bank.duplicate(bank.active_id, &mut set, "Copy").unwrap();
     let missing = set
@@ -254,7 +254,6 @@ fn fresh_process_attach_and_export_support_each_owner_and_preserve_source_keys()
     let active = s.working_sets.active_id;
     let inactive = s.working_sets.create(&mut s.set, "Other", Set::default());
     assert!(s.working_sets.activate(active, &mut s.set));
-    // Give the inactive owner actual material through the public bank seam.
     *s.working_sets.get_mut(inactive, &mut s.set).unwrap() = set.clone();
     let dir =
         std::env::temp_dir().join(format!("woodshed-saved-arrangement-{}", std::process::id()));
@@ -337,8 +336,6 @@ fn fresh_process_attach_and_export_support_each_owner_and_preserve_source_keys()
         );
         assert_eq!(bytes, std::fs::read(&exported).unwrap());
     }
-    // The exchange CLI also edits split local checkpoints while retaining the
-    // device's presentation. Normal flat exchange above keeps its original shape.
     s.workspace_json = Some("retained device layout".into());
     let checkpoint = path("checkpoint.json");
     let checkpoint_settings = path("checkpoint-settings.json");

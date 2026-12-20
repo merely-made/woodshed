@@ -1,11 +1,3 @@
-//! Reading the practice session back out of whichever store opened.
-//!
-//! Lifted out of `boot_state` when the persona gate arrived: a machine that
-//! asks which persona to practise as cannot restore at boot, because the key
-//! that decrypts the session is the answer to the question still on screen. So
-//! the restore has two callers and one run, and it lives here rather than in
-//! either of them.
-
 use woodshed_core::personal_relations::{PersonalRelationSource, PersonalRelationSourceId};
 use woodshed_core::settings::AppSettings;
 use woodshed_core::storage::SessionStore;
@@ -13,7 +5,6 @@ use woodshed_views::stage::UiState;
 
 use crate::storage::HostBackend;
 
-/// Read the persona settings slot without applying it.
 pub fn load_settings(storage: &SessionStore<HostBackend>) -> Option<AppSettings> {
     storage
         .load_settings()
@@ -28,18 +19,6 @@ pub fn load_settings(storage: &SessionStore<HostBackend>) -> Option<AppSettings>
         })
 }
 
-/// Apply the stored session and application settings to a fresh [`UiState`].
-///
-/// A corrupt file does not stop practice opening, but quarantines all writes
-/// on this store handle and its clones until a deliberate reopen. A legacy flat session migrates its settings when no split
-/// settings file exists yet.
-///
-/// Settings ride in through [`UiState::apply_persisted`] rather than being
-/// assigned, because several pieces of state are derived from them (the
-/// transport's bpm, the tuning and root dropdowns, the legacy relation-set
-/// migration). A settings-only store applies them over a default session, so a
-/// preference file remains authoritative even when the practice artifact has
-/// not been written yet.
 pub fn restore(storage: &SessionStore<HostBackend>, ui: &mut UiState) {
     let stored_settings = load_settings(storage);
     let mut app_settings = stored_settings.clone().unwrap_or_default();
@@ -78,11 +57,6 @@ pub fn restore(storage: &SessionStore<HostBackend>, ui: &mut UiState) {
     refresh_save_status(storage, ui);
 }
 
-/// Fully admit an incoming persona before the host retires outgoing state.
-///
-/// Unlike the tolerant boot restore, a switch requires every retained slot and
-/// capture companion to be usable. This prepares only a fresh UI value: it does
-/// not mint a personal relation source, save data, or create an audio backend.
 pub fn admit(storage: &SessionStore<HostBackend>) -> Result<UiState, String> {
     let mut ui = UiState::new();
     restore(storage, &mut ui);
@@ -161,9 +135,6 @@ pub fn refresh_save_status(storage: &SessionStore<HostBackend>, ui: &mut UiState
         );
 }
 
-/// Ensure the session's stable personal assertion source exists and is saved
-/// before a view can offer authored relation actions. Legacy sessions receive
-/// one random source ID; ordinary reopen never remints it.
 pub fn ensure_personal_relation_source(storage: &SessionStore<HostBackend>, ui: &mut UiState) {
     if ui.personal_relations.is_some()
         || !ui.practice_saved

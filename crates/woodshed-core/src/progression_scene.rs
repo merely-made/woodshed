@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! A progression's relative roles and a supplied song arrangement are separate
-//! readings. Ordinal alignment is explicit here; it is not harmonic analysis.
 use crate::{StageState, format_role, song::SongDoc};
 use sceno::SourceRef;
 use sceno_backdrops::{

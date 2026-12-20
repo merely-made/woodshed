@@ -1,4 +1,3 @@
-# Exact octave-free assignment appears in both musical comparisons.
 log Pitch motion: one-to-one semitones with explicit tone-count boundary
 settle 3
 act stage-context-example

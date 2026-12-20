@@ -1,6 +1,3 @@
-//! Export owner-derived facts for the shared explained-relationship recipe.
-//! No reading, export, or compilation authors the source Set.
-
 use woodshed_core::comparison_disclosure::{disclose, projection_json};
 use woodshed_core::harmony::KeyedCatalogRef;
 use woodshed_core::working_sets::WorkingSetId;

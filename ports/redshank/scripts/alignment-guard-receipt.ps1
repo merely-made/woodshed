@@ -38,8 +38,6 @@ if (-not (Test-Path -LiteralPath $originalPath) -and -not (Test-Path -LiteralPat
     $stream = [IO.MemoryStream]::new()
     $samples = [IO.BinaryWriter]::new($stream)
     try {
-        # Deterministic nonrepeating sequence of 16 spectral bands, changing
-        # every 200 ms. This is synthetic input, never a manufactured fingerprint.
         $samplesPerStep = [int]($SampleRate / 5)
         for ($sample = 0; $sample -lt (12 * $SampleRate); $sample++) {
             if ($sample % $samplesPerStep -eq 0) {

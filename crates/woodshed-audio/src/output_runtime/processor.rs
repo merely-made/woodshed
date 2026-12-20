@@ -101,7 +101,6 @@ pub(super) struct CompletionStamp {
 }
 pub(super) type CompletedRecording = CompletedTake<OwnedGc<Recording>, CompletionStamp>;
 
-/// Recording ownership is independent of how the initial arm reaches a bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum RecordingScope {
     Follow,
@@ -226,7 +225,6 @@ fn trigger(voices: &mut [Option<Voice>], pcm: ArcGc<SampleBuffer>) {
     if let Some(slot) = voices.iter_mut().find(|v| v.is_none()) {
         *slot = Some(Voice { pcm, position: 0 });
     } else {
-        // Replace the oldest envelope; voice bounds never grow.
         let idx = voices
             .iter()
             .enumerate()
@@ -263,9 +261,6 @@ struct Processor {
     replace: bool,
     bpm: f32,
     click_playing: bool,
-    // Integer frame numerator (increments by subdivisions); divide by the
-    // rounded beat length only when observing a step. Avoid per-frame
-    // fractional addition, which can put a click one sample after a boundary.
     click_position: f64,
     last_click: Option<u64>,
     song_last_beat: Option<u64>,

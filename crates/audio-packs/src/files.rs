@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Host-side file preparation shared by CLI and existing application workers.
 use crate::{LoadedPack, PackError, PackSelection, PackSnapshot, bundled_drum_kit};
 use std::{
     io::{Read, Write},
@@ -59,7 +57,6 @@ pub fn export_midi(selection: &PackSelection, path: &Path) -> Result<(), PackErr
     write_new(path, &selection.midi()?.bytes)
 }
 
-/// Reused by the portable audio-pack command and Ringdown's offline branch.
 pub fn run_cli(args: &[std::ffi::OsString]) -> Result<(), PackError> {
     if !(3..=4).contains(&args.len()) {
         return Err(PackError("Usage: <bundled|pack-directory|snapshot-or-rhythm.json> <pattern> <new-output.mid> [new-rhythm.json]".into()));

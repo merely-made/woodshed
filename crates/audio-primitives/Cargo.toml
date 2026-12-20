@@ -12,10 +12,6 @@ publish = false
 keywords = ["audio", "dsp", "waveform", "meter", "tempo"]
 categories = ["multimedia::audio"]
 
-# No dependencies by design — these are pure-std DSP/data primitives.
-# Anything that needs cpal/Firewheel/UI is a *driver* and lives in the
-# consuming crate (woodshed-audio's OnsetAnalyzer / CalibrationSession,
-# strophe-engine's Firewheel graph), built on top of these cores.
 [dependencies]
 
 [lints]

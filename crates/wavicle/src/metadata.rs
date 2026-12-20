@@ -1,37 +1,18 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Metadata sub-block framing: the typed, length-prefixed run that fills a
-//! block after its 32-byte header.
-//!
-//! Framing per the format document: one id byte (function id in the low six
-//! bits, plus [`meta::ODD_SIZE`] and [`meta::LARGE`] flags), then a one- or
-//! three-byte little-endian word count, then `words * 2` data bytes, always
-//! even-padded in the stream even when the logical length is odd.
-
 use crate::error::{Error, Scope};
 use crate::format::meta;
 
-/// One parsed sub-block, borrowing its payload from the block.
 #[derive(Clone, Copy, Debug)]
 pub struct SubBlock<'a> {
-    /// Function id (`raw_id & ID_MASK`).
     pub id: u8,
-    /// Payload with any odd-size padding byte already trimmed.
     pub data: &'a [u8],
 }
 
 impl SubBlock<'_> {
-    /// Whether a decoder may skip this sub-block when it does not know it.
     pub fn optional(self) -> bool {
         self.id & meta::OPTIONAL != 0
     }
 }
 
-/// Iterator over the sub-blocks of one block's metadata region.
 pub struct SubBlocks<'a> {
     rest: &'a [u8],
 }
@@ -83,8 +64,6 @@ impl<'a> Iterator for SubBlocks<'a> {
     }
 }
 
-/// Scope gate for a sub-block id: out-of-scope content is rejected loudly,
-/// unknown required ids are an error, unknown optional ids are fine to skip.
 pub fn check_scope(sub: SubBlock<'_>) -> Result<(), Error> {
     match sub.id {
         meta::WVC_BITSTREAM | meta::SHAPING_WEIGHTS | meta::HYBRID_PROFILE => {
@@ -92,7 +71,6 @@ pub fn check_scope(sub: SubBlock<'_>) -> Result<(), Error> {
         }
         meta::DSD_BLOCK => Err(Error::OutOfScope(Scope::Dsd)),
         meta::CHANNEL_INFO => {
-            // First payload byte is the channel count; >2 is out of scope.
             match sub.data.first() {
                 Some(&n) if n > 2 => Err(Error::OutOfScope(Scope::MoreThanTwoChannels)),
                 Some(_) => Ok(()),

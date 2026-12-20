@@ -1,13 +1,5 @@
-//! The desktop [`MidiBackend`]: a thin seam over `midi_runtime::MidiHost`,
-//! the process's one MIDI owner (GUI plan R2). Ports, clock and events go
-//! through the core's seam. Pedal actions, their inputs and diagnostics go
-//! through the owner's `PedalHandle`, which the Ringdown session borrows
-//! (GUI plan R3). The web host implements the same trait over Web MIDI.
-
 use woodshed_core::midi::MidiBackend;
 
-/// One per process; `Deref` reaches the owner's own pedal and status calls.
-/// A newtype only because the trait and the owner live in different crates.
 #[derive(Default)]
 pub struct MidiHost {
     host: midi_runtime::MidiHost,

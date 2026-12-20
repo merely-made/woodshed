@@ -1,11 +1,3 @@
-//! Portable Set capture references and exact, content-addressed mono PCM.
-//!
-//! The session owns identities and clocks; companion blobs contain only a
-//! versioned sample rate/frame header and finite, exact f32 samples. New blobs
-//! use lossless WavPack only when smaller than the original little-endian PCM.
-//! Validation is explicit so a host can retain a refused reference and explain
-//! it without discarding the rest of an authored session.
-
 use std::collections::BTreeSet;
 
 pub use music_domain::capture::{
@@ -25,7 +17,6 @@ pub struct EncodedCapture {
     pub bytes: Vec<u8>,
 }
 
-/// Encode exact mono f32 bit patterns; no conversion, normalization or clipping.
 pub fn encode_pcm(rate: u32, samples: &[f32]) -> Result<Vec<u8>, String> {
     validate_pcm_shape(rate, samples.len())?;
     if samples.iter().any(|sample| !sample.is_finite()) {
@@ -42,8 +33,6 @@ pub fn encode_pcm(rate: u32, samples: &[f32]) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-/// Validate identity/clock metadata, exact header shape and the full blob digest
-/// before allocating decoded samples. Missing or corrupt PCM is never silence.
 pub fn decode_pcm(bytes: &[u8], reference: &LoopCaptureRef) -> Result<Vec<f32>, String> {
     if reference.codec == LoopCaptureCodec::WavpackF32V1 {
         return Err("Loop PCM reference requires a compressed capture decoder.".into());
@@ -65,9 +54,6 @@ pub fn decode_pcm(bytes: &[u8], reference: &LoopCaptureRef) -> Result<Vec<f32>, 
         .collect())
 }
 
-/// Encode current-policy mono capture storage, retaining exact raw V1 bytes
-/// whenever compression is refused or a complete versioned compressed blob
-/// would be equally large or larger. Raw fallback marks the policy as evaluated.
 pub fn encode_capture(rate: u32, samples: &[f32]) -> Result<EncodedCapture, String> {
     let raw = encode_pcm(rate, samples)?;
     let compressed = match wavicle::encode_float(1, rate, samples) {
@@ -91,9 +77,6 @@ pub fn encode_capture(rate: u32, samples: &[f32]) -> Result<EncodedCapture, Stri
     })
 }
 
-/// Check the complete blob and every block's resource/format contract before
-/// invoking Wavicle, which allocates decoded sample storage. A malformed blob
-/// is refused; it never becomes replacement silence or truncated material.
 pub fn decode_capture(bytes: &[u8], reference: &LoopCaptureRef) -> Result<Vec<f32>, String> {
     if reference.codec != LoopCaptureCodec::WavpackF32V1 {
         return decode_pcm(bytes, reference);
@@ -104,8 +87,6 @@ pub fn decode_capture(bytes: &[u8], reference: &LoopCaptureRef) -> Result<Vec<f3
     }
     let stream = &bytes[PCM_HEADER_BYTES..];
     preflight_wavpack(stream, reference)?;
-    // This is an additional boundary for unexpected supplier panics in unwind
-    // builds; the framing and quotas above do not depend on catching a panic.
     let decoded = std::panic::catch_unwind(|| wavicle::decode_stream(stream))
         .map_err(|_| "Loop compressed PCM decoder refused malformed content.")?
         .map_err(|error| format!("Loop compressed PCM decode failed: {error}"))?;
@@ -140,8 +121,6 @@ fn preflight_wavpack(mut stream: &[u8], reference: &LoopCaptureRef) -> Result<()
         if stream.len() < wavicle::block::HEADER_LEN {
             return Err("Loop compressed PCM has a truncated block header.".into());
         }
-        // Guard untrusted u32 size arithmetic before any public Block parser
-        // or iterator sees the bytes. The exact slice also refuses truncation.
         let size = u32::from_le_bytes(stream[4..8].try_into().unwrap())
             .checked_add(8)
             .filter(|size| {
@@ -243,7 +222,6 @@ fn preflight_wavpack(mut stream: &[u8], reference: &LoopCaptureRef) -> Result<()
     Ok(())
 }
 
-/// The address covers the complete encoded blob, including rate and frame count.
 pub fn pcm_digest(bytes: &[u8]) -> String {
     muniment::blob::Hash::of(bytes).to_hex()
 }

@@ -1,12 +1,3 @@
-//! One audio device runtime for Woodshed, Hocket and Redshank.
-//!
-//! The process owner opens an [`AudioHost`] and services it once per frame.
-//! Products add their nodes inside an [`AudioMount`]. Each mount owns a bus
-//! into the shared output and can retire independently.
-//!
-//! [`AudioRuntime`] drives the underlying Firewheel context with either a
-//! native CPAL stream or an offline processor.
-
 mod host;
 pub use host::{AudioHost, AudioMount, MountCx, MountError, MountId, MountNeeds};
 mod input;
@@ -17,7 +8,6 @@ use std::time::Duration;
 
 use audioadapter_buffers::direct::InterleavedSlice;
 pub use firewheel;
-/// Raw CPAL access for backend diagnostics.
 pub use firewheel::cpal::cpal;
 use firewheel::{
     ActivateInfo, FirewheelConfig, FirewheelContext,
@@ -37,12 +27,8 @@ const OFFLINE_BLOCK: NonZeroU32 = match NonZeroU32::new(OFFLINE_MAX_BLOCK_FRAMES
     None => panic!("offline block size is nonzero"),
 };
 
-/// Block size the offline processor is activated with. A longer
-/// [`AudioRuntime::render`] call is processed in blocks of this size.
 pub const OFFLINE_MAX_BLOCK_FRAMES: u32 = 8192;
 
-/// A selectable native audio device. `id` is CPAL's stable identifier, for
-/// host-local settings only; it is never project or session state.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AudioDevice {
     pub id: String,
@@ -50,22 +36,18 @@ pub struct AudioDevice {
     pub is_default: bool,
 }
 
-/// Devices offered by the system's default audio host.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AudioDevices {
     pub inputs: Vec<AudioDevice>,
     pub outputs: Vec<AudioDevice>,
 }
 
-/// Host-local device preference. `None` follows the system default; a stale
-/// or unparsable id also falls back to the default.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AudioDeviceSelection {
     pub input_id: Option<String>,
     pub output_id: Option<String>,
 }
 
-/// Enumerate input and output devices on the default host.
 #[must_use]
 pub fn available_audio_devices() -> AudioDevices {
     let host = firewheel::cpal::default_host_enumerator();
@@ -80,14 +62,11 @@ pub fn available_audio_devices() -> AudioDevices {
     }
 }
 
-/// What to open. `graph` is the product's Firewheel configuration;
-/// `with_input` asks CPAL for a duplex stream on the selected input.
 #[derive(Clone, Debug, Default)]
 pub struct RuntimeConfig {
     pub graph: FirewheelConfig,
     pub selection: AudioDeviceSelection,
     pub with_input: bool,
-    /// Frames per output block. `None` keeps the backend's own default.
     pub output_block_frames: Option<u32>,
 }
 
@@ -109,15 +88,10 @@ fn cpal_config(config: &RuntimeConfig) -> CpalConfig {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RuntimeError {
-    /// The device or stream could not be opened.
     Open(String),
-    /// The offline processor could not be activated.
     Activate(String),
-    /// `FirewheelContext::update` failed.
     Update(String),
-    /// A call needed the other backend (offline render on a native runtime).
     WrongBackend(&'static str),
-    /// Offline buffers did not hold whole frames, or exceeded the block limit.
     Frames(String),
 }
 
@@ -135,14 +109,10 @@ impl fmt::Display for RuntimeError {
 
 impl std::error::Error for RuntimeError {}
 
-/// What the device did since the previous [`AudioRuntime::poll`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Health {
-    /// Status messages CPAL reported, oldest first. Some do not stop a stream.
     pub messages: Vec<String>,
-    /// The output stream is running (always true offline).
     pub output_ok: bool,
-    /// The input stream is running, or no input was requested.
     pub input_ok: bool,
 }
 
@@ -153,8 +123,6 @@ impl Health {
     }
 }
 
-// The native stream is the large variant and the one every product keeps
-// for the runtime's life; boxing it would add an indirection for nothing.
 #[allow(clippy::large_enum_variant)]
 enum Backend {
     Native(CpalStream),
@@ -164,8 +132,6 @@ enum Backend {
     },
 }
 
-/// One context and its backend. Field order is load-bearing: the backend is
-/// dropped before the context, as Firewheel requires.
 pub struct AudioRuntime {
     backend: Option<Backend>,
     cx: FirewheelContext,
@@ -176,11 +142,6 @@ pub struct AudioRuntime {
 }
 
 impl AudioRuntime {
-    /// Open the selected devices and start the stream.
-    ///
-    /// # Errors
-    /// [`RuntimeError::Open`] when CPAL cannot start the stream or reports no
-    /// sample rate.
     pub fn open(config: &RuntimeConfig) -> Result<Self, RuntimeError> {
         let mut cx = FirewheelContext::new(config.graph);
         let stream = CpalStream::new(&mut cx, cpal_config(config))
@@ -196,12 +157,6 @@ impl AudioRuntime {
         })
     }
 
-    /// Activate the graph without enumerating or opening a device. Render
-    /// with [`AudioRuntime::render`].
-    ///
-    /// # Errors
-    /// [`RuntimeError::Activate`] for a zero rate or a graph that will not
-    /// activate.
     pub fn offline(
         graph: FirewheelConfig,
         sample_rate: u32,
@@ -247,7 +202,6 @@ impl AudioRuntime {
         self.sample_rate
     }
 
-    /// Channels the device stream opened with. The graph may expose fewer.
     #[must_use]
     pub fn output_channels(&self) -> u32 {
         self.output_channels
@@ -258,7 +212,6 @@ impl AudioRuntime {
         self.input_channels
     }
 
-    /// A native stream is open (it may since have stopped; see [`Self::poll`]).
     #[must_use]
     pub fn is_native(&self) -> bool {
         matches!(self.backend, Some(Backend::Native(_)))
@@ -269,7 +222,6 @@ impl AudioRuntime {
         matches!(self.backend, Some(Backend::Offline { .. }))
     }
 
-    /// The native stream's details, when one is open.
     #[must_use]
     pub fn stream_info(&self) -> Option<&CpalStreamInfo> {
         match &self.backend {
@@ -278,9 +230,6 @@ impl AudioRuntime {
         }
     }
 
-    /// The input side can deliver frames: an offline runtime always can, a
-    /// native one while CPAL reports its input stream running (true when no
-    /// input was requested), a closed one never.
     #[must_use]
     pub fn input_ok(&self) -> bool {
         match &self.backend {
@@ -290,14 +239,11 @@ impl AudioRuntime {
         }
     }
 
-    /// CPAL status messages seen by [`Self::poll`] over this runtime's life.
     #[must_use]
     pub fn device_message_count(&self) -> u64 {
         self.device_messages
     }
 
-    /// Drain CPAL's status channel and report stream state. A closed runtime
-    /// reports its output stopped.
     pub fn poll(&mut self) -> Health {
         match self.backend.as_mut() {
             Some(Backend::Native(stream)) => {
@@ -322,11 +268,6 @@ impl AudioRuntime {
         }
     }
 
-    /// Flush queued graph changes and events, then free real-time garbage.
-    /// Call from the control thread on every service tick.
-    ///
-    /// # Errors
-    /// [`RuntimeError::Update`] when the context rejects the update.
     pub fn update(&mut self) -> Result<(), RuntimeError> {
         self.cx
             .update()
@@ -335,19 +276,10 @@ impl AudioRuntime {
         Ok(())
     }
 
-    /// Stop the device (or drop the offline processor). The context stays,
-    /// so node state can still be read; nothing will process again.
     pub fn close(&mut self) {
         self.backend = None;
     }
 
-    /// Process one offline block. Both buffers are interleaved; `output`
-    /// sets the frame count and `input` must match it when the graph has
-    /// inputs (pass an empty slice otherwise).
-    ///
-    /// # Errors
-    /// [`RuntimeError::WrongBackend`] on a native or closed runtime, and
-    /// [`RuntimeError::Frames`] for partial frames or a mismatched input.
     pub fn render(&mut self, input: &[f32], output: &mut [f32]) -> Result<(), RuntimeError> {
         let Some(Backend::Offline { processor, frames }) = self.backend.as_mut() else {
             return Err(RuntimeError::WrongBackend("runtime is not offline"));
@@ -388,7 +320,6 @@ impl AudioRuntime {
         Ok(())
     }
 
-    /// Frames processed so far by the offline backend.
     #[must_use]
     pub fn offline_frames(&self) -> Option<u64> {
         match &self.backend {

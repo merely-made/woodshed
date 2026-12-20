@@ -1,4 +1,3 @@
-# Fresh-process recipe restoration preserves saved timing and deleted-source provenance.
 settle 3
 assert snap overview-active == true
 assert snap overview-context-items == 1

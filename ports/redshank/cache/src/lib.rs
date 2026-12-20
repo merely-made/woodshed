@@ -97,8 +97,6 @@ impl EpisodeCache {
         Ok(used)
     }
 
-    /// Remove one published cache object. Stored paths are admitted only when
-    /// they name a direct `.audio` child of this cache root.
     pub fn remove_cached_path(&self, path: &Path) -> Result<bool, CacheError> {
         if path.parent() != Some(self.root.as_path())
             || path.extension().and_then(|value| value.to_str()) != Some("audio")
@@ -124,7 +122,6 @@ impl EpisodeCache {
         let available = self.budget_bytes.saturating_sub(used);
         let budget = self.budget_bytes;
         self.publish(url, available, |sink| {
-            // The handle refuses on the declared length before any byte lands.
             let facts =
                 self.fetch
                     .read_into(url, sink, Some(budget))
@@ -144,8 +141,6 @@ impl EpisodeCache {
         })
     }
 
-    /// Stream one representation into a pending file and publish it by digest.
-    /// `body` writes the bytes and returns what the origin said about them.
     fn publish(
         &self,
         requested_url: &str,
@@ -270,7 +265,6 @@ impl Drop for PendingFile {
     }
 }
 
-/// What the origin said about a representation, learned while its body streamed.
 struct Meta {
     final_url: String,
     media_type: Option<String>,
@@ -279,8 +273,6 @@ struct Meta {
     declared_length: Option<u64>,
 }
 
-/// The pending file as a sink: hashes and counts every byte, and refuses the
-/// first byte past the budget so a runaway body never fills the disk.
 struct Publishing {
     pending: PendingFile,
     digest: blake3::Hasher,

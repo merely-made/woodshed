@@ -1,7 +1,3 @@
-//! Woodshed routes layered over Cambium's bounded navigation model.
-//!
-//! These addresses name existing owners and occurrences. They never carry a
-//! copy of the Set or of an audio/editor process.
 use super::{UiState, WorkspacePanel};
 use cambium::scope_navigation::{
     ScopeCamera, ScopeCommand, ScopeControls, ScopeCrumb, ScopeDirection, ScopeNavigation,

@@ -1,5 +1,3 @@
-//! The recorded-phrase screens: a WAV or listening phrase in place of a score.
-
 use super::*;
 
 fn timestamp(ms: u64) -> String {

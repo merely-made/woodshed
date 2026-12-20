@@ -1,4 +1,3 @@
-//! Public-boundary regressions captured before selection/projection consolidation.
 use super::*;
 use serde_json::{Value, json};
 use woodshedding::pitch::PitchClass;
@@ -37,7 +36,6 @@ fn unsupported_selected_tail_refuses_the_entire_passage_without_source_changes()
         passage_projection_json(WorkingSetId(7), "captured", &set, &selected),
         Err(DisclosureError::UnsupportedMaterial(selected[3]))
     );
-    // A malformed unselected Card does not invalidate disclosed selected material.
     assert!(passage_projection_json(WorkingSetId(7), "captured", &set, &selected[..3]).is_ok());
     assert_eq!(serde_json::to_vec(&set).unwrap(), before);
 }
@@ -91,7 +89,6 @@ fn passage_identity_errors_preserve_the_existing_validation_precedence() {
             vec![selected[0], selected[1], CardId::UNASSIGNED],
             DisclosureError::InvalidCardIdentity(CardId::UNASSIGNED),
         ),
-        // Passage needs two existing occurrences before full identity validation.
         (
             vec![selected[0], CardId(999)],
             DisclosureError::EmptySelection,
@@ -156,7 +153,6 @@ fn passage_bound_precedes_owner_revision_and_identity_but_pair_api_has_no_passag
         64
     );
     assert_eq!(accepted["relationships"].as_array().unwrap().len(), 126);
-    // The public pair API accepts >64 selected Cards; keep the passage cap local.
     set.cards[64].material = set.cards[0].material.clone();
     assert!(
         disclose_comparison(
@@ -282,7 +278,6 @@ fn public_projection_wrappers_preserve_edited_overlap_fields_and_authored_eviden
         root: PitchClass::new(9),
     };
     let selected = ids(&set);
-    // Reverse endpoints while occurrence/evidence order remains authored order.
     let mut facts = disclose_comparison(
         WorkingSetId(7),
         "captured",
@@ -331,7 +326,6 @@ fn public_projection_wrappers_preserve_edited_overlap_fields_and_authored_eviden
             .unwrap()
             .contains("Shared: C, E.")
     );
-    // Unknown caller-only metadata is not synthesized into the schema.
     assert_eq!(
         legacy["dataset"]["revision"],
         Value::String("captured".into())

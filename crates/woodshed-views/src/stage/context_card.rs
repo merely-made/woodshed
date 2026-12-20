@@ -1,5 +1,3 @@
-//! Read-only material summary for a Card occurrence opened from navigation.
-
 use super::UiChild;
 use cambium::{el, text};
 use woodshedding::rehearsal::{Card, CardId, Material};
@@ -106,8 +104,6 @@ mod tests {
             .and_then(|reference| reference.label())
             .unwrap();
 
-        // The independent Set owner can retain the same snapshot Card ID and a
-        // different authored label. The address must resolve through owner.
         let mut second_set = ui.set.clone();
         second_set.cards[0].label = "Second authored chord".into();
         let second_owner = ui.create_working_set_from("Second owner", second_set);

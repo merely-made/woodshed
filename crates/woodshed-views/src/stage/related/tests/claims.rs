@@ -202,8 +202,6 @@ fn opened_minor_major_pair_keeps_all_catalog_adjacency_ids_outside_canvas_filter
         "the selected canvas lens has no active progression center"
     );
 
-    // The core selection seam forwards the raw graph's catalog reasons;
-    // it does not pass through woodshed_mere, the projection under test.
     let mut raw = std::collections::BTreeMap::new();
     for (source, target) in [(&from, &to), (&to, &from)] {
         let mut source_selection = woodshed_core::StageState::new();

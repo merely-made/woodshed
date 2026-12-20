@@ -1,19 +1,3 @@
-//! Woodshed's Set takes, and guitar loops, as a hosted Hocket project.
-//!
-//! Hocket owns the audio and its take history: one `ProjectBundle` per
-//! persona session, stored by `hocket-project` under a `hocket/<session>/`
-//! key prefix in the same sealed backend as the Woodshed session. Woodshed
-//! owns placement and timing through `TakeLinks`: which Card a track belongs
-//! to, which phrase is active on each Card, and each take's clock.
-//!
-//! Each Card is one `SelectOne` track. A completed take is appended as a new
-//! layer and selected; older takes stay as layers until Purge. Clear removes
-//! the selection and the Card's active pointer and keeps the audio. Guitar
-//! loops land on one Card-less track the same way.
-//!
-//! Nothing here touches storage except `open` (load) and `plan_commit`
-//! (which returns the batch; the caller applies it with the session).
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use async_trait::async_trait;
@@ -29,12 +13,8 @@ use woodshed_core::loop_capture::{
 };
 use woodshed_core::loop_plan::LoopSegmentId;
 
-/// The name of the Card-less track guitar loops land on.
 pub const GUITAR_TRACK: &str = "Guitar loop";
 
-/// A backend view that keeps every key under one prefix, so Hocket's store
-/// (which prunes every `media/` key it did not write) never sees Woodshed's
-/// keys or another session's.
 pub struct Prefixed<B> {
     inner: B,
     prefix: String,
@@ -45,7 +25,6 @@ impl<B> Prefixed<B> {
         Self { inner, prefix }
     }
 
-    /// The prefix for one hosted session: `hocket/<32 lowercase hex>/`.
     pub fn for_session(inner: B, session: SessionId) -> Self {
         Self::new(inner, session_prefix(session))
     }
@@ -60,8 +39,6 @@ impl<B> Prefixed<B> {
             .collect()
     }
 
-    /// Prefix a batch computed against this view, for the caller to apply on
-    /// the inner backend together with its own writes.
     pub fn prefix_ops(&self, ops: Vec<WriteOp>) -> Vec<WriteOp> {
         ops.into_iter()
             .map(|op| match op {
@@ -116,20 +93,16 @@ impl<B: Backend + Sync> Backend for Prefixed<B> {
     }
 }
 
-/// Bundle and links as they were before a staged change, so a failed atomic
-/// commit can put the in-memory state back.
 pub struct Checkpoint {
     bundle: ProjectBundle,
     links: TakeLinks,
 }
 
-/// The hosted Hocket session behind Woodshed's Looper takes.
 #[derive(Clone)]
 pub struct HostedRecorder {
     bundle: ProjectBundle,
     media: InMemoryStore,
     links: TakeLinks,
-    /// Media referenced by the bundle that was missing or unreadable at load.
     unavailable: BTreeSet<MediaRef>,
 }
 
@@ -155,12 +128,6 @@ impl HostedRecorder {
         }
     }
 
-    /// Load the bundle `links` names from `backend`, or start an empty one
-    /// when `links` names none yet.
-    ///
-    /// # Errors
-    /// The links are invalid, or name a bundle that is absent, unreadable, or
-    /// belongs to another session.
     pub fn open<B: Backend + Sync>(backend: B, links: TakeLinks) -> Result<Self, String> {
         links.validate()?;
         if links.session.0.is_nil() {
@@ -172,7 +139,6 @@ impl HostedRecorder {
             Err(hocket_project::project_store::ProjectStoreError::MissingManifest)
                 if links.is_empty() =>
             {
-                // Nothing was ever saved under this id; keep it for the prefix.
                 let mut fresh = Self::fresh(links.clone());
                 fresh.bundle.session.id = links.session;
                 fresh.links.session = links.session;
@@ -192,9 +158,6 @@ impl HostedRecorder {
         })
     }
 
-    /// A link whose phrase is not on its track in the bundle (an interrupted
-    /// save on a store without transactions) is kept, and its audio counts
-    /// as unavailable until the person clears it.
     fn dangling(&self, track: TrackId, phrase: PhraseId) -> bool {
         let session = &self.bundle.session;
         !(session
@@ -219,12 +182,10 @@ impl HostedRecorder {
         &self.unavailable
     }
 
-    /// Frames held across every take, cleared and superseded ones included.
     pub fn held_frames(&self) -> usize {
         self.media.total_frames()
     }
 
-    /// Cards with an active take.
     pub fn active_ids(&self) -> impl Iterator<Item = LoopSegmentId> + '_ {
         self.links.active.iter().map(|active| active.id)
     }
@@ -233,7 +194,6 @@ impl HostedRecorder {
         self.bundle.session.phrases.get(&phrase).map(|p| p.media)
     }
 
-    /// The active take on `id`, when its audio is available.
     pub fn active(&self, id: LoopSegmentId) -> Option<(&[f32], u32, &TakeTiming)> {
         let phrase = self.links.active_phrase(id)?;
         let link = self.links.link(phrase)?;
@@ -245,12 +205,10 @@ impl HostedRecorder {
         Some((&buffer.samples, buffer.sample_rate, timing))
     }
 
-    /// Whether `id` has an active take whose audio is unavailable.
     pub fn active_unavailable(&self, id: LoopSegmentId) -> bool {
         self.links.active_phrase(id).is_some() && self.active(id).is_none()
     }
 
-    /// The selected guitar loop, when its audio is available.
     pub fn active_guitar(&self) -> Option<(&[f32], u32, &GuitarTake)> {
         let take = self.links.active_guitar()?;
         if self.dangling(take.track, take.phrase) {
@@ -267,8 +225,6 @@ impl HostedRecorder {
         }
     }
 
-    /// Put back a checkpoint after a failed commit, dropping media only the
-    /// abandoned changes referenced.
     pub fn rollback(&mut self, checkpoint: Checkpoint) {
         self.bundle = checkpoint.bundle;
         self.links = checkpoint.links;
@@ -282,7 +238,6 @@ impl HostedRecorder {
         self.media.retain(|reference| kept.contains(reference));
     }
 
-    /// Refuse a take that would carry the bundle past its frame budget.
     pub fn check_budget(&self, samples: &[f32], rate: u32) -> Result<MediaRef, String> {
         let media = hash_buffer(samples, rate);
         let added = if self.media.get(&media).is_some() {
@@ -313,7 +268,6 @@ impl HostedRecorder {
         id
     }
 
-    /// The Card's track, added on its first take.
     pub fn track_for(&mut self, id: LoopSegmentId, label: &str, now: u64) -> TrackId {
         let existing = self
             .links
@@ -337,7 +291,6 @@ impl HostedRecorder {
         existing.unwrap_or_else(|| self.add_track(GUITAR_TRACK, now))
     }
 
-    /// Append audio as the newest layer on `track` and select it.
     fn append(
         &mut self,
         track: TrackId,
@@ -380,10 +333,6 @@ impl HostedRecorder {
         Ok(phrase_id)
     }
 
-    /// Accept a completed take as the Card's newest, active take.
-    ///
-    /// # Errors
-    /// The bundle would pass its frame budget, or the timing is invalid.
     pub fn accept_take(
         &mut self,
         id: LoopSegmentId,
@@ -409,11 +358,6 @@ impl HostedRecorder {
         Ok(phrase)
     }
 
-    /// Accept a guitar loop as the newest, selected take on its track.
-    /// `bars` and `bpm` go to Hocket's phrase (quarter-note tempo).
-    ///
-    /// # Errors
-    /// The bundle would pass its frame budget, or the timing is invalid.
     pub fn accept_guitar(
         &mut self,
         samples: &[f32],
@@ -441,8 +385,6 @@ impl HostedRecorder {
         Ok((phrase, layer))
     }
 
-    /// Silence the Card: deselect its layer and drop its active pointer. The
-    /// phrase, its audio and its link stay until Purge.
     pub fn clear(&mut self, id: LoopSegmentId, now: u64) {
         let Some(phrase) = self.links.active_phrase(id) else {
             return;
@@ -468,17 +410,11 @@ impl HostedRecorder {
         }
     }
 
-    /// Takes Purge would drop: cleared, replaced and earlier guitar loops.
     pub fn purgeable(&self) -> usize {
         let kept = self.links.active.len() + usize::from(self.links.guitar_active.is_some());
         (self.links.links.len() + self.links.guitar.len()).saturating_sub(kept)
     }
 
-    /// Compact outside history: rebuild the bundle from only the active takes
-    /// (and the selected guitar loop), keeping the session id and each kept
-    /// track's id, so the storage prefix and every kept link stay valid. Undo
-    /// history and every other take are dropped; the next commit prunes their
-    /// stored media.
     pub fn purge(&mut self, now: u64) {
         let old = std::mem::replace(
             &mut self.bundle,
@@ -550,12 +486,6 @@ impl HostedRecorder {
             .retain(|reference| kept.contains(reference));
     }
 
-    /// Write the bundle and its available media as a standalone `.hock`
-    /// archive at `path`, which must not exist yet. A copy: edits made in
-    /// standalone Hocket do not come back.
-    ///
-    /// # Errors
-    /// The archive cannot be created or written.
     pub fn export_hock(&self, path: &std::path::Path) -> Result<(), String> {
         if path.exists() {
             return Err(format!("{} already exists.", path.display()));
@@ -572,11 +502,6 @@ impl HostedRecorder {
         pollster::block_on(store.backend().apply(&ops)).map_err(|error| error.to_string())
     }
 
-    /// The bundle's save batch, prefixed for the inner backend. The caller
-    /// applies it in one batch with the Woodshed session that links to it.
-    ///
-    /// # Errors
-    /// The bundle is invalid or a new take's audio is missing.
     pub fn plan_commit<B: Backend + Sync>(
         &self,
         backend: B,
@@ -585,8 +510,6 @@ impl HostedRecorder {
         self.links.validate()?;
         let prefixed = Prefixed::for_session(backend, self.links.session);
         if self.links.is_empty() {
-            // Nothing links here any more, and an empty link set is not saved,
-            // so the next open starts a new session: remove this one's keys.
             let keys = pollster::block_on(prefixed.list(""))
                 .map_err(|error| format!("Hocket takes could not be listed: {error}"))?;
             let deletes = keys

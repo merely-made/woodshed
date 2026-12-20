@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! The arrangement backdrop scene: the Set's bars, groups, Cards and rests as a
-//! `sceno-backdrops` `SceneInput`, ready for a host's backdrop surface.
 use sceno::SourceRef;
 use sceno_backdrops::{
     BACKDROP_SCENE_VERSION, SceneFacts, SceneInput,
@@ -22,7 +15,6 @@ fn span(s: woodshedding::rehearsal::arrangement::Span) -> Span {
     }
 }
 
-/// The scene of the block's saved arrangement; `address` names the block in its document.
 pub(super) fn scene(
     address: &str,
     revision: &str,

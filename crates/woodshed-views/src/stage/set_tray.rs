@@ -15,9 +15,6 @@ use super::{
     set_graph_swatch_from_snapshot,
 };
 
-/// Label for one relation family's visibility toggle. The family is named, so
-/// adding the harmonic or evidence layer reads as another entry rather than a
-/// second unexplained switch.
 fn relation_toggle_label(ui: &UiState, kind: SetGraphEdgeKind) -> String {
     let state = if ui.app_settings.stage.shows_relation(kind) {
         "on"
@@ -86,8 +83,6 @@ pub(super) fn card_editor(ui: &UiState) -> UiChild {
                         .attr("class", "t-btn t-hear card-hear"),
                     |ui: &mut UiState, _| ui.request_card_preview(),
                 ),
-                // Rename: the buffer is kept in step with this card's label by
-                // UiState::sync_card_rename, so typing here renames the card.
                 el(
                     "div",
                     map_state(text_field(&ui.card_rename), |ui: &mut UiState| {

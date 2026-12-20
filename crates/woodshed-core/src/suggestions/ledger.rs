@@ -23,7 +23,6 @@ impl SuggestionLedger {
     }
 }
 
-/// Hash and byte count only. Private replay documents stay outside the session.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReplayRef {
     pub blake3: String,
@@ -42,7 +41,6 @@ impl ReplayRef {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CatalogPick {
     pub id: String,
-    /// The original progression key can differ from the root of its staged chord.
     pub key: Option<PitchClass>,
 }
 
@@ -51,7 +49,6 @@ pub struct SuggestionRecord {
     pub id: SuggestionId,
     pub suggestion: Suggestion,
     pub origin: RecordedOrigin,
-    /// Resolves a menu index after the transient ranked menu has gone away.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picked: Option<CatalogPick>,
     pub evidence: Vec<String>,
@@ -105,8 +102,6 @@ impl From<&Origin> for RecordedOrigin {
     }
 }
 
-/// Recheck the reviewed Set and the current checkpoint. Assemble all fallible
-/// observations before replacing the Set or appending any history or record.
 pub fn accept(
     session: &mut PersistedSession,
     admitted: &Admitted,

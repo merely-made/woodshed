@@ -80,7 +80,6 @@ impl UiState {
             binding,
         });
         snapshot.recipe = finish(draft)?;
-        // Preserve selections only when the exact disclosed identities survive.
         snapshot.selected_occurrence = snapshot.selected_occurrence.filter(|id| {
             dataset
                 .dataset

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use redshank_model::AudioFingerprint;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -10,8 +7,6 @@ pub struct FingerprintContext {
 }
 
 impl FingerprintContext {
-    /// Freeze only context preceding the presented anchor. Decode lookahead
-    /// and reaction offsets cannot silently move the fingerprint's endpoint.
     pub fn at(&self, anchor_ms: u64, window_ms: u64) -> Option<AudioFingerprint> {
         if !(5_000..=60_000).contains(&window_ms) {
             return None;

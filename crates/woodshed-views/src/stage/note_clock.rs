@@ -1,8 +1,3 @@
-//! The Related swatch's note clock: the current material as a shape on the
-//! circle of fifths, with one suggestion outlined over it. The leaf
-//! (`leaf_sync::note_clock`) paints the shapes and dots; the note names are DOM
-//! text laid over it, as on the fretboard.
-
 use cambium::{custom_leaf, el, text};
 use woodshed_core::harmony::KeyedCatalogRef;
 use woodshed_core::note_clock::{NoteClock, NoteRole, clockwise, position, rising_from};
@@ -11,22 +6,16 @@ use woodshedding::pitch::{Pitch, PitchClass, Spelling};
 
 use super::{NEIGHBORHOOD_LEAF_KEY, RELATED_LIMIT, UiChild, UiState};
 
-/// Side of the square face, logical pixels.
 pub const FACE: u32 = 220;
 const RING: f32 = 80.0;
-/// Radius of a labelled note; hours outside both materials get [`SMALL_DOT`].
 pub const NOTE_DOT: f32 = 13.0;
 pub const SMALL_DOT: f32 = 3.0;
-/// Outside labels sit this much further out than their dot.
 const OUTSIDE_LABEL: f32 = 15.0;
 const LABEL_W: f32 = 26.0;
 const LABEL_H: f32 = 18.0;
 
-/// The suggestion laid over the current material.
 pub struct Comparison {
     pub title: String,
-    /// Hovered or opened through Claims. At rest the first suggestion with
-    /// fixed notes is outlined faintly and its added notes stay unmarked.
     pub picked: bool,
 }
 
@@ -34,12 +23,9 @@ pub struct NoteClockFace {
     pub clock: NoteClock,
     pub title: String,
     pub comparison: Option<Comparison>,
-    /// Text for a picked suggestion that has no notes to outline.
     unplaced: Option<String>,
 }
 
-/// The face to draw, or `None` when the Graph reading applies: it is chosen in
-/// settings, or the current material has no fixed pitch-class set.
 pub fn note_clock_face(ui: &UiState) -> Option<NoteClockFace> {
     if ui.app_settings.stage.related.reading != RelatedReading::NoteClock {
         return None;
@@ -76,7 +62,6 @@ pub fn note_clock_face(ui: &UiState) -> Option<NoteClockFace> {
     Some(face)
 }
 
-/// The hovered row, else the other end of a relation opened from here.
 fn picked_suggestion(ui: &UiState, current: &KeyedCatalogRef) -> Option<String> {
     if let Some(target) = ui.related_hover {
         return Some(ui.stage.related_target_id(target));
@@ -100,8 +85,6 @@ impl NoteClockFace {
         });
     }
 
-    /// What an hour is drawn as. Added notes are marked only for a picked
-    /// suggestion.
     pub fn role(&self, pitch: PitchClass) -> NoteRole {
         match self.clock.role(pitch) {
             NoteRole::Added if !self.comparison.as_ref().is_some_and(|c| c.picked) => {
@@ -130,7 +113,6 @@ impl NoteClockFace {
         format!("{}: {}", comparison.title, parts.join(", "))
     }
 
-    /// The accessible reading: both materials and their note names.
     pub fn description(&self) -> String {
         let comparison = self.comparison_line();
         let mut label = format!("Note clock. {}.", self.material_line());
@@ -149,7 +131,6 @@ impl NoteClockFace {
     }
 }
 
-/// The centre of a pitch class's dot on the face.
 pub fn dot_center(pitch: PitchClass) -> (f32, f32) {
     at_radius(pitch, RING)
 }

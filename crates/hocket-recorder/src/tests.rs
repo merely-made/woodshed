@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 struct FakeAudio {
@@ -364,9 +358,6 @@ fn tempo_nudge_requeues_accepted_voice_without_stopping_it() {
     a.fail_stop = true;
     r.bpm_nudge(2.0);
     service(&mut r, &mut a);
-    // Same-key admission replaces the engine's queued bar-boundary
-    // start. The active voice remains accepted until that boundary, so
-    // tempo changes no longer depend on a successful stop.
     assert_ne!(r.history.head, head);
     assert_eq!(a.clocks.len(), clocks + 1);
     assert_eq!(a.plays.len(), plays + 1);

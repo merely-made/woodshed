@@ -1,10 +1,10 @@
-"""Serve an existing VTT fixture on loopback with a deliberate response delay."""
-
 import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import time
+
+CLI_DESCRIPTION = """Serve an existing VTT fixture on loopback with a deliberate response delay."""
 
 
 class DelayedTranscriptHandler(SimpleHTTPRequestHandler):
@@ -17,7 +17,7 @@ class DelayedTranscriptHandler(SimpleHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--delay-ms", type=int, default=2000)

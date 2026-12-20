@@ -1,6 +1,3 @@
-//! Opt-in observations, never an admission, writer, retry or device acknowledgement.
-//! Runtime opt-in; INSTRUMENT_MIDI_DIAGNOSTICS=1 is an explicit startup opt-in.
-//! Stopping retains the bounded history. No hot-path file I/O.
 use serde::Serialize;
 use std::{
     collections::VecDeque,
@@ -111,7 +108,6 @@ fn recorder() -> &'static Recorder {
     })
 }
 
-/// Session-local opt-in. Stop and retain history; never persist the preference.
 pub fn set_recording(recording: bool) {
     let recorder = recorder();
     if let Ok(mut journal) = recorder.journal.lock() {
@@ -128,7 +124,6 @@ pub fn set_recording(recording: bool) {
     }
 }
 
-/// Cheap readout key so desktop polling need not copy an unchanged history.
 pub fn revision() -> (bool, Option<u64>) {
     let recorder = recorder();
     let journal = recorder.journal.lock().ok();
@@ -138,8 +133,6 @@ pub fn revision() -> (bool, Option<u64>) {
     )
 }
 
-/// Disabled by default; lazy detail construction and bounded memory when enabled.
-/// Losing diagnostic access cannot change the musical operation's outcome.
 pub fn record(
     stage: &'static str,
     request_id: Option<u64>,
@@ -173,7 +166,6 @@ pub fn record(
     }
 }
 
-/// Read-only copy; it never drains, changes arming or alters a send deadline.
 pub fn snapshot() -> Option<Snapshot> {
     let recorder = recorder();
     let journal = recorder.journal.lock().ok()?;

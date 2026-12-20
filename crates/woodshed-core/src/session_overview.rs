@@ -1,9 +1,3 @@
-//! Read-only overview of this session's real artifacts, views and active work.
-//!
-//! The caller supplies actual workspace view instances and live process facts.
-//! Catalog nodes are references to their existing authority, not copied catalog
-//! documents. Saved-copy relations describe historical derivation only.
-
 use crate::{
     history::PracticeHistory,
     loop_capture::{LoopCaptureManifest, MAX_CAPTURE_TAKES},
@@ -30,8 +24,6 @@ pub enum SessionArtifactId {
     SavedSet(SavedSetId),
     Song,
     History,
-    /// A retained Looper take, qualified by its owning Set and Card. The
-    /// overview references the capture manifest entry; it never owns the take.
     LoopTake(LoopSegmentId),
 }
 
@@ -51,7 +43,6 @@ pub enum OverviewNodeId {
 }
 
 impl OverviewNodeId {
-    /// The source authority stays distinct from the workspace occurrence.
     pub fn source_ref(&self) -> SourceRef {
         let authority = match self {
             Self::Artifact(SessionArtifactId::History) => "woodshed.history",
@@ -113,7 +104,6 @@ pub enum SessionViewDomain {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SessionView {
-    /// The actual workspace tile identity, encoded by the host/view layer.
     pub id: String,
     pub label: String,
     pub domain: SessionViewDomain,
@@ -310,25 +300,17 @@ pub struct ConfiguredSessionOverviewInput<'a> {
     pub working_sets: &'a crate::working_sets::WorkingSets,
     pub explorations: &'a crate::catalog_explorations::CatalogExplorations,
     pub active_exploration: &'a crate::catalog_explorations::CatalogExplorationState,
-    /// The actual runner owner, even when it is parked in the bank.
     pub runner_owner: Option<crate::working_sets::WorkingSetId>,
-    /// The host-accepted Set backing, retained when a requested replacement
-    /// fails. None means the saved compatibility backing remains loaded.
     pub admitted_loop_plan: Option<&'a LoopPlan>,
-    /// The persisted capture manifest. Takes are referenced, never written.
     pub loop_captures: &'a LoopCaptureManifest,
-    /// Links to Hocket-owned takes; only each Card's active take appears.
     pub take_links: &'a crate::loop_capture::TakeLinks,
 }
 
-/// Overview of multiple real owners. No legacy active-Set alias is emitted.
 pub fn configured_session_overview(input: &ConfiguredSessionOverviewInput<'_>) -> OverviewSnapshot {
     use OverviewNodeId::{Artifact, Catalog, Process, View};
     use SessionArtifactId::{Exploration, WorkingSet, WorkingSetInstance};
     let mut result = session_overview(&input.session);
     result.nodes.retain(|node| node.id != Artifact(WorkingSet));
-    // Legacy snapshots have no instance-qualified source. Do not assign them
-    // whichever Set happens to be visible now.
     result
         .relations
         .retain(|edge| edge.kind != OverviewRelationKind::HistoricalSnapshotOf);
@@ -403,8 +385,6 @@ pub fn configured_session_overview(input: &ConfiguredSessionOverviewInput<'_>) -
             kind: OverviewRelationKind::UsesCatalog,
         });
     }
-    // Catalog-bearing views present the current configured exploration, not
-    // an invented duplicate catalog inventory.
     for view in input.session.views {
         if matches!(
             view.domain,
@@ -445,8 +425,6 @@ pub fn configured_session_overview(input: &ConfiguredSessionOverviewInput<'_>) -
             .working_sets
             .get(plan.owner, input.session.working_set)
             .map(|_| Artifact(WorkingSetInstance(plan.owner)));
-        // A loaded snapshot can outlive its source. Keep that absence visible
-        // rather than retargeting it to the edited Set or the saved backing.
         let unavailable = format!(
             "Loaded Set backing belongs to unavailable working Set {}. Its owner is not reassigned.",
             plan.owner.0
@@ -489,10 +467,6 @@ pub fn configured_session_overview(input: &ConfiguredSessionOverviewInput<'_>) -
     result
 }
 
-/// Retained takes from the persisted capture manifest. Saved-song bars are
-/// positional and have no persisted PCM, so they never appear here. A take
-/// whose Set or Card is gone keeps its identity and gains no relation; it is
-/// not reassigned to whichever Set is open.
 fn append_loop_takes(result: &mut OverviewSnapshot, input: &ConfiguredSessionOverviewInput<'_>) {
     use OverviewNodeId::Artifact;
     use SessionArtifactId::{LoopTake, WorkingSetInstance};

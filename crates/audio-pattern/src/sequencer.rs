@@ -1,14 +1,3 @@
-//! Sequencer pattern data.
-//!
-//! Pure data + math. No audio dependencies. The audio engine consumes
-//! these types and renders them.
-//!
-//! All public types derive `serde::Serialize` and `serde::Deserialize`,
-//! so patterns can be saved as JSON presets and round-tripped. Sample
-//! buffers are not embedded — only sample ids — so a deserialized
-//! pattern that uses [`Sound::Sample`] must have its ids resolved by the host's
-//! sample bank (`audio_packs::samples::SampleBank`).
-
 use core::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -17,8 +6,6 @@ use crate::sound::Sound;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Subdivision {
-    /// Steps per beat. 1=quarter, 2=eighth, 4=sixteenth, 8=thirty-second,
-    /// 3=eighth-note triplet, 6=sixteenth-note triplet.
     pub divisions_per_beat: u8,
 }
 
@@ -45,10 +32,7 @@ impl Subdivision {
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TimeSignature {
-    /// Beats per bar.
     pub numerator: u8,
-    /// Beat unit; 4 means quarter note. BPM counts quarter notes; the
-    /// denominator determines each notated beat duration.
     pub denominator: u8,
 }
 
@@ -90,20 +74,15 @@ pub struct SequencerPattern {
 }
 
 impl SequencerPattern {
-    /// Total step count in one bar.
     pub fn steps_per_bar(&self) -> usize {
         self.time_signature.numerator as usize * self.subdivision.divisions_per_beat as usize
     }
 
-    /// Wall-clock duration of one step at the current BPM.
     pub fn step_duration(&self) -> Duration {
         let secs = 60.0 * 4.0 / (self.bpm * self.time_signature.denominator.max(1) as f32 * self.subdivision.divisions_per_beat.max(1) as f32);
         Duration::from_secs_f32(secs)
     }
 
-    /// Standard metronome: clicks on each beat, downbeat accented.
-    /// Subdivision determines internal resolution but only beat-aligned
-    /// steps fire.
     pub fn metronome(bpm: f32, time_signature: TimeSignature, subdivision: Subdivision) -> Self {
         let dpb = subdivision.divisions_per_beat as usize;
         let mut steps = Vec::with_capacity(time_signature.numerator as usize * dpb);
@@ -131,8 +110,6 @@ impl SequencerPattern {
         }
     }
 
-    /// Dense metronome: clicks on every subdivision (not just beats),
-    /// downbeat accented.
     pub fn metronome_dense(
         bpm: f32,
         time_signature: TimeSignature,
@@ -218,7 +195,6 @@ mod tests {
     fn metronome_only_beats_fire() {
         let p =
             SequencerPattern::metronome(120.0, TimeSignature::new(4, 4), Subdivision::SIXTEENTH);
-        // Steps 0, 4, 8, 12 should be Active; rest Empty
         for (i, step) in p.tracks[0].steps.iter().enumerate() {
             if i % 4 == 0 {
                 assert!(matches!(step, Step::Active { .. }), "step {i} should fire");
@@ -235,7 +211,6 @@ mod tests {
             Step::Active { accent } => assert!(accent),
             _ => panic!("step 0 should be active"),
         }
-        // Other beats are not accented.
         for i in 1..4 {
             match p.tracks[0].steps[i] {
                 Step::Active { accent } => assert!(!accent, "step {i} should not be accented"),

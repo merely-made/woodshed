@@ -34,41 +34,32 @@ impl StageState {
         self.arpeggio_step_idx = self.arpeggio_step_idx.wrapping_add(1);
     }
 
-    /// Show or hide the touch's path trail on the board.
     pub fn toggle_path(&mut self) {
         self.path_shown = !self.path_shown;
     }
 
-    /// Enter or leave draw mode (clicking markers draws the path by hand). The
-    /// drawn path is kept when leaving, so the run keeps following it.
     pub fn toggle_draw_mode(&mut self) {
         self.draw_mode = !self.draw_mode;
     }
 
-    /// Append a marker to the drawn path (the next step). Duplicates are allowed
-    /// so a path can revisit a note.
     pub fn append_to_path(&mut self, string_index: usize, fret: u8) {
         self.authored_path.push((string_index, fret));
     }
 
-    /// Undo the last drawn step.
     pub fn undo_path(&mut self) {
         self.authored_path.pop();
     }
 
-    /// Clear the drawn path (the run reverts to the derived pitch-order).
     pub fn clear_path(&mut self) {
         self.authored_path.clear();
         self.scale_run_step = 0;
     }
 
-    /// Reverse the drawn path (retrograde).
     pub fn reverse_path(&mut self) {
         self.authored_path.reverse();
         self.scale_run_step = 0;
     }
 
-    /// Rotate the drawn path's start forward by one step.
     pub fn rotate_path(&mut self) {
         if !self.authored_path.is_empty() {
             self.authored_path.rotate_left(1);
@@ -76,7 +67,6 @@ impl StageState {
         }
     }
 
-    /// The run's visit order as `(string, fret)` — the path trail the leaf draws.
     pub fn run_positions(&self) -> Vec<(usize, u8)> {
         self.effective_run_path()
             .into_iter()
@@ -84,16 +74,10 @@ impl StageState {
             .collect()
     }
 
-    /// The path the run actually walks: the hand-drawn `authored_path` when one
-    /// exists (frequencies looked up from the current board), else the derived
-    /// scale-run order. This is the seam where a drawn touch overrides the preset.
     pub fn effective_run_path(&self) -> Vec<(usize, u8, f32)> {
         if self.authored_path.is_empty() {
             return self.scale_run_path();
         }
-        // Resolve each step's pitch from the neck itself rather than looking it
-        // up among the current dots: a drawn note is a real position whatever
-        // the lens shows, and a missed lookup would silently step in silence.
         let board = Fretboard::new(self.tuning(), self.fret_count);
         let strings = self.string_count();
         self.authored_path
@@ -103,11 +87,6 @@ impl StageState {
             .collect()
     }
 
-    /// Shift the whole drawn path along the neck by `delta` frets — move the
-    /// shape, keep its intervals. A no-op if any note would leave the neck, so
-    /// the shape never distorts by clamping. An octave (±12) is the shift that
-    /// keeps every note's pitch class, so the path stays on the material's tones
-    /// and its degrees hold — which is exactly the octave spider's generator.
     pub fn shift_path(&mut self, delta: i32) {
         if !self.can_shift_path(delta) {
             return;
@@ -118,10 +97,6 @@ impl StageState {
         self.scale_run_step = 0;
     }
 
-    /// Whether [`Self::shift_path`] would fit on the neck — every note lands in
-    /// `0..=fret_count`. The view gates the shift controls on this rather than
-    /// offering a button that silently does nothing: on the default 12-fret neck
-    /// an octave shift rarely fits at all.
     pub fn can_shift_path(&self, delta: i32) -> bool {
         !self.authored_path.is_empty()
             && self.authored_path.iter().all(|&(_, f)| {
@@ -130,8 +105,6 @@ impl StageState {
             })
     }
 
-    /// The scale-run path: the current board dots sorted ascending by pitch, each
-    /// as `(string, fret, frequency)`. A run climbs the neck through them.
     pub fn scale_run_path(&self) -> Vec<(usize, u8, f32)> {
         if self.chosen_position().is_some() {
             return self
@@ -154,8 +127,6 @@ impl StageState {
         dots
     }
 
-    /// Advance the run one step: mark the note now sounding (for the board
-    /// highlight), return its frequency to play, and move the cursor on. Wraps.
     pub fn scale_run_tick(&mut self) -> Option<f32> {
         let path = self.effective_run_path();
         if path.is_empty() {
@@ -174,7 +145,6 @@ impl StageState {
         self.scale_run_active = None;
     }
 
-    /// The inversion's bass tone (the run's starting chord tone).
     pub(super) fn arpeggio_bass(&self) -> Interval {
         let formula = self.arpeggio_chord();
         let inv = (self.arpeggio_inversion as usize).min(formula.intervals.len().saturating_sub(1));
@@ -185,8 +155,6 @@ impl StageState {
             .unwrap_or(Interval::PERFECT_UNISON)
     }
 
-    /// Resolve the Arpeggio lens: the active shape's dots with the
-    /// transport highlight, plus everything the deck controls display.
     pub fn arpeggio_board(&self) -> ArpeggioBoard {
         let formula = self.arpeggio_chord();
         let bass = self.arpeggio_bass();
@@ -231,8 +199,6 @@ impl StageState {
         }
     }
 
-    /// Frequency (Hz) of the arpeggio step-through's current tone — the
-    /// step-sonification source. `None` if the walk is empty.
     pub fn arpeggio_current_pitch_hz(&self) -> Option<f32> {
         let formula = self.arpeggio_chord();
         let bass = self.arpeggio_bass();

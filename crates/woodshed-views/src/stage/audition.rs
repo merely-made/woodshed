@@ -1,4 +1,3 @@
-//! Catalog and discovery audition history follows actual host admission.
 use super::*;
 use std::sync::Arc;
 use woodshed_core::audio::{AuditionRequest, PreviewObservation};
@@ -37,8 +36,6 @@ impl UiState {
                 .any(|ticket| Arc::ptr_eq(ticket, &request.ticket))
     }
 
-    /// Consume each current ticket once. A later focus/edit does not redirect
-    /// sound or observation; replacing the practice session invalidates both.
     pub fn finish_audition_admission(
         &mut self,
         request: &AuditionRequest,

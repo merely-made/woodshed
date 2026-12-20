@@ -1,6 +1,3 @@
-//! Product-owned consent admission, before any synchronous native input setup.
-//! A worker may wait for the OS reply; the UI thread never waits or joins it.
-
 #[cfg(any(target_os = "macos", test))]
 fn requires_request(status: isize) -> Result<bool, String> {
     match status {
@@ -17,8 +14,6 @@ pub(super) fn authorize(waiting: &mut dyn FnMut()) -> Result<(), String> {
     {
         use objc2::runtime::Bool;
         use objc2_av_foundation::{AVCaptureDevice, AVMediaTypeAudio};
-        // Apple's constant is retained for the lifetime of the framework. Only
-        // its documented audio type is passed to the authorization methods.
         let media =
             unsafe { AVMediaTypeAudio }.ok_or("macOS microphone authorization is unavailable.")?;
         let status = unsafe { AVCaptureDevice::authorizationStatusForMediaType(media) };
@@ -35,8 +30,6 @@ pub(super) fn authorize(waiting: &mut dyn FnMut()) -> Result<(), String> {
         });
         waiting();
         eprintln!("[woodshed-input] waiting for macOS microphone authorization");
-        // AVFoundation copies this block and invokes it on its own queue. Only
-        // the Send channel crosses that boundary; no app state or UI is touched.
         unsafe { AVCaptureDevice::requestAccessForMediaType_completionHandler(media, &completion) };
         let result = receiver.recv();
         eprintln!("[woodshed-input] microphone authorization reply={result:?}");

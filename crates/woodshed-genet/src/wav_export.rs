@@ -1,7 +1,3 @@
-//! Explicit Looper snapshot, native save choice and atomic WAV publication.
-//! Rendering and filesystem work run on one bounded worker. Collision consent
-//! retains that rendered snapshot; edits cannot redirect a later Replace.
-
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -71,8 +67,6 @@ impl Protection {
     }
 }
 
-// Reserve case aliases even for files/directories that do not exist yet.
-// Canonicalizing an existing ancestor alone cannot detect these on macOS.
 pub(crate) fn reserved_match(path: &Path, reserved: &Path, subtree: bool) -> bool {
     let path: Vec<_> = path.components().collect();
     let reserved: Vec<_> = reserved.components().collect();
@@ -174,8 +168,6 @@ fn publish(
             .map_err(|e| e.error.to_string())?;
         return Ok(Outcome::Saved(path, artifact.report));
     }
-    // link/no-clobber is the commit point. A file appearing during rendering
-    // is treated as a collision, never truncated by a check-then-create race.
     let _commit = commit_permit(cancelled)?;
     match artifact.file.persist_noclobber(&path) {
         Ok(_) => Ok(Outcome::Saved(path, artifact.report)),
@@ -386,9 +378,6 @@ fn choose_and_start<F: FnMut(&str) -> Option<PathBuf>>(
     );
     shared.wav_export.pending = None;
     ctx.runner.update(|ui| ui.loop_export_replace = None);
-    // RFD marshals AppKit work to the main queue. Schedule it only after the
-    // dispatch returns, releasing Shared and the host's input-handler borrows
-    // before AppKit enters its nested modal event loop.
     let protection = Protection::current(shared);
     let Some(choose) = choose else {
         start_dialog(
@@ -459,8 +448,6 @@ fn start_dialog(
         let Some(path) = choose(&name) else {
             return Ok(Outcome::Cancelled);
         };
-        // Recheck after the modal choice; a profile change can revoke this job
-        // while the native panel is open. Final publication checks the gate too.
         drop(commit_permit(&cancelled)?);
         render(pack, song, rate, wav_path(path)?, protection, &cancelled)
     })

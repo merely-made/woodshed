@@ -1,5 +1,3 @@
-//! R6 render tests: the Tones tab and app-link pads exist only with an app
-//! link; setups list, load and edit under Play.
 use crate::tests::{H, Host, count, id, pedal_only, root};
 use crate::*;
 use cambium_genet_winit_host::Harness;
@@ -25,7 +23,6 @@ fn app_pads() -> Vec<PadView> {
         .collect()
 }
 
-/// A session with a ready app link, slot 1 holding an applied octave.
 fn linked() -> Snapshot {
     let mut snapshot = pedal_only();
     snapshot.app_link_present = true;
@@ -91,7 +88,6 @@ fn mount(snapshot: Snapshot, tab: Tab) -> H {
 
 #[test]
 fn without_an_app_link_there_is_no_tones_tab_and_no_app_pads() {
-    // Even a snapshot that carries app pads shows none without the link.
     let mut snapshot = pedal_only();
     snapshot.pads.extend(app_pads());
     let host = mount(snapshot, Tab::Tones);
@@ -170,7 +166,6 @@ fn with_an_app_link_tones_and_app_pads_render() {
             },
         ]
     );
-    // A knob opens its value draft; Set carries the typed value.
     assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Effect 1 Shift")));
     assert_eq!(host.state().view.fields.tone_value.text(), "-12");
     host.update(|h| {
@@ -189,7 +184,6 @@ fn with_an_app_link_tones_and_app_pads_render() {
             },
         }]
     );
-    // An empty slot offers to start a tone.
     assert!(host.click_on(&Selector::class("rd-slot").with_attr("data-ringdown-slot", "4")));
     assert_eq!(host.state().view.tone_slot, 4);
     host.update(|h| h.commands.clear());
@@ -266,7 +260,6 @@ fn setups_list_load_and_edit_under_play() {
             Command::EditSetup(song.clone()),
         ]
     );
-    // A bad draft disables Save and says why.
     host.update(|h| {
         h.commands.clear();
         h.view.fields.setup_bpm = cambium::TextInput::new("fast".to_string());

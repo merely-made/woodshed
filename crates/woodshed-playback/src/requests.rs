@@ -1,14 +1,9 @@
-//! What every host does with the sound the views ask for: admit the backing,
-//! realize queued commands, and report what the runtime accepted.
-
 use crate::CpalBackend;
 use woodshed_core::audio::{AudioBackend, AudioRequest, CalibrationStatus};
 use woodshed_core::loop_plan::{LoopPlan, LooperSource};
 use woodshed_core::song::SongDoc;
 use woodshed_views::stage::UiState;
 
-/// Realize everything the state holds continuously: the practice clock, drum
-/// kit, metronome, tuner and looper backing. Idempotent; run after a dispatch.
 pub fn push_continuous(
     ui: &mut UiState,
     backend: &mut CpalBackend,
@@ -16,7 +11,6 @@ pub fn push_continuous(
     last_loop_plan: &mut Option<LoopPlan>,
 ) {
     backend.sync_practice_clock(ui);
-    // Calibration owns the shared runtime's click lane during a run.
     if !ui.calib_active {
         if let Err(error) = backend.sync_pack(ui.audio_pack.as_ref(), ui.transport) {
             ui.pack_notice = error;
@@ -28,11 +22,9 @@ pub fn push_continuous(
     backend.set_song_transport(ui.song_playing);
 }
 
-/// Write what the runtime accepted back into the view state.
 pub fn publish_state(ui: &mut UiState, backend: &mut CpalBackend, song: Option<&SongDoc>) {
     ui.latency_ms = backend.latency_ms();
     backend.song_set_record_replace(ui.song_record_replace);
-    // Source controls must include delayed legacy capture as well.
     ui.song_recording = backend.loop_capture_busy();
     ui.song_loop_bars = backend.song_loop_bars();
     ui.audio_error = backend.error().map(str::to_owned);
@@ -43,9 +35,6 @@ pub fn publish_state(ui: &mut UiState, backend: &mut CpalBackend, song: Option<&
     ui.recorder_observation = backend.recorder_observation(song);
 }
 
-/// Realize one queued command that needs only the audio runtime. A request
-/// that also touches recording or its saved takes comes back for the host,
-/// which owns that custody.
 pub fn realize_request(
     ui: &mut UiState,
     backend: &mut CpalBackend,
@@ -115,8 +104,6 @@ pub fn realize_request(
     None
 }
 
-/// Publish the admitted snapshot to the view. A refused edit must not make the
-/// timeline or capture controls describe a plan the engine never loaded.
 pub fn admit_playback(
     ui: &mut UiState,
     backend: &mut impl AudioBackend,
@@ -188,8 +175,6 @@ pub fn admit_playback(
     }
 }
 
-/// Observations come from the accepted runtime, including after a one-shot
-/// stops. Reading them does not admit or replace any product source.
 pub struct AudioObservation {
     pub playing: bool,
     pub bar: Option<usize>,
@@ -227,7 +212,6 @@ impl AudioObservation {
     }
 }
 
-/// Service the runtime and read back what it is doing.
 pub fn observe_audio(backend: &mut CpalBackend) -> AudioObservation {
     backend.service();
     AudioObservation {
@@ -241,7 +225,6 @@ pub fn observe_audio(backend: &mut CpalBackend) -> AudioObservation {
     }
 }
 
-/// Explicit control-side preview admission; no fallback to the void audio API.
 pub trait CardPreviewAdmission: AudioBackend {
     fn admit_card(
         &mut self,

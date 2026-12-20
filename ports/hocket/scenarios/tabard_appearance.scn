@@ -1,4 +1,3 @@
-# Scenario-only audio isolation and scratch HOCKET_SETTINGS/APPEARANCE/THEME_LIBRARY.
 settle 3
 assert snap appearance-device-free == true
 assert snap appearance-authoring == true

@@ -1,4 +1,3 @@
-//! Play: the pad grid in profile order, the setup strip and the outcome line.
 use crate::{Child, Ctx, ViewState, line, live};
 use cambium::{clickable, el};
 use ringdown_model::{Command, Outcome, PadView, Risk, Route, Snapshot, Source};
@@ -7,7 +6,6 @@ fn outcome_name(outcome: Outcome, route: Route) -> &'static str {
     match outcome {
         Outcome::Queued => "Queued",
         Outcome::Refused => "Refused",
-        // The app link's `true` means parsed, not applied.
         Outcome::Accepted if route == Route::App => "Parsed by guitar",
         Outcome::Accepted => "Accepted by OS",
         Outcome::Uncertain => "Uncertain",
@@ -26,7 +24,6 @@ where
     let guitar_loop = pad.action.is_guitar_loop();
     let mut lines: Vec<Child<S>> = Vec::new();
     if guitar_loop {
-        // The guitar's own looper. Nothing here says it follows any other.
         lines.push(line("Guitar loop".into(), "rd-pad-group"));
     }
     lines.push(line(pad.label.clone(), "rd-pad-label"));
@@ -57,7 +54,6 @@ where
                 format!("Trigger {}", pad.label)
             },
         )
-        // Existing scenario scripts find pads by this attribute.
         .attr("data-midi-pedal-trigger", "true")
         .attr("data-ringdown-action", pad.action.to_string());
     if !enabled {
@@ -109,7 +105,6 @@ where
         if open { "rd-btn rd-on" } else { "rd-btn" },
         move |view| view.show_setups = !open,
     ));
-    // App-link pads only where a link exists (R6).
     let pads: Vec<Child<S>> = snapshot
         .pads
         .iter()

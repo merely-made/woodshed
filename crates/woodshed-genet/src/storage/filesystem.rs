@@ -15,8 +15,6 @@ fn lower_hex(text: &str, length: usize) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// A hosted Hocket bundle entry: `hocket/<session>/manifest.cbor`,
-/// `meta.json` or `media/<blake3>.wv`. Returns the session and the entry.
 fn hocket_entry(key: &str) -> Option<(&str, &str)> {
     let (session, entry) = key.strip_prefix(HOCKET_PREFIX)?.split_once('/')?;
     if !lower_hex(session, 32) {
@@ -143,7 +141,6 @@ impl FsBackend {
             .into()
     }
 
-    /// Protect the entire store, including unknown future slots and temporaries.
     pub fn protected_export_directories(&self) -> Vec<PathBuf> {
         vec![self.directory.clone()]
     }
@@ -324,10 +321,6 @@ impl Backend for FsBackend {
         Ok(keys)
     }
 
-    /// Files written in order, each individually replaced atomically.
-    ///
-    /// This is not a multi-file transaction. Capture persistence writes and
-    /// verifies blobs before committing its session reference separately.
     async fn apply(&self, ops: &[WriteOp]) -> Result<(), StoreError> {
         for op in ops {
             match op {
@@ -339,9 +332,6 @@ impl Backend for FsBackend {
     }
 }
 
-/// Commit one file through a synced sibling: rename for mutable slots, a
-/// no-clobber hard link for immutable blobs. Failed publication retains old data.
-/// This does not make a set of companion/session files one atomic transaction.
 pub(super) fn atomic_write(path: &Path, bytes: &[u8], immutable: bool) -> Result<(), StoreError> {
     let parent = path
         .parent()
@@ -381,8 +371,6 @@ pub(super) fn atomic_write(path: &Path, bytes: &[u8], immutable: bool) -> Result
         })();
         let _ = std::fs::remove_file(&temporary);
         if result.is_ok() {
-            // A publication already committed cannot be rolled back by a
-            // directory-sync error. Match muniment's zip backend's best effort.
             #[cfg(unix)]
             if let Ok(directory) = std::fs::File::open(parent) {
                 let _ = directory.sync_all();

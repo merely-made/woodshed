@@ -1,4 +1,3 @@
-//! Exercise the production transition hook with in-memory incoming custody.
 use super::*;
 use muniment::Backend;
 use std::cell::{Cell, RefCell};
@@ -12,8 +11,6 @@ use woodshed_views::persona::PracticeSeal;
 use woodshed_views::stage::{UiChild, UiState};
 
 fn fixture_root() -> std::path::PathBuf {
-    // Every backend in this fixture is in-memory; the frozen root identifies
-    // the installed binding without opening production filesystem paths.
     std::env::temp_dir().join("woodshed-persona-preservation-fixture")
 }
 
@@ -279,8 +276,6 @@ fn fixture_with_candidate(
     hooks.after_dispatch = Box::new(move |ctx| {
         let mut shared = transition_shared.borrow_mut();
         if selection {
-            // Exercise the production picker settlement without the unrelated
-            // dispatch tail's ordinary autosave/audio polling.
             after_dispatch(&mut shared, ctx);
             return;
         }

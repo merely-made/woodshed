@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The update worker: an armillary actor, shaped like [`crate::project_io`].
-//!
-//! Update work is network and disk I/O, so it never runs on the UI thread and
-//! certainly never on the audio thread. Commands go in, [`UpdateStatus`] comes
-//! back out, and the event loop wakes to apply it — the same seam the project
-//! worker uses.
-
 use std::sync::mpsc::Receiver;
 
 use armillary::{ActorHandle, Emitter, Wake, spawn};
@@ -19,28 +6,18 @@ use super::{
     CheckOutcome, NextStep, UpdateSettings, UpdateStatus, UpdateTransport, after_download, decide,
 };
 
-/// What the host asks the updater to do.
 pub enum UpdateCommand {
-    /// Check the feed. `user_asked` distinguishes an explicit request (which
-    /// reports its result either way) from the automatic one.
     Check {
-        /// The policy and channel in force.
         settings: UpdateSettings,
-        /// Whether the user asked for this check.
         user_asked: bool,
     },
-    /// Fetch and stage a version the user accepted.
     Download {
-        /// The version to fetch.
         version: String,
-        /// The policy in force.
         settings: UpdateSettings,
     },
-    /// Apply what is staged and restart.
     ApplyAndRestart,
 }
 
-/// Spawn the update actor over a transport.
 pub fn spawn_update_worker<T>(
     wake: Wake,
     transport: T,
@@ -60,8 +37,6 @@ fn run_command<T: UpdateTransport>(
     command: UpdateCommand,
     updates: &Emitter<UpdateStatus>,
 ) {
-    // An installation that cannot update says so once, for any command,
-    // rather than failing halfway through one.
     if let Err(why) = transport.availability() {
         updates.emit(UpdateStatus::Unsupported(why));
         return;
@@ -89,8 +64,6 @@ fn run_command<T: UpdateTransport>(
             };
             match (&outcome, decide(settings, &outcome)) {
                 (CheckOutcome::UpToDate, _) => {
-                    // Report "up to date" whether or not the user asked: a
-                    // silent no-op after an explicit check reads as a hang.
                     let _ = user_asked;
                     updates.emit(UpdateStatus::UpToDate {
                         current: transport.current_version(),
@@ -113,7 +86,6 @@ fn run_command<T: UpdateTransport>(
             download(transport, &version, settings, updates);
         }
         UpdateCommand::ApplyAndRestart => {
-            // Normally does not return: the process is replaced.
             if let Err(reason) = transport.apply_and_restart() {
                 updates.emit(UpdateStatus::Failed {
                     during: "restart",
@@ -148,7 +120,6 @@ mod tests {
     use crate::update::{UpdateChannel, UpdatePolicy, Unsupported};
     use std::sync::{Arc, Mutex};
 
-    /// A transport that answers from a script, and records what it was asked.
     #[derive(Clone)]
     struct FakeTransport {
         availability: Result<(), Unsupported>,
@@ -191,8 +162,6 @@ mod tests {
         let wake: Wake = Arc::new(|| {});
         let (worker, updates) = spawn_update_worker(wake, transport.clone());
         worker.command(command);
-        // Dropping the handle closes the command channel, ending the actor
-        // loop; the emitter closes with it, so `iter` terminates.
         drop(worker);
         updates.iter().collect()
     }

@@ -12,9 +12,6 @@ pub(super) const APPEARANCE_CSS: &str = "
 .appearance-notice { margin: 10px 0; font-size: 13px; line-height: 1.5; }
 ";
 
-// Workshop rules replace the product sheet while the authoring screen is
-// mounted. Only the host's outer frame is retained: product selectors and
-// authored mode CSS cannot reach the neutral editor chrome.
 const EMBEDDING_CSS: &str = "
 .desktop-frame { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
 .desktop-frame > .cambium-title-bar, .desktop-frame > .chrome { flex-shrink: 0; background: #ffffff; color: #253247; border-bottom: 1px solid #d4dae3; }

@@ -1,10 +1,3 @@
-//! The storage seam (genet-host plan W0.2) and the persisted session.
-//!
-//! Local session and settings checkpoints each pair an authored music record
-//! with this device's presentation, under one atomic slot publication. A host
-//! supplies the backend. Flat file exchange and legacy local slots still read
-//! as the assembled product models.
-
 use crate::loop_capture::{
     EncodedCapture, LoopCaptureCodec, LoopCaptureRef, MAX_CAPTURE_FRAMES, MAX_PCM_BYTES,
     PCM_HEADER_BYTES, decode_capture, encode_capture, encode_pcm, pcm_digest, pcm_key,
@@ -21,22 +14,8 @@ pub use replay::{MAX_SUGGESTION_REPLAY_BYTES, suggestion_replay_key};
 mod session;
 pub use session::{AppSection, PersistedSession, SessionLoad, decode_session};
 
-/// The two things woodshed keeps between runs, as named slots on a
-/// [`muniment::Backend`].
-///
-/// This used to be two traits, `Storage` and `SettingsStorage`, each a single
-/// hardcoded slot moving a `String`. That was a restatement of what muniment
-/// already provides, and its lack of a key space is why a second thing to store
-/// needed a second trait rather than a second name. A third needs neither now.
-///
-/// The host supplies the backend, which is where the platform split lives:
-/// filesystem on desktop, OPFS or IndexedDB in the browser, redb or zip where a
-/// real store is wanted. Sealing is [`crate::sealed_backend::SealedBackend`],
-/// composed in by the host rather than known about here.
 pub struct SessionStore<B> {
     backend: B,
-    // Admission is shared by clones: reopening an uncertain slot through a
-    // second handle must not silently authorize a default-state overwrite.
     refusal: std::sync::Arc<std::sync::Mutex<Option<String>>>,
     write_errors:
         std::sync::Arc<std::sync::Mutex<std::collections::BTreeMap<&'static str, String>>>,
@@ -52,11 +31,7 @@ impl<B: Clone> Clone for SessionStore<B> {
     }
 }
 
-/// The session slot: artifact state, what the practitioner was doing.
 const SESSION_SLOT: &str = "session";
-/// The settings slot: device and persona preferences. Separate from the
-/// session because they answer different questions and are written at different
-/// times, which is the distinction the two old traits were really drawing.
 const SETTINGS_SLOT: &str = "settings";
 
 pub const MAX_PRACTICE_WAV_BYTES: usize = 16 * 1024 * 1024;
@@ -81,7 +56,6 @@ impl<B: Backend> SessionStore<B> {
         }
     }
 
-    /// The backend, for a host that also drives it directly.
     pub fn backend(&self) -> &B {
         &self.backend
     }
@@ -90,13 +64,10 @@ impl<B: Backend> SessionStore<B> {
         self.read(SESSION_SLOT)
     }
 
-    /// Missing is a valid new session; unreadable is retained and quarantined.
     pub fn try_load(&self) -> Result<Option<String>, StoreError> {
         self.try_read(SESSION_SLOT)
     }
 
-    /// A host calls this after semantic/JSON admission fails. There is no
-    /// in-process reset: only a deliberate reopen can admit the original again.
     pub fn refuse_writes(&self, reason: impl Into<String>) {
         let mut refusal = self
             .refusal
@@ -112,7 +83,6 @@ impl<B: Backend> SessionStore<B> {
             .clone()
     }
 
-    /// A failed slot remains unconfirmed until that same slot is verified.
     pub fn save_problem(&self) -> Option<String> {
         self.write_refusal().or_else(|| {
             let errors = self
@@ -123,8 +93,6 @@ impl<B: Backend> SessionStore<B> {
         })
     }
 
-    /// A host-side preparation/admission failure also leaves the current
-    /// session unconfirmed. Only a verified session write clears this outcome.
     pub fn session_unconfirmed(&self, reason: impl Into<String>) {
         self.write_errors
             .lock()
@@ -145,23 +113,10 @@ impl<B: Backend> SessionStore<B> {
         self.write(SESSION_SLOT, contents);
     }
 
-    /// Commit a session reference only after its companion blobs have been
-    /// accepted. Readback detects a backend that reports success but drops a
-    /// changed write. The host still checks its custody seal before claiming
-    /// durability; already-existing identical bytes cannot prove a new write.
     pub fn try_save(&self, contents: &str) -> Result<(), StoreError> {
         self.try_write_slot(SESSION_SLOT, contents)
     }
 
-    /// Commit `ops` and the session slot in one backend batch, then verify
-    /// the session by readback. A host uses this when the session refers to
-    /// records it writes alongside, such as a hosted Hocket bundle.
-    ///
-    /// A transactional backend lands all of it or none. A backend that
-    /// applies in order (the desktop file store) gets every put first, then
-    /// the session, then every delete, so an interrupted batch leaves new
-    /// records the old session does not name, never a session naming records
-    /// that were not written or were already deleted.
     pub fn try_save_batch(&self, contents: &str, ops: Vec<WriteOp>) -> Result<(), StoreError> {
         let result = (|| {
             self.writable()?;
@@ -214,7 +169,6 @@ impl<B: Backend> SessionStore<B> {
         Ok(bytes)
     }
 
-    /// Publish the immutable recording before committing its Set reference.
     pub fn try_write_practice_wav(&self, bytes: &[u8]) -> Result<String, String> {
         self.writable().map_err(|error| error.to_string())?;
         if bytes.is_empty() || bytes.len() > MAX_PRACTICE_WAV_BYTES {
@@ -235,8 +189,6 @@ impl<B: Backend> SessionStore<B> {
         Ok(digest)
     }
 
-    /// Keep each sealed value within the store's normal blob budget. For longer
-    /// selections the content address names an ordered list of verified chunk hashes.
     pub fn try_write_wav_region(&self, bytes: &[u8]) -> Result<String, String> {
         if bytes.len() <= MAX_PRACTICE_WAV_BYTES {
             return self.try_write_practice_wav(bytes);
@@ -299,12 +251,6 @@ impl<B: Backend> SessionStore<B> {
         decode_capture(&bytes, reference)
     }
 
-    /// Write the blob before publishing its reference in the session. Sealing
-    /// is composed at Backend, so both write and readback use plaintext here.
-    /// A failed later session write may leave an unreferenced blob; this slice
-    /// deliberately performs no collection or deletion.
-    /// The host backend must publish companion keys without overwriting an
-    /// existing file: sealing may hide another persona's bytes from `get`.
     pub fn try_write_capture(
         &self,
         namespace: &str,
@@ -317,8 +263,6 @@ impl<B: Backend> SessionStore<B> {
         Ok((digest, samples.len()))
     }
 
-    /// Store exact PCM using the current lossless compression policy. Legacy
-    /// raw companions keep their existing addresses and remain readable.
     pub fn try_write_capture_compressed(
         &self,
         namespace: &str,
@@ -330,9 +274,6 @@ impl<B: Backend> SessionStore<B> {
         self.try_write_encoded_capture(namespace, rate, samples.len(), &encoded)
     }
 
-    /// Publish a prepared result from `encode_capture`, allowing hosts to keep
-    /// codec work on a worker without moving persona custody or storage there.
-    /// Full validation of an untrusted stored blob remains `decode_capture`.
     pub fn try_write_encoded_capture(
         &self,
         namespace: &str,
@@ -411,19 +352,12 @@ impl<B: Backend> SessionStore<B> {
         self.write(SETTINGS_SLOT, contents);
     }
 
-    /// A preference is acknowledged only after backend acceptance and exact
-    /// readback, just like the session that may depend on it.
-    ///
-    /// Pedal bindings stored before Ringdown owned them ride along until the
-    /// host has imported them ([`Self::clear_legacy_pedal`]).
     pub fn try_save_settings(&self, contents: &str) -> Result<(), muniment::StoreError> {
         let previous = self.raw(SETTINGS_SLOT);
         let contents = legacy_pedal::keep(previous.as_deref(), contents);
         self.try_write_slot(SETTINGS_SLOT, &contents)
     }
 
-    /// Drop the stored pedal bindings once Ringdown's settings file holds
-    /// them. Nothing to do when the slot holds none.
     pub fn clear_legacy_pedal(&self) -> Result<(), muniment::StoreError> {
         match self
             .raw(SETTINGS_SLOT)
@@ -435,7 +369,6 @@ impl<B: Backend> SessionStore<B> {
         }
     }
 
-    /// A slot's stored text as written, before any unfolding.
     fn raw(&self, slot: &str) -> Option<String> {
         pollster::block_on(self.backend.get(slot))
             .ok()
@@ -469,8 +402,6 @@ impl<B: Backend> SessionStore<B> {
         result
     }
 
-    /// Compatibility optional read: errors are logged and quarantine writes.
-    /// Hosts needing a visible admission result use `try_load`.
     fn read(&self, slot: &str) -> Option<String> {
         self.try_read(slot).unwrap_or_else(|error| {
             eprintln!("[woodshed] could not read {slot}: {error}");
@@ -495,8 +426,6 @@ impl<B: Backend> SessionStore<B> {
         result
     }
 
-    /// Write one slot, logging rather than surfacing failure, because a broken
-    /// disk must not strand practice.
     fn write(&self, slot: &str, contents: &str) {
         let result = if slot == SESSION_SLOT {
             self.try_save(contents)
@@ -509,9 +438,6 @@ impl<B: Backend> SessionStore<B> {
     }
 }
 
-/// Associated-data + persona-derivation context binding woodshed's sealed session
-/// to its purpose. Also the salt the sealing key derives under, so the key is
-/// specific to this use.
 pub(crate) const WOODSHED_SEAL_CONTEXT: &[u8] = b"woodshed.practice-session.seal.v1";
 
 #[cfg(test)]

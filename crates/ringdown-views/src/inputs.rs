@@ -1,4 +1,3 @@
-//! Inputs: profiles, the action list, mappings, arming and the editor.
 use crate::{Child, Ctx, ViewState, line, live};
 use cambium::el;
 use ringdown_model::{ActionDef, Command, LearnKind, MappingTarget, Snapshot};
@@ -54,7 +53,6 @@ where
     Box::new(el("div", picker).attr("class", "rd-row rd-profiles"))
 }
 
-// One row per action: every control the old pedal panel had, per action.
 #[allow(clippy::too_many_lines)]
 fn row<S: 'static, F>(
     action: &ActionDef,

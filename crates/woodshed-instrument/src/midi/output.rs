@@ -13,7 +13,6 @@ impl MidiOut {
         Self::connect_port_by_name(port_name)
     }
 
-    /// Open an OS port explicitly, including one whose name matches a transport label.
     pub fn connect_port_by_name(port_name: &str) -> Result<Self, MidiError> {
         let output = MidiOutput::new("woodshed-out")?;
         let port = find_output_port(&output, port_name)?;
@@ -32,8 +31,6 @@ impl MidiOut {
         })
     }
 
-    /// Send raw bytes. Prefer the named helpers below where they
-    /// exist; this is the escape hatch for messages we don't model.
     pub fn send_raw(&mut self, bytes: &[u8]) -> Result<(), MidiError> {
         match &mut self.conn {
             OutputConnection::Port(connection) => {
@@ -50,8 +47,6 @@ impl MidiOut {
         }
     }
 
-    /// Send only to this output instance's expected subscriber generation.
-    /// A native OS port has no subscription generation and uses `None`.
     pub fn send_raw_for_generation(
         &mut self,
         bytes: &[u8],
@@ -82,8 +77,6 @@ impl MidiOut {
         }
     }
 
-    /// Advertise the standard BLE-MIDI service. Construction sends no MIDI.
-    /// The caller chooses security explicitly; the default requires encryption.
     #[cfg(feature = "ble-midi")]
     pub fn advertise_ble(config: ble::Config) -> Result<Self, MidiError> {
         #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
@@ -110,7 +103,6 @@ impl MidiOut {
         }
     }
 
-    /// Transport readiness for fresh output; native MIDI ports have no peer subscription.
     pub fn is_ready(&self) -> bool {
         match &self.conn {
             OutputConnection::Port(connection) => connection.available(),
@@ -125,7 +117,6 @@ impl MidiOut {
         }
     }
 
-    /// Human-readable transport state for the existing host's output readout.
     pub fn transport_status(&self) -> Option<String> {
         match &self.conn {
             OutputConnection::Port(connection) => {
@@ -158,7 +149,6 @@ impl MidiOut {
         }
     }
 
-    /// Explicitly close the selected output, reporting BLE cleanup failures.
     pub fn close(mut self) -> Result<(), MidiError> {
         match &mut self.conn {
             OutputConnection::Port(_) => Ok(()),

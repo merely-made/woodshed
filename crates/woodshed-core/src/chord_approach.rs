@@ -1,7 +1,3 @@
-//! Chromatic same-string approach pairs to explicit chord targets.
-//! The source chord supplies passage context, not an inferred key or a
-//! voice-leading route. Target contacts use their saved setup/selected shape.
-
 use crate::{
     CardShapeGeometry, CardShapeStatus, CardShapeUnavailable, FretDot, StageState,
     card_shapes::ResolvedShapeSetup, harmony::KeyedCatalogRef,
@@ -311,7 +307,6 @@ impl StageState {
         if target_index != source_index + 1 {
             return Err(ChordApproachDiscoveryUnavailable::NotAdjacent);
         }
-        // Unknown source material is not credible passage context.
         if KeyedCatalogRef::from_material(&source.material).is_none() {
             return Err(ChordApproachDiscoveryUnavailable::NotChordPair);
         }

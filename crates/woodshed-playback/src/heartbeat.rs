@@ -8,9 +8,6 @@ use std::{
     time::Duration,
 };
 
-/// Context/resource/status servicing continues when the UI has no animation.
-/// Worker completions wake immediately; this bounded heartbeat also observes
-/// native output failures while fully stopped. It never opens a device.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) struct OutputHeartbeat {
     interval_ms: Arc<AtomicU64>,
@@ -61,8 +58,6 @@ impl Drop for OutputHeartbeat {
     }
 }
 
-/// A tab has no thread to beat on. Its host draws frames while the runtime
-/// needs service, and services it after every dispatch.
 #[cfg(target_arch = "wasm32")]
 pub(super) struct OutputHeartbeat;
 

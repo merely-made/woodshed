@@ -1,4 +1,3 @@
-//! Native custody of a score-derived run on the shared device sample clock.
 use std::{collections::BTreeMap, sync::Arc};
 use woodshed_audio::output_runtime::{OutputRuntime, ProgramEpoch, ProgramLoop, ProgramStatus};
 use woodshed_core::working_sets::WorkingSetId;
@@ -58,7 +57,6 @@ impl MusicClockHost {
             if !ui.music_practice_requested() {
                 return false;
             }
-            // A preceding preview/backing stop must reach the processor first.
             if output.preview_busy()
                 || output.snapshot().preview_voices != 0
                 || output.snapshot().playing
@@ -105,8 +103,6 @@ impl MusicClockHost {
             });
         }
         let bound = self.active.as_mut().unwrap();
-        // Capture every accepted visible musical edit; rapid edits coalesce in
-        // the processor while its current bar keeps its original schedule.
         let edited = ui
             .music_practice_score_ref()
             .filter(|score| ui.music_editor.practice.desired_score() != Some(*score))
@@ -194,8 +190,6 @@ impl MusicClockHost {
                 bound.repeat = repeat;
             }
         }
-        // Draining releases the engine's bounded observation fence. These are
-        // music positions, so no Card practice-history event is fabricated.
         let refused = output.drain_program_transitions().iter().any(|t| {
             t.epoch == bound.epoch
                 && matches!(
@@ -352,7 +346,7 @@ mod tests {
         score.measures = vec![score.measures[0].clone(); 257];
         let before = score.clone();
         ui.practice_music();
-        assert!(ui.music_practice_requested()); // portable timing accepts the music
+        assert!(ui.music_practice_requested());
         pump(&mut ui, &mut backend, 1024);
         assert_eq!(ui.music_editor.practice.status(), PracticeStatus::Stopped);
         assert!(ui.music_editor.notice.as_ref().unwrap().contains("256"));

@@ -1,5 +1,3 @@
-//! Product adapter around the pure DSP matcher. Only private, digest-checked
-//! local snapshots are searched; this module performs no network requests.
 use std::path::Path;
 
 use audio_primitives::alignment::{AlignmentConfig, AlignmentSearcher, Fingerprint};
@@ -31,8 +29,6 @@ fn dsp(value: &AudioFingerprint) -> Fingerprint {
     }
 }
 
-/// The caller supplies a published downloaded receipt. A changed cache object
-/// fails before search. A result describes an estimated point, never a span.
 pub fn realign_local(
     path: &Path,
     expected: &RepresentationReceipt,
@@ -105,8 +101,6 @@ mod tests {
     use audio_primitives::alignment::{FingerprintBuilder, FingerprintConfig};
     use redshank_model::{AnnotationId, ItemId, LibraryItem, MediaSource, RedshankModel};
 
-    // Independently synthesized changing tones, matching the DSP fixture's
-    // mathematical construction. This is not a real-speech accuracy receipt.
     fn track(seconds: usize, seed: u32) -> Vec<f32> {
         (0..seconds * 8_000)
             .map(|sample| {
@@ -136,7 +130,6 @@ mod tests {
                 .unwrap();
         }
         writer.finalize().unwrap();
-        // Hash fixture bytes independently of the production snapshot adapter.
         let bytes = std::fs::read(path).unwrap();
         RepresentationReceipt {
             requested_url: Some("https://example.invalid/episode.wav".into()),
@@ -222,7 +215,6 @@ mod tests {
         let original = track(16, 21);
         let expected = write_wav(&path, &original);
         let target = target(&original, expected.clone());
-        // Same length and still decodable, but no longer the published bytes.
         let changed = write_wav(&path, &track(16, 987));
         assert_eq!(expected.byte_length, changed.byte_length);
         assert_ne!(expected.complete_digest, changed.complete_digest);
@@ -230,8 +222,6 @@ mod tests {
             realign_local(&path, &expected, &target, &ListenerSettings::default()).unwrap_err();
         assert!(error.contains("changed before alignment"), "{error}");
 
-        // An early valid match cannot be accepted without scanning the rest:
-        // another equally plausible passage might exist beyond the budget.
         let mut too_long = original;
         too_long.resize(61 * 8_000, 0.0);
         let expected = write_wav(&path, &too_long);
@@ -255,8 +245,6 @@ mod tests {
             start_ms: 30_000,
             fingerprint: stored(builder.fingerprint().unwrap()),
         };
-        // Press at 43.037s with a 1s reaction offset; decoded context extends
-        // through 46s and must not contribute any frames after the anchor.
         let captured = context.at(43_037 - 1_000, 5_000).unwrap();
         let expected = builder.fingerprint_at(12_037, 5_000).unwrap();
         assert_eq!(captured, stored(expected));

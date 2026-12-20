@@ -1,10 +1,7 @@
-//! The context card summoned beside the selected episode. Lane S3 owns this file.
-
 use super::geometry;
 use crate::{CompactCommand, FullView, ItemRow, RedshankSurfaceState, format_time};
 use cambium::{PointerClick, button, el, text};
 
-/// The selected episode's neighbours in its own feed, by date.
 fn neighbours<'a>(
     state: &'a RedshankSurfaceState,
     item: &ItemRow,
@@ -46,8 +43,6 @@ fn action(label: &'static str, command: CompactCommand) -> FullView {
     )
 }
 
-/// The wide `CONNECTIONS` card: identity, neighbours, notes, representation,
-/// and the three actions.
 pub fn connections_card(state: &RedshankSurfaceState) -> Option<FullView> {
     let item = state.selected_item()?;
     let now = geometry::now_playing(state);
@@ -115,8 +110,6 @@ pub fn connections_card(state: &RedshankSurfaceState) -> Option<FullView> {
     ))
 }
 
-/// The orrery's one-line variant: `SELECTED · CONNECTIONS`, title, neighbours
-/// and note times on one row, and Open.
 pub fn compact_card(state: &RedshankSurfaceState) -> Option<FullView> {
     let item = state.selected_item()?;
     let notes = geometry::notes_for(state, &item.id);

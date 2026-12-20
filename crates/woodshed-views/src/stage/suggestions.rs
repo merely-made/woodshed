@@ -1,4 +1,3 @@
-//! Transient suggestion tray. Only its accepted ledger enters a checkpoint.
 use super::{UiChild, UiState};
 use cambium::{FocusEvent, FocusPhase, clickable, el, on_focus, text};
 use woodshed_core::suggestions::SuggestionLedger;

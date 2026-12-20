@@ -1,5 +1,3 @@
-# Fresh process over the saved physical-input fixture; never seed or open input.
-# Parent must copy seed/physical-final.json into this phase's capture directory.
 settle 90
 ui-zoom 1
 assert snap practice-saved == true
@@ -10,7 +8,6 @@ assert snap loop-capture-references == 1
 assert snap loop-capture-frames == 54000
 assert snap loop-active-captures == 1
 assert snap capture-input-rate == none
-# Selection is transient; inspect the existing take without modifying it.
 click role:switch @aria-label=Select Card 2
 assert snap recorder-selected-card == 2
 act wav-export-fixture

@@ -1,5 +1,3 @@
-//! Device-free projection and capture custody used by the desktop audio seam.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use woodshed_audio::{
@@ -8,9 +6,6 @@ use woodshed_audio::{
 };
 use woodshed_core::loop_plan::{LoopPlan, LoopSegment, LoopSegmentId};
 
-/// Completed Set/Card PCM and the exact clock under which it was recorded.
-/// Cloning this snapshot shares the immutable samples; legacy saved-song
-/// compatibility buffers never enter this custody boundary.
 #[derive(Clone)]
 pub struct CaptureSnapshot {
     pub id: LoopSegmentId,
@@ -39,8 +34,6 @@ const MAX_STORED_FRAMES: usize = 16_777_216;
 struct Capture {
     buffer: SampleBuffer,
     legacy_clock: bool,
-    /// Preserve the clock under which the PCM was captured. A Card clock
-    /// change requires an explicit clear rather than rewriting that take.
     bpm: f32,
     beats: u8,
     bars: u8,
@@ -60,7 +53,6 @@ impl Capture {
 pub(super) struct LoopCaptures {
     pub(super) plan: Option<LoopPlan>,
     cards: BTreeMap<LoopSegmentId, Capture>,
-    /// The renderer returns buffers in the order of its last admitted document.
     pub(super) saved_bar_order: Vec<woodshed_core::song::BarId>,
     pub(super) saved_song: BTreeMap<woodshed_core::song::BarId, SampleBuffer>,
 }
@@ -81,8 +73,6 @@ impl LoopCaptures {
             .collect()
     }
 
-    /// Validate the complete incoming bank before replacing any completed
-    /// take. Output admission still checks its actual device rate separately.
     pub(super) fn restore(&mut self, takes: Vec<CaptureSnapshot>) -> Result<(), String> {
         if takes.len() > MAX_STORED_CAPTURES {
             return Err("Stored Set captures exceed the 256-take bound.".into());
@@ -140,16 +130,11 @@ impl LoopCaptures {
         Ok(())
     }
 
-    /// A take may continue through every admitted bar. Reserve those slots
-    /// together with inactive custody before input is opened or recording is
-    /// armed; existing current-plan IDs are replaced rather than counted twice.
     pub(super) fn check_capture_quota(&self, song: &Song, output_rate: u32) -> Result<(), String> {
         if song.bars.iter().any(|bar| bar.legacy_clock) {
             return Err("Clear the legacy-clock loops before recording. Existing takes keep their original playback clocks.".into());
         }
         let Some(plan) = &self.plan else {
-            // Legacy saved-song recording has separate custody and the
-            // runtime's own allocation bounds; it cannot grow the Set bank.
             return Ok(());
         };
         if plan.segments.len() != song.bars.len() || output_rate == 0 {
@@ -174,7 +159,6 @@ impl LoopCaptures {
             return Err("Set capture quota would exceed 256 stored takes. Clear stored Card loops before recording this Set.".into());
         }
         for bar in &song.bars {
-            // Match Recording::prepare's exact per-bar storage reservation.
             frames = frames
                 .checked_add(bar.checked_duration_frames(output_rate).map_err(|error| error.to_string())?)
                 .filter(|&frames| frames <= MAX_STORED_FRAMES as u64)

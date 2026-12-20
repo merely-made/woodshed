@@ -1,9 +1,3 @@
-//! View-side binding for the host-owned, device-clocked Set program.
-//!
-//! This module carries a disposable lowered source and projects host snapshots
-//! into the current Card/event. It has no dependency on the audio runtime and
-//! does not persist clock state.
-
 use super::UiState;
 use woodshed_core::PracticeProgram;
 use woodshed_core::history::EngagementKind;
@@ -27,8 +21,6 @@ pub enum PracticeCardEndReason {
     Stop,
 }
 
-/// A host-to-view clock projection. `card_index` is in the frozen playback
-/// program's order, not necessarily the current Set's physical order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PracticeClockObservation {
     pub epoch: u64,
@@ -39,7 +31,6 @@ pub struct PracticeClockObservation {
     pub active_frames: u64,
     pub sample_rate: u32,
     pub beat_ticks: u64,
-    /// Scale supplied by the audio host; views do not assume its tick unit.
     pub ticks_per_beat: u64,
     pub card_frames: u64,
     pub status: PracticeClockStatus,
@@ -62,9 +53,6 @@ pub struct PracticeClockProjection {
     pub status: PracticeClockStatus,
 }
 
-/// Explicit user control of the active program. `Advance` is distinct from
-/// `Seek`: advancing a Manual card is a completion, while moving the cursor is
-/// an interruption of the current observation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PracticeClockCommand {
     Advance,
@@ -72,20 +60,14 @@ pub enum PracticeClockCommand {
 }
 
 impl UiState {
-    /// Enable the device-clock managed Run/Pause path. Hosts call this on
-    /// startup and after restoring a session; it deliberately is not persisted.
     pub fn enable_practice_clock(&mut self) {
         self.practice_clock_managed = true;
     }
 
-    /// The exact disposable program frozen at Run. Card tokens are one-based
-    /// indexes into this playback order; event tokens are one-based ordinals.
     pub fn practice_clock_program(&self) -> Option<PracticeProgram> {
         self.rehearsal_clock_program.clone()
     }
 
-    /// Original Set index passed to the host as its starting cursor. The
-    /// frozen program stays in source order; it is never rotated at Run.
     pub fn practice_clock_start_index(&self) -> usize {
         self.rehearsal_clock_start_cursor
     }
@@ -101,9 +83,6 @@ impl UiState {
         std::mem::take(&mut self.practice_clock_commands)
     }
 
-    /// Copy the frozen schedule and update its current source Card/BPM values.
-    /// Event contacts and source order remain fixed; changed Cards or Set order
-    /// require stopping the old epoch.
     pub fn live_practice_program_for_host(&self) -> Result<PracticeProgram, String> {
         self.validate_live_clock_source()?;
         let set = self.rehearsal_set();
@@ -185,9 +164,6 @@ impl UiState {
         }
     }
 
-    /// Accept the program's Started transition only while the exact run
-    /// source is still current. A device transition is not a durable source
-    /// authority and cannot open a span for a stale or replaced Card.
     pub fn practice_card_started(&mut self, observation: PracticeClockObservation) -> bool {
         if !self.practice_clock_managed
             || !self.rehearsal_running
@@ -239,9 +215,6 @@ impl UiState {
         true
     }
 
-    /// Update device-frame progress and active contacts for the matching
-    /// Started Card. Event ordinals, rather than pitches, distinguish repeated
-    /// physical contacts and repeated notes.
     pub fn observe_practice_clock(&mut self, observation: PracticeClockObservation) -> bool {
         if !self.practice_clock_managed
             || observation.sample_rate == 0
@@ -360,8 +333,6 @@ impl UiState {
         if !self.pair_running() && card_index < self.rehearsal_set().cards.len() {
             self.rehearsal_set_mut().cursor = card_index;
         }
-        // Only previously Started cards have an open span to close. The refused
-        // card itself never gets an observation or a cursor completion.
         if self.rehearsal_observed_card.is_some() {
             self.finish_rehearsal_observation(EngagementKind::Rehearsed);
         }
@@ -512,8 +483,6 @@ impl UiState {
         self.practice_clock_projection = None;
         self.rehearsal_active_frames = 0;
         self.rehearsal_sample_rate = None;
-        // A clock snapshot reports only the current event, not a receipt for
-        // every event that completed between UI polls.
         self.rehearsal_observed_midi = None;
         self.rehearsal_observed_card = None;
         self.card_started_ms = None;

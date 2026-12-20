@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Render a shared admitted kit through the existing production Firewheel
-//! processor without opening a device. MIDI-file export needs only audio-packs.
 use std::{error::Error, path::Path};
 use woodshed_audio::OutputRuntime;
 

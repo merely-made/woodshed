@@ -1,6 +1,3 @@
-//! Outcomes that must read unknown: a slot rewritten part way, a split
-//! message rejected after earlier frames went out, and a worker that died
-//! holding requests.
 use super::tests::{ask, connected, last, octave, yes};
 use super::*;
 use crate::worker::{Failure, failure};
@@ -22,7 +19,6 @@ fn push(tone: ToneSpec) -> AppRequest {
 
 #[test]
 fn a_false_answer_after_the_drain_is_unknown_not_refused() {
-    // One effect drained (true, false), then add, a refused name, gain.
     let (mut link, log) = connected(vec![yes(), no(), yes(), no(), yes()]);
     let event = last(ask(&mut link, 2, push(octave())));
     assert!(
@@ -48,7 +44,6 @@ fn a_chain_that_never_drains_is_unknown() {
 
 #[test]
 fn a_restore_stops_when_a_rewritten_slot_answers_false() {
-    // Slot 1: empty chain, add, name answered false. Slot 2 is not sent.
     let (mut link, log) = connected(vec![no(), yes(), no(), yes()]);
     let events = ask(
         &mut link,
@@ -80,7 +75,6 @@ fn a_chunk_rejected_after_earlier_frames_is_unknown() {
     assert!(matches!(failure(&rejected(2)), Failure::Unknown(_)));
 }
 
-/// Opens only when the test says so, and then panics on the worker thread.
 struct Dies(Mutex<std::sync::mpsc::Receiver<()>>);
 impl Opener for Dies {
     type Device = ringdown_client::Guitar<ScriptedLink>;
@@ -121,7 +115,6 @@ fn a_dead_worker_ends_every_request_once_as_unknown() {
         );
     }
     assert!(link.poll().is_empty(), "nothing more once settled");
-    // A later request is refused at once: nothing was sent.
     link.request(4, AppRequest::SwitchSlot(2));
     assert!(matches!(
         &link.poll()[..],

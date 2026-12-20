@@ -31,7 +31,6 @@ fn c_major_produces_c_d_e_f_g_a_b() {
 
 #[test]
 fn d_major_produces_correct_sharps() {
-    // D major: D E F# G A B C#
     let major = find("Major");
     let scale = major.apply_to(nat(NoteName::D, 4)).unwrap();
     let expected = vec![
@@ -48,7 +47,6 @@ fn d_major_produces_correct_sharps() {
 
 #[test]
 fn b_flat_major_produces_correct_flats() {
-    // Bb major: Bb C D Eb F G A
     let major = find("Major");
     let bb4 = pitch(NoteName::B, Accidental::Flat, 4);
     let scale = major.apply_to(bb4).unwrap();
@@ -87,13 +85,11 @@ fn c_minor_produces_c_d_eb_f_g_ab_bb() {
 fn lydian_has_sharp_four() {
     let lydian = find("Lydian");
     let c_lydian = lydian.apply_to(nat(NoteName::C, 4)).unwrap();
-    // 4th degree should be F#
     assert_eq!(c_lydian[3], pitch(NoteName::F, Accidental::Sharp, 4));
 }
 
 #[test]
 fn phrygian_dominant_is_flamenco_scale() {
-    // E phrygian dominant: E F G# A B C D
     let pd = find("Phrygian Dominant");
     let scale = pd.apply_to(nat(NoteName::E, 4)).unwrap();
     let expected = vec![
@@ -110,7 +106,6 @@ fn phrygian_dominant_is_flamenco_scale() {
 
 #[test]
 fn altered_scale_pitches_match_jazz_convention() {
-    // C altered: C Db Eb Fb Gb Ab Bb
     let altered = find("Altered");
     let scale = altered.apply_to(nat(NoteName::C, 4)).unwrap();
     let expected = vec![
@@ -179,14 +174,13 @@ fn round_trip_recognize_minor_pentatonic() {
 #[test]
 fn catalog_in_category_filters_correctly() {
     let diatonic_count = catalog_in_category(ScaleCategory::Diatonic).count();
-    assert_eq!(diatonic_count, 7); // 7 diatonic modes
+    assert_eq!(diatonic_count, 7);
     let pent_count = catalog_in_category(ScaleCategory::Pentatonic).count();
     assert_eq!(pent_count, 2);
 }
 
 #[test]
 fn all_catalog_scales_apply_cleanly_to_c() {
-    // Sanity: every formula produces a result for C4 root.
     for f in catalog() {
         let result = f.apply_to(nat(NoteName::C, 4));
         assert!(

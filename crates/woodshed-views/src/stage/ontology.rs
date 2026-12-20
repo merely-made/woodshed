@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{UiChild, UiState};
 use cambium::{button, clickable, el, text};
 use mere_ontology::{Profile, TermKind};
@@ -17,7 +14,6 @@ pub(super) struct ChordTerms<'a> {
     quality_label: Option<&'a str>,
 }
 
-/// Resolve Woodshed's active lens from its bundled and local subject packs.
 pub fn load(directory: Option<&Path>) -> Result<Profile, String> {
     mere_ontology::load(
         include_str!("../../ontology/lens.toml"),

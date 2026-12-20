@@ -13,8 +13,6 @@ pub(super) fn context_title(material: &KeyedCatalogRef) -> String {
     )
 }
 
-/// Compact musical labels stay next to their dots as focus changes the edges.
-/// Full names remain on the graph's accessible node targets and focus panel.
 pub(in super::super) fn labels(
     ui: &UiState,
     swatch: &cambium::GraphCanvasSwatch<super::super::StageInstanceRef, &'static str>,
@@ -84,9 +82,6 @@ pub(in super::super) fn labels(
     Box::new(el("div", labels).attr("class", "stage-context-labels"))
 }
 
-/// Pointer-transparent pitch labels over the natively painted Tonnetz. The core
-/// supplies the musical triangle and fixed lattice position; this layer only
-/// projects those world coordinates into the current swatch viewport.
 pub(super) fn tonnetz_pitch_labels(
     ui: &UiState,
     swatch: &cambium::GraphCanvasSwatch<super::super::StageInstanceRef, &'static str>,

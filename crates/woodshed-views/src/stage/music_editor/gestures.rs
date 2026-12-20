@@ -1,7 +1,3 @@
-//! Captured fretboard gestures. Preview is presentation state; only release
-//! commits one ordinary musical edit. The native host clicks on press before
-//! pointer Down, so the parent routes pointer clicks here and handles keyboard
-//! button activation explicitly rather than editing from both routes.
 use super::{FrettedNote, Score, UiState, WorkingSetId, music_width};
 use cambium::{PointerButton, PointerEvent, PointerPhase};
 
@@ -51,7 +47,6 @@ impl UiState {
     pub fn cancel_music_drag(&mut self) {
         self.music_editor.fret_gesture = None;
     }
-    /// Proposed drag dot; the authored event and its undo history stay intact.
     pub fn music_drag_position(&self) -> Option<(u8, u8)> {
         let g = self.music_editor.fret_gesture.as_ref()?;
         if g.note.is_some() && g.moved && g.current(self) {

@@ -1,13 +1,9 @@
-// SPDX-License-Identifier: MPL-2.0
-//! A dedicated test process isolates the process-local recording opt-in from
-//! unrelated transport tests running concurrently in the library test binary.
 #![cfg(feature = "midi")]
 
 use woodshed_instrument::midi::diagnostics::*;
 
 #[test]
 fn runtime_opt_in_stop_retains_and_restart_appends_without_off_capture() {
-    // Run in a fresh process without the explicit startup opt-in.
     assert_ne!(
         std::env::var("INSTRUMENT_MIDI_DIAGNOSTICS").as_deref(),
         Ok("1")
@@ -49,7 +45,6 @@ fn runtime_opt_in_stop_retains_and_restart_appends_without_off_capture() {
     assert_eq!(resumed.events[4].stage, "resumed");
     assert_eq!(resumed.events[5].sequence, 6);
     assert_eq!(resumed.overwritten, 0);
-    // Stop while an already-admitted producer is constructing its detail.
     set_recording(true);
     let (entered_tx, entered_rx) = std::sync::mpsc::channel();
     let (resume_tx, resume_rx) = std::sync::mpsc::channel();

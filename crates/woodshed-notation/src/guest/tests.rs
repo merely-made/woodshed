@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! The guest's behaviour through its WIT-shaped entry points, on the native rlib.
 use super::exports::mere::script::block_adapter::{
     Attr, Block, CommandKind, Field, Guest, RunResult, ViewAsk, ViewResult,
 };
@@ -32,7 +26,6 @@ fn block(attrs: BTreeMap<String, String>) -> Block {
         pattern: "2 + 2".into(),
     }
 }
-/// The example after an explicit "Write notation", as a host would hold it.
 fn written() -> Block {
     let RunResult::Attrs(attrs) =
         Component::run(block(example_attrs()), "write-notation".into(), "96".into()).unwrap()
@@ -50,7 +43,6 @@ fn ask(mode: &str, selected: Option<(u32, u32)>) -> ViewAsk {
         selected,
     }
 }
-/// The view's scene and sheet as a host reads them.
 fn read(view: ViewResult) -> (Scene, VectorSheet) {
     let scene: scenes::Scene = view.scene.cross();
     let sheet: sheets::Sheet = view.sheet.cross();
@@ -123,7 +115,6 @@ fn describe_claims_progression_blocks() {
     assert_eq!(example.body, "Woodshed ii–V–I · structured arrangement\n");
     let attrs = super::map(&example.attrs);
     assert_eq!(attrs["class"], "progression");
-    // The example is a usable block: its bars read, and it writes notation.
     assert_eq!(blocks::rows(&attrs).unwrap().len(), 4);
     assert!(blocks::write_music(&attrs, 96).is_ok());
 }
@@ -204,7 +195,6 @@ fn event_regions_match_authored_events_and_lie_inside_the_view() {
         let first = scene.regions[0].label.as_deref().unwrap();
         assert!(first.starts_with("Bar 1, event 1 · "), "{first}");
     }
-    // A rest reads as one, a sounding event as its strings and frets.
     let (scene, _) = read(Component::view(b, ask("chart", None)).unwrap());
     let labels: Vec<_> = scene
         .regions
@@ -244,7 +234,6 @@ fn a_block_without_written_notation_has_no_view() {
 #[test]
 fn run_writes_notation_exports_plaintext_and_projects_the_arrangement() {
     let b = written();
-    // Notation is written once: a second write refuses and names why.
     let err = Component::run(b, "write-notation".into(), "96".into())
         .err()
         .unwrap();

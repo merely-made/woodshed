@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Export a small, deterministic Stage dataset for a host with no Woodshed
-//! dependency.
-//!
-//! The cards and their positions come from Woodshed's real `Set` and
-//! `stage_scene` seams. The wire types in this example are deliberately
-//! product-neutral: a consumer only needs the source binding, a typed field
-//! map, and occurrences that carry both the shared source and their own
-//! occurrence identity.
-
 use std::collections::BTreeMap;
 
 use sceno::SourceRef;
@@ -28,7 +13,6 @@ const DOMAIN: &str = "music.practice";
 const RESOURCE: &str = "stage-set:catalog-fixture";
 const REVISION: &str = "stage-fixture-v1";
 
-/// The source binding and revision selected by the producer of this dataset.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct ProjectionDataset {
     pub source: SourceBinding,
@@ -69,11 +53,6 @@ pub enum ProjectionValue {
     Boolean(bool),
 }
 
-/// Build the actual Set used by the export receipt.
-///
-/// The first two cards are the same catalog material. `Set::from_cards` still
-/// assigns distinct CardIds, which makes the repeated-source/unique-instance
-/// distinction visible to a downstream projection.
 pub fn fixture_set() -> Set {
     Set::from_cards(
         [
@@ -107,7 +86,6 @@ fn card(label: &str, name: &str, root: PitchClass, bpm: f32, bars: u8) -> Card {
     }
 }
 
-/// Project the fixture Set into a host-readable dataset.
 pub fn fixture_dataset() -> ProjectionDataset {
     let set = fixture_set();
     let stage = stage_scene(&set, &StageSceneOptions::default());

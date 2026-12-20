@@ -209,13 +209,13 @@ fn rehashed_compressed_header_frame_channel_and_order_mismatches_are_refused() {
         assert_rehashed_refused(&bad, 48_000, samples.len());
     }
     for (offset, value) in [
-        (start + 12, 39_999u32), // wrong declared total
-        (start + 16, 1),         // first frame must be zero
-        (start + 20, 0),         // metadata-only blocks cannot hide content
-        (start + 20, 32_769),    // decoder allocation bound is 32768
-        (second + 16, 0),        // repeated/reordered block
-        (second + 20, 8_000),    // aggregate exceeds reference
-        (second + 20, 1),        // aggregate shorter than declared
+        (start + 12, 39_999u32),
+        (start + 16, 1),
+        (start + 20, 0),
+        (start + 20, 32_769),
+        (second + 16, 0),
+        (second + 20, 8_000),
+        (second + 20, 1),
     ] {
         let mut bad = bytes.clone();
         bad[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
@@ -229,7 +229,7 @@ fn rehashed_compressed_header_frame_channel_and_order_mismatches_are_refused() {
         flags & !3,
         flags & !Flags::INITIAL_BLOCK,
         flags & !Flags::FINAL_BLOCK,
-        (flags & !(0xf << 23)) | (9 << 23), // 44100 rather than 48000
+        (flags & !(0xf << 23)) | (9 << 23),
     ] {
         let mut bad = bytes.clone();
         bad[start + 24..start + 28].copy_from_slice(&flags.to_le_bytes());
@@ -289,8 +289,6 @@ fn rehashed_entropy_escape_overflow_is_an_error_without_supplier_panic() {
     let frames = 4_096;
     let mut bytes = compressed_blob(48_000, &vec![0.0; frames]);
     let (header, payload) = metadata_range(&bytes, PCM_HEADER_BYTES, meta::WV_BITSTREAM);
-    // First skip the zero-run branch, then encode a 16-one escape whose
-    // Elias value is u32::MAX. Adding LIMIT_ONES must refuse the stream.
     let mut bits = vec![0u8];
     bits.extend([1; 16]);
     bits.push(0);
@@ -309,8 +307,6 @@ fn rehashed_entropy_escape_overflow_is_an_error_without_supplier_panic() {
     let size = (bytes.len() - PCM_HEADER_BYTES - 8) as u32;
     bytes[PCM_HEADER_BYTES + 4..PCM_HEADER_BYTES + 8].copy_from_slice(&size.to_le_bytes());
     let err = decode_capture(&bytes, &compressed_reference(&bytes, 48_000, frames)).unwrap_err();
-    // A caught panic has different text; this malformed stream must reach
-    // the supplier's checked refusal even when panic unwinding is disabled.
     assert!(err.contains("decode failed: truncated"), "{err}");
 }
 

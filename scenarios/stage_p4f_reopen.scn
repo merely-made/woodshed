@@ -1,4 +1,3 @@
-# Fresh app process, same isolated sealed profile and exact binary.
 settle 90
 ui-zoom 0.65
 settle 5

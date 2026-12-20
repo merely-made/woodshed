@@ -1,17 +1,12 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Actions are data: a string id, a label, what it does and how it is pressed.
 use crate::{Binding, Mapping, MappingTarget, Shortcut};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-/// Stable slug: 1 to 48 of `[a-z0-9-]`. Wire form is the bare string.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct ActionId(String);
 impl ActionId {
     pub const MAX_LEN: usize = 48;
-    /// # Errors
-    /// Refuses an empty, overlong or non-slug id, naming it.
     pub fn new(id: impl Into<String>) -> Result<Self, String> {
         let id = id.into();
         let shape = (1..=Self::MAX_LEN).contains(&id.len())
@@ -59,11 +54,9 @@ pub enum Route {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum ActionKind {
-    /// Sends `binding` over the pedal link.
     Pedal {
         binding: Binding,
     },
-    /// App link: switch to a tone slot, 0..=8.
     ToneSlot {
         slot: u8,
     },
@@ -74,10 +67,8 @@ pub enum ActionKind {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Press {
-    /// Press, then release after `release_ms` when the binding has a release.
     #[default]
     Tap,
-    /// Press on key or pad down, release on up.
     Momentary,
 }
 
@@ -93,7 +84,6 @@ pub enum Risk {
 #[serde(deny_unknown_fields)]
 pub struct ActionDef {
     pub id: ActionId,
-    /// 1..=40 characters, user-editable.
     pub label: String,
     pub kind: ActionKind,
     #[serde(default)]
@@ -102,7 +92,6 @@ pub struct ActionDef {
     pub risk: Risk,
     #[serde(default)]
     pub hidden: bool,
-    /// Keyboard and controller, as before actions were data.
     #[serde(default)]
     pub mapping: Mapping,
     #[serde(default)]
@@ -110,10 +99,6 @@ pub struct ActionDef {
 }
 impl ActionDef {
     pub const LABEL_CHARS: std::ops::RangeInclusive<usize> = 1..=40;
-    /// A disabled pedal action with the given id and label.
-    ///
-    /// # Panics
-    /// Only for an invalid literal id; callers pass compile-time slugs.
     pub fn pedal(id: &str, label: &str) -> Self {
         Self {
             id: ActionId::new(id).expect("literal action id"),
@@ -136,9 +121,6 @@ impl ActionDef {
             | ActionKind::MetronomeStop => Route::App,
         }
     }
-    /// Whether a host acts on this action. A host without an app link keeps
-    /// app-link actions saved, untouched, for the host that has one; there
-    /// they match no key or controller and count for no duplicate.
     pub fn live(&self, app_link: bool) -> bool {
         app_link || self.route() != Route::App
     }
@@ -154,8 +136,6 @@ impl ActionDef {
             _ => None,
         }
     }
-    /// # Errors
-    /// Names the first rule this one action breaks.
     pub fn validate(&self) -> Result<(), String> {
         if !Self::LABEL_CHARS.contains(&self.label.chars().count()) {
             return Err("Label must be 1–40 characters".into());
@@ -177,8 +157,6 @@ impl ActionDef {
     }
 }
 
-/// The guitar's own looper actions in the seed. Their pads are labelled
-/// `Guitar loop` (GUI plan R7): the guitar's looper, not a host's.
 pub const GUITAR_LOOP_ACTIONS: [&str; 5] = [
     "loop-record",
     "loop-record-met",
@@ -187,13 +165,11 @@ pub const GUITAR_LOOP_ACTIONS: [&str; 5] = [
     "loop-record-met-bars",
 ];
 impl ActionId {
-    /// One of [`GUITAR_LOOP_ACTIONS`].
     pub fn is_guitar_loop(&self) -> bool {
         GUITAR_LOOP_ACTIONS.contains(&self.as_str())
     }
 }
 
-/// The guitar's MIDI menu, in its order: (id, label, risk).
 const SEED: [(&str, &str, Risk); 11] = [
     ("loop-record", "Loop Record", Risk::CanEraseOrRecord),
     ("loop-record-met", "Loop Record Met", Risk::CanEraseOrRecord),
@@ -215,7 +191,6 @@ pub struct Profile {
     pub actions: Vec<ActionDef>,
 }
 impl Profile {
-    /// The guitar's eleven MIDI-menu actions, all pedal, all disabled.
     pub fn seed() -> Self {
         Self {
             name: "Default".into(),
@@ -228,8 +203,6 @@ impl Profile {
                 .collect(),
         }
     }
-    /// What a session appends when an app link is present: nine tone slots
-    /// and the metronome. Not part of the seed; no app link, no such pads.
     pub fn app_link_actions() -> Vec<ActionDef> {
         let mut actions: Vec<ActionDef> = (0..9u8)
             .map(|slot| ActionDef {
@@ -264,17 +237,11 @@ impl Profile {
     pub fn action_mut(&mut self, id: &ActionId) -> Option<&mut ActionDef> {
         self.actions.iter_mut().find(|action| &action.id == id)
     }
-    /// Id shape, unique ids, labels, binding ranges and mapping uniqueness
-    /// across the whole list.
-    ///
-    /// # Errors
-    /// The first problem found, naming its action.
     pub fn validate(&self) -> Result<(), ValidationError> {
         validate_actions(&self.actions)
     }
 }
 
-/// A problem with stored action data, named so a screen can point at it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ValidationError {
     pub action: Option<ActionId>,
@@ -290,8 +257,6 @@ impl fmt::Display for ValidationError {
 }
 impl std::error::Error for ValidationError {}
 
-/// # Errors
-/// The first problem found, naming its action.
 pub fn validate_actions(actions: &[ActionDef]) -> Result<(), ValidationError> {
     for (index, action) in actions.iter().enumerate() {
         action.validate().map_err(|message| ValidationError {
@@ -305,10 +270,6 @@ pub fn validate_actions(actions: &[ActionDef]) -> Result<(), ValidationError> {
             });
         }
     }
-    // A saved list serves hosts with and without the app link. One without
-    // it cannot see app actions, so an app action may share an input with
-    // another kind of action here; the host with the link shows both and
-    // refuses arming over the clash.
     let app = |action: &ActionDef| action.route() == Route::App;
     if let Some(conflict) = first_duplicate(actions, |a, b| app(a) == app(b)) {
         return Err(ValidationError {
@@ -319,12 +280,10 @@ pub fn validate_actions(actions: &[ActionDef]) -> Result<(), ValidationError> {
     Ok(())
 }
 
-/// Two actions sharing one keyboard shortcut or one controller.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MappingConflict {
     pub first: ActionId,
     pub second: ActionId,
-    /// `keyboard` or `controller`.
     pub input: &'static str,
 }
 impl fmt::Display for MappingConflict {
@@ -337,7 +296,6 @@ impl fmt::Display for MappingConflict {
     }
 }
 
-/// The actions a host acts on, in list order (see [`ActionDef::live`]).
 pub fn live_actions(actions: &[ActionDef], app_link: bool) -> Vec<ActionDef> {
     actions
         .iter()
@@ -346,8 +304,6 @@ pub fn live_actions(actions: &[ActionDef], app_link: bool) -> Vec<ActionDef> {
         .collect()
 }
 
-/// The first duplicate keyboard or controller mapping in list order. Pass
-/// the host's [`live_actions`].
 pub fn duplicate_mapping(actions: &[ActionDef]) -> Option<MappingConflict> {
     first_duplicate(actions, |_, _| true)
 }
@@ -382,11 +338,6 @@ fn first_duplicate(
     None
 }
 
-/// The Ringdown-targeted action a key fires, if any. Pass the host's
-/// [`live_actions`].
-///
-/// # Errors
-/// Refuses when more than one action holds the key.
 pub fn keyboard_action<'a>(
     actions: &'a [ActionDef],
     key: &Shortcut,
@@ -412,14 +363,12 @@ pub enum Outcome {
     Queued,
     Refused,
     Accepted,
-    /// A writer error may follow OS acceptance. Never infer non-delivery or retry.
     Uncertain,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Report {
     pub id: u64,
     pub action: ActionId,
-    /// The action's label when admitted, so the summary reads as it did.
     pub label: String,
     pub outcome: Outcome,
     pub accepted_messages: usize,

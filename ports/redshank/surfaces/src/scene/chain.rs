@@ -1,12 +1,3 @@
-//! The chain projection. Lane S3 owns this file.
-//!
-//! Two structures, chosen by whether a feed is selected:
-//!
-//! - overview (1g): one horizontal row per feed, oldest episode left, with the
-//!   connectors drawn as absolutely positioned 1px boxes;
-//! - one feed (2c): a two-column grid, newest episode at the top, each episode
-//!   carrying a row card and its notes beneath it.
-
 use super::{card, geometry};
 use crate::{
     CompactCommand, Face, FeedRow, FullView, ItemRow, NoteKind, NoteSummary, RedshankSurfaceState,
@@ -14,7 +5,6 @@ use crate::{
 };
 use cambium::{PointerClick, button_with, el, text};
 
-/// Horizontal geometry, in pixels.
 const FIRST_X: f32 = 120.0;
 const STEP_X: f32 = 64.0;
 const NODE_Y: f32 = 40.0;
@@ -34,9 +24,6 @@ fn face(face: &Face, unplayed: usize) -> FullView {
     Box::new(el("span", children).attr("class", "rs-face"))
 }
 
-/// One episode square. `extra` adds a scene-local class and `style` places it;
-/// both carry on the same element the aria-label does, so tests can read the
-/// geometry straight off the control.
 pub(super) fn episode_node(
     item: &ItemRow,
     now: Option<&redshank_model::ItemId>,
@@ -95,9 +82,6 @@ fn line(left: f32, width: f32, top: f32, dashed: bool) -> FullView {
     ))
 }
 
-/// A chain label. A pinned episode carries the small filled square first, so
-/// the Overview marks what the listener kept without re-ordering the
-/// chronology the chain exists to show.
 fn label_at(x: f32, y: f32, pinned: bool, words: String) -> FullView {
     Box::new(
         el("span", (crate::tabs::rows::pin_mark(pinned), text(words)))
@@ -106,7 +90,6 @@ fn label_at(x: f32, y: f32, pinned: bool, words: String) -> FullView {
     )
 }
 
-/// One feed's horizontal row: face, chain, note gnodes, dashed next refresh.
 fn row(state: &RedshankSurfaceState, feed: Option<&FeedRow>, url: Option<&str>) -> FullView {
     let now = geometry::now_playing(state);
     let episodes = geometry::episodes_oldest_first(state, url);
@@ -171,8 +154,6 @@ fn row(state: &RedshankSurfaceState, feed: Option<&FeedRow>, url: Option<&str>) 
         }
     }
 
-    // The state carries no publication schedule, so the dashed "next refresh"
-    // link is drawn only where the feed has ever refreshed.
     if refreshed {
         let last = FIRST_X + (episodes.len().max(1) as f32 - 1.0) * STEP_X;
         let x = last + STEP_X;
@@ -192,7 +173,6 @@ fn row(state: &RedshankSurfaceState, feed: Option<&FeedRow>, url: Option<&str>) 
     )
 }
 
-/// The 1g overview: every feed as its own row, plus local audio.
 fn overview(state: &RedshankSurfaceState) -> FullView {
     let mut rows: Vec<FullView> = state
         .feeds
@@ -264,7 +244,6 @@ fn cell(child: FullView) -> FullView {
     Box::new(el("div", child).attr("class", "rs-chain-cell"))
 }
 
-/// The 2c vertical chain for one feed: newest at the top.
 fn vertical(state: &RedshankSurfaceState, feed: &FeedRow) -> FullView {
     let now = geometry::now_playing(state);
     let episodes = geometry::episodes(state, Some(feed.feed_url.as_str()));
@@ -318,7 +297,6 @@ mod tests {
     fn vertical_chain_marks_every_episode_state_and_hangs_its_notes() {
         let runner = runner(fixture());
         let markup = runner.dom().borrow().outer_html(runner.root());
-        // Six episode squares plus the dashed next-refresh node.
         assert_eq!(markup.matches("class=\"rs-node").count(), 7);
         assert!(markup.contains("rs-node rs-node-now"));
         assert!(markup.contains("rs-node rs-node-progress"));
@@ -429,7 +407,6 @@ mod tests {
         );
     }
 
-    /// A pin is a model fact the overview marks and the card can undo.
     #[test]
     fn a_pinned_episode_is_marked_and_the_card_offers_unpin() {
         let mut state = fixture();
@@ -441,7 +418,6 @@ mod tests {
         }
         let runner = runner(state);
         let markup = runner.dom().borrow().outer_html(runner.root());
-        // One mark on the chain label, one on the connections card's title.
         assert_eq!(markup.matches("rs-pin-mark").count(), 2);
         assert!(markup.contains("Unpin"));
         assert!(!markup.contains("aria-label=\"Pin\""));

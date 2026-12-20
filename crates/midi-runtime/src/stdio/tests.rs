@@ -125,7 +125,6 @@ fn pedal_stdio_triggers_by_id_names_unknown_ids_and_reports_routes() {
         result[0]["error"],
         "Unknown action `loop-erase`; nothing sent"
     );
-    // The refused unknown id did not consume the request id.
     assert_eq!(result[1]["pedal"]["action"], "effect-next");
     assert_eq!(result[1]["pedal"]["outcome"], "accepted");
     assert_eq!(result[2]["routes"][0]["route"], "pedal");

@@ -1,4 +1,3 @@
-# Fixture: empty. Every tab's empty state, at whatever width the driver chose.
 settle 30
 assert snap item-count == 0
 capture empty-listen

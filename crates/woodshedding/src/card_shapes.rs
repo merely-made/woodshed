@@ -1,4 +1,3 @@
-//! Pure selected-shape inventory and identity checks shared by notation and rehearsal.
 use crate::{
     chord::catalog as chord_catalog,
     fretboard::{ChordVoicing, Fretboard},
@@ -7,15 +6,12 @@ use crate::{
     tuning::{Instrument, Tuning, catalog as tuning_catalog},
 };
 
-/// Explicit inherited instrument context. Card-specific setup still takes precedence.
 #[derive(Clone, Debug)]
 pub struct ShapeContext {
     pub tuning: Tuning,
     pub fret_start: u8,
     pub fret_count: u8,
 }
-/// The bounded enumeration policy used for persisted chord-shape selections.
-/// A changed policy must not silently reinterpret a saved ordinal.
 pub const CARD_SHAPE_PROFILE: &str = "root-bass/v1";
 const MAX_CARD_SHAPE_COMBINATIONS: usize = 50_000;
 const MAX_CARD_SHAPES: usize = 128;
@@ -31,7 +27,6 @@ pub fn shape_fingerprint(voicing: &ChordVoicing) -> String {
         .join("-")
 }
 
-/// Why a card whose `voicing_idx` selects a shape cannot resolve it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CardShapeUnavailable {
     NotChord,
@@ -79,9 +74,6 @@ impl std::fmt::Display for CardShapeUnavailable {
 
 impl std::error::Error for CardShapeUnavailable {}
 
-/// The card-specific neck geometry a selected shape uses. Frets are physical
-/// nut-relative coordinates; `capo` is retained so a view can distinguish the
-/// capoed open position from the nut's open string.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CardShapeGeometry {
     pub string_count: usize,
@@ -91,7 +83,6 @@ pub struct CardShapeGeometry {
 }
 
 impl CardShapeGeometry {
-    /// An unavailable retained setup must not borrow the live neck geometry.
     pub const EMPTY: Self = Self {
         string_count: 0,
         physical_fret_start: 0,
@@ -100,9 +91,6 @@ impl CardShapeGeometry {
     };
 }
 
-/// The exact effective setup used to resolve a selected shape. The concert
-/// open-string MIDI values protect comparison from treating two differently
-/// pitched tunings with the same display name as interchangeable.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResolvedShapeSetup {
     pub instrument: Instrument,
@@ -111,16 +99,12 @@ pub struct ResolvedShapeSetup {
     pub concert_open_midi: Vec<i32>,
 }
 
-/// A selected shape after resolving card setup. `voicing.strings` keeps frets
-/// relative to the capo; dots and `physical_positions` use nut-relative frets.
 #[derive(Clone, Debug)]
 pub struct ResolvedCardShape {
     pub index: usize,
     pub count: usize,
     pub fingerprint: String,
     pub profile: &'static str,
-    /// True when an unpinned wide neck was sampled through stable four-fret
-    /// windows rather than exhaustively enumerated as one giant inventory.
     pub limited_inventory: bool,
     pub tuning_name: String,
     pub instrument: Instrument,
@@ -151,9 +135,6 @@ impl ResolvedCardShape {
     }
 }
 
-/// View-facing selected-shape state. Unselected is intentional legacy card
-/// behavior, while Unavailable is a selected shape that must not fall back to
-/// a different one silently.
 #[derive(Clone, Debug)]
 pub enum CardShapeStatus {
     NotChord,
@@ -177,7 +158,6 @@ impl ShapeContext {
     fn tuning(&self) -> Tuning {
         self.tuning.clone()
     }
-    /// Recheck a saved arrangement's musical catalog and inherited setup.
     pub fn from_saved(set: &Set) -> Result<Self, String> {
         let saved = set
             .progression_arrangement
@@ -253,8 +233,6 @@ impl ShapeContext {
         let mut physical_start = self.fret_start;
         let mut physical_end = self.fret_count.min(instrument_end);
         if let Some(window) = card.setting.fret_window {
-            // A pinned Card position replaces the live viewport; only the
-            // actual instrument range clips it.
             physical_start = window.start;
             physical_end = window.start.saturating_add(window.span).min(instrument_end);
         }
@@ -277,9 +255,6 @@ impl ShapeContext {
             .iter()
             .find(|formula| formula.name == name.as_str())
             .ok_or_else(|| CardShapeUnavailable::NoShapes)?;
-        // Search the same physical shape after transposing both the open strings
-        // and requested root. The returned string frets remain capo-relative,
-        // while their pitches are the actual concert pitches.
         let shape_root = Pitch::from_midi(48 + root.value() as i32, Spelling::Sharps);
         let concert_root = Pitch::from_midi(shape_root.midi() + capo as i32, Spelling::Sharps);
         let concert_tuning = tuning.transposed(capo as i32, Spelling::Sharps);

@@ -1,27 +1,3 @@
-//! Redshank in a browser.
-//!
-//! The claim is narrow and worth stating exactly: the views here are
-//! `redshank_surfaces::surface`, the same function the sovereign desktop
-//! draws, with the same `redshank_surfaces::sheet()`, rendered by the same
-//! Cambium and genet-layout and netrender onto a canvas instead of a window.
-//! Nothing about the interface is reimplemented in JavaScript.
-//!
-//! What differs is everything below the surface. The desktop's `Desktop`
-//! owns a Symphonia decoder on a Firewheel output, a JSON store, a file
-//! picker, a CPAL microphone, and a Rustls fetcher. The browser has none of
-//! them in this stack yet. So this host is an **honest half**: it seeds an
-//! in-memory fixture, applies every command that is pure state, and answers
-//! the rest with a notice naming the command, rather than pretending.
-//!
-//! | command class | here |
-//! |---|---|
-//! | navigation, layout, scene, filters, settings | applied |
-//! | queue order, seek, rate, volume, text notes | applied, in memory |
-//! | Play/Pause/Replay | toggles `TransportState`, no clock advances |
-//! | voice capture | shows the recording row; no microphone, nothing saved |
-//! | files, network, cache, export | refused with a notice |
-//!
-//! See `web/README.md` for the build, bindgen, and serve recipe.
 #![cfg(target_arch = "wasm32")]
 #![forbid(unsafe_code)]
 
@@ -39,15 +15,10 @@ use redshank_surfaces::{
 };
 use wasm_bindgen::prelude::*;
 
-/// The canvas this looks for when none is named.
 const DEFAULT_CANVAS_ID: &str = "redshank";
 
 type Logic = fn(&RedshankSurfaceState) -> FullView;
 type Context<'a> = AppCtx<'a, RedshankSurfaceState, Logic, FullView>;
-
-// ---------------------------------------------------------------------------
-// Fixture
-// ---------------------------------------------------------------------------
 
 const FEED_URL: &str = "https://example.invalid/marsh-hours.xml";
 const LOCAL_ID: &str = "local-mudflat-take";
@@ -84,8 +55,6 @@ fn episode(index: usize, title: &str, position_ms: u64, completed: bool) -> Item
     }
 }
 
-/// The anchor a browser-captured note freezes against. No representation
-/// receipt is claimed: nothing was fetched, so none is honest.
 fn anchor(item: &ItemId, offset_ms: u64) -> TimedTarget {
     TimedTarget {
         fingerprint: None,
@@ -108,7 +77,6 @@ fn note(id: &str, offset_ms: u64, body: NoteSummaryBody) -> NoteSummary {
     }
 }
 
-/// A library with enough in it that every tab has something to draw.
 fn fixture(seed: Seed, mode: Mode) -> RedshankSurfaceState {
     let local = ItemRow {
         id: item_id(LOCAL_ID),
@@ -160,11 +128,7 @@ fn fixture(seed: Seed, mode: Mode) -> RedshankSurfaceState {
 
     let markers: Vec<NoteMarker> = notes.iter().map(NoteSummary::marker).collect();
 
-    // Both state structs keep a private command queue, so they are seeded by
-    // mutation rather than struct-update syntax.
     let mut compact = CompactPlayerState::default();
-    // The browser host has no audio. Paused is the truthful resting state:
-    // there is a position and a duration, and nothing is advancing them.
     compact.transport = TransportState::Paused;
     compact.now_playing = Some(NowPlaying {
         item_id: local.id.clone(),
@@ -178,8 +142,6 @@ fn fixture(seed: Seed, mode: Mode) -> RedshankSurfaceState {
         buffered_percent: 100,
         markers,
     });
-    // The recording row is reachable so the design can be read at that state;
-    // nothing is captured, and Finish says so.
     compact.voice_capture_available = true;
 
     let sessions = vec![
@@ -263,15 +225,8 @@ fn fixture(seed: Seed, mode: Mode) -> RedshankSurfaceState {
     state
 }
 
-// ---------------------------------------------------------------------------
-// Command application
-// ---------------------------------------------------------------------------
-
-/// A monotonic suffix for notes captured in the page. Single-threaded, but
-/// the atomic keeps the type honest without a cell dance.
 static NEXT_NOTE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(100);
 
-/// Say what the browser host cannot do, naming the command.
 fn refuse(state: &mut RedshankSurfaceState, what: &str) {
     state.notice = Some(format!("Not available in the browser host yet: {what}"));
 }
@@ -283,11 +238,9 @@ fn move_queue(queue: &mut Vec<ItemId>, from: usize, to: usize) {
     }
 }
 
-/// Apply one command, or refuse it.
 fn apply(state: &mut RedshankSurfaceState, command: CompactCommand) {
     use CompactCommand as C;
     match command {
-        // Navigation and presentation: pure state, all of it applied.
         C::SelectTab(tab) => state.active_tab = tab,
         C::SelectScene(scene) => state.scene = scene,
         C::SelectFeed(url) => state.selected_feed = url,
@@ -312,7 +265,6 @@ fn apply(state: &mut RedshankSurfaceState, command: CompactCommand) {
             state.settings = settings;
         },
 
-        // The queue is a list of ids, which is a thing a browser can hold.
         C::Enqueue(id) => {
             if !state.queue.contains(&id) {
                 state.queue.push(id);
@@ -321,8 +273,6 @@ fn apply(state: &mut RedshankSurfaceState, command: CompactCommand) {
         C::Dequeue(id) => state.queue.retain(|queued| queued != &id),
         C::MoveQueue { from, to } => move_queue(&mut state.queue, from, to),
 
-        // Transport, without a clock. Position moves only where a command
-        // moves it; nothing here pretends time is passing.
         C::Seek(offset) => seek_to(state, offset),
         C::SkipBackward(delta) => {
             let at = position(state).saturating_sub(delta);
@@ -359,7 +309,6 @@ fn apply(state: &mut RedshankSurfaceState, command: CompactCommand) {
             state.settings.volume_percent = percent;
         },
 
-        // Text capture round-trips entirely in memory.
         C::BeginTextNote | C::AddTextNote => {
             let at = position(state);
             let id = state
@@ -419,8 +368,6 @@ fn apply(state: &mut RedshankSurfaceState, command: CompactCommand) {
             }
         },
 
-        // Voice capture shows its row and saves nothing: there is no
-        // microphone adapter in this stack for the browser yet.
         C::BeginVoiceNote => {
             let at = position(state);
             state.compact.voice_capture_active = true;
@@ -440,7 +387,6 @@ fn apply(state: &mut RedshankSurfaceState, command: CompactCommand) {
             state.compact.recording = None;
         },
 
-        // Selecting an item is a projection the browser can do from rows.
         C::SelectItem(id) => select_item(state, &id),
         C::OpenNote(_) | C::PlaySpan(_) => {
             refuse(
@@ -465,7 +411,6 @@ fn apply(state: &mut RedshankSurfaceState, command: CompactCommand) {
             }
         },
 
-        // Everything below needs audio, files, network, or a store.
         C::OpenVoiceNote(_) | C::PlayVoiceNote(_) | C::StopVoiceNote(_) => {
             refuse(state, "voice note audition (no audio output)")
         },
@@ -475,7 +420,6 @@ fn apply(state: &mut RedshankSurfaceState, command: CompactCommand) {
         C::RemoveCachedItem(_) => refuse(state, "Remove offline download (no cache)"),
         C::RemoveLibraryItem(_) => refuse(state, "RemoveLibraryItem (no durable store)"),
         C::RetryItem(_) => refuse(state, "RetryItem (no network fetcher)"),
-        // A pin is a row fact, so the page can hold it; nothing outlives the tab.
         C::PinItem(id) => {
             if let Some(row) = state.items.iter_mut().find(|row| row.id == id) {
                 row.pinned = !row.pinned;
@@ -581,12 +525,6 @@ fn save_note(
     state.notice = Some("Saved in this page only: the browser host has no store.".to_owned());
 }
 
-// ---------------------------------------------------------------------------
-// Layout and page query
-// ---------------------------------------------------------------------------
-
-/// The same rule the desktop applies: family B only for a landscape slab
-/// wide enough to carry a rail and narrow enough to need one.
 fn layout_for(width: f32, height: f32) -> redshank_surfaces::Layout {
     if (700.0..900.0).contains(&width) && width > height * 1.15 {
         redshank_surfaces::Layout::Rail
@@ -595,8 +533,6 @@ fn layout_for(width: f32, height: f32) -> redshank_surfaces::Layout {
     }
 }
 
-/// `?seed=brand&mode=light` on the page URL, for opening straight into a
-/// scope class without clicking through Settings.
 fn seed_and_mode_from_query() -> (Seed, Mode) {
     let search = web_sys::window()
         .and_then(|window| window.location().search().ok())
@@ -617,18 +553,8 @@ fn seed_and_mode_from_query() -> (Seed, Mode) {
     (seed, mode)
 }
 
-// ---------------------------------------------------------------------------
-// Entry point
-// ---------------------------------------------------------------------------
-
-/// Mount Redshank onto a canvas.
-///
-/// Returns once the application is up; the listeners and frame callback it
-/// installed keep it running, which is how a browser application lives with
-/// nothing holding it on the stack.
 #[wasm_bindgen]
 pub async fn start(canvas_id: Option<String>) -> Result<(), JsValue> {
-    // Without this a wasm panic is an unhelpful "unreachable executed".
     console_error_panic_hook::set_once();
 
     let id = canvas_id.unwrap_or_else(|| DEFAULT_CANVAS_ID.to_owned());
@@ -647,8 +573,6 @@ pub async fn start(canvas_id: Option<String>) -> Result<(), JsValue> {
 
     let options = HostOptions {
         title: "Redshank".into(),
-        // A tab has no frame to draw, so the desktop's client-side
-        // decorations have nothing to decorate here.
         decorations: true,
         ..Default::default()
     };
@@ -660,7 +584,6 @@ pub async fn start(canvas_id: Option<String>) -> Result<(), JsValue> {
             state,
             logic: surface as Logic,
             sheet: sheet(),
-            // The sheet names both Plex families; the browser has neither.
             fonts: FONTS
                 .iter()
                 .map(|(family, bytes)| HostFont {
@@ -678,7 +601,6 @@ pub async fn start(canvas_id: Option<String>) -> Result<(), JsValue> {
                 if ctx.runner.state().layout != layout {
                     ctx.runner.update(|state| state.layout = layout);
                 }
-                // Nothing here advances on its own, so no further frame is owed.
                 false
             }),
             after_dispatch: Box::new(|ctx: &mut Context<'_>| {
@@ -694,7 +616,6 @@ pub async fn start(canvas_id: Option<String>) -> Result<(), JsValue> {
             }),
             after_frame: Box::new(|_ctx| {}),
             after_wake: Box::new(|_ctx| {}),
-            // Nothing closes a tab from inside the application.
             close_request: Box::new(|_ctx, _request| {
                 cambium_rootstock::CloseDisposition::KeepVisible
             }),

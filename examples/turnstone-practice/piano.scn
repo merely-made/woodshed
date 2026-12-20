@@ -1,4 +1,3 @@
-# Run with TURNSTONE_GENET_ENGINE=bole to route the live document through Bole.
 settle 20
 key escape
 open ${WOODSHED_PIANO_URL}
@@ -13,7 +12,6 @@ assert maximized
 assert snap browser-current-engine == genet.scripted
 assert snap browser-current-content == live
 
-# Client pixels in the 1024x600 native scenario window.
 click-at 205 342
 click-at 90 282
 settle 5

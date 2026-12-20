@@ -1,4 +1,3 @@
-# Run at 700 logical pixels wide. Scroll routing has retained-host tests.
 settle 3
 act stage-context-example
 settle 3

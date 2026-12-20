@@ -1,23 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Real waveform overviews projected from Hocket session and media state.
-
 use audio_primitives::{WaveformPeak, min_max_peaks};
 use hocket_model::Session;
 
 use crate::export::{ExportError, collect_track_sources, render_sources_for_frames};
 use crate::media::MediaStore;
 
-/// Render one track's audible layer mix into signed min/max columns.
-///
-/// Layer mute, gain, and `PlaybackMode` apply. Track mute and host-local solo do
-/// not: this is the track's content overview, even while its output is silenced.
-/// Shorter free loops repeat to the longest audible layer, matching explicit
-/// duration export semantics.
 pub fn render_track_peaks(
     session: &Session,
     media: &impl MediaStore,
@@ -37,10 +23,6 @@ pub fn render_track_peaks(
     Ok(min_max_peaks(&mix.samples, columns))
 }
 
-/// Render one layer's stored media into signed min/max columns.
-///
-/// The layer remains visible while muted; its linear gain still scales the
-/// shape so the overview matches its contribution when audible.
 pub fn render_layer_peaks(
     session: &Session,
     media: &impl MediaStore,

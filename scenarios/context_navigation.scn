@@ -1,6 +1,3 @@
-# Working Set and Card navigation while its original rehearsal keeps running.
-# Reuse the shipping guided-runner fixture, whose tones are admitted by the
-# native bounded-cycle output path.
 settle 90
 ui-zoom 1
 act p6-mixed-set-example

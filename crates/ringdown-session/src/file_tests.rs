@@ -1,5 +1,3 @@
-//! The shared settings file: two hosts saving, unique temp names, a file
-//! from a newer Ringdown, and app actions seeded once.
 use super::*;
 use crate::testing::ScriptedAppLink;
 use midi_runtime::testing::Bench;
@@ -41,12 +39,10 @@ fn two_hosts_saving_one_file_keep_each_others_edits() {
     let file = on_disk(&path);
     assert_eq!(key_of(&file, "effect-next").as_deref(), Some("n"));
     assert_eq!(key_of(&file, "effect-previous").as_deref(), Some("p"));
-    // The second saver adopts the first one's edit.
     let shown = woodshed.snapshot();
     let next = shown.actions.iter().find(|a| a.id == id("effect-next"));
     assert_eq!(next.unwrap().mapping.keyboard.as_ref().unwrap().key, "n");
 
-    // A pattern the app wrote stays unlocked when Woodshed saves later.
     let mut written = on_disk(&path);
     written.written_files.push(WrittenFile {
         name: "02-backbeat.mid".into(),
@@ -72,7 +68,6 @@ fn temp_names_are_unique_and_beside_the_file() {
     assert_eq!(first.parent(), path.parent());
     let name = first.file_name().unwrap().to_string_lossy().into_owned();
     assert!(name.contains(&std::process::id().to_string()), "{name}");
-    // Simultaneous writers each finish their own write.
     let dir = tempfile::tempdir().unwrap();
     let target = dir.path().join("settings.json");
     std::thread::scope(|scope| {
@@ -112,8 +107,6 @@ fn a_newer_file_is_read_as_far_as_it_parses_and_never_written() {
     let snapshot = session.snapshot();
     let problem = snapshot.settings_problem.unwrap();
     assert!(problem.contains("version 99"), "{problem}");
-    // The mapping the newer build saved is there; the action this build
-    // cannot read is left out.
     let next = snapshot.actions.iter().find(|a| a.id == id("effect-next"));
     assert_eq!(next.unwrap().mapping.keyboard.as_ref().unwrap().key, "n");
     assert!(!snapshot.actions.iter().any(|a| a.id.as_str() == first));
@@ -123,7 +116,6 @@ fn a_newer_file_is_read_as_far_as_it_parses_and_never_written() {
     });
     assert!(!session.import_legacy("Ana", Profile::seed()));
     assert_eq!(std::fs::read(&path).unwrap(), bytes, "never overwritten");
-    // A file that turns newer under a running session stops its saves too.
     let other = dir.path().join("other.json");
     let session = Session::open(bench.handle.clone(), other.clone());
     map(&session, "effect-next", "n");
@@ -155,7 +147,6 @@ fn removed_app_actions_stay_removed() {
     reopened.set_app_link(Box::new(ScriptedAppLink::default()));
     assert!(!has(&reopened, "tone-slot-1"), "not re-added");
     assert!(has(&reopened, "tone-slot-2"));
-    // A profile added later carries the app actions like the others.
     reopened.send(Command::AddProfile { name: "Gig".into() });
     assert!(has(&reopened, "tone-slot-1"));
 }

@@ -1,5 +1,3 @@
-//! Unmodified shared consumer faces, registered through native metadata.
-
 use cambium_genet_winit_host::HostFont;
 
 pub fn bundled_fonts() -> Vec<HostFont> {

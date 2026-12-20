@@ -365,7 +365,7 @@ async fn run(
             }
         }
     }
-    drop(events); // release pending native ATT request responders during shutdown
+    drop(events);
     let shutdown = tokio::time::timeout(Duration::from_secs(2), peripheral.shutdown()).await;
     let mut state = view.lock().unwrap();
     state.peer = None;

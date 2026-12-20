@@ -1,6 +1,3 @@
-//! One-time import of embedded Card setup links (card setup link plan).
-//! Both the flat session and the sealed checkpoint call this before decoding Cards.
-
 use serde_json::Value;
 use woodshedding::rehearsal::CardId;
 

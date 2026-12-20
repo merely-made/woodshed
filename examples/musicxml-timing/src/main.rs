@@ -1,4 +1,3 @@
-//! Minimal file-reading host for woodshedding's portable musical timing.
 use std::{env, fmt::Write, fs, process::ExitCode};
 use woodshedding::{
     notation::MusicDocument,

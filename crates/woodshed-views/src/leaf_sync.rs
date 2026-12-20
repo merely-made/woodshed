@@ -1,11 +1,3 @@
-//! The custom-paint leaves: Related and Set graph swatches, and the two
-//! fretboards.
-//!
-//! Each is rebuilt only when the model behind it moves, keyed by a signature on
-//! [`LeafSync`]. The host owns the registry and renders whatever is in it at the
-//! boxes layout gives them; what belongs to woodshed is which leaf, from which
-//! model, in which palette.
-
 use std::hash::{Hash, Hasher};
 
 use crate::fretboard_leaf::{
@@ -14,10 +6,6 @@ use crate::fretboard_leaf::{
 use crate::stage::{NEIGHBORHOOD_LEAF_KEY, SET_GRAPH_LEAF_KEY, UiState};
 use sprigging::{LeafRegistry, Size};
 
-/// What the leaf sync remembers between frames: one rebuild signature per
-/// custom-paint leaf, the recorder's leaves, and the camera each graph leaf was
-/// last painted with (overview, Related, relationship editor). Every host owns
-/// one beside its leaf registry, desktop and browser alike.
 pub struct LeafSync {
     pub music_leaf_sig: Option<String>,
     pub recorder_leaves: hocket_views::RecorderLeaves,
@@ -25,8 +13,6 @@ pub struct LeafSync {
     pub set_graph_sig: u64,
     pub overview_sig: u64,
     pub relationship_sig: u64,
-    /// Scenarios compare this with the live camera to prove paint follows
-    /// camera commands.
     pub painted_cameras: [(f32, f32, f32); 3],
     pub fretboard_sig: u64,
     pub rehearsal_fretboard_sig: u64,
@@ -52,8 +38,6 @@ fn hasher() -> std::collections::hash_map::DefaultHasher {
     std::collections::hash_map::DefaultHasher::new()
 }
 
-/// Refresh every leaf from the current state. Called from the frame hook,
-/// before the host lays out and paints.
 pub fn sync_all(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
     if let Some(draft) = ui.music_draft() {
         let signature = format!(
@@ -113,7 +97,6 @@ fn painted_camera(viewport: sprigging::GraphViewport) -> (f32, f32, f32) {
     (viewport.pan.0, viewport.pan.1, viewport.zoom)
 }
 
-/// The session Overview uses the same graph geometry for paint and native hit targets.
 fn sync_overview(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
     let swatch = crate::stage::overview_swatch(ui);
     let mut h = hasher();
@@ -174,20 +157,10 @@ fn sync_overview(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u
     );
 }
 
-/// Refresh only the Set graph leaf during a view-local node drag.
-///
-/// The pointer dispatch already rebuilt Woodshed's retained tree. Related and
-/// both fretboards cannot change from this gesture, so reconstructing their
-/// projections before every presented move only adds latency.
 pub fn sync_set_graph(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
     sync_set_graph_swatch(cache, ui, leaves);
 }
 
-/// Paint the Related swatch's leaf: the note clock, or the graph from the cache swatch model (built by
-/// the view layer), rebuilding only when the paint changes (node
-/// positions/kinds, hovered emphasis, or size). The palette lives here so
-/// product colours stay app-side; the geometry and interactivity are the
-/// component's.
 fn sync_related_swatch(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
     if let Some(face) = crate::stage::note_clock::note_clock_face(ui) {
         let leaf = NoteClockLeaf::new(&face, ui);
@@ -239,9 +212,6 @@ fn sync_related_swatch(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegi
     leaves.insert(NEIGHBORHOOD_LEAF_KEY, Box::new(leaf));
 }
 
-/// Paint the Set graph projection into the same leaf registry as the Related
-/// swatch. Its identity and edge filtering are owned by Woodshed; Cambium
-/// supplies the cache canvas and native hit targets.
 fn sync_set_graph_swatch(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
     let swatch = crate::stage::set_graph_swatch(ui);
     let mut h = hasher();
@@ -296,18 +266,11 @@ fn sync_set_graph_swatch(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRe
     leaves.insert(SET_GRAPH_LEAF_KEY, Box::new(leaf));
 }
 
-/// The board's dots plus its shape are the model; the leaf paints the neck and
-/// markers. Rebuilt only on a board change — the run's live position rides
-/// [`sync_fretboard_active`].
 fn sync_fretboard(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
     let st = &ui.stage;
     let marker_style = ui.app_settings.fretboard.marker_style.clone();
     let orientation = Orientation::from_name(&ui.app_settings.fretboard.orientation);
     let distinguish_root = ui.app_settings.accessibility.distinguish_root;
-    // Scale / Chord carry their richer FretDots (pins, detail cards); the
-    // transport lenses (Arpeggio / Exercise / Progression) feed uniform
-    // LensMarkers. Either way the leaf needs only the position and whether it is
-    // the root — the sounding step rides `set_active`.
     let dots: Vec<Dot> = match st.lens {
         woodshed_core::Lens::Scales | woodshed_core::Lens::Chords => ui
             .comparison_dots()
@@ -329,8 +292,6 @@ fn sync_fretboard(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<
                 fret: m.fret,
                 is_root: m.is_root,
                 marked: false,
-                // The Exercise's fading trail rides the leaf's faint "excluded"
-                // paint, so the eye stays on the bright current step.
                 excluded: m.is_trail,
             })
             .collect(),
@@ -374,15 +335,8 @@ fn sync_fretboard(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<
     );
 }
 
-/// Push the run's live values into the fretboard leaf each frame: the active
-/// (sounding) note, and the touch's path trail plus whether to draw it. The leaf
-/// is otherwise only rebuilt on a board change; the run and the Path toggle move
-/// between those.
 fn sync_fretboard_active(ui: &UiState, leaves: &mut LeafRegistry<u64>) {
     let st = &ui.stage;
-    // Scale / Chord: the running step. Transport lenses (Arpeggio / Exercise):
-    // the board's current position, which advances live as the transport steps,
-    // so it is read here each frame rather than baked into the leaf.
     let active = match st.lens {
         woodshed_core::Lens::Scales | woodshed_core::Lens::Chords => st
             .scale_run_playing
@@ -390,7 +344,6 @@ fn sync_fretboard_active(ui: &UiState, leaves: &mut LeafRegistry<u64>) {
             .flatten(),
         _ => st.lens_markers().1,
     };
-    // Draw mode always shows the trail (you're editing it).
     let show_path = st.path_shown || st.draw_mode;
     let path = if show_path {
         st.run_positions()
@@ -407,10 +360,6 @@ fn sync_fretboard_active(ui: &UiState, leaves: &mut LeafRegistry<u64>) {
     }
 }
 
-/// The Rehearsal board is a second fretboard leaf, fed from the card under the
-/// cursor (not the live Stage lens) and carrying that card's marks and mark
-/// mode. Only rebuilt while Rehearsal is on screen and the model changes; the
-/// label overlay drives click-to-mark.
 fn sync_rehearsal_fretboard(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
     if !ui.selected_card_board_visible() {
         return;
@@ -422,8 +371,6 @@ fn sync_rehearsal_fretboard(cache: &mut LeafSync, ui: &UiState, leaves: &mut Lea
     let marker_style = ui.app_settings.fretboard.marker_style.clone();
     let orientation = Orientation::from_name(&ui.app_settings.fretboard.orientation);
     let distinguish_root = ui.app_settings.accessibility.distinguish_root;
-    // marked / excluded come from the same UiState helpers the view uses, so the
-    // mode logic (Off / Solo / Mute) lives in exactly one place.
     let dots: Vec<Dot> = st
         .dots_for_card(card)
         .into_iter()

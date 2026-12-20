@@ -1,14 +1,3 @@
-//! Practice exercises: ordered fretboard positions for chromatic,
-//! spider, trill, ladder, and X-pattern exercises.
-//!
-//! An [`Exercise`] is a named generator that, given a [`Tuning`] and
-//! [`ExerciseParams`], produces an ordered list of [`ExerciseStep`]s.
-//! Steps are intended to be played in sequence at a steady tempo.
-//!
-//! Exercises are parameterized — the same chromatic exercise can run
-//! starting on fret 1, 5, 7, etc. — so the catalog stays small while
-//! covering many practical variations through parameters.
-
 use crate::tuning::Tuning;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -18,8 +7,6 @@ pub enum ExerciseCategory {
     Trill,
     Ladder,
     XPattern,
-    /// Patterns inspired by Pebber Brown's curriculum (RIP).
-    /// pbguitarstudio.com — extensive free PDF library on technique.
     Pentatonic,
     StringPair,
 }
@@ -28,7 +15,6 @@ pub enum ExerciseCategory {
 pub struct ExerciseStep {
     pub string_index: usize,
     pub fret: u8,
-    /// Suggested fingering (1–4); 0 = unspecified.
     pub finger: u8,
 }
 
@@ -41,11 +27,8 @@ pub enum ExerciseDirection {
 
 #[derive(Copy, Clone, Debug)]
 pub struct ExerciseParams {
-    /// Lowest fret of the four-fret hand position.
     pub starting_fret: u8,
     pub direction: ExerciseDirection,
-    /// For trill: how many alternations to produce per string.
-    /// Ignored by other exercises.
     pub trill_repeats: u8,
 }
 
@@ -81,10 +64,6 @@ pub fn catalog_in_category(category: ExerciseCategory) -> impl Iterator<Item = &
     catalog().iter().filter(move |e| e.category == category)
 }
 
-// === Generators ===
-
-/// Standard chromatic 1-2-3-4: each string ascending fingers 1, 2, 3, 4
-/// across four consecutive frets, then optionally descending.
 fn chromatic_1234(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseStep> {
     let n = tuning.string_count();
     let s = params.starting_fret;
@@ -123,13 +102,10 @@ fn chromatic_1234(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseStep>
     steps
 }
 
-/// Spider 1-3-2-4: same hand position as chromatic, but the finger
-/// order is 1, 3, 2, 4 (then reverse on descent). Trains finger
-/// independence between adjacent fingers.
 fn spider_1324(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseStep> {
     let n = tuning.string_count();
     let s = params.starting_fret;
-    let order_asc: [u8; 4] = [0, 2, 1, 3]; // fret offsets corresponding to fingers 1, 3, 2, 4
+    let order_asc: [u8; 4] = [0, 2, 1, 3];
     let order_desc: [u8; 4] = [3, 1, 2, 0];
     let mut steps = Vec::new();
     let asc = matches!(
@@ -166,8 +142,6 @@ fn spider_1324(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseStep> {
     steps
 }
 
-/// Trill: alternate between fingers 1 and 2 (frets `start` and `start+1`)
-/// on each string for `trill_repeats` cycles.
 fn trill_1_2(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseStep> {
     let n = tuning.string_count();
     let s = params.starting_fret;
@@ -208,8 +182,6 @@ fn trill_1_2(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseStep> {
     steps
 }
 
-/// Ladder: diagonal climb across strings — each note moves up one
-/// string and one fret (or down both). Visualizes as a staircase.
 fn ladder(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseStep> {
     let n = tuning.string_count();
     let s = params.starting_fret;
@@ -224,7 +196,6 @@ fn ladder(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseStep> {
     );
 
     if asc {
-        // Diagonal ascent: string 0 fret s, string 1 fret s+1, ..., last string fret s+n-1.
         for str_idx in 0..n {
             steps.push(ExerciseStep {
                 string_index: str_idx,
@@ -245,18 +216,10 @@ fn ladder(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseStep> {
     steps
 }
 
-/// Pentatonic Box Shift (Pebber Brown): minor pentatonic shape rooted
-/// at `starting_fret`, then shifted up by 3 frets (a minor third).
-/// Trains shape recognition + position shifting. Pattern per box:
-/// each adjacent string-pair plays two notes (root-shape: fingers 1
-/// & 4 on the lower string, fingers 1 & 3 on the upper).
 fn pentatonic_box_shift(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseStep> {
     let n = tuning.string_count();
     let s = params.starting_fret;
     let mut steps = Vec::new();
-    // Pentatonic box-1 fret offsets per string (E-shape minor pentatonic):
-    // string-0 (lowest pitch) frets s, s+3 with fingers 1, 4
-    // strings 1..n-1 frets s, s+2 with fingers 1, 3 (approx for v1)
     let asc = matches!(
         params.direction,
         ExerciseDirection::Ascending | ExerciseDirection::Both
@@ -266,7 +229,7 @@ fn pentatonic_box_shift(tuning: &Tuning, params: &ExerciseParams) -> Vec<Exercis
         ExerciseDirection::Descending | ExerciseDirection::Both
     );
 
-    let box_offsets: [(u8, u8); 2] = [(0, 1), (3, 4)]; // (offset, finger)
+    let box_offsets: [(u8, u8); 2] = [(0, 1), (3, 4)];
     let upper_offsets: [(u8, u8); 2] = [(0, 1), (2, 3)];
 
     let render_box = |steps: &mut Vec<ExerciseStep>, base: u8| {
@@ -291,7 +254,6 @@ fn pentatonic_box_shift(tuning: &Tuning, params: &ExerciseParams) -> Vec<Exercis
         render_box(&mut steps, s + 3);
     }
     if desc {
-        // Box 2 first, then box 1, descending strings
         for &base in &[s + 3, s] {
             for str_idx in (0..n).rev() {
                 let pattern = if str_idx == 0 {
@@ -312,10 +274,6 @@ fn pentatonic_box_shift(tuning: &Tuning, params: &ExerciseParams) -> Vec<Exercis
     steps
 }
 
-/// Two-String Climb (Pebber Brown): four-note pattern confined to a
-/// pair of adjacent strings, climbing up the neck by one fret per
-/// repetition. Trains alternate picking and string-crossing without
-/// shifting hand position much.
 fn two_string_climb(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseStep> {
     let n = tuning.string_count();
     if n < 2 {
@@ -331,9 +289,6 @@ fn two_string_climb(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseSte
         params.direction,
         ExerciseDirection::Descending | ExerciseDirection::Both
     );
-    // Pair: strings 0 and 1 (lowest two by physical order). Pattern at
-    // each rep: lower-string fret(0,1), upper-string fret(0,1), then
-    // shift up one fret. 4 notes per rep × 4 reps default.
     let reps = 4u8;
     let do_pair = |steps: &mut Vec<ExerciseStep>, lower: usize, upper: usize, base: u8| {
         for i in 0..reps {
@@ -364,7 +319,6 @@ fn two_string_climb(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseSte
         do_pair(&mut steps, 0, 1, s);
     }
     if desc {
-        // Reverse: same pair, reverse fret order
         for i in (0..reps).rev() {
             let f = s + i;
             steps.push(ExerciseStep {
@@ -392,9 +346,6 @@ fn two_string_climb(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseSte
     steps
 }
 
-/// X-pattern: alternates between low and high strings, working
-/// inward — string 0 → string n-1 → string 1 → string n-2 → ...
-/// All on a single fret to start; subsequent passes shift fret.
 fn x_pattern(tuning: &Tuning, params: &ExerciseParams) -> Vec<ExerciseStep> {
     let n = tuning.string_count();
     let s = params.starting_fret;
@@ -464,7 +415,6 @@ static CATALOG: &[Exercise] = &[
         category: ExerciseCategory::XPattern,
         generator: x_pattern,
     },
-    // ── Pebber Brown's curriculum (RIP) ──
     Exercise {
         name: "Pentatonic Box Shift",
         description: "Pebber Brown: play box-1 minor pentatonic shape, \

@@ -1,6 +1,3 @@
-# Current regression: the selected Card expands beside the resizable graph.
-# The September 30 editor layout supersedes the original in-node expansion.
-
 log P4d: resizable Stage canvas and selected Card expansion
 settle 3
 ui-zoom 0.65
@@ -16,7 +13,6 @@ assert snap graph-node-cards == 0
 assert snap graph-card-anchored-relations == 0
 capture 01_compact_nodes
 
-# Activation keeps occurrence identity and opens the editor beside the graph.
 click-stage-node 0
 settle 3
 assert snap cursor-number == 1
@@ -26,9 +22,6 @@ assert snap graph-card-incident-relations == 0
 assert snap graph-card-anchored-relations == 0
 capture 02_card_in_node_region
 
-# The bottom-right handle uses the host's captured pointer path. Frame-spaced
-# moves expand 520x260 by 140x100, and the durable Stage setting drives the
-# rebuilt canvas, hit targets, labels, and Card region together.
 press-stage-graph-resize
 settle 1
 assert snap pointer-capture == resize-handle

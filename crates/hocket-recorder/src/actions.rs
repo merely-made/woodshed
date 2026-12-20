@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Recorder {
@@ -193,12 +187,6 @@ impl Recorder {
                     .commit(Edit::SetBpm { from, to }, &mut self.session, now);
                 self.reset_status_from_availability();
 
-                // Queue same-key replacements only for accepted voices that
-                // are not already headed toward a stop. The host keeps each
-                // current voice running until its next-bar replacement;
-                // failed admission therefore leaves its accepted playback
-                // intact. Store lookup and B5 audibility policy remain in
-                // the shared playback helper below.
                 if !self.needs_sync && !self.retire_voices {
                     for key in self
                         .playing

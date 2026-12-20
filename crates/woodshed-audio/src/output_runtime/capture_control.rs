@@ -24,8 +24,6 @@ impl OutputRuntime {
         Ok(())
     }
 
-    /// Read one processor publication plus the control-side reservation. A UI
-    /// projection must not combine different blocks' capture phase and cursor.
     pub fn capture_observation(&self) -> (OutputSnapshot, bool) {
         let snapshot = self.snapshot();
         let busy = self.capture_requested || snapshot.recording || snapshot.capture_armed;
@@ -64,13 +62,10 @@ impl OutputRuntime {
         Ok(())
     }
 
-    /// Existing song capture follows backing traversal after its initial arm.
     pub fn arm_capture(&mut self, bar_idx: usize, seek: bool) -> Result<(), OutputError> {
         self.arm_capture_scoped(bar_idx, seek, RecordingScope::Follow)
     }
 
-    /// Seek at the admitted boundary, then repeat and record only this segment
-    /// until stopped. The saved-song follow API and its seek flag are unchanged.
     pub fn arm_selected_capture(&mut self, bar_idx: usize) -> Result<(), OutputError> {
         self.arm_capture_scoped(bar_idx, true, RecordingScope::Selected(bar_idx))
     }

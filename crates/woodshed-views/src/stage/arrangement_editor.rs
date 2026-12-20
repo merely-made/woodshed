@@ -1,4 +1,3 @@
-//! Musical alignment authoring and shared portable scene presentation.
 use super::{UiChild, UiState, WorkspacePanel};
 use cambium::{
     BackdropSceneEvent, FocusEvent, FocusPhase, History, Key, KeyEvent, TextInput, text_field_typed,
@@ -526,8 +525,6 @@ impl ArrangementEditor {
         }
     }
     pub fn field_mut(&mut self, owner: WorkingSetId, key: &str) -> Option<&mut TextInput> {
-        // map_state also borrows fields while rebuilding an unchanged view.
-        // Actual text changes invalidate the captured observation in sync.
         let draft = self.drafts.get_mut(&owner)?;
         if key == "bar-counts" {
             Some(&mut draft.bar_counts)
@@ -793,9 +790,6 @@ impl UiState {
             }
         }
         if let Some(d) = self.arrangement_editor.drafts.get_mut(&owner) {
-            // Capture edits to the current draft before Set membership adds
-            // unplaced, source-owned Card rows. Those rows are view inputs,
-            // not arrangement history edits.
             d.observe_edit();
             d.add_current_cards(&self.set);
             d.history_snapshot = d.history_snapshot();
@@ -957,7 +951,6 @@ impl UiState {
         self.arrangement_editor.gesture = None;
         self.sync_arrangement_scene();
     }
-    /// Captured pointer route. A preview never writes draft fields or saved data.
     pub fn arrangement_pointer(&mut self, event: cambium::PointerEvent) {
         use cambium::{PointerButton, PointerPhase};
         if event.button != PointerButton::Primary {
@@ -1394,8 +1387,6 @@ pub fn screen(ui: &UiState) -> UiChild {
         )),
     ];
     let owner = ui.working_sets.active_id;
-    // Keep a stable slot: clearing a notice must not retire the captured scene
-    // by shifting its ancestor's positional children during a gesture.
     body.push(Box::new(
         el(
             "p",
@@ -1861,7 +1852,6 @@ mod tests {
             ui.set.push(c);
         }
         ui.set.duplicate(2);
-        // The scene gestures below address the numbered legacy chart fixture.
         for (index, card) in ui.set.cards.iter_mut().enumerate() {
             card.id = CardId(index as u128 + 1);
         }
@@ -2379,7 +2369,6 @@ mod tests {
         );
         ui.edit_arrangement_span(SpanAction::End, -100);
         assert_eq!(card_span(&ui, "rest-rest-1").length, 1);
-        // Expected roles and unplaced occurrences are selection only.
         ui.arrangement_select(BackdropSceneEvent::Select("role-0".into()));
         let before = ui.arrangement_editor.drafts[&ui.working_sets.active_id].history_snapshot();
         ui.edit_arrangement_span(SpanAction::Move, 1);

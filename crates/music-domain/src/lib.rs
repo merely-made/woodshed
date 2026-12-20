@@ -1,5 +1,3 @@
-//! Side-effect-free admission of a complete candidate for the shared music domain.
-//! References are checked against the candidate snapshot, never against a live host.
 #![forbid(unsafe_code)]
 
 pub mod arrangement;
@@ -15,8 +13,6 @@ use woodshedding::{
 
 pub use hocket_model::ProjectBundle;
 
-/// All the Woodshed owners and the records that refer to them. Bar identifiers
-/// belong to the saved song; take references always belong to a working Set.
 pub struct WoodshedCandidate<'a> {
     pub active: &'a Set,
     pub working: &'a working_sets::WorkingSets,
@@ -88,13 +84,10 @@ impl WoodshedCandidate<'_> {
         {
             return Err("Missing or duplicate saved song bar identity.".into());
         }
-        // Take IDs name the occurrence that recorded the PCM. A deleted owner
-        // or Card stays referencable for inspection/clear and cannot retarget.
         match admission {
             Admission::Shared => self.captures.validate()?,
             Admission::LocalCheckpoint => self.captures.validate_retained()?,
         }
-        // Links stay valid when their Set or Card is deleted, like legacy refs.
         self.take_links.validate()?;
         if let Some(pack) = &self.audio_pack {
             pack.validate()
@@ -104,14 +97,10 @@ impl WoodshedCandidate<'_> {
     }
 }
 
-/// Validate the local ownership and capture resource bounds while retaining
-/// unavailable attachments for repair or explicit clearing in Woodshed.
 pub fn validate_checkpoint(woodshed: &WoodshedCandidate<'_>) -> Result<(), String> {
     woodshed.validate(Admission::LocalCheckpoint)
 }
 
-/// Validate a whole snapshot before publishing or adopting any of its records.
-/// A Hocket-only snapshot does not need a fabricated Woodshed working Set.
 pub fn validate_candidate(
     woodshed: Option<&WoodshedCandidate<'_>>,
     projects: &[ProjectBundle],

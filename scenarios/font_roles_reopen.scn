@@ -1,4 +1,3 @@
-# Fresh process, same sealed font profile and unchanged raw capture companion.
 settle 5
 ui-zoom 1.0
 assert snap appearance-device-free == true

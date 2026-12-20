@@ -1,5 +1,3 @@
-//! Pure admission of authored Card time, shared by dwell and ordered previews.
-//! Device-rate PCM budgets remain the audio host's responsibility.
 use std::time::Duration;
 use woodshedding::rehearsal::{Hold, Timing};
 
@@ -33,7 +31,6 @@ pub enum LegacyTimingMinimum {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ResolvedCardTiming {
     pub effective_bpm: f32,
-    /// None is an admitted Manual instruction, never a failed conversion.
     pub dwell: Option<Duration>,
     pub legacy_minimum: Option<LegacyTimingMinimum>,
 }
@@ -80,7 +77,6 @@ pub fn resolve_card_timing(
     })
 }
 impl ResolvedCardTiming {
-    /// One complete ordered traversal, retaining its note order/repetitions.
     pub fn ordered_preview(self, visits: usize) -> Result<(f32, f32), CardTimingError> {
         if visits == 0 {
             return Ok((0.0, 0.0));

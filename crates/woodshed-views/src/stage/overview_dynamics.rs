@@ -1,7 +1,3 @@
-//! Viewer-owned dynamics over Woodshed's disclosed Overview occurrences.
-//!
-//! Scenomise remains the arrangement authority. Pictograph's graph-free board
-//! supplies motion and its advertised curation actions; neither edits a Set.
 use std::collections::BTreeMap;
 
 use cartography::canvas::{
@@ -9,8 +5,6 @@ use cartography::canvas::{
 };
 use woodshed_core::session_overview::OverviewNodeId;
 
-/// Fixed score-space scale. Paint and native targets read the same inverse;
-/// fitting every moving frame would make a stationary item appear to move.
 const WORLD_SIZE: f32 = 1000.0;
 pub type DynamicsItem = (OverviewNodeId, (f32, f32), String);
 
@@ -59,9 +53,6 @@ fn normalized(at: (f32, f32)) -> (f32, f32) {
 }
 
 impl OverviewDynamics {
-    /// Reconcile only when disclosed slots, roles or motion intent change.
-    /// Motion is opt-in; reduced motion always wins over the saved preference.
-    /// Unknown law/role ids safely read as Still/Seeded.
     pub fn reconcile(
         &mut self,
         items: &[DynamicsItem],
@@ -75,8 +66,6 @@ impl OverviewDynamics {
         if self.items == items && self.roles == *roles && self.law == law && self.motion == motion {
             return;
         }
-        // A changed arrangement supplies new homes. Rebuild rather than keep
-        // the board's previous slot coordinates after an explicit restore.
         if self.items != items {
             self.board = PhysicsBoard::new();
             self.dragging = None;
@@ -131,8 +120,6 @@ impl OverviewDynamics {
             .collect()
     }
 
-    /// The host calls this once per presented frame and requests another only
-    /// while true. Paused/reduced-motion scenes never advance the simulation.
     pub fn tick(&mut self) -> bool {
         self.motion && self.board.tick()
     }
@@ -188,8 +175,6 @@ impl OverviewDynamics {
         }
     }
 
-    /// `normalized_delta` already inverts the host's viewport; camera zoom
-    /// must be divided out exactly once by the caller.
     pub fn key_move_by(&mut self, normalized_delta: (f32, f32)) -> bool {
         if !normalized_delta.0.is_finite() || !normalized_delta.1.is_finite() {
             return false;
@@ -221,12 +206,6 @@ impl OverviewDynamics {
 
     fn finish_move(&mut self) {
         if !self.motion && self.dragging.is_some() {
-            // Pin writes the next kinematic translation; reading the board
-            // before a tick otherwise drops at the stale position. A paused
-            // host must not advance unrelated dynamics to make input visible.
-            // Spawn a replacement board at the exact viewer positions, then
-            // reconcile original homes without stepping. Existing seeded
-            // positions survive the second sync; anchors return immediately.
             let mut positions = self.positions();
             if let Some(id) = self.dragging.as_ref() {
                 if self.board.role_of(&id.wire_key()) == Some(Role::Anchored) {

@@ -1,9 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Host key presses forwarded to the session, as Woodshed's Guitar section
-//! does: the session decides arming, learning and dispatch; this file turns a
-//! native key press into a shortcut and keeps text editing and app chords
-//! with the app. The native host reports no key-up, so a fresh press taps
-//! and OS autorepeat is consumed and never sent.
 use cambium_genet_winit_host::{Key, KeyPress, NamedKey, Runner};
 use layout_dom_api::{LayoutDom as _, LocalName, Namespace};
 use ringdown_model::{Command, LearnKind, Shortcut};
@@ -43,7 +37,6 @@ fn shortcut(press: &KeyPress) -> Option<Shortcut> {
     })
 }
 
-/// True while the caret is in a text field or an open menu.
 fn editing(runner: &Runner<AppState, Logic, Child>) -> bool {
     let handle = runner.dom();
     let dom = handle.borrow();
@@ -66,7 +59,6 @@ fn editing(runner: &Runner<AppState, Logic, Child>) -> bool {
     false
 }
 
-/// The host's key intercept. True when the session consumed the press.
 pub fn keyboard(runner: &mut Runner<AppState, Logic, Child>, press: &KeyPress) -> bool {
     let session = runner.state().session.clone();
     let learning_key = session
@@ -100,7 +92,6 @@ pub fn keyboard(runner: &mut Runner<AppState, Logic, Child>, press: &KeyPress) -
         };
         return session.key(&key, KeyEdge::Tap);
     }
-    // A held Enter/Space on a focused pad must not fire it repeatedly.
     if press.repeat && matches!(press.key, Key::Named(NamedKey::Enter | NamedKey::Space)) {
         return true;
     }

@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MPL-2.0
-
 [package]
 name = "audio-stems"
 version = "0.1.0"

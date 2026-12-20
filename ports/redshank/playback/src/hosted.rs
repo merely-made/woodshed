@@ -1,6 +1,3 @@
-//! The host owns Firewheel on its thread. The decoder worker requests writers
-//! here and continues to push PCM through their usual resampling channels.
-
 use std::sync::{
     Arc, Mutex, Weak,
     atomic::{AtomicU8, Ordering},
@@ -23,7 +20,6 @@ struct Shared {
     pending: Mutex<Vec<Weak<WriterRequest>>>,
 }
 
-/// The worker only holds a weak reference to the owner's graph driver.
 #[derive(Clone)]
 pub(super) struct HostedClient(Weak<Shared>);
 
@@ -55,8 +51,6 @@ impl HostedClient {
                 reply: Mutex::default(),
             });
             let mut pending = shared.pending.lock().unwrap_or_else(|e| e.into_inner());
-            // A host may suspend its frames while the worker loads or seeks.
-            // Keep at most the current episode and preview requests.
             pending.retain(|request| request.strong_count() != 0);
             pending.push(Arc::downgrade(&writer));
             writer
@@ -70,8 +64,6 @@ impl HostedClient {
     }
 }
 
-/// The graph half of a hosted Redshank player. Keep it with the surface, on
-/// the thread that owns the audio host. Dropping it releases the entire mount.
 pub struct PlaybackMount {
     graph: PlaybackGraph,
     shared: Option<Arc<Shared>>,
@@ -96,12 +88,6 @@ impl PlaybackMount {
         ))
     }
 
-    /// Admit and retire Redshank's writers and apply its gain. Call once per
-    /// frame before the process owner's single `AudioHost::service` call.
-    /// After a host reopen, create a new player and mount.
-    ///
-    /// # Errors
-    /// Reports a busy or stale mount, or a failed graph edit.
     pub fn tick(&mut self) -> Result<()> {
         let cleanup = self.graph.mount.with(|cx| {
             let mut i = 0;
@@ -116,7 +102,6 @@ impl PlaybackMount {
             }
             Ok::<_, MountError>(())
         });
-        // A reentrant caller can tick again after releasing the graph borrow.
         if matches!(cleanup, Err(MountError::Closed | MountError::Stale)) {
             self.shared.take();
         }
@@ -171,7 +156,6 @@ mod tests {
         driver.tick().unwrap();
         assert_eq!(nodes(&driver), baseline + 2);
         let active = client.sink(48_000, 2, &mut episode).unwrap().unwrap();
-        // Cancel an admitted preview before the worker collects its reply.
         drop(preview);
         driver.tick().unwrap();
         assert_eq!(nodes(&driver), baseline + 1);

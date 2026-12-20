@@ -185,7 +185,6 @@ pub struct RepresentationReceipt {
     pub complete_digest: Option<String>,
 }
 
-/// Evidence about bytes, not about whether two recordings sound alike.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum RepresentationIdentity {
     Same,
@@ -195,9 +194,6 @@ pub enum RepresentationIdentity {
 }
 
 impl RepresentationReceipt {
-    /// Full digests take precedence over server validators. Strong ETags are
-    /// scoped to the final resource URL; different tags need not mean different
-    /// bytes (RFC 9110, 8.8.1). Dates and equal lengths cannot establish identity.
     pub fn compare(&self, other: &Self) -> RepresentationIdentity {
         use RepresentationIdentity::{Different, Same, Unproven};
         if let (Some(a), Some(b)) = (&self.complete_digest, &other.complete_digest)
@@ -234,13 +230,10 @@ fn strong_etag(tag: &str) -> bool {
             .all(|b| *b == 0x21 || (0x23..=0x7e).contains(b) || *b >= 0x80)
 }
 
-/// Portable evidence for the version-one audio aligner. This data-only mirror
-/// keeps the durable model independent of the DSP implementation.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct AudioFingerprint {
     pub version: u16,
     pub frame_ms: u16,
-    /// Anchor relative to the first stored frame, including its subframe tail.
     pub anchor_offset_ms: u32,
     pub frames: Vec<[u8; 16]>,
 }
@@ -267,8 +260,6 @@ impl AudioFingerprint {
     }
 }
 
-/// An estimated point on complete destination bytes, with the exact original
-/// target that authorized its computation. Similarity is not a probability.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct DerivedPosition {
     pub original_target: TimedTarget,
@@ -284,20 +275,15 @@ pub struct DerivedPosition {
 pub struct TimedTarget {
     pub item_id: ItemId,
     pub offset_ms: u64,
-    /// `Some` for a span target; the annotation covers `offset_ms..end_offset_ms`.
     #[serde(default)]
     pub end_offset_ms: Option<u64>,
-    /// The raw press offset before the reaction offset was subtracted.
     #[serde(default)]
     pub pressed_offset_ms: Option<u64>,
     pub representation: RepresentationReceipt,
-    /// Source-time audio evidence frozen with the original target. Old notes
-    /// remain readable and retain their original timestamps without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fingerprint: Option<AudioFingerprint>,
 }
 
-/// A host-frozen target used while capturing a text or voice note.
 pub type CaptureAnchor = TimedTarget;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -331,7 +317,6 @@ pub enum CapturePlaybackBehavior {
     Continue,
 }
 
-/// Whether a note is the listener's alone or may be shared on export.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NotePrivacy {
@@ -340,7 +325,6 @@ pub enum NotePrivacy {
     Shareable,
 }
 
-/// How often subscriptions refresh themselves. The host owns the clock.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RefreshSchedule {
@@ -350,8 +334,6 @@ pub enum RefreshSchedule {
     Daily,
 }
 
-/// Where a completed item reopens: from the beginning, or from where the
-/// listener stopped.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ResumeCompleted {
@@ -360,7 +342,6 @@ pub enum ResumeCompleted {
     Saved,
 }
 
-/// Which palette seed the surfaces derive their roles from.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ThemeSeed {
@@ -386,27 +367,22 @@ pub struct ListenerSettings {
     pub skip_backward_ms: u64,
     #[serde(default = "default_cache_budget_bytes")]
     pub cache_budget_bytes: u64,
-    /// Maximum response bytes read when subscribing to or refreshing a feed.
     #[serde(default = "default_feed_max_bytes")]
     pub feed_max_bytes: u64,
-    /// Requested playback rate in percent; the backend reports the effective one.
     #[serde(default = "default_playback_rate_percent")]
     pub playback_rate_percent: u16,
     #[serde(default = "default_volume_percent")]
     pub volume_percent: u8,
-    /// Subtracted from a capture press so the anchor lands before the reaction.
     #[serde(default)]
     pub reaction_offset_ms: u64,
     #[serde(default = "default_resume_after_capture")]
     pub resume_after_capture: bool,
-    /// While a capture ducks playback, the volume is scaled to this percent.
     #[serde(default = "default_duck_volume_percent")]
     pub duck_volume_percent: u8,
     #[serde(default)]
     pub note_privacy: NotePrivacy,
     #[serde(default)]
     pub refresh_schedule: RefreshSchedule,
-    /// Where a completed item reopens when it is selected again.
     #[serde(default)]
     pub resume_completed_from: ResumeCompleted,
     #[serde(default)]
@@ -417,12 +393,10 @@ pub struct ListenerSettings {
     pub seed: ThemeSeed,
     #[serde(default)]
     pub mode: ThemeMode,
-    /// Audio preceding a note retained as a fingerprint; zero disables capture.
     #[serde(default = "default_alignment_window_ms")]
     pub alignment_window_ms: u64,
     #[serde(default = "default_alignment_min_confidence_per_mille")]
     pub alignment_min_confidence_per_mille: u16,
-    /// Maximum decoded source duration searched by an explicit realignment.
     #[serde(default = "default_alignment_max_search_ms")]
     pub alignment_max_search_ms: u64,
 }
@@ -494,7 +468,6 @@ impl Default for ListenerSettings {
 }
 
 impl ListenerSettings {
-    /// Keep the network read bounded even for manually edited persisted settings.
     pub fn effective_feed_max_bytes(&self) -> u64 {
         self.feed_max_bytes
             .clamp(MIN_FEED_MAX_BYTES, MAX_FEED_MAX_BYTES)
@@ -527,25 +500,20 @@ pub struct Progress {
     pub updated_at_ms: u64,
 }
 
-/// One stretch of listening, as the trail projection reads it.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct ListeningSession {
     pub item_id: ItemId,
-    /// Source offsets the session covered.
     pub start_ms: u64,
     pub stop_ms: u64,
-    /// Wall clock, host-supplied.
     pub started_at_ms: u64,
     pub ended_at_ms: u64,
     pub completed: bool,
 }
 
-/// The newest sessions the model keeps; older ones are dropped on record.
 pub const MAX_LISTENING_SESSIONS: usize = 500;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct RedshankModel {
-    /// Explicitly saved transcript sources; retained offline in the model store.
     #[serde(default)]
     pub transcripts: BTreeMap<ItemId, SavedTranscript>,
     pub schema_version: u32,
@@ -557,13 +525,10 @@ pub struct RedshankModel {
     pub selected_item: Option<ItemId>,
     pub progress: BTreeMap<ItemId, Progress>,
     pub annotations: BTreeMap<AnnotationId, Annotation>,
-    /// Estimated point positions on a different complete recording. These
-    /// never replace the original target or assert a remapped span end.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub derived_positions: BTreeMap<AnnotationId, DerivedPosition>,
     #[serde(default)]
     pub listening_sessions: Vec<ListeningSession>,
-    /// Items the listener kept to hand; the Overview projections mark them.
     #[serde(default)]
     pub pinned: BTreeSet<ItemId>,
     pub settings: ListenerSettings,
@@ -614,8 +579,6 @@ impl RedshankModel {
             .insert(subscription.feed_url.clone(), subscription);
     }
 
-    /// Merge refreshed feed metadata while retaining a completed local download
-    /// when it still represents the same enclosure URL.
     pub fn upsert_feed_item(&mut self, mut item: LibraryItem) -> Result<bool, ModelError> {
         let LibraryItem::FeedEpisode { id, source, .. } = &item else {
             return Err(ModelError::MissingItem(item.id().clone()));
@@ -633,8 +596,6 @@ impl RedshankModel {
         Ok(inserted)
     }
 
-    /// Unique cached objects from least to most recently used. Shared objects
-    /// take the newest use of any referring item, then paths break ties.
     pub fn cache_eviction_order(&self) -> Vec<CacheCandidate> {
         let mut candidates = BTreeMap::<String, CacheCandidate>::new();
         for (id, item) in &self.library {
@@ -717,7 +678,6 @@ impl RedshankModel {
         self.pinned.contains(id)
     }
 
-    /// Pin or unpin one item; returns its new pinned state.
     pub fn toggle_pin(&mut self, id: &ItemId) -> Result<bool, ModelError> {
         self.require_item(id)?;
         if self.pinned.remove(id) {
@@ -759,7 +719,6 @@ impl RedshankModel {
         })
     }
 
-    /// A text note covering `anchor.offset_ms..end_offset_ms` of one item.
     pub fn add_span_annotation(
         &mut self,
         id: AnnotationId,
@@ -779,8 +738,6 @@ impl RedshankModel {
         })
     }
 
-    /// Append a listening session, keeping only the newest
-    /// [`MAX_LISTENING_SESSIONS`].
     pub fn record_listening_session(&mut self, session: ListeningSession) {
         self.listening_sessions.push(session);
         let overflow = self
@@ -792,10 +749,6 @@ impl RedshankModel {
         }
     }
 
-    /// The IRI an exported annotation targets. The model's source is always
-    /// an IRI (a `SpecificResource`'s `source` must be one); a local path
-    /// becomes a `file:` URL, and anything with no URL of its own is named
-    /// by its library identity under the port's own scheme.
     fn annotation_source(&self, note: &Annotation) -> String {
         if let Some(url) = note.target.representation.final_url.as_deref().or(note
             .target
@@ -824,14 +777,10 @@ impl RedshankModel {
         }
     }
 
-    /// One item's shareable annotations as a W3C Web Annotation page. Pure:
-    /// no I/O. Private notes are the listener's alone and stay out; a note
-    /// is made shareable per note before it leaves.
     pub fn export_annotations(&self, item: &ItemId) -> serde_json::Value {
         self.annotation_page(item, None)
     }
 
-    /// The same export as pretty JSON text, for hosts without serde_json.
     pub fn export_annotations_json(&self, item: &ItemId) -> String {
         serde_json::to_string_pretty(&self.export_annotations(item))
             .unwrap_or_else(|error| format!("{{\"error\":\"{error}\"}}"))
@@ -873,7 +822,6 @@ impl RedshankModel {
         })
     }
 
-    /// Keep a note to the listener, or let the export carry it.
     pub fn set_annotation_privacy(
         &mut self,
         id: &AnnotationId,
@@ -901,9 +849,6 @@ impl RedshankModel {
         Ok(())
     }
 
-    /// Admit a completed alignment only while its frozen source target still
-    /// exists unchanged. The host separately verifies that the destination is
-    /// still its downloaded current copy when the asynchronous reply arrives.
     pub fn store_derived_position(
         &mut self,
         id: &AnnotationId,
@@ -914,9 +859,6 @@ impl RedshankModel {
         Ok(())
     }
 
-    /// Recheck durable evidence before using a saved position. Deserialization
-    /// does not pass through the producer's admission method, and the listener
-    /// may have raised the similarity threshold since the result was saved.
     pub fn validate_derived_position(
         &self,
         id: &AnnotationId,
@@ -1000,14 +942,10 @@ impl RedshankModel {
     }
 }
 
-/// A media-fragment temporal value, `t=start` or `t=start,end`, in seconds.
-/// A note's IRI on export: the same name Turnstone gives its graph node.
 pub fn note_iri(id: &AnnotationId) -> String {
     format!("mere://redshank/note/{}", id.0)
 }
 
-/// Current voice bodies have a `voice:` IRI. Qualify an older local blob key
-/// in Redshank's namespace when projecting the native body onto the web.
 fn voice_body_iri(blob_id: &str) -> String {
     if !blob_id.chars().any(char::is_whitespace) && url::Url::parse(blob_id).is_ok() {
         return blob_id.to_owned();
@@ -1017,13 +955,10 @@ fn voice_body_iri(blob_id: &str) -> String {
     base.into()
 }
 
-/// A library item's IRI, for a source that has no URL of its own.
 pub fn item_iri(id: &ItemId) -> String {
     format!("mere://redshank/item/{}", id.0)
 }
 
-/// An absolute local path as a `file:` URL. A relative path has no URL, and
-/// a host with no file system (the browser) has none for any path.
 fn local_file_iri(path: &str) -> Option<String> {
     #[cfg(any(unix, windows))]
     {
@@ -1036,10 +971,6 @@ fn local_file_iri(path: &str) -> Option<String> {
     }
 }
 
-/// Milliseconds since the Unix epoch as an RFC 3339 UTC date-time, which is
-/// the `xsd:dateTime` the Web Annotation model wants for `created`. Pure
-/// proleptic-Gregorian arithmetic (Howard Hinnant's civil-from-days), so the
-/// model stays free of a calendar dependency.
 pub fn rfc3339_utc(ms: u64) -> String {
     let seconds = ms / 1_000;
     let millis = ms % 1_000;
@@ -1276,8 +1207,6 @@ mod tests {
         assert_eq!(model.selected_item, None);
     }
 
-    /// A verbatim document written by the 2026-09-13 schema, before this
-    /// change added settings, targets, privacy, and listening sessions.
     const STORED_2026_09_13: &str = r#"{
       "schema_version": 1,
       "library": {
@@ -1444,8 +1373,6 @@ mod tests {
                 2,
             )
             .unwrap();
-        // New notes take the settings' privacy, Private by default, and a
-        // private note is the listener's alone: it is not exported.
         assert!(
             model.export_annotations(&id)["items"]
                 .as_array()
@@ -1476,7 +1403,6 @@ mod tests {
 
     #[test]
     fn created_is_an_rfc3339_utc_date_time() {
-        // Values cross-checked against Python's datetime.fromtimestamp(utc).
         assert_eq!(rfc3339_utc(0), "1970-01-01T00:00:00.000Z");
         assert_eq!(rfc3339_utc(951_782_400_000), "2000-02-29T00:00:00.000Z");
         assert_eq!(rfc3339_utc(1_758_900_000_000), "2025-09-26T15:20:00.000Z");
@@ -1613,7 +1539,6 @@ mod tests {
         assert!(model.toggle_pin(&id).is_err());
     }
 
-    /// A store written before this pass has neither key; both default.
     #[test]
     fn a_store_without_pins_or_resume_policy_still_loads() {
         let stored = r#"{"schema_version":1,"library":{},"queue":[],"progress":{},

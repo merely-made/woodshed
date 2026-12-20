@@ -1,8 +1,3 @@
-//! Conservative, bounded audio-anchor matching. Feed decoded PCM before any
-//! speed or gain effects. Positions are estimates on a 100 ms grid, not proof
-//! of an exact edit boundary. Version 1 is validated on synthetic fixtures;
-//! speech, lossy codecs and real dynamic advertisements need separate receipts.
-
 use std::{collections::VecDeque, error::Error, fmt};
 
 pub const FINGERPRINT_VERSION: u16 = 1;
@@ -17,8 +12,6 @@ pub type FeatureFrame = [u8; BANDS];
 pub struct Fingerprint {
     pub version: u16,
     pub frame_ms: u16,
-    /// Offset from the first complete feature frame to the original anchor.
-    /// Includes at most one unfinished frame, whose audio is not fingerprinted.
     pub anchor_offset_ms: u32,
     pub frames: Vec<FeatureFrame>,
 }
@@ -86,7 +79,6 @@ pub struct AlignmentConfig {
     pub min_tail_frame_score: f32,
     pub min_separation: f32,
     pub tail_ms: u32,
-    /// Matches within this distance are one timing neighbourhood.
     pub ambiguity_distance_ms: u32,
     pub silence_rms: f32,
 }
@@ -216,8 +208,6 @@ impl Extractor {
     }
 }
 
-// A small Goertzel bank, independently implemented here. L2-normalized band
-// amplitudes remove overall gain; a Hann window reduces phase sensitivity.
 fn features(samples: &[f32], silence_rms: f32) -> FeatureFrame {
     let power = samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32;
     if power.sqrt() <= silence_rms {
@@ -273,7 +263,6 @@ fn usable(frames: &[FeatureFrame]) -> Result<(), AlignmentError> {
     if active * 4 < frames.len() * 3 || variation < frames.len() as f32 * 0.015 {
         return Err(AlignmentError::LowInformation);
     }
-    // A silent tail cannot establish the anchor even when earlier audio matches.
     if frames
         .iter()
         .rev()
@@ -285,8 +274,6 @@ fn usable(frames: &[FeatureFrame]) -> Result<(), AlignmentError> {
     Ok(())
 }
 
-/// Retains only the configured preceding audio window. Reset by constructing a
-/// new builder after a seek, discontinuity or PCM format change.
 pub struct FingerprintBuilder {
     extractor: Extractor,
     config: FingerprintConfig,
@@ -329,9 +316,6 @@ impl FingerprintBuilder {
         self.fingerprint_at(anchor, self.config.window_ms)
     }
 
-    /// Select preceding context for a presented source anchor, measured from
-    /// this builder's creation/reset. This keeps decoded lookahead out of the
-    /// note. The caller owns absolute source offsets and seek/reset detection.
     pub fn fingerprint_at(
         &self,
         anchor_relative_ms: u64,
@@ -379,7 +363,6 @@ impl FingerprintBuilder {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AlignmentMatch {
     pub position_ms: u64,
-    /// Similarity, not a calibrated probability of correctness.
     pub confidence: f32,
     pub runner_up_score: f32,
 }
@@ -392,9 +375,6 @@ struct Candidate {
     tail_min: f32,
 }
 
-/// Streams a complete candidate copy from its beginning. Memory is bounded by
-/// the reference window and 64 separated candidates. The host must bind results
-/// to the digest of the immutable bytes decoded, and persist algorithm version.
 pub struct AlignmentSearcher {
     extractor: Extractor,
     reference: Fingerprint,
@@ -461,8 +441,6 @@ impl AlignmentSearcher {
             tail: tail / tail_count as f32,
             tail_min,
         };
-        // Keep a representative for each nearby peak. Separate identical
-        // passages remain independent candidates and therefore refuse.
         if let Some(existing) = self.candidates.iter_mut().find(|c| {
             c.start_ms.abs_diff(candidate.start_ms) <= u64::from(self.config.ambiguity_distance_ms)
         }) {

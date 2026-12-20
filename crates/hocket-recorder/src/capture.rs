@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Recorder {
@@ -37,8 +31,6 @@ impl Recorder {
         }
         if let Some(error) = observation.error {
             self.status = error.clone();
-            // A failing observation cannot admit a new take in this service
-            // pass. A later healthy availability/observation can recover it.
             self.availability.input = false;
             self.availability.error = Some(error);
         }
@@ -51,12 +43,8 @@ impl Recorder {
                 .as_ref()
                 .is_some_and(|ticket| ticket.token == token)
         }) {
-            // Explicit retirement distinguishes an abort from a temporarily
-            // idle backend that has not executed an accepted command yet.
             self.ticket = None;
         }
-        // Reconcile failed targeted stop intent even without another gesture.
-        // New audible intent may supersede a pending stop in play_from_store.
         for key in self.pending_stops.clone() {
             self.stop_voice(audio, key);
         }

@@ -1,13 +1,3 @@
-//! The Song lane's portable model (S4 slice 7 + slice 10 editor).
-//!
-//! [`SongBar`] is the neutral bar description the core and views share:
-//! everything the timeline renders and everything an audio backend needs
-//! to voice the bar (pre-computed chord-tone frequencies, so backends
-//! stay theory-free — the same posture as woodshed-audio's `ChordRef`).
-//! [`SongDoc`] wraps the bar list with the song-level transport flags.
-//! The desktop backend converts these into `woodshed_audio::Song`; the
-//! web backend will voice them through Web Audio.
-
 use serde::{Deserialize, Serialize};
 
 use crate::{StageState, format_role};
@@ -17,39 +7,24 @@ use woodshedding::pitch::{Pitch, Spelling};
 use woodshedding::progression::catalog as progression_catalog;
 use woodshedding::scale::catalog as scale_catalog;
 
-/// One timeline bar: display strings + the voicing data a backend needs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SongBar {
-    /// Stable occurrence identity; editing or reordering retains it.
     #[serde(default)]
     pub id: BarId,
-    /// Section / role label ("I", "Chorus"); doubles as the section
-    /// marker in the timeline.
     pub label: String,
-    /// Authored chord display label ("A", "Dm7"), retained while muted.
     pub chord_label: String,
-    /// Chord catalog key for backends that re-derive ("Major", "Minor 7").
     pub formula_name: String,
-    /// Whether this bar is explicitly muted. Older playback admitted a chord
-    /// only when its root frequency was positive, which `is_silent` retains.
     #[serde(default)]
     pub silent: bool,
-    /// Root pitch class (0 = C .. 11 = B), the editor's handle. Serde
-    /// default keeps older saves (which predate the field) loading.
     #[serde(default)]
     pub root_pc: u8,
-    /// Authored root frequency in Hz; legacy zero-root bars remain inaudible.
     pub root_freq_hz: f32,
-    /// Pre-computed chord-tone frequencies, lowest first.
     pub pitches_hz: Vec<f32>,
     pub bpm: f32,
-    /// Time-signature numerator (denominator 4 until meter editing lands).
     pub beats: u8,
-    /// Measures this bar block spans (>= 1).
     pub length: u8,
 }
 
-/// Base MIDI for a root pitch class — C3 (matches `dots_for_card`).
 const ROOT_BASE_MIDI: i32 = 48;
 
 impl Default for SongBar {
@@ -73,14 +48,10 @@ impl Default for SongBar {
 }
 
 impl SongBar {
-    /// Whether playback should omit this bar's chord while retaining its
-    /// authored voicing for a later unmute. The positive-root check matches
-    /// legacy playback, including custom/empty-formula bars.
     pub fn is_silent(&self) -> bool {
         self.silent || !(self.root_freq_hz > 0.0)
     }
 
-    /// The root pitch for this bar's `root_pc` (C-relative, octave 3).
     fn root_pitch(&self) -> Pitch {
         Pitch::from_midi(
             ROOT_BASE_MIDI + (self.root_pc % 12) as i32,
@@ -88,7 +59,6 @@ impl SongBar {
         )
     }
 
-    /// Note name for the current root ("C", "F#") — no octave.
     pub fn root_name(&self) -> String {
         let p = self.root_pitch();
         format!("{}{}", p.name, p.accidental)
@@ -101,9 +71,6 @@ impl SongBar {
             .unwrap_or(&chord_catalog()[0])
     }
 
-    /// Recompute `root_freq_hz`, `pitches_hz`, and `chord_label` from the
-    /// current `root_pc` + `formula_name`. An empty formula clears authored
-    /// voicing. Chord edits leave the explicit mute state unchanged.
     pub fn revoice(&mut self) {
         if self.formula_name.is_empty() {
             self.root_freq_hz = 0.0;
@@ -122,7 +89,6 @@ impl SongBar {
         self.chord_label = format!("{}{}{}", root.name, root.accidental, formula.symbol);
     }
 
-    /// Cycle the root up a semitone (wraps C→B→C), revoicing.
     pub fn cycle_root(&mut self) {
         self.root_pc = (self.root_pc + 1) % 12;
         if !self.formula_name.is_empty() {
@@ -130,8 +96,6 @@ impl SongBar {
         }
     }
 
-    /// Cycle the chord quality through the catalog (revoicing). An empty
-    /// `formula_name` re-enters at the first catalog entry.
     pub fn cycle_formula(&mut self) {
         let names: Vec<&str> = chord_catalog().iter().map(|c| c.name).collect();
         let next = match names.iter().position(|n| *n == self.formula_name.as_str()) {
@@ -142,9 +106,6 @@ impl SongBar {
         self.revoice();
     }
 
-    /// Toggle chord playback without changing any authored chord payload.
-    /// An old inaudible bar with no chord payload remains a rest when unmuted;
-    /// the toggle never invents a chord or rewrites authored fields.
     pub fn toggle_silent(&mut self) {
         if self.is_silent() {
             self.silent = false;
@@ -172,18 +133,14 @@ impl SongBar {
     }
 }
 
-/// Common section names the editor cycles through (empty = no section).
 pub const SECTION_LABELS: [&str; 6] = ["", "Intro", "Verse", "Chorus", "Bridge", "Outro"];
 
-/// The song document: bars plus the song-level transport flags.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SongDoc {
     pub name: String,
     pub bars: Vec<SongBar>,
-    /// Stop at the last bar instead of looping.
     pub one_shot: bool,
-    /// Metronome click sounds during playback.
     pub click: bool,
 }
 
@@ -220,7 +177,6 @@ impl SongDoc {
         self.check_bar_ids(false)
     }
 
-    /// Legacy standalone songs had ordered bars without identities.
     pub fn admit_bar_ids(&mut self) -> Result<(), &'static str> {
         self.check_bar_ids(true)?;
         for bar in &mut self.bars {
@@ -235,8 +191,6 @@ impl SongDoc {
         self.bars.iter().position(|bar| bar.id == id)
     }
 
-    /// Insert a fresh blank bar after `idx` (or at the end), inheriting
-    /// the neighbour's tempo so a new bar reads as a continuation.
     pub fn add_bar_after(&mut self, idx: usize) -> usize {
         let mut bar = SongBar::default();
         if let Some(src) = self.bars.get(idx) {
@@ -248,7 +202,6 @@ impl SongDoc {
         at
     }
 
-    /// Duplicate the bar at `idx` right after it. No-op on an empty doc.
     pub fn duplicate(&mut self, idx: usize) -> usize {
         if let Some(mut bar) = self.bars.get(idx).cloned() {
             bar.id = BarId::fresh();
@@ -260,7 +213,6 @@ impl SongDoc {
         }
     }
 
-    /// Remove the bar at `idx`; returns the clamped new cursor.
     pub fn remove(&mut self, idx: usize) -> usize {
         if idx < self.bars.len() {
             self.bars.remove(idx);
@@ -268,8 +220,6 @@ impl SongDoc {
         idx.min(self.bars.len().saturating_sub(1))
     }
 
-    /// Swap the bar at `idx` with its neighbour in `dir` (-1 / +1);
-    /// returns the moved bar's new index.
     pub fn move_bar(&mut self, idx: usize, dir: i32) -> usize {
         let target = idx as i32 + dir;
         if idx >= self.bars.len() || target < 0 || target as usize >= self.bars.len() {
@@ -281,9 +231,6 @@ impl SongDoc {
     }
 }
 
-/// Materialize the selected progression as a song document — the "From
-/// progression" flow (one bar block per chord, roman-numeral section
-/// labels). `None` until a progression is selected.
 pub fn song_from_progression(state: &StageState, bpm: f32) -> Option<SongDoc> {
     let idx = state.progression_idx?;
     let prog = progression_catalog().get(idx)?;
@@ -371,10 +318,10 @@ mod tests {
         let mut bar = SongBar::default();
         assert_eq!(bar.root_name(), "C");
         assert_eq!(bar.chord_label, "C");
-        bar.cycle_root(); // C -> C#
+        bar.cycle_root();
         assert_eq!(bar.root_name(), "C#");
         assert!(bar.chord_label.starts_with("C#"));
-        bar.cycle_formula(); // Major -> next (Minor)
+        bar.cycle_formula();
         assert_ne!(bar.formula_name, "Major");
         assert!(bar.root_freq_hz > 0.0);
         let authored = bar.clone();
@@ -534,7 +481,7 @@ mod tests {
             one_shot: false,
             click: true,
         };
-        doc.bars[0].cycle_root(); // C#, distinguishes bar 0
+        doc.bars[0].cycle_root();
         let at = doc.add_bar_after(0);
         assert_eq!(at, 1);
         assert_eq!(doc.bars.len(), 3);

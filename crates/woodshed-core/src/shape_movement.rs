@@ -1,8 +1,3 @@
-//! Exact physical-contact movement between two selected chord shapes.
-//!
-//! This module reports neck geometry only. It neither assigns fingers nor
-//! treats a marked sounding note as a released physical contact.
-
 use crate::StageState;
 use crate::card_shapes::{
     CardShapeStatus, CardShapeUnavailable, ResolvedCardShape, ResolvedShapeSetup,
@@ -10,8 +5,6 @@ use crate::card_shapes::{
 use woodshedding::fretboard::StringPlay;
 use woodshedding::rehearsal::Card;
 
-/// A sounding string's shape contact. `Open` is explicit, including when a
-/// capo supplies the concert pitch; it is not a player-fretted contact.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShapeContact {
     Open { string_index: usize },
@@ -26,9 +19,6 @@ impl ShapeContact {
     }
 }
 
-/// One string's physical-contact change. Open-to-fretted and
-/// fretted-to-open transitions are respectively `Added` and `Dropped`; they
-/// have no invented travel cost. Muted strings have no contact.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShapeStringMovement {
     Held {
@@ -59,9 +49,6 @@ impl ShapeStringMovement {
     }
 }
 
-/// Separate, directly observable physical facts about two selected shapes.
-/// `position_shift` is right-lowest-fretted minus left-lowest-fretted in
-/// physical fret numbers. It is absent if either shape has no fretted contact.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShapeMovement {
     pub per_string: Vec<ShapeStringMovement>,
@@ -71,7 +58,6 @@ pub struct ShapeMovement {
     pub position_shift: Option<i16>,
 }
 
-/// Why two cards cannot be compared as selected shapes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShapeMovementUnavailable {
     LeftNotChord,
@@ -182,10 +168,6 @@ fn compare_resolved(left: &ResolvedCardShape, right: &ResolvedCardShape) -> Shap
 }
 
 impl StageState {
-    /// Compare two selected shapes under the same exact resolved setup.
-    ///
-    /// This is shape/neck movement, not finger movement or an ergonomic score.
-    /// Mark and mute settings do not change the selected physical contacts.
     pub fn compare_cards(
         &self,
         left: &Card,

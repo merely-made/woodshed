@@ -1,4 +1,3 @@
-//! Bounded mixed backing acceptance using real host admission and sealed storage.
 use super::{Ctx, Shared};
 use serde_json::{Value, json};
 use std::{cell::RefCell, io::Write, path::PathBuf, rc::Rc};
@@ -285,8 +284,6 @@ fn report(ui: &UiState, shared: &mut Shared) -> Result<Value, String> {
             "bpm":take.bpm,"beats":take.beats,"bars":take.bars,"seconds":take.seconds,"legacy_clock":take.legacy_clock,
             "pcm_bits_digest":woodshed_core::loop_capture::pcm_digest(&bits),"sealed_pcm_exact":true}));
     }
-    // This is a read-only reference render of the actual host-admitted snapshot.
-    // The scenario's Export WAV action separately exercises the normal host worker.
     let mut wav = std::io::Cursor::new(Vec::new());
     let export = woodshed_audio::offline::export_song_wav_to(&song, rate, &mut wav)
         .map_err(|e| e.to_string())?;
@@ -431,9 +428,6 @@ fn seconds_checkpoint(ui: &UiState, shared: &mut Shared, name: &str) -> bool {
         }
         let rate = report["rate"].as_u64().ok_or("no rate")? as f64;
         let beats = if name == "baseline" { 3 } else { 5 };
-        // Sum separately rounded segment endpoints; at 44.1 kHz the two
-        // fractional-second segments together differ by one frame from a
-        // single rounded total-seconds expression.
         let expected_frames = beats * (rate * 60.0 / 240.0).round() as u64
             + (1.125 * rate).round() as u64
             + (0.875 * rate).round() as u64;

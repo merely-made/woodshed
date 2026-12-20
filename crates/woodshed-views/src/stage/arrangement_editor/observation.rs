@@ -1,10 +1,7 @@
-//! Exact observations for typed authoring. No editor, persistence or revision owner.
 use super::{Draft, SavedProgressionArrangement, Set, Span, SurfaceTheme, WorkingSetId};
 use std::collections::{BTreeMap, BTreeSet};
 use woodshedding::rehearsal::CardId;
 
-/// Text stays exact, including invalid/incomplete input. Caret and focus are not
-/// authored state and must not dirty a draft or cancel an otherwise valid drag.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct DraftSnapshot {
     context: SavedProgressionArrangement,
@@ -41,11 +38,6 @@ impl DraftSnapshot {
     }
 }
 
-/// One observation is used by both preview reuse and gesture validation. The
-/// entire Set remains covered, including Card order/content outside alignment.
-/// Retain exact encoded bytes for the Set, preserving the prior source guard
-/// even for signed zero and map ordering. This is value equality, not a
-/// monotonic edit revision or durable identity.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ArrangementObservation {
     pub(super) owner: WorkingSetId,
