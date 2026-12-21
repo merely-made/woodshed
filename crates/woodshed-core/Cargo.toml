@@ -18,9 +18,9 @@ woodshedding = { workspace = true }
 scenomise = { workspace = true, optional = true, features = ["djot"] }
 blake3 = { workspace = true }
 woodshed-graph = { workspace = true }
-sceno = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-sceno-backdrops = { git = "https://github.com/merely-made/graphshell.git", branch = "main", optional = true }
-scenotime = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+sceno = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+sceno-backdrops = { git = "https://github.com/merely-made/scenograph.git", branch = "main", optional = true }
+scenotime = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 tabard = { workspace = true }
 serde = { workspace = true }
 uuid = { workspace = true, features = ["js"] }
