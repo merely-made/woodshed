@@ -1,4 +1,4 @@
-# house hooks --no-decisions --bans . --bans ports/hocket --bans ports/redshank --bans ports/ringdown --patches
+# house hooks --no-decisions --bans . --bans ports/hocket --bans ports/redshank --bans ports/ringdown --bans authority-guest --patches
 fail_fast: true
 default_install_hook_types: [pre-commit, post-commit, pre-push]
 default_stages: [pre-commit]
@@ -38,6 +38,12 @@ repos:
       - id: convergence-ports-ringdown
         name: convergence ports/ringdown
         entry: house convergence --manifest ports/ringdown/Cargo.toml
+        language: system
+        files: '(^|/)(Cargo\.toml|rust-toolchain(\.toml)?|deny\.toml|duplicates\.toml|\.pre-commit-config\.yaml|\.cargo/.*|[^/]+\.rs)$'
+        pass_filenames: false
+      - id: convergence-authority-guest
+        name: convergence authority-guest
+        entry: house convergence --manifest authority-guest/Cargo.toml
         language: system
         files: '(^|/)(Cargo\.toml|rust-toolchain(\.toml)?|deny\.toml|duplicates\.toml|\.pre-commit-config\.yaml|\.cargo/.*|[^/]+\.rs)$'
         pass_filenames: false

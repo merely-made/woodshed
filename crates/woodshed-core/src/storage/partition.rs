@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use woodshedding::rehearsal::{Set, SetGraphEdgeKind};
 
+use super::records::Slot;
 use super::{AppSection, PersistedSession};
 use crate::Lens;
 use crate::arpeggio::ArpeggioDirection;
@@ -386,6 +387,55 @@ fn local_settings(mut value: serde_json::Value) -> Result<AppSettings, serde_jso
         value,
     )?;
     Ok(authored.with_device(device))
+}
+
+pub(super) fn halves(
+    slot: Slot,
+    checkpoint: &str,
+) -> Result<(serde_json::Value, serde_json::Value), String> {
+    let value: serde_json::Value = serde_json::from_str(checkpoint).map_err(|e| e.to_string())?;
+    match slot {
+        Slot::Session => local_session(value.clone()).map(drop)?,
+        Slot::Settings => local_settings(value.clone())
+            .map(drop)
+            .map_err(|e| e.to_string())?,
+    }
+    let mut halves = ["authored", "device"].map(|half| value.get(half).cloned());
+    match (halves[0].take(), halves[1].take()) {
+        (Some(authored), Some(device)) => Ok((authored, device)),
+        _ => Err("That practice is not a local checkpoint.".into()),
+    }
+}
+
+pub(super) fn whole(
+    slot: Slot,
+    authored: serde_json::Value,
+    device: Option<serde_json::Value>,
+) -> Result<String, String> {
+    fn half<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> Result<T, String> {
+        serde_json::from_value(value).map_err(|e| e.to_string())
+    }
+    match slot {
+        Slot::Session => {
+            let device = match device {
+                Some(device) => half(device)?,
+                None => PersistedSession::default().into_parts().1,
+            };
+            half::<AuthoredSession>(authored)?
+                .with_device(device)?
+                .into_local_checkpoint()
+        },
+        Slot::Settings => {
+            let device = match device {
+                Some(device) => half(device)?,
+                None => AppSettings::default().into_parts().1,
+            };
+            half::<AuthoredSettings>(authored)?
+                .with_device(device)
+                .into_local_checkpoint()
+                .map_err(|e| e.to_string())
+        },
+    }
 }
 
 pub(super) fn unfold_local(slot: &str, contents: String) -> Result<String, String> {

@@ -1,6 +1,8 @@
 /target
 /ports/*/target
 /validation/*/target
+/authority-guest/target/
+/authority-guest/wit/
 /dist
 /.cargo/config.toml
 .idea/

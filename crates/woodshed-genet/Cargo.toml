@@ -56,10 +56,21 @@ tempfile = "3"
 dramatis = { workspace = true }
 ostiary = { workspace = true }
 castellan-client = { workspace = true }
+catchment = { git = "https://github.com/merely-made/mere.git", branch = "main" }
+dramatis-resident = { git = "https://github.com/merely-made/dramatis.git", branch = "main", default-features = false }
+graphshell-door = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["projection-door"] }
+kernel = { package = "incipit-graph", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+mere-resident = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false }
+music-records.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread"] }
 
 rfd = { version = "0.17.2", default-features = false }
 
 [dev-dependencies]
+eidetic = { git = "https://github.com/merely-made/eidetic.git", branch = "main", features = ["pack-signing"] }
+mere = { version = "0.1.0", git = "https://github.com/merely-made/mere.git", branch = "main", default-features = false }
+castellan = { git = "https://github.com/merely-made/dramatis.git", branch = "main", features = ["keeper", "test-support"] }
+mere-resident = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["in-process-custody"] }
 woodshed-playback = { workspace = true, features = ["test-support"] }
 midi-runtime = { workspace = true, features = ["test-support"] }
 ringdown-session = { workspace = true, features = ["test-support"] }

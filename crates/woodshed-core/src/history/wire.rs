@@ -3,6 +3,33 @@ use super::*;
 #[derive(Deserialize)]
 struct FlatLog {
     events: Vec<PracticeEvent>,
+    #[serde(default)]
+    passages: Vec<PassageObservation>,
+}
+
+impl PracticeHistory {
+    pub fn listed(&self) -> serde_json::Result<serde_json::Value> {
+        let mut events = self.recent(self.len());
+        events.reverse();
+        Ok(serde_json::json!({
+            "events": serde_json::to_value(events)?,
+            "passages": serde_json::to_value(&self.passages)?,
+        }))
+    }
+}
+
+fn check_passages<E: serde::de::Error>(passages: &[PassageObservation]) -> Result<(), E> {
+    if passages.iter().any(|x| {
+        !x.pair.from.is_assigned()
+            || !x.pair.to.is_assigned()
+            || x.pair.from == x.pair.to
+            || !x.owner.is_assigned()
+            || !x.bpm.is_finite()
+            || x.bpm <= 0.
+    }) {
+        return Err(E::custom("Invalid passage history"));
+    }
+    Ok(())
 }
 
 impl Serialize for PracticeHistory {
@@ -42,16 +69,7 @@ impl<'de> Deserialize<'de> for PracticeHistory {
                 .transpose()
                 .map_err(D::Error::custom)?
                 .unwrap_or_default();
-            if passages.iter().any(|x| {
-                !x.pair.from.is_assigned()
-                    || !x.pair.to.is_assigned()
-                    || x.pair.from == x.pair.to
-                    || !x.owner.is_assigned()
-                    || !x.bpm.is_finite()
-                    || x.bpm <= 0.
-            }) {
-                return Err(D::Error::custom("Invalid passage history"));
-            }
+            check_passages::<D::Error>(&passages)?;
             let snapshot: HistorySnapshot =
                 serde_json::from_value(value).map_err(D::Error::custom)?;
             validate_history_snapshot(&snapshot).map_err(D::Error::custom)?;
@@ -61,7 +79,11 @@ impl<'de> Deserialize<'de> for PracticeHistory {
             })
         } else {
             let flat: FlatLog = serde_json::from_value(value).map_err(D::Error::custom)?;
-            let mut history = Self::default();
+            check_passages::<D::Error>(&flat.passages)?;
+            let mut history = Self {
+                passages: flat.passages,
+                ..Self::default()
+            };
             for event in flat.events {
                 history.record_observation(
                     event.at_ms,

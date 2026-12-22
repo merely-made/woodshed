@@ -1,0 +1,25 @@
+[package]
+name = "music-records"
+version = "0.1.0"
+description = "Woodshed's practice data as records of the music mere: split, joined, merged and validated."
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+blake3.workspace = true
+mere = { version = "0.1.0", git = "https://github.com/merely-made/mere.git", branch = "main", default-features = false }
+mere-records = { version = "0.1.0", git = "https://github.com/merely-made/mere.git", branch = "main" }
+music-domain.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+woodshedding.workspace = true
+
+[dev-dependencies]
+kernel = { package = "incipit-graph", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+
+[lints]
+workspace = true

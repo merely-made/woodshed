@@ -10,6 +10,7 @@ description = "Woodshed's portable state/logic core: app state over the woodshed
 
 [dependencies]
 music-domain.workspace = true
+music-records.workspace = true
 ringdown-model.workspace = true
 audio-packs.workspace = true
 audio-pattern.workspace = true

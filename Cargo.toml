@@ -13,6 +13,7 @@ members = [
     "crates/audio-pack-views",
     "crates/hocket-model",
     "crates/music-domain",
+    "crates/music-records",
     "crates/hocket-project",
     "crates/hocket-recorder",
     "crates/hocket-views",
@@ -69,6 +70,7 @@ woodshed-suggest-model = { path = "crates/woodshed-suggest-model", version = "0.
 woodshed-notation = { path = "crates/woodshed-notation", version = "0.1.0" }
 hocket-model = { path = "crates/hocket-model", version = "0.1.0" }
 music-domain = { path = "crates/music-domain", version = "0.1.0" }
+music-records = { path = "crates/music-records", version = "0.1.0" }
 hocket-project = { path = "crates/hocket-project", version = "0.1.0" }
 hocket-recorder = { path = "crates/hocket-recorder", version = "0.1.0" }
 hocket-views = { path = "crates/hocket-views", version = "0.1.0" }
@@ -148,6 +150,9 @@ genet-scripted-dom = { git = "https://github.com/merely-made/genet.git", branch 
 netrender-vello = { git = "https://github.com/mark-ik/vello", branch = "mark-ik/all-vellos" }
 netrender-vello-encoding = { git = "https://github.com/mark-ik/vello", branch = "mark-ik/all-vellos" }
 netrender-vello-shaders = { git = "https://github.com/mark-ik/vello", branch = "mark-ik/all-vellos" }
+gemini-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
+scroll-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
+spartan-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
 # house patches --from https://github.com/merely-made/mere.git
 oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }

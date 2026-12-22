@@ -44,9 +44,9 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
   Implemented with deterministic rules and an optional local model. The
   [qualification record](2026-12-04_practice_suggestions_plan.md#qualification) covers admission, replay and desktop checks.
 - [Woodshed's practice data in a Woodshed mere](2026-11-05_woodshed_mere_plan.md)
-  — W1–W3 cover pure music validation, globally minted occurrence and bar
-  identities, and authored/device records in the local sealed checkpoint. W4–W6
-  track reservoir attachment, the fresh start and paired devices. Physical
+  — W1–W5 cover pure music validation, globally minted occurrence and bar
+  identities, authored records in the persona's `music` mere, device records in
+  a sealed local store, and the fresh start. W6 tracks paired devices. Physical
   controls stay local; sync carries action meanings and setup references
   requiring an explicit local match.
 

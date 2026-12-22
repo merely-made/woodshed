@@ -10,7 +10,8 @@ use castellan_client::custody_identity::CustodyIdentity;
 use directories::ProjectDirs;
 use muniment::backend::WriteOp;
 use muniment::{Backend, MemoryBackend, StoreError};
-use personae::{IdentityProvider, ProfileId};
+use ostiary::app_admission::configured_app_endpoint;
+use personae::{IdentityProvider, PersonaId, ProfileId};
 use serde::{Deserialize, Serialize};
 use woodshed_core::loop_capture::{MAX_PCM_BYTES, pcm_key, validate_namespace};
 use woodshed_core::sealed_backend::SealedBackend;
@@ -22,6 +23,10 @@ pub const CUSTODY_APP: &str = "woodshed";
 #[path = "storage/declaration.rs"]
 mod declaration;
 pub use declaration::app_declaration;
+mod attached;
+mod practice;
+use attached::{Embedded, MusicMere, Resident};
+use practice::PracticeBackend;
 
 pub struct OpenedStore {
     pub storage: SessionStore<HostBackend>,
@@ -34,6 +39,7 @@ pub type HostBackend = Box<dyn Backend + Send + Sync>;
 #[derive(Clone)]
 pub struct StoreBinding {
     root: PathBuf,
+    directory: PathBuf,
     owner: String,
     authority: BindingAuthority,
 }
@@ -65,7 +71,7 @@ impl StoreBinding {
     }
 
     pub fn directory(&self) -> PathBuf {
-        persona_directory(&self.root, &self.owner)
+        self.directory.clone()
     }
 
     pub fn choose_profile(&self, profile: &ProfileId) -> Result<(), String> {
@@ -117,7 +123,7 @@ impl StoreBinding {
     pub fn matches_current(&self, profile: &ProfileId) -> Result<bool, String> {
         match &self.authority {
             BindingAuthority::Custody(_) => {
-                let identity = connect(Some(profile))?;
+                let identity = connect(Some(profile), None).map_err(pending)?;
                 validate_profile(&identity, Some(profile))?;
                 Ok(owner_for_provider(&identity) == self.owner)
             },
@@ -129,6 +135,7 @@ impl StoreBinding {
     #[cfg(test)]
     pub fn for_test(root: PathBuf, owner: String, profile: ProfileId) -> Self {
         Self {
+            directory: persona_directory(&root, &owner),
             root,
             owner,
             authority: BindingAuthority::Test { profile },
@@ -152,11 +159,21 @@ pub fn configured_root() -> Result<PathBuf, String> {
             return Err("WOODSHED_DATA_DIR is empty. Set it to an application directory or unset it to use the normal directory.".into());
         },
         Some(path) => PathBuf::from(path),
-        None => ProjectDirs::from("dev", "Woodshed", "Woodshed")
-            .map(|dirs| dirs.config_dir().to_path_buf())
-            .ok_or("No application directory is available. Set WOODSHED_DATA_DIR to a writable directory.")?,
+        None => default_root().ok_or(
+            "No application directory is available. Set WOODSHED_DATA_DIR to a writable directory.",
+        )?,
     };
     absolute_root(&root)
+}
+
+fn default_root() -> Option<PathBuf> {
+    ProjectDirs::from("dev", "Woodshed", "Woodshed").map(|dirs| dirs.config_dir().to_path_buf())
+}
+
+fn follows_the_persona(root: &Path) -> bool {
+    default_root()
+        .and_then(|standard| absolute_root(&standard).ok())
+        .is_some_and(|standard| standard == root)
 }
 
 fn absolute_root(root: &Path) -> Result<PathBuf, String> {
@@ -175,18 +192,36 @@ pub fn open_store_as(profile: Option<&ProfileId>) -> OpenedStore {
 }
 
 pub fn open_store_at(root: &Path, profile: Option<&ProfileId>) -> OpenedStore {
-    match try_open_store(root, profile) {
+    let resident = absolute_root(root)
+        .is_ok_and(|root| follows_the_persona(&root))
+        .then(Resident::configured);
+    match try_open_store(root, profile, resident.as_ref()) {
         Ok(opened) => opened,
         Err(reason) => pending_store(reason),
     }
 }
 
-fn try_open_store(root: &Path, profile: Option<&ProfileId>) -> Result<OpenedStore, String> {
+fn try_open_store(
+    root: &Path,
+    profile: Option<&ProfileId>,
+    resident: Option<&Resident>,
+) -> Result<OpenedStore, String> {
     let root = absolute_root(root)?;
-    let identity = Arc::new(connect(profile)?);
+    let mut embedded = None;
+    let identity = match (connect(profile, resident), resident) {
+        (Err(CustodyClientError::Absent(_)), Some(resident)) => {
+            embedded = Some(Embedded::start(resident, profile)?);
+            connect(profile, Some(resident))
+        },
+        (connected, _) => connected,
+    };
+    let identity = Arc::new(identity.map_err(pending)?);
     let persona = validate_profile(&identity, profile)?;
     let owner = owner_for_provider(identity.as_ref());
-    let directory = persona_directory(&root, &owner);
+    let directory = match resident {
+        Some(_) => device_directory(&root, &owner),
+        None => persona_directory(&root, &owner),
+    };
     let sealed = SealedBackend::for_provider(FsBackend::at(&directory), identity.as_ref())
         .map_err(|error| format!("djinn released no sealing key for {persona:?}: {error}"))?;
     let backend = Custodied {
@@ -195,8 +230,17 @@ fn try_open_store(root: &Path, profile: Option<&ProfileId>) -> Result<OpenedStor
     };
     initialize_owner(&backend, &directory, &owner)?;
     let protection = identity.protection();
-    let storage = SessionStore::new(Box::new(backend) as HostBackend);
+    let backend: HostBackend = match resident {
+        None => Box::new(backend),
+        Some(resident) => {
+            let persona = PersonaId::for_master(&identity.master_public_key().to_bytes());
+            let mere = MusicMere::open(resident.endpoint.clone(), persona, embedded)?;
+            Box::new(PracticeBackend::open(backend, mere)?)
+        },
+    };
+    let storage = SessionStore::new(backend);
     let binding = StoreBinding {
+        directory,
         root,
         owner,
         authority: BindingAuthority::Custody(identity),
@@ -219,9 +263,13 @@ fn pending_store(reason: String) -> OpenedStore {
     }
 }
 
-fn connect(profile: Option<&ProfileId>) -> Result<CustodyIdentity, String> {
-    CustodyIdentity::connect_declared_as(CUSTODY_APP, app_declaration(), profile.cloned())
-        .map_err(pending)
+fn connect(
+    profile: Option<&ProfileId>,
+    resident: Option<&Resident>,
+) -> Result<CustodyIdentity, CustodyClientError> {
+    let endpoint = resident.map_or_else(configured_app_endpoint, |held| held.endpoint.clone());
+    let (declaration, profile) = (app_declaration(), profile.cloned());
+    CustodyIdentity::connect_declared_as_at(&endpoint, CUSTODY_APP, declaration, profile)
 }
 
 fn validate_profile(
@@ -282,6 +330,10 @@ fn admit_choice_identity(
 
 fn persona_directory(root: &Path, owner: &str) -> PathBuf {
     root.join("personas").join("v1").join(owner)
+}
+
+fn device_directory(root: &Path, owner: &str) -> PathBuf {
+    root.join("personas").join("v2").join(owner)
 }
 
 const OWNER_VERSION: u32 = 1;

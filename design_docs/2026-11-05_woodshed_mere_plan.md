@@ -1,10 +1,9 @@
 # Woodshed's practice data in a Woodshed mere
 
-**Status (2026-12-13):** W1–W3 implement the local preparation for the
-`music` domain shared with Hocket. The desktop still opens its sealed
-persona store. W4 requires Mere's application-domain sealing. W6 requires
-paired-device synchronization and on-demand take blobs. W5 remains a fresh
-start when Woodshed attaches to the reservoir.
+**Status (2026-12-22):** W1–W5 are implemented. The desktop opens the
+persona's `music` mere, attached to the resident or embedding it, and starts
+empty. W6 (paired devices and take blobs) is open. So are the headed check
+and a way for the owner to approve the validator outside tests.
 
 **For:** Mark's re-ruling of ruling 6 in the
 [survey brief](2026-10-14_dsp_graphshell_hocket_survey_brief.md#rulings-mark-2026-10-14):
@@ -127,6 +126,29 @@ no mere route is declared, so they change with it.
   if both try to own it.
 - Needs: Mere M1, M2 and M3 (sealing, so nothing is downgraded).
 
+Built 2026-12-22:
+
+- `crates/music-records` is the record form. Each working Set, saved Set,
+  history event, passage and suggestion is one record at
+  `mere://music/woodshed/<key>`, and so is each remaining session or settings
+  field. It reads, writes and validates them without I/O, and merges three ways.
+- `crates/woodshed-genet/src/storage/attached.rs` attaches to a running
+  resident and otherwise embeds one, on the same endpoint. Custody connects
+  the same way in both cases.
+- `crates/woodshed-genet/src/storage/practice.rs` writes the authored half to
+  the mere and the device half to a sealed local store. A save merges with
+  what another window wrote. Two edits to the same record are refused and
+  reported.
+- `authority-guest/` is the validator, a signed component the resident runs
+  once the owner approves it. Without an approved one the resident serves
+  `music` generically, as it does every unregistered domain.
+- Only the standard application directory uses the mere. `WOODSHED_DATA_DIR`
+  and explicit roots keep the sealed local store, so scenarios and tests
+  never reach a person's mere.
+- Recorded takes stay on the device until W6.
+- A reservoir belongs to one persona, so Woodshed can open only the persona
+  the running resident keeps. Another is refused with that reason.
+
 ### W5. Migration: a fresh start (ruled 2026-11-05)
 
 Mark chose a fresh start over a one-time import. The mere begins empty. The
@@ -135,6 +157,8 @@ untouched; Woodshed stops opening them once W4 lands, and nothing carries
 them over. Retiring them from disk is Mark's call, later.
 - Done when: a persona with an existing store opens an empty mere, and the
   old slots are byte-identical before and after.
+- The device half and takes use `<root>/personas/v2/<owner>/`. The `v1`
+  directory is neither opened nor changed.
 
 ### W6. On a second device
 
@@ -160,5 +184,7 @@ working or retained IDs. This does not implement W6.
 
 ## Open questions
 
+- How the owner approves Woodshed's validator. No application ships that step
+  yet, Cleromancy included.
 - Whether authored themes (`themes.json`, application-wide today) should
   follow the person too.

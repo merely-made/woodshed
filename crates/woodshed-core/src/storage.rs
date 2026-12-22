@@ -9,6 +9,7 @@ use muniment::{Backend, StoreError, WriteOp};
 mod legacy_card_links;
 pub mod legacy_pedal;
 pub mod partition;
+pub mod records;
 mod replay;
 pub use replay::{MAX_SUGGESTION_REPLAY_BYTES, suggestion_replay_key};
 mod session;
