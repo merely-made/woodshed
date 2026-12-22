@@ -1,5 +1,4 @@
-use eidetic::pack::{PackManifest, PackPart, PackPartRole, sign_pack};
-use eidetic::{ManifestId, TrustEnvelope};
+use eidetic::pack::{PackHeader, Part, SignedPack, WASM_COMPONENT};
 use personae::{IdentityProvider, InMemoryProvider};
 
 fn arg(name: &str) -> String {
@@ -21,31 +20,16 @@ fn main() {
         *b = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).expect("hex seed");
     }
     let author = InMemoryProvider::from_seed(seed);
-    let manifest = PackManifest {
-        name: "woodshed-blocks".into(),
-        version: env!("CARGO_PKG_VERSION").into(),
-        author: author
-            .master_public_key()
-            .to_bytes()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect(),
-        requested_scopes: vec!["power:block-adapter".into()],
-        parts: vec![PackPart {
-            name: "woodshed-blocks.wasm".into(),
-            role: PackPartRole::WasmComponent,
-            blob: ManifestId::of_blob(&component),
-            bytes: component.len() as u64,
-        }],
-    };
-    let mut trust = TrustEnvelope::self_asserted();
-    trust.signatures.push(sign_pack(&manifest, author.master_keypair()));
-    let pack = serde_json::json!({ "manifest": manifest, "trust": trust });
-    let bytes = serde_json::to_vec(&pack).expect("encode the pack");
-    std::fs::write(arg("--out"), &bytes).expect("write the pack");
-    println!(
-        "pack {} bytes, sha256-blob {}",
-        bytes.len(),
-        ManifestId::of_blob(&bytes).0.to_hex()
+    let mut header = PackHeader::participant(
+        "https://mere.computer/packs/woodshed-blocks",
+        env!("CARGO_PKG_VERSION"),
+        env!("CARGO_PKG_LICENSE"),
+        "woodshed-blocks",
     );
+    header.scopes = vec!["power:block-adapter".into()];
+    header.parts = vec![Part::of("woodshed-blocks.wasm", WASM_COMPONENT, "application/wasm", &component)];
+    let bytes = SignedPack::seal(&header, author.master_keypair()).expect("seal the pack");
+    let pack = SignedPack::open(&bytes).expect("reopen the pack");
+    std::fs::write(arg("--out"), &bytes).expect("write the pack");
+    println!("pack {} bytes, address {}", bytes.len(), pack.address);
 }

@@ -1,8 +1,7 @@
 #![cfg(feature = "block-guest")]
 
 use block_adapter::{BlockAdapter, BlockInput, GuestAdapter, GuestEngine, RunResult, ViewAsk};
-use eidetic::pack::{PackManifest, PackPart, PackPartRole, PackVerdict, sign_pack, verify_pack};
-use eidetic::{ManifestId, TrustEnvelope};
+use eidetic::pack::{PackHeader, Part, SignedPack, WASM_COMPONENT};
 use personae::{IdentityProvider, InMemoryProvider};
 use std::collections::BTreeMap;
 use std::process::Command;
@@ -33,25 +32,15 @@ fn component() -> &'static Vec<u8> {
 
 fn reviewed(bytes: &[u8]) -> Vec<String> {
     let author = InMemoryProvider::from_seed([42; 32]);
-    let manifest = PackManifest {
-        name: "woodshed-blocks".into(),
-        version: "test".into(),
-        author: author.master_public_key().to_bytes().iter().map(|b| format!("{b:02x}")).collect(),
-        requested_scopes: vec![BLOCK_ADAPTER.into()],
-        parts: vec![PackPart {
-            name: "woodshed-blocks.wasm".into(),
-            role: PackPartRole::WasmComponent,
-            blob: ManifestId::of_blob(bytes),
-            bytes: bytes.len() as u64,
-        }],
-    };
-    let mut trust = TrustEnvelope::self_asserted();
-    trust.signatures.push(sign_pack(&manifest, author.master_keypair()));
-    assert_eq!(verify_pack(&manifest, &trust), PackVerdict::Trusted, "the pack is signed");
-    assert_eq!(manifest.parts.len(), 1);
-    assert_eq!(manifest.parts[0].blob, ManifestId::of_blob(bytes), "the pack names these bytes");
-    assert_eq!(manifest.requested_scopes, [BLOCK_ADAPTER], "a block adapter asks for no other power");
-    manifest.requested_scopes
+    let mut header = PackHeader::participant("https://example.test/packs/woodshed-blocks", "1.0.0", "MIT", "woodshed-blocks");
+    header.scopes = vec![BLOCK_ADAPTER.into()];
+    header.parts = vec![Part::of("woodshed-blocks.wasm", WASM_COMPONENT, "application/wasm", bytes)];
+    let sealed = SignedPack::seal(&header, author.master_keypair()).unwrap();
+    let pack = SignedPack::open(&sealed).expect("the pack is signed").header;
+    assert_eq!(pack.parts.len(), 1);
+    assert!(pack.parts[0].holds(bytes), "the pack names these bytes");
+    assert_eq!(pack.scopes, [BLOCK_ADAPTER], "a block adapter asks for no other power");
+    pack.scopes
 }
 
 fn attach(engine: &GuestEngine, bytes: &[u8]) -> GuestAdapter {
