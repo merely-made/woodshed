@@ -81,6 +81,8 @@ pub struct PersistedSession {
     pub recorder_links: crate::loop_capture::TakeLinks,
     #[serde(default, skip_serializing_if = "GuitarLinks::is_empty")]
     pub guitar_links: GuitarLinks,
+    #[serde(default)]
+    pub setup_matches: crate::guitar_links::SetupMatches,
     pub practice_history: crate::history::PracticeHistory,
     #[serde(default, skip_serializing_if = "crate::suggestions::SuggestionLedger::is_empty")]
     pub suggestions: crate::suggestions::SuggestionLedger,
@@ -182,6 +184,7 @@ impl PersistedSession {
             loop_captures: LoopCaptureManifest::default(),
             recorder_links: Default::default(),
             guitar_links: Default::default(),
+            setup_matches: Default::default(),
             practice_history: practice_history.clone(),
             suggestions: Default::default(),
             workspace_json: None,

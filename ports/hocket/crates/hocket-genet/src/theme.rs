@@ -16,6 +16,15 @@ pub fn sheet() -> String {
 .project-preservation p { width:100%; margin:0; }
 .project-preservation button { display:block; padding:8px 12px;
     border:1px solid currentColor; color:inherit; background:transparent; }
+.projects-panel { display:flex; flex-direction:column; gap:8px; padding:12px 18px;
+    max-height:320px; overflow-y:auto; flex-shrink:0; background:var(--surface); color:var(--text); }
+.projects-panel p { margin:0; color:var(--text-dim); }
+.projects-panel button { padding:6px 12px; border:1px solid currentColor; color:inherit;
+    background:transparent; }
+.projects-name, .projects-row, .projects-files { display:flex; align-items:center; gap:10px; }
+.projects-title { flex:1; min-width:0; }
+.projects-when { color:var(--text-faint); font-size:12px; }
+.projects-row-open .projects-title { color:var(--voice-teal); }
 .hocket-desktop > .hocket-editor { flex:1; height:auto; min-height:0; }
 
 .top { display: flex; align-items: center; flex-wrap: wrap; row-gap: 8px;

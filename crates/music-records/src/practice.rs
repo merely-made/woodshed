@@ -1,4 +1,4 @@
-use crate::Records;
+use crate::{Records, recording};
 use music_domain::capture::{LoopCaptureManifest, TakeLinks};
 use music_domain::retained_sets::RetainedSets;
 use music_domain::working_sets::WorkingSets;
@@ -31,6 +31,11 @@ pub fn split(practice: Practice, held: &Records) -> Result<Records, String> {
         settings,
     } = practice;
     let mut records = Records::default();
+    for (key, body) in &held.0 {
+        if recording::of_recording(key) {
+            records.put(key.clone(), body.clone())?;
+        }
+    }
     for (list, field, kind) in LISTS {
         let Some(entries) = session.get_mut(list).and_then(|body| body.get_mut(field)) else {
             continue;
@@ -90,6 +95,7 @@ pub fn join(records: &Records) -> Result<Option<Practice>, String> {
     let mut practice = Practice::default();
     for (key, body) in &records.0 {
         match key.split_once('/') {
+            _ if recording::of_recording(key) => {},
             Some((PRACTICE, _)) if key == ACTIVE => {},
             Some((PRACTICE, name)) => drop(practice.session.insert(name.into(), body.clone())),
             Some((SETTINGS, name)) => drop(practice.settings.insert(name.into(), body.clone())),
@@ -134,6 +140,7 @@ pub fn join(records: &Records) -> Result<Option<Practice>, String> {
 }
 
 pub fn validate(records: &Records) -> Result<(), String> {
+    recording::validate(records)?;
     let session = join(records)?.unwrap_or_default().session;
     if session.is_empty() {
         return Ok(());
@@ -282,6 +289,6 @@ fn listed(records: &Records, kind: &str) -> Result<Vec<Value>, String> {
 fn digest(entry: &Value, copy: u64) -> String {
     let mut hash = blake3::Hasher::new_derive_key("woodshed music record 2026-12-22");
     hash.update(&copy.to_le_bytes());
-    hash.update(crate::canonical(entry).as_bytes());
+    hash.update(mere_records::keyed::canonical(entry).as_bytes());
     hash.finalize().to_hex()[..32].to_owned()
 }

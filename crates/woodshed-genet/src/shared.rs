@@ -212,6 +212,7 @@ fn micros(elapsed: std::time::Duration) -> u64 {
 }
 
 pub struct Shared {
+    pub(crate) arrivals: crate::arrivals::Arrivals,
     pub(crate) wav_practice: crate::practice_wav::Playback,
     pub backend: Option<CpalBackend>,
     pub midi: MidiHost,
@@ -273,6 +274,7 @@ impl Shared {
             crate::guitar::settings_path(data_root.as_deref()),
         );
         Rc::new(RefCell::new(Self {
+            arrivals: Default::default(),
             wav_practice: Default::default(),
             backend: None,
             midi,

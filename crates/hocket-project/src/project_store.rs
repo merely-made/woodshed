@@ -294,6 +294,21 @@ pub fn encode_media_buffer(
     ))
 }
 
+pub fn decode_media_buffer(
+    reference: MediaRef,
+    bytes: &[u8],
+) -> Result<MediaBuffer, ProjectStoreError> {
+    let buffer = decode_media(reference, bytes)?;
+    let actual = hash_buffer(&buffer.samples, buffer.sample_rate);
+    if actual != reference {
+        return Err(ProjectStoreError::MediaHashMismatch {
+            expected: reference,
+            actual,
+        });
+    }
+    Ok(buffer)
+}
+
 fn decode_media(reference: MediaRef, bytes: &[u8]) -> Result<MediaBuffer, ProjectStoreError> {
     let decoded = wavicle::decode_stream(bytes).map_err(|_| ProjectStoreError::InvalidMedia {
         reference,

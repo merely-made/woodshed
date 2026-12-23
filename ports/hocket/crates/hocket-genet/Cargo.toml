@@ -48,6 +48,10 @@ personae = { workspace = true }
 ostiary = { workspace = true }
 castellan-client = { workspace = true }
 dramatis = { workspace = true }
+domain-store = { workspace = true }
+music-records = { workspace = true }
+layout-dom-api = { workspace = true }
+genet-scripted-dom = { workspace = true }
 insigne = { workspace = true }
 serde_json = { workspace = true }
 serde = { workspace = true }
@@ -55,6 +59,7 @@ pollster = "0.4"
 rfd = "0.17.2"
 
 [dev-dependencies]
+domain-store = { workspace = true, features = ["test-support"] }
 tempfile = "3"
 
 [lints]

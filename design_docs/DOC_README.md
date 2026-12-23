@@ -46,7 +46,9 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
 - [Woodshed's practice data in a Woodshed mere](2026-11-05_woodshed_mere_plan.md)
   — W1–W5 cover pure music validation, globally minted occurrence and bar
   identities, authored records in the persona's `music` mere, device records in
-  a sealed local store, and the fresh start. W6 tracks paired devices. Physical
+  a sealed local store, and the fresh start. W6 combines changes and takes from
+  paired devices; its check on two real devices is open. It also records Hocket's
+  and Redshank's moves. Physical
   controls stay local; sync carries action meanings and setup references
   requiring an explicit local match.
 

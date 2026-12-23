@@ -1,6 +1,7 @@
 use super::*;
 use kernel::graph::Graph;
-use serde_json::json;
+use serde_json::{Value, json};
+use std::slice;
 use woodshedding::identity::{SavedSetId, WorkingSetId};
 use woodshedding::rehearsal::Set;
 
@@ -96,7 +97,13 @@ fn separate_edits_merge_and_edits_to_one_record_conflict() {
     add(&mut ours, event(5, "ours"));
     theirs.settings["tuning"] = json!({ "name": "Drop D" });
     add(&mut theirs, event(4, "theirs"));
-    let merged = merge(&was, &records(&ours, &was), &records(&theirs, &was)).unwrap();
+    let merged = Practising
+        .merge(
+            slice::from_ref(&was),
+            &records(&ours, &was),
+            &records(&theirs, &was),
+        )
+        .unwrap();
     let joined = join(&merged).unwrap().unwrap();
     assert_eq!(joined.session["working_sets"]["active_name"], "Ours");
     assert_eq!(joined.settings["tuning"]["name"], "Drop D");
@@ -115,7 +122,13 @@ fn separate_edits_merge_and_edits_to_one_record_conflict() {
     );
 
     theirs.session["working_sets"]["active_name"] = "Theirs".into();
-    let conflict = merge(&was, &records(&ours, &was), &records(&theirs, &was)).unwrap_err();
+    let conflict = Practising
+        .merge(
+            slice::from_ref(&was),
+            &records(&ours, &was),
+            &records(&theirs, &was),
+        )
+        .unwrap_err();
     assert!(matches!(&conflict, Conflict::Records(keys)
         if keys.len() == 1 && keys.iter().all(|key| key.starts_with("working-set/"))));
 }
@@ -136,7 +149,7 @@ fn a_merge_that_loses_the_active_set_is_a_conflict() {
     let chosen = json!({ "working_set": other });
     switched.0.insert(practice::ACTIVE.into(), chosen);
     assert!(matches!(
-        merge(&was, &without, &switched),
+        Practising.merge(slice::from_ref(&was), &without, &switched),
         Err(Conflict::Together(_))
     ));
 }
@@ -158,4 +171,46 @@ fn unknown_or_altered_records_are_refused() {
     for refused in [unknown, mislabelled, headless] {
         assert!(write(&mut Graph::new(), &refused).is_err());
     }
+}
+
+#[test]
+fn practices_started_apart_join_until_they_name_one_record_differently() {
+    let (left, right) = (practice(), practice());
+    let ours = records(&left, &Records::default());
+    let theirs = records(&right, &Records::default());
+    let Err(Conflict::Records(keys)) = Practising.merge(&[], &ours, &theirs) else {
+        panic!("each device chose its own active set");
+    };
+    assert!(keys.contains(practice::ACTIVE));
+    assert!(!keys.iter().any(|key| key.starts_with("working-set/")));
+
+    let chosen = Practising.prefer(&[], &ours, &theirs);
+    assert_eq!(chosen.0[practice::ACTIVE], ours.0[practice::ACTIVE]);
+    assert_eq!(chosen.of("working-set").count(), 4);
+    let other = Practising.prefer(&[], &theirs, &ours);
+    assert_eq!(other.0[practice::ACTIVE], theirs.0[practice::ACTIVE]);
+    assert_eq!(other.of("working-set").count(), 4);
+}
+
+#[test]
+fn versions_that_disagree_do_not_settle_an_edit() {
+    let base = practice();
+    let was = records(&base, &Records::default());
+    let named = |name: &str| {
+        let mut practice = base.clone();
+        practice.session["working_sets"]["active_name"] = name.into();
+        records(&practice, &was)
+    };
+    let (ours, theirs) = (named("Ours"), named("Theirs"));
+    assert_eq!(
+        Practising.merge(&[was.clone()], &was, &theirs).unwrap(),
+        theirs
+    );
+    let shared = [was.clone(), ours.clone()];
+    assert!(matches!(
+        Practising.merge(&shared, &ours, &theirs),
+        Err(Conflict::Records(_))
+    ));
+    assert_eq!(Practising.merge(&shared, &theirs, &theirs).unwrap(), theirs);
+    assert_eq!(Practising.prefer(&shared, &ours, &theirs), ours);
 }

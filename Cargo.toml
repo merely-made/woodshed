@@ -151,6 +151,7 @@ netrender-vello = { git = "https://github.com/mark-ik/vello", branch = "mark-ik/
 netrender-vello-encoding = { git = "https://github.com/mark-ik/vello", branch = "mark-ik/all-vellos" }
 netrender-vello-shaders = { git = "https://github.com/mark-ik/vello", branch = "mark-ik/all-vellos" }
 gemini-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
+gopher-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
 scroll-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
 spartan-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
 # house patches --from https://github.com/merely-made/mere.git
@@ -158,6 +159,7 @@ oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5"
 oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxrdfio = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxrdfxml = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
+oxsdatatypes = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxttl = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 # end house patches
 

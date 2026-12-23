@@ -109,6 +109,7 @@ pub(super) fn desktop_root(ui: &UiState, commands: &WindowCommands, frame: Windo
         .attr("class", "practice-close-panel")
         .attr("role", "alert")
     });
+    let difference = crate::arrivals::notice(ui);
     let draft_close = commands.clone();
     let draft_decision = ui.arrangement_editor.close_pending.then(|| {
         el(
@@ -160,6 +161,7 @@ pub(super) fn desktop_root(ui: &UiState, commands: &WindowCommands, frame: Windo
                     (
                         decision,
                         persona_decision,
+                        difference,
                         draft_decision,
                         practice_open_notice,
                         stage_root(ui),

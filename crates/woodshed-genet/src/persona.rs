@@ -307,6 +307,8 @@ fn install_store(
     ctx.runner.update(|ui| {
         crate::session::ensure_personal_relation_source(&storage, ui);
     });
+    let others = binding.as_ref().and_then(|held| held.others());
+    shared.arrivals.follow(others);
     shared.seal = Some(seal);
     shared.storage = Some(storage);
     shared.store_binding = binding;
@@ -325,7 +327,7 @@ fn reset_for_persona(ui: &mut woodshed_views::stage::UiState) {
     install_persona_state(ui, woodshed_views::stage::UiState::new());
 }
 
-fn install_persona_state(
+pub(crate) fn install_persona_state(
     ui: &mut woodshed_views::stage::UiState,
     incoming: woodshed_views::stage::UiState,
 ) {

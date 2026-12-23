@@ -15,6 +15,7 @@ application hosted as an independent Cargo workspace under Woodshed's
 | `feed/` | `redshank-feed` | Host-neutral projection from Errand's RSS/Atom parser into GUID-stable episodes, chapters, and transcripts |
 | `cache/` | `redshank-cache` | Content-addressed enclosure downloads, representation digests, and disk-budget enforcement |
 | `storage/` | `redshank-storage` | Local generational JSON store with atomic rename publication and fallback recovery |
+| `records/` | `listening-records` | The `listening` domain: what is shared between devices, what stays on each, and how changes combine |
 | `model/` | `redshank-model` | Portable library, queue, progress, representation receipts, text/voice notes, and ontology export |
 
 ## Status
@@ -23,6 +24,10 @@ Desktop prototype; open items (background feed scheduling, automatic cache
 eviction, real-episode drift checks, and Turnstone host qualification) are
 tracked in [`../../design_docs/2026-11-03_listening_annotation_port_plan.md`](../../design_docs/2026-11-03_listening_annotation_port_plan.md)
 and [`../../design_docs/2026-11-03_redshank_gui_implementation_plan.md`](../../design_docs/2026-11-03_redshank_gui_implementation_plan.md).
+
+The library, notes and voice audio live in the persona's `listening` mere,
+through Djinn or on their own when it isn't running. Files from earlier versions
+stay on disk and are not read.
 
 ## Build and run
 

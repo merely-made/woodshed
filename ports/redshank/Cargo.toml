@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["cache", "desktop", "feed", "model", "storage", "surfaces", "playback", "web"]
+members = ["cache", "desktop", "feed", "model", "records", "storage", "surfaces", "playback", "web"]
 
 [workspace.package]
 edition = "2024"
@@ -30,6 +30,10 @@ redshank-feed = { path = "feed" }
 redshank-storage = { path = "storage" }
 redshank-surfaces = { path = "surfaces" }
 redshank-playback = { path = "playback" }
+listening-records = { path = "records" }
+domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+mere-records = { version = "0.1.0", git = "https://github.com/merely-made/mere.git", branch = "main" }
+ostiary = { git = "https://github.com/merely-made/armillary.git", branch = "main", version = ">=0.0.1", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"

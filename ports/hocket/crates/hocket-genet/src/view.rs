@@ -32,6 +32,12 @@ pub fn root(state: &AppState) -> Child {
     if state.appearance.open {
         children.push(crate::appearance_view::panel(state));
     }
+    if !state.preservation_pending() {
+        children.extend(crate::shared_view::arrival(state));
+    }
+    if state.shared.panel {
+        children.push(crate::shared_view::panel(state));
+    }
     children.push(Box::new(
         el(
             "div",
@@ -132,7 +138,13 @@ fn top(state: &AppState) -> Child {
                         .attr("class", "project-command")
                         .attr("role", "button")
                         .attr("aria-label", "Open project"),
-                    |state: &mut AppState, _| state.choose_project_to_open(),
+                    |state: &mut AppState, _| {
+                        if state.shared.ready {
+                            state.toggle_projects();
+                        } else {
+                            state.choose_project_to_open();
+                        }
+                    },
                 ),
                 clickable(
                     el("div", text("Save"))

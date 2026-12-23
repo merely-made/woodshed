@@ -11,6 +11,8 @@ use muniment::ZipBackend;
 use personae::Ed25519PublicKey;
 use std::collections::BTreeSet;
 
+use crate::shared::worker::{SharedCommand, SharedUpdate, SharedWorker};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProjectScope {
     pub generation: u64,
@@ -28,6 +30,7 @@ pub struct ProjectReply {
 }
 
 pub enum ProjectCommand {
+    Shared(SharedCommand),
     LoadPack { path: PathBuf, before: Option<String> },
     ExportMidi { path: PathBuf, selection: audio_packs::PackSelection },
     RenderPack { selection: audio_packs::PackSelection, revision: String, track: TrackId, bpm: f32, meter: hocket_model::TimeSignature, bars: u8 },
@@ -58,6 +61,7 @@ pub enum ProjectCommand {
 }
 
 pub enum ProjectUpdate {
+    Shared(SharedUpdate),
     PackLoaded { before: Option<String>, selection: audio_packs::PackSelection },
     PackRendered { revision: String, track: TrackId, bpm: f32, meter: hocket_model::TimeSignature, bars: u8, samples: Vec<f32> },
     Saved {
@@ -84,14 +88,15 @@ pub enum ProjectUpdate {
 }
 
 pub fn spawn_project_worker(wake: Wake) -> (ActorHandle<ProjectRequest>, Receiver<ProjectReply>) {
-    spawn(wake, |commands, updates| {
+    let mut shared = SharedWorker::new(wake.clone());
+    spawn(wake, move |commands, updates| {
         while let Ok(command) = commands.recv() {
-            run_command(command, &updates);
+            run_command(command, &mut shared, &updates);
         }
     })
 }
 
-fn run_command(request: ProjectRequest, updates: &Emitter<ProjectReply>) {
+fn run_command(request: ProjectRequest, shared: &mut SharedWorker, updates: &Emitter<ProjectReply>) {
     let scope = request.scope;
     let id = request.command.request;
     let emit = |value| {
@@ -101,6 +106,13 @@ fn run_command(request: ProjectRequest, updates: &Emitter<ProjectReply>) {
         })
     };
     match request.command.value {
+        ProjectCommand::Shared(command) => {
+            let action = command.name();
+            match shared.run(command) {
+                Ok(update) => emit(ProjectUpdate::Shared(update)),
+                Err(message) => emit(ProjectUpdate::Failed { action, message }),
+            }
+        },
         ProjectCommand::LoadPack { path, before } => {
             match audio_packs::files::load(&path, None) {
                 Ok(selection) => emit(ProjectUpdate::PackLoaded { before, selection }),

@@ -1,0 +1,22 @@
+[package]
+name = "listening-records"
+version = "0.0.0"
+description = "Redshank's library, notes and progress as records of the listening mere: split, joined, merged and validated."
+edition.workspace = true
+license.workspace = true
+
+rust-version = "1.97.1"
+publish = false
+
+[dependencies]
+mere = { version = "0.1.0", git = "https://github.com/merely-made/mere.git", branch = "main", default-features = false }
+mere-records.workspace = true
+redshank-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+mere-test-surface = { git = "https://github.com/merely-made/mere.git", branch = "main" }
+
+[lints]
+workspace = true

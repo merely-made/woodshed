@@ -314,6 +314,8 @@ pub enum CompactCommand {
     UpdateSettings(ListenerSettings),
     SaveRecoveryCopy,
     KeepWorking,
+    KeepThisDevice,
+    UseOtherDevice,
     ExitWithoutSaving,
 }
 
@@ -578,6 +580,7 @@ pub struct RedshankSurfaceState {
     pub feed_url_editor: TextInput,
     pub notice: Option<String>,
     pub recovery: Option<RecoveryState>,
+    pub difference: Option<String>,
     pub editing_note: Option<AnnotationId>,
     pub open_menu: Option<MenuTarget>,
     pub expanded_clusters: Vec<u64>,

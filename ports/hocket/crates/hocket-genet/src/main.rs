@@ -7,6 +7,8 @@ mod leaves;
 mod project_io;
 mod recorder_audio;
 mod scenario;
+mod shared;
+mod shared_view;
 mod state;
 mod stems_io;
 mod theme;
@@ -22,6 +24,9 @@ use cambium_genet_winit_host::{
     AppCtx, CloseDisposition, FocusedTextSlot, HostHooks, HostOptions, HostWake, HostWindow, Init,
     Runner, WindowCommands, WindowFrame, run,
 };
+
+use genet_scripted_dom::NodeId;
+use layout_dom_api::{LayoutDom as _, LocalName, Namespace};
 
 use identity::LocalIdentity;
 use project_io::{ProjectReply, spawn_project_worker};
@@ -90,6 +95,9 @@ fn boot_state(
     state.appearance = appearance::load();
     state.window_commands = commands.clone();
     state.protect_appearance_exports();
+    if shared::worker::wanted() {
+        state.open_shared_projects();
+    }
     let sheet = state.appearance.take_stylesheet_change().unwrap();
     Init {
         state,
@@ -175,10 +183,14 @@ fn hooks(runtime: &Rc<RefCell<Runtime>>) -> HostHooks<AppState, Logic, Child> {
             }
         }),
         focused_text: Box::new(|runner: &AppRunner| {
-            if !runner.state().appearance.editor_open {
-                return None;
-            }
             let node = runner.focus()?;
+            if !runner.state().appearance.editor_open {
+                return named_field(runner, node).then(|| FocusedTextSlot {
+                    node,
+                    get: Box::new(|state: &AppState| &state.shared.name),
+                    get_mut: Box::new(|state: &mut AppState| &mut state.shared.name),
+                });
+            }
             let field = tabard_workshop::native_host::focused_field(
                 &runner.dom(),
                 node,
@@ -205,6 +217,18 @@ fn hooks(runtime: &Rc<RefCell<Runtime>>) -> HostHooks<AppState, Logic, Child> {
         }),
         key_intercept: Box::new(|_runner, _press| false),
     }
+}
+
+fn named_field(runner: &AppRunner, node: NodeId) -> bool {
+    let dom = runner.dom();
+    let dom = dom.borrow();
+    let attribute = |node, name: &str| {
+        dom.attribute(node, &Namespace::from(""), &LocalName::from(name))
+            .map(str::to_owned)
+    };
+    let parent = dom.parent(node);
+    attribute(node, "role").as_deref() == Some("textbox")
+        && parent.and_then(|parent| attribute(parent, "class")).as_deref() == Some("projects-name")
 }
 
 fn close_admission(state: &mut AppState) -> bool {

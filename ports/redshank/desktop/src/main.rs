@@ -5,6 +5,7 @@ mod appearance_host;
 #[cfg(test)]
 mod appearance_tests;
 mod appearance_view;
+mod arrivals;
 #[cfg(test)]
 mod capture_export_tests;
 mod diagnostics;
@@ -15,6 +16,7 @@ mod recovery;
 mod scenario;
 mod selected_clip;
 mod session;
+mod shared;
 mod voice;
 
 use cambium_genet_winit_host::{
@@ -142,7 +144,7 @@ enum IoReply {
         result: Result<(), String>,
         execution: Option<apparatus_core::RecordRef>,
     },
-    Opened(Option<PathBuf>),
+    Opened(Option<(PathBuf, Result<ItemId, String>)>),
     Cached {
         id: ItemId,
         result: Result<MediaSource, String>,
@@ -170,6 +172,7 @@ struct SaveRequest {
 
 struct Persistence {
     requests: Option<mpsc::Sender<SaveRequest>>,
+    worker: Option<thread::JoinHandle<()>>,
     replies: mpsc::Receiver<IoReply>,
     reply_sender: mpsc::Sender<IoReply>,
     revision: u64,
@@ -181,58 +184,61 @@ struct Persistence {
 }
 
 impl Persistence {
-    fn restore(store: JsonDirectoryStore) -> (RedshankModel, Self) {
+    fn restore(store: impl ModelStore + Send + 'static) -> (RedshankModel, Self) {
         match store.load() {
             Ok(model) => (model.unwrap_or_default(), Self::start(store)),
-            Err(error) => {
-                let (reply_sender, replies) = mpsc::channel();
-                eprintln!("Listener recovery failed: {error:?}");
-                let detail = match &error {
-                    redshank_storage::StoreError::NoValidGeneration { paths } => {
-                        format!("{} saved generations could not be restored", paths.len())
-                    },
-                    redshank_storage::StoreError::Io(error) => {
-                        format!("storage could not be read: {error}")
-                    },
-                    redshank_storage::StoreError::Encode(error) => {
-                        format!("saved state could not be decoded: {error}")
-                    },
-                };
-                let notice = format!(
-                    "Not saved: listener recovery failed ({detail}). Changes stay in memory; \
-                     existing state is preserved. Save a recovery copy to a new directory to retain this session."
-                );
-                (
-                    RedshankModel::default(),
-                    Self {
-                        requests: None,
-                        replies,
-                        reply_sender,
-                        revision: 0,
-                        durable: 0,
-                        in_flight: None,
-                        failed: true,
-                        recovery_error: Some(notice),
-                        diagnostics: diagnostics::Diagnostics::from_env(),
-                    },
-                )
-            },
+            Err(error) => Self::unsaved(&error),
         }
     }
 
-    fn start(store: JsonDirectoryStore) -> Self {
+    fn unsaved(error: &redshank_storage::StoreError) -> (RedshankModel, Self) {
+        let (reply_sender, replies) = mpsc::channel();
+        eprintln!("Listener recovery failed: {error:?}");
+        let detail = match error {
+            redshank_storage::StoreError::NoValidGeneration { paths } => {
+                format!("{} saved generations could not be restored", paths.len())
+            },
+            redshank_storage::StoreError::Io(error) => {
+                format!("storage could not be read: {error}")
+            },
+            redshank_storage::StoreError::Encode(error) => {
+                format!("saved state could not be decoded: {error}")
+            },
+        };
+        let notice = format!(
+            "Not saved: listener recovery failed ({detail}). Changes stay in memory; \
+             existing state is preserved. Save a recovery copy to a new directory to retain this session."
+        );
+        (
+            RedshankModel::default(),
+            Self {
+                requests: None,
+                worker: None,
+                replies,
+                reply_sender,
+                revision: 0,
+                durable: 0,
+                in_flight: None,
+                failed: true,
+                recovery_error: Some(notice),
+                diagnostics: diagnostics::Diagnostics::from_env(),
+            },
+        )
+    }
+
+    fn start(store: impl ModelStore + Send + 'static) -> Self {
         Self::start_with_diagnostics(store, diagnostics::Diagnostics::from_env())
     }
 
     fn start_with_diagnostics(
-        store: JsonDirectoryStore,
+        store: impl ModelStore + Send + 'static,
         diagnostics: diagnostics::Diagnostics,
     ) -> Self {
         let (requests, receiver) = mpsc::channel::<SaveRequest>();
         let (reply_sender, replies) = mpsc::channel();
         let worker_reply = reply_sender.clone();
         let worker_diagnostics = diagnostics.clone();
-        thread::Builder::new()
+        let worker = thread::Builder::new()
             .name("redshank-storage".into())
             .spawn(move || {
                 while let Ok(request) = receiver.recv() {
@@ -279,6 +285,7 @@ impl Persistence {
             .expect("spawn Redshank storage worker");
         Self {
             requests: Some(requests),
+            worker: Some(worker),
             replies,
             reply_sender,
             revision: 0,
@@ -287,6 +294,13 @@ impl Persistence {
             failed: false,
             recovery_error: None,
             diagnostics,
+        }
+    }
+
+    fn finish(&mut self) {
+        self.requests = None;
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
         }
     }
 
@@ -439,6 +453,7 @@ struct Desktop {
     ontology: Result<redshank_model::ontology::Profile, String>,
     export_pending: bool,
     data_root: PathBuf,
+    others: shared::Others,
     closing: bool,
     recovery: recovery::Recovery,
     saved_draft: Option<SavedDraft>,
@@ -541,14 +556,7 @@ impl Desktop {
     }
 
     fn next_annotation_id(&self) -> AnnotationId {
-        let mut suffix = self.session.model.annotations.len();
-        loop {
-            let id = AnnotationId(format!("note:{}:{suffix}", now_ms()));
-            if !self.session.model.annotations.contains_key(&id) {
-                return id;
-            }
-            suffix += 1;
-        }
+        AnnotationId(format!("note:{}:{}", now_ms(), uuid::Uuid::new_v4()))
     }
 
     fn fetch_feed(
@@ -650,6 +658,15 @@ impl Desktop {
     }
 
     fn select(&mut self, id: ItemId) -> Result<(), String> {
+        if self.session.model.library.contains_key(&id)
+            && self.others.shared()
+            && !arrivals::here(&self.session.model, &id)
+        {
+            return Err(
+                "This recording's file is on another device. Open the same file here to listen."
+                    .into(),
+            );
+        }
         self.pending_note_open = None;
         self.span_stop_ms = None;
         self.pending_note_seek = None;
@@ -664,11 +681,26 @@ impl Desktop {
     }
 
     fn open(&mut self, path: PathBuf) -> Result<(), String> {
+        let path = std::path::absolute(&path).map_err(|error| error.to_string())?;
+        let id = arrivals::local_identity(&path);
+        self.open_as(path, id)
+    }
+
+    fn open_as(&mut self, path: PathBuf, id: Result<ItemId, String>) -> Result<(), String> {
         let path = path
             .to_str()
             .ok_or("This file path cannot be stored as Unicode")?
             .to_owned();
-        let id = ItemId(format!("local:{path}"));
+        let known = self.session.model.library.values().find(
+            |item| matches!(item.source(), MediaSource::Local { path: held } if *held == path),
+        );
+        let id = match known {
+            Some(item) => item.id().clone(),
+            None => id?,
+        };
+        if let Some(item) = self.session.model.library.get_mut(&id) {
+            item.replace_source(MediaSource::Local { path: path.clone() });
+        }
         if !self.session.model.library.contains_key(&id) {
             let title = PathBuf::from(&path)
                 .file_name()
@@ -1150,6 +1182,12 @@ impl Desktop {
         }
         match command {
             CompactCommand::SaveRecoveryCopy => self.choose_recovery_copy(state)?,
+            CompactCommand::KeepThisDevice => {
+                self.choose_version(state, domain_store::Side::This)?
+            },
+            CompactCommand::UseOtherDevice => {
+                self.choose_version(state, domain_store::Side::Other)?
+            },
             CompactCommand::KeepWorking => self.keep_recovery()?,
             CompactCommand::ExitWithoutSaving => self.discard_recovery(state)?,
             CompactCommand::RealignNote(id) => {
@@ -1289,7 +1327,11 @@ impl Desktop {
                             let path = rfd::FileDialog::new()
                                 .add_filter("Audio", &["mp3", "m4a", "aac"])
                                 .pick_file();
-                            let _ = sender.send(IoReply::Opened(path));
+                            let opened = path.map(|path| {
+                                let id = arrivals::local_identity(&path);
+                                (path, id)
+                            });
+                            let _ = sender.send(IoReply::Opened(opened));
                         })
                         .map_err(|error| format!("Could not open file picker: {error}"))?;
                     self.dialog_pending = true;
@@ -1762,6 +1804,7 @@ impl Desktop {
     }
 
     fn poll(&mut self, state: &mut RedshankSurfaceState) {
+        self.follow_other_devices(state);
         while let Ok(reply) = self.persistence.replies.try_recv() {
             match reply {
                 IoReply::RecoveryPicked(path) => {
@@ -1817,10 +1860,10 @@ impl Desktop {
                         },
                     }
                 },
-                IoReply::Opened(path) => {
+                IoReply::Opened(opened) => {
                     self.dialog_pending = false;
-                    if let Some(path) = path
-                        && let Err(error) = self.open(path)
+                    if let Some((path, id)) = opened
+                        && let Err(error) = self.open_as(path, id)
                     {
                         state.notice = Some(error);
                     }
@@ -2474,11 +2517,31 @@ fn plex_fonts() -> Vec<HostFont> {
         })
         .collect()
 }
+
+fn restore_shared(data_root: &std::path::Path) -> (RedshankModel, Persistence, shared::Others) {
+    match shared::open(data_root) {
+        Ok(store) => {
+            let store = Arc::new(store);
+            let (model, persistence) = Persistence::restore(store.clone());
+            (model, persistence, shared::Others::of(store))
+        },
+        Err(reason) => {
+            let error = redshank_storage::StoreError::Io(std::io::Error::other(reason));
+            let (model, persistence) = Persistence::unsaved(&error);
+            (model, persistence, shared::Others::default())
+        },
+    }
+}
+
 fn main() {
     let receipt = HeadedReceipt::from_environment().expect("configure headed receipt");
     let data_root = data_directory();
-    let store = JsonDirectoryStore::new(&data_root);
-    let (model, persistence) = Persistence::restore(store);
+    let (model, persistence, others) = if std::env::var_os("REDSHANK_DATA_DIR").is_some() {
+        let (model, persistence) = Persistence::restore(JsonDirectoryStore::new(&data_root));
+        (model, persistence, shared::Others::default())
+    } else {
+        restore_shared(&data_root)
+    };
     let fetch = own_fetch();
     let mut desktop = Desktop {
         fetch: fetch.clone(),
@@ -2511,6 +2574,7 @@ fn main() {
         ),
         export_pending: false,
         data_root,
+        others,
         closing: false,
         recovery: recovery::Recovery::default(),
         saved_draft: None,
@@ -2564,6 +2628,7 @@ fn main() {
         diagnostics,
         desktop.clone(),
     )));
+    let watched = Rc::clone(&desktop);
     let mut state = DesktopState {
         window_commands: Default::default(),
         surface: state,
@@ -2585,6 +2650,10 @@ fn main() {
         move |_, commands, wake| {
             state.window_commands = commands.clone();
             wake_runtime.set_wake(wake.callback());
+            let watching = watched.borrow_mut().others.watch(wake.callback());
+            if let Err(error) = watching {
+                eprintln!("Changes from other devices will wait for a restart: {error}");
+            }
             wake.wake();
             Init {
                 state,
@@ -2597,6 +2666,8 @@ fn main() {
         hooks(Rc::clone(&desktop), Rc::clone(&lane)),
     )
     .expect("run Redshank");
+    desktop.borrow_mut().persistence.finish();
+    desktop.borrow_mut().others = shared::Others::default();
     if let Some(receipt) = desktop.borrow().receipt.as_ref() {
         println!("{}", receipt.result().expect("complete headed receipt"));
     }
@@ -3216,6 +3287,7 @@ mod tests {
             ontology: redshank_model::ontology::load(None),
             export_pending: false,
             data_root: directory.to_owned(),
+            others: shared::Others::default(),
             closing: false,
             recovery: recovery::Recovery::default(),
             saved_draft: None,

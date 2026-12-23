@@ -1,5 +1,6 @@
 mod appearance;
 mod arrangement;
+mod arrivals;
 mod capture_persistence;
 mod desktop;
 mod drive;
@@ -116,6 +117,9 @@ fn boot_state(
     shared.suggest.set_wake(wake.callback());
     shared.midi_diagnostics.set_wake(wake.callback());
     shared.capture_persistence.set_wake(wake.callback());
+    shared.arrivals.set_wake(wake.callback());
+    let others = shared.store_binding.as_ref().and_then(|held| held.others());
+    shared.arrivals.follow(others);
     ui.event_clock = Some(drive::wall_time_ms);
     let (size_w, size_h) = window.inner_size();
     let scale = window.scale_factor() as f32;
@@ -368,6 +372,7 @@ fn hooks(
                 });
             }
             persona::resume_switch(&mut shared, ctx);
+            arrivals::settle(&mut shared, ctx);
             handoff.borrow_mut().poll(&mut shared, ctx);
             let mut mailbox = wake_bridge.borrow_mut();
             if let Some(bridge) = mailbox.as_mut() {

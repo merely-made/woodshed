@@ -1,9 +1,10 @@
 # Woodshed's practice data in a Woodshed mere
 
-**Status (2026-12-22):** W1–W5 are implemented. The desktop opens the
+**Status (2026-12-23):** W1–W5 are implemented. The desktop opens the
 persona's `music` mere, attached to the resident or embedding it, and starts
-empty. W6 (paired devices and take blobs) is open. So are the headed check
-and a way for the owner to approve the validator outside tests.
+empty. W6 is implemented and tested against synthetic devices; its check on two
+real paired devices is open. So are the headed check and a way for the owner to
+approve the validator outside tests.
 
 **For:** Mark's re-ruling of ruling 6 in the
 [survey brief](2026-10-14_dsp_graphshell_hocket_survey_brief.md#rulings-mark-2026-10-14):
@@ -13,7 +14,8 @@ like for even my working state to be replicated to my phone ... the chords and
 whatnot that I'm working with, the progression I'm working with."
 
 **Not here:** Hocket's and Redshank's own moves (their rows are in Mere's
-adoption plan; Hocket shares the `music` domain); Ringdown's per-machine settings; the mobile shell, which follows the web host.
+adoption plan; [the last section](#hocket-and-redshank-2026-12-23) says what
+landed here); Ringdown's per-machine settings; the mobile shell, which follows the web host.
 
 ## Today
 
@@ -145,7 +147,7 @@ Built 2026-12-22:
 - Only the standard application directory uses the mere. `WOODSHED_DATA_DIR`
   and explicit roots keep the sealed local store, so scenarios and tests
   never reach a person's mere.
-- Recorded takes stay on the device until W6.
+- Recorded takes stayed on the device until W6.
 - A reservoir belongs to one persona, so Woodshed can open only the persona
   the running resident keeps. Another is refused with that reason.
 
@@ -174,6 +176,29 @@ them over. Retiring them from disk is Mark's call, later.
   deletion of the local target. A missing target must not silently rebind.
 - Needs: Mere M4 and M5; device pairing.
 
+Implemented 2026-12-23:
+
+- **Combining.** Woodshed keeps the practice it last saw and merges what other
+  devices wrote against it, record by record. A Set, a progression and settings
+  changed on different devices are all kept. When both changed the same thing,
+  the player chooses which device's version to keep.
+- **Arrivals.** The window looks every few seconds. It takes a change while
+  nobody is playing or typing, and otherwise waits. The page, scroll and window
+  stay where they were.
+- **Takes.** A take's record and its audio go to the mere. Another device
+  fetches the audio in the background and keeps a local copy.
+- **Setup references.** An incoming reference keeps its original owner and Card
+  id. It shows as unmatched, and does not load, until the player picks a local
+  setup. Deleting that setup leaves the reference unmatched.
+- **Actions.** Host action meanings travel; controller bindings stay on each
+  device. A test maps two controllers to one action.
+
+The shared code is `domain-store` in Graphshell and `mere-records` in Mere.
+Graphshell's paired-device test covers two devices over live sync, with a test
+domain in place of `music`. Nothing here has run on two real machines, and `music`
+does not yet keep causal history by default: the owner's `causal_domains`
+setting or a causal guest turns it on.
+
 ## Set ownership across sync
 
 Mark ruled on 2026-12-12: “Keep working Sets and retained snapshots distinct,
@@ -181,6 +206,20 @@ including when synced.” They keep their separate owners even when the same
 Card ID occurs in both. The [Card setup link plan](2026-12-12_card_setup_link_plan.md)
 applies this distinction to local authored setup links without changing the
 working or retained IDs. This does not implement W6.
+
+## Hocket and Redshank (2026-12-23)
+
+Both open their domain through `domain-store`, start empty and leave their old
+files on disk.
+
+- **Hocket** keeps its projects in `music`, one line of history per project
+  (`music_records::projects`). Layers added on two devices are both kept. `.hock`
+  files remain for file copies and handoff. `HOCKET_PROJECTS=files` keeps
+  projects in files, as do scenario runs and a machine where the store cannot
+  open.
+- **Redshank** keeps its library, notes and voice audio in `listening`
+  (`ports/redshank/records`). Its place in each episode is written at most once a
+  minute. If the store cannot open, Redshank says so and does not save.
 
 ## Open questions
 

@@ -169,6 +169,35 @@ fn recovery(state: &RedshankSurfaceState) -> Vec<FullView> {
     )]
 }
 
+fn difference(state: &RedshankSurfaceState) -> Option<FullView> {
+    let reason = state.difference.as_ref()?;
+    let choice = |label: &'static str, command: CompactCommand| {
+        button(label, move |state: &mut RedshankSurfaceState, _| {
+            state.request(command.clone());
+        })
+        .attr("class", "rs-btn rs-recovery-action")
+        .attr("aria-label", label)
+    };
+    let actions = (
+        choice("Keep this device's version", CompactCommand::KeepThisDevice),
+        choice("Use the other version", CompactCommand::UseOtherDevice),
+    );
+    let children = (
+        el(
+            "p",
+            text(format!("Two versions of your library: {reason}.")),
+        )
+        .attr("class", "rs-recovery-error"),
+        el("div", actions).attr("class", "rs-recovery-actions"),
+    );
+    Some(Box::new(
+        el("section", children)
+            .attr("class", "rs-recovery rs-difference")
+            .attr("role", "region")
+            .attr("aria-label", "Versions from two devices"),
+    ))
+}
+
 fn dock_slot() -> FullView {
     Box::new(
         el(
@@ -205,6 +234,7 @@ pub fn surface(state: &RedshankSurfaceState) -> FullView {
         Layout::Dock => {
             children.push(header(state));
             children.extend(recovery(state));
+            children.extend(difference(state));
             children.extend(notice(state));
             children.push(work(state));
             children.push(dock_slot());
@@ -224,6 +254,7 @@ pub fn surface(state: &RedshankSurfaceState) -> FullView {
                 "Destinations",
             )];
             column.extend(recovery(state));
+            column.extend(difference(state));
             column.extend(notice(state));
             column.push(work(state));
             children.push(Box::new(

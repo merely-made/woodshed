@@ -25,7 +25,8 @@ mod declaration;
 pub use declaration::app_declaration;
 mod attached;
 mod practice;
-use attached::{Embedded, MusicMere, Resident};
+use attached::music;
+use domain_store::{Attached, Embedded, OtherDevices, Resident};
 use practice::PracticeBackend;
 
 pub struct OpenedStore {
@@ -42,6 +43,7 @@ pub struct StoreBinding {
     directory: PathBuf,
     owner: String,
     authority: BindingAuthority,
+    others: Option<Arc<dyn OtherDevices>>,
 }
 
 #[derive(Clone)]
@@ -60,6 +62,10 @@ impl StoreBinding {
             #[cfg(test)]
             BindingAuthority::Test { .. } => true,
         }
+    }
+
+    pub fn others(&self) -> Option<Arc<dyn OtherDevices>> {
+        self.others.clone()
     }
 
     pub fn root(&self) -> &Path {
@@ -139,6 +145,7 @@ impl StoreBinding {
             root,
             owner,
             authority: BindingAuthority::Test { profile },
+            others: None,
         }
     }
 }
@@ -210,7 +217,7 @@ fn try_open_store(
     let mut embedded = None;
     let identity = match (connect(profile, resident), resident) {
         (Err(CustodyClientError::Absent(_)), Some(resident)) => {
-            embedded = Some(Embedded::start(resident, profile)?);
+            embedded = Some(Embedded::start(&music(), resident, profile)?);
             connect(profile, Some(resident))
         },
         (connected, _) => connected,
@@ -230,12 +237,20 @@ fn try_open_store(
     };
     initialize_owner(&backend, &directory, &owner)?;
     let protection = identity.protection();
+    let mut others: Option<Arc<dyn OtherDevices>> = None;
     let backend: HostBackend = match resident {
         None => Box::new(backend),
         Some(resident) => {
             let persona = PersonaId::for_master(&identity.master_public_key().to_bytes());
-            let mere = MusicMere::open(resident.endpoint.clone(), persona, embedded)?;
-            Box::new(PracticeBackend::open(backend, mere)?)
+            let mere = Attached::open(
+                &music(),
+                resident.endpoint.clone(),
+                Some(persona),
+                embedded,
+            )?;
+            let kept = PracticeBackend::open(backend, mere)?;
+            others = Some(kept.practice());
+            Box::new(kept)
         },
     };
     let storage = SessionStore::new(backend);
@@ -244,6 +259,7 @@ fn try_open_store(
         root,
         owner,
         authority: BindingAuthority::Custody(identity),
+        others,
     };
     Ok(OpenedStore {
         storage,

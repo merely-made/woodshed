@@ -1077,6 +1077,7 @@ pub struct UiState {
     pub loop_captures: woodshed_core::loop_capture::LoopCaptureManifest,
     pub recorder_links: woodshed_core::loop_capture::TakeLinks,
     pub guitar_links: woodshed_core::guitar_links::GuitarLinks,
+    pub setup_matches: woodshed_core::guitar_links::SetupMatches,
     pub loop_purgeable: usize,
     pub loop_purge_confirm: bool,
     pub loop_hocket_export: bool,
@@ -1170,6 +1171,7 @@ pub struct UiState {
     pub persona_switch_requested: bool,
     pub pending_persona_switch: Option<crate::persona::PendingSwitch>,
     pub seal: Option<crate::persona::PracticeSeal>,
+    pub practice_difference: crate::persona::PracticeDifference,
     pub personal_relation_notice: Option<String>,
 }
 
@@ -1277,6 +1279,7 @@ impl UiState {
             loop_captures: Default::default(),
             recorder_links: Default::default(),
             guitar_links: Default::default(),
+            setup_matches: woodshed_core::guitar_links::SetupMatches::fresh(),
             loop_purgeable: 0,
             loop_purge_confirm: false,
             loop_hocket_export: false,
@@ -1370,6 +1373,7 @@ impl UiState {
             persona_switch_requested: false,
             pending_persona_switch: None,
             seal: None,
+            practice_difference: Default::default(),
             personal_relation_notice: None,
             stage,
         }
@@ -2272,6 +2276,7 @@ impl UiState {
         session.loop_captures = self.loop_captures.clone();
         session.recorder_links = self.recorder_links.clone();
         session.guitar_links = self.guitar_links.clone();
+        session.setup_matches = self.setup_matches.clone();
         session.retain_guitar_links();
         session.musical_context = self.musical_context.normalized();
         session.relationship_reading_json = self.relationship_reading_json.clone();
@@ -2365,6 +2370,7 @@ impl UiState {
         self.loop_captures = session.loop_captures.clone();
         self.recorder_links = session.recorder_links.clone();
         self.guitar_links = session.guitar_links.clone();
+        self.setup_matches = session.setup_matches.clone().or_fresh();
         self.loop_purgeable = 0;
         self.loop_purge_confirm = false;
         self.loop_hocket_export = false;

@@ -1,3 +1,4 @@
+use super::practice::MARK;
 use super::*;
 use woodshed_core::storage::{
     MAX_PRACTICE_WAV_BYTES, MAX_SUGGESTION_REPLAY_BYTES, practice_wav_key, suggestion_replay_key,
@@ -51,7 +52,7 @@ impl FsBackend {
 
     pub(super) fn path(&self, key: &str) -> Result<Option<PathBuf>, StoreError> {
         match key {
-            "owner" | "session" | "settings" => Ok(Some(self.directory.join(key))),
+            "owner" | "session" | "settings" | MARK => Ok(Some(self.directory.join(key))),
             _ if key.starts_with(SUGGESTION_REPLAY_PREFIX) => {
                 let digest = &key[SUGGESTION_REPLAY_PREFIX.len()..];
                 suggestion_replay_key(digest).map_err(StoreError::Backend)?;
@@ -218,7 +219,7 @@ impl Backend for FsBackend {
 
     async fn list(&self, prefix: &str) -> Result<Vec<String>, StoreError> {
         let mut keys = Vec::new();
-        for key in ["owner", "session", "settings"] {
+        for key in ["owner", "session", "settings", MARK] {
             if key.starts_with(prefix) && self.path(key)?.is_some_and(|path| path.exists()) {
                 keys.push(key.to_string());
             }

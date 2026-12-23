@@ -39,6 +39,16 @@ pub trait ModelStore {
     fn save(&self, model: &RedshankModel) -> Result<(), StoreError>;
 }
 
+impl<T: ModelStore + ?Sized> ModelStore for std::sync::Arc<T> {
+    fn load(&self) -> Result<Option<RedshankModel>, StoreError> {
+        (**self).load()
+    }
+
+    fn save(&self, model: &RedshankModel) -> Result<(), StoreError> {
+        (**self).save(model)
+    }
+}
+
 pub struct JsonDirectoryStore {
     root: PathBuf,
     #[cfg(test)]

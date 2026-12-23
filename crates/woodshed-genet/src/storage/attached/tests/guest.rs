@@ -1,7 +1,8 @@
 use super::*;
 use eidetic::pack::{PackHeader, Part, SignedPack, WASM_COMPONENT};
 use mere_resident::authority_guest::{AuthorityReview, GuestStore, POWER};
-use personae::{IdentityProvider, InMemoryProvider};
+use mere_resident::domain_client::DomainClient;
+use personae::InMemoryProvider;
 
 const NAME: &str = "woodshed-music-authority";
 
@@ -53,14 +54,21 @@ pub fn install(shared_root: &Path, persona: PersonaId) {
         .unwrap();
 }
 
-pub fn a_broken_practice_is_refused(resident: &Resident, persona: PersonaId) {
+pub fn a_broken_practice_is_refused(resident: &Resident) {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
         .build()
         .unwrap();
     runtime.block_on(async {
-        let mut client = connect(&resident.endpoint, persona).await.unwrap();
+        let mut client = DomainClient::open(
+            &resident.endpoint,
+            AppId::new(CUSTODY_APP),
+            app_declaration(),
+            DOMAIN,
+        )
+        .await
+        .unwrap();
         let active = format!(
             "{}{}",
             music_records::PREFIX,

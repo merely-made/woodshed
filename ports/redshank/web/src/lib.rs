@@ -427,6 +427,7 @@ fn apply(state: &mut RedshankSurfaceState, command: CompactCommand) {
         },
         C::Subscribe(_) => refuse(state, "Subscribe (no feed fetcher)"),
         C::RefreshSubscription(_) => refuse(state, "RefreshSubscription (no feed fetcher)"),
+        C::KeepThisDevice | C::UseOtherDevice => refuse(state, "Versions (no shared store)"),
         C::SaveRecoveryCopy | C::KeepWorking | C::ExitWithoutSaving => {
             refuse(state, "Listener recovery (no durable store)")
         },

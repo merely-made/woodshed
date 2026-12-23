@@ -4,7 +4,11 @@ use ostiary::declaration::{
 
 pub fn app_declaration() -> AppDeclaration {
     AppDeclaration {
-        routes: vec![NamePattern::exact("custody")],
+        routes: vec![
+            NamePattern::exact("custody"),
+            NamePattern::exact("reservoir"),
+            NamePattern::exact("mere/music"),
+        ],
         custody: CustodyUse {
             operations: [
                 CustodyOperation::Status,
@@ -42,18 +46,27 @@ mod tests {
     }
 
     #[test]
-    fn custody_is_declared_but_projection_and_vault_administration_are_not() {
+    fn custody_and_the_music_store_are_declared_but_other_projections_are_not() {
         let authority = granted();
         assert!(
             authority
                 .declaration()
                 .declares_route(&AppRouteId::new("custody").unwrap())
         );
-        assert!(
-            !authority
-                .declaration()
-                .declares_route(&AppRouteId::new("mere").unwrap())
-        );
+        for (route, declared) in [
+            ("reservoir", true),
+            ("mere/music", true),
+            ("mere", false),
+            ("ambient/mere/music", false),
+        ] {
+            assert_eq!(
+                authority
+                    .declaration()
+                    .declares_route(&AppRouteId::new(route).unwrap()),
+                declared,
+                "{route}"
+            );
+        }
         for operation in [
             CustodyOperation::Status,
             CustodyOperation::Roster,

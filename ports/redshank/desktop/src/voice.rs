@@ -238,6 +238,15 @@ fn microphone_error(error: InputError) -> String {
     }
 }
 
+pub(super) fn keep_blob(data_root: &Path, blob_id: &str, bytes: &[u8]) -> Result<(), String> {
+    let path = blob_path(data_root, blob_id)?;
+    if blob_id.strip_prefix(BLOB_PREFIX) != Some(blake3::hash(bytes).to_hex().as_str()) {
+        return Err("Another device sent different audio for this voice note".into());
+    }
+    crate::shared::replace(&path, bytes)
+        .map_err(|error| format!("Could not keep a voice note from another device: {error}"))
+}
+
 pub(super) fn write_blob(
     root: &Path,
     sample_rate: u32,

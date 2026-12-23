@@ -60,7 +60,9 @@ fn a_card_with_a_setup_link_loads_it_through_a_scripted_app_link() {
     let mut ui = UiState::new();
     ui.set.push(ui.stage.card_from_lens().unwrap());
     let owner = woodshed_core::saved_arrangements::SessionSet::Working(ui.working_sets.active_id);
-    ui.guitar_links.set(owner, ui.set.cards[0].id, Some("lead".into()));
+    let linked = ui.setup_matches.reference("lead", "Lead");
+    ui.guitar_links
+        .set(owner, ui.set.cards[0].id, Some(linked));
     ui.select_app_section(woodshed_core::storage::AppSection::Rehearsal);
     ui.guitar.session = true;
     ui.guitar.snapshot = session.snapshot();
@@ -290,4 +292,63 @@ fn each_personas_old_pedal_bindings_become_its_profile_and_wait_until_written() 
     let reopened = Session::open(bench.handle.clone(), path);
     let names = reopened.snapshot().profile_names;
     assert_eq!(names, ["Default", "Ana"], "in the file the app reads");
+}
+
+#[test]
+fn two_controllers_reach_one_action_meaning_through_their_own_bindings() {
+    use woodshed_core::settings::LooperTransport;
+    let play = id("loop-play-stop");
+    let mut meanings = woodshed_core::settings::GuitarEvents::default();
+    meanings.set(&play, Some(LooperTransport::Click));
+    for number in [20, 64] {
+        let mut bench = Bench::new();
+        let session = session(&bench);
+        bench.open_input();
+        session.poll();
+        session.send(Command::SetBinding {
+            action: id("effect-next"),
+            binding: Binding {
+                enabled: true,
+                number: 67,
+                release: Some(0),
+                ..Default::default()
+            },
+        });
+        session.send(Command::SetKeyboard {
+            action: id("effect-next"),
+            key: Some(Shortcut {
+                key: "n".into(),
+                shift: false,
+                alt: false,
+            }),
+        });
+        session.send(Command::SetController {
+            action: play.clone(),
+            controller: Some(ControllerBinding {
+                channel: 1,
+                kind: ControllerKind::ControlChange,
+                number,
+            }),
+        });
+        session.send(Command::SetMappingTarget {
+            action: play.clone(),
+            target: MappingTarget::Host,
+        });
+        session.send(Command::Arm(true));
+        assert!(session.snapshot().armed);
+        for controller in [84 - number, number] {
+            assert!(session.take_host_events().is_empty());
+            for value in [0, 127] {
+                bench.controller(MidiEvent::ControlChange {
+                    channel: 0,
+                    controller,
+                    value,
+                });
+            }
+            session.poll();
+        }
+        let presses = session.take_host_events();
+        assert_eq!(presses, [play.clone()]);
+        assert_eq!(meanings.transport(&presses[0]), Some(LooperTransport::Click));
+    }
 }

@@ -435,3 +435,26 @@ fn face_node(dom: &ScriptedDom, root: NodeId) -> NodeId {
     }
     panic!("missing face");
 }
+
+#[test]
+fn two_versions_offer_both_choices_in_both_layouts() {
+    for layout in [Layout::Dock, Layout::Rail] {
+        let mut runner = runner(RedshankSurfaceState {
+            layout,
+            difference: Some("another device changed the same thing (note/a)".into()),
+            ..state_with(TransportState::Paused)
+        });
+        let markup = runner.dom().borrow().outer_html(runner.root());
+        assert_eq!(markup.matches("Versions from two devices").count(), 1);
+        for (label, expected) in [
+            ("Keep this device's version", CompactCommand::KeepThisDevice),
+            ("Use the other version", CompactCommand::UseOtherDevice),
+        ] {
+            let node = node_with_label(&runner.dom().borrow(), runner.root(), label);
+            runner.dispatch_click(node, PointerClick::at((1.0, 1.0)));
+            let mut commands = Vec::new();
+            runner.update(|state| commands.extend(state.drain_commands()));
+            assert_eq!(commands, [expected]);
+        }
+    }
+}

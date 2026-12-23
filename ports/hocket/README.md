@@ -21,7 +21,10 @@ Desktop prototype; active plans and physical-device checks live in
   waveforms, meters, click, undo history, drum kit patterns, and WAV mix
   export, with looper-pedal (4-track layered) and Deeler (10-track single-layer)
   session profiles.
-- **Projects and Woodshed export:** `.hock` files are ZIP archives containing
+- **Projects:** kept in the persona's `music` mere, through Djinn or on their
+  own when it isn't running, and combined with changes from paired devices. Set
+  `HOCKET_PROJECTS=files` to keep them in `.hock` files instead.
+- **File copies and Woodshed export:** `.hock` files are ZIP archives containing
   `manifest.cbor` and lossless [`wavicle`](../../crates/wavicle/README.md)
   `media/<hash>.wv` audio. Woodshed's **Export to Hocket...** writes an
   independent `.hock` copy of recorded Card and guitar-loop tracks.

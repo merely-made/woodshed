@@ -17,6 +17,19 @@ pub enum SwitchDecision {
     Cancel,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PracticeSide {
+    This,
+    Other,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PracticeDifference {
+    pub reason: Option<String>,
+    pub chosen: Option<PracticeSide>,
+    pub problem: Option<String>,
+}
+
 pub struct PendingSwitch {
     pub profile: personae::ProfileId,
     pub decision: Option<SwitchDecision>,

@@ -21,6 +21,8 @@ hocket-model = { path = "../../crates/hocket-model", version = "0.1.0" }
 hocket-recorder = { path = "../../crates/hocket-recorder", version = "0.1.0" }
 hocket-views = { path = "../../crates/hocket-views", version = "0.1.0" }
 
+music-records = { path = "../../crates/music-records", version = "0.1.0" }
+domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 audio-primitives = { path = "../../crates/audio-primitives", version = "0.1.0" }
 audio-stems = { path = "../../crates/audio-stems", version = "0.1.0" }
 audio-runtime = { path = "../../crates/audio-runtime", version = "0.1.0" }
@@ -81,7 +83,21 @@ eidetic = { git = "https://github.com/merely-made/eidetic.git", branch = "main" 
 hodograph = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.1" }
 genet-scripted-dom = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.2" }
-
+fieldbook = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
+periplus = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
+quadstore = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
+gemini-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
+gopher-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
+scroll-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
+spartan-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
+# house patches --from https://github.com/merely-made/mere.git
+oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
+oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
+oxrdfio = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
+oxrdfxml = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
+oxsdatatypes = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
+oxttl = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
+# end house patches
 
 [workspace.lints.clippy]
 missing_errors_doc = "warn"

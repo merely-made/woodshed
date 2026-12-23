@@ -1,7 +1,7 @@
 use serde_json::Value;
 use woodshedding::rehearsal::CardId;
 
-use crate::guitar_links::GuitarLinks;
+use crate::guitar_links::{GuitarLinks, SetupMatches};
 use crate::retained_sets::SavedSetId;
 use crate::saved_arrangements::SessionSet;
 use crate::working_sets::{WorkingSetId, WorkingSets};
@@ -65,6 +65,7 @@ pub(super) fn import(authored: &mut Value) -> Result<(), serde_json::Error> {
         .unwrap_or_default();
     for (owner, card, setup) in found {
         if links.get(owner, card).is_none() {
+            let setup = SetupMatches::default().reference(&setup, &setup);
             links.set(owner, card, Some(setup));
         }
     }

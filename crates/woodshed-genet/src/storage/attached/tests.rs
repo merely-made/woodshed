@@ -2,11 +2,13 @@ use super::*;
 use castellan::authority::PersonaeHost;
 use castellan::custody::wallet::ensure_wallet_state;
 use castellan::custody::{IdentityVault, InMemoryStorage, Profile, os_kek};
+use domain_store::{Attached, Embedded, Resident, SESSION};
 use dramatis::view::VaultProtectionView;
-use mere_resident::embedded_reservoir::ReservoirAttachmentOptions;
+use mere_resident::embedded_reservoir::{ReservoirAttachment, ReservoirAttachmentOptions};
 use muniment::MemoryBackend;
-use personae::Ed25519Keypair;
+use ostiary::app_admission::AppId;
 use personae::carry::PersonaChainRoot;
+use personae::{Ed25519Keypair, PersonaId, ProfileId};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
@@ -59,10 +61,10 @@ fn embed(resident: &Resident, persona: PersonaId) -> Result<Embedded, String> {
         domain: catchment::DomainId::new(DOMAIN).unwrap(),
         session_duration: SESSION,
     };
-    Embedded::hold(async move || {
+    Embedded::hold(CUSTODY_APP, async move || {
         ReservoirAttachment::open(options, || async { Ok(Arc::new(host) as _) })
             .await
-            .map_err(err)
+            .map_err(|error| error.to_string())
     })
 }
 
@@ -147,11 +149,11 @@ fn embedded_child() {
     assert_eq!(opened.retained_sets.entries[0].name, "Kept");
     assert_eq!(files(&old), before);
 
-    guest::a_broken_practice_is_refused(&resident, persona);
+    guest::a_broken_practice_is_refused(&resident);
     let stranger = PersonaId::for_master(&[9; 32]);
-    let refused = MusicMere::open(resident.endpoint.clone(), stranger, None).err();
+    let refused = Attached::open(&music(), resident.endpoint.clone(), Some(stranger), None).err();
     assert!(refused.unwrap().contains("another persona"));
     drop(store);
     drop(second);
-    assert!(MusicMere::open(resident.endpoint.clone(), persona, None).is_err());
+    assert!(Attached::open(&music(), resident.endpoint.clone(), Some(persona), None).is_err());
 }

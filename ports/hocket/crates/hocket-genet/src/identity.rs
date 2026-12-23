@@ -4,11 +4,11 @@ use castellan_client::custody_identity::CustodyIdentity;
 use insigne::DerivedKeyAttestation;
 use personae::{Ed25519Keypair, Ed25519PublicKey, IdentityError, IdentityProvider, ProfileId};
 
-const CUSTODY_APP: &str = "hocket";
+pub(crate) const CUSTODY_APP: &str = "hocket";
 
 #[path = "identity/declaration.rs"]
 mod declaration;
-use declaration::app_declaration;
+pub(crate) use declaration::app_declaration;
 
 const MARKER: &str = "custody-profile.json";
 

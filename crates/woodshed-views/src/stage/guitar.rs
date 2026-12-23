@@ -2,6 +2,7 @@ use super::{UiChild, UiState};
 use cambium::{clickable, el, text};
 use ringdown_model::{ActionId, Command, Snapshot};
 use ringdown_views::ViewState;
+use woodshed_core::guitar_links::SetupRef;
 use woodshed_core::saved_arrangements::SessionSet;
 
 #[derive(Default)]
@@ -61,14 +62,17 @@ pub(super) fn card_setup(ui: &UiState, cursor: usize) -> Option<UiChild> {
         return None;
     }
     let card_id = card.id;
-    let link = move |id: Option<String>| {
+    let link = move |setup: Option<SetupRef>| {
         move |ui: &mut UiState, _| {
             if ui.working_sets.active_id == working && ui.set.id_at(cursor) == Some(card_id) {
-                ui.guitar_links.set(owner, card_id, id.clone());
+                ui.guitar_links.set(owner, card_id, setup.clone());
             }
         }
     };
-    let found = linked.and_then(|id| setups.iter().find(|setup| setup.id.as_str() == id));
+    let matches = &ui.setup_matches;
+    let foreign = linked.filter(|setup| !matches.is_ours(setup));
+    let local = linked.and_then(|setup| matches.local(setup));
+    let found = local.and_then(|id| setups.iter().find(|setup| setup.id.as_str() == id));
     let mut row: Vec<UiChild> = vec![Box::new(
         el("div", text("Guitar setup")).attr("class", "set-editor-label"),
     )];
@@ -95,20 +99,39 @@ pub(super) fn card_setup(ui: &UiState, cursor: usize) -> Option<UiChild> {
                 }
             }
         },
-        (Some(id), None) => row.push(Box::new(
-            el("div", text(format!("Setup {id} is missing")))
+        (Some(setup), None) => row.push(Box::new(
+            el(
+                "div",
+                text(match local {
+                    Some(id) => format!("Setup {id} is missing"),
+                    None => format!(
+                        "{} is a setup on another device. Choose the setup it means here.",
+                        setup.name
+                    ),
+                }),
+            )
                 .attr("class", "t-readout card-guitar-missing")
                 .attr("aria-live", "polite"),
         )),
         (None, _) => row.push(Box::new(el("div", text("None")).attr("class", "t-readout"))),
     }
     for setup in setups {
-        let pressed = linked == Some(setup.id.as_str());
+        let pressed = local == Some(setup.id.as_str());
+        if let Some(foreign) = foreign.cloned() {
+            let id = setup.id.clone();
+            row.push(Box::new(clickable(
+                el("button", text(format!("Match to {}", setup.name)))
+                    .attr("class", "t-btn card-guitar-match")
+                    .attr("aria-pressed", if pressed { "true" } else { "false" }),
+                move |ui: &mut UiState, _| ui.setup_matches.match_to(&foreign, id.as_str()),
+            )));
+            continue;
+        }
         row.push(Box::new(clickable(
             el("button", text(format!("Use {}", setup.name)))
                 .attr("class", "t-btn card-guitar-link")
                 .attr("aria-pressed", if pressed { "true" } else { "false" }),
-            link(Some(setup.id.to_string())),
+            link(Some(matches.reference(setup.id.as_str(), &setup.name))),
         )));
     }
     if linked.is_some() {
@@ -249,7 +272,7 @@ mod tests {
         let mut ui = UiState::new();
         ui.set.push(ui.stage.card_from_lens().unwrap());
         let owner = SessionSet::Working(ui.working_sets.active_id);
-        ui.guitar_links.set(owner, ui.set.cards[0].id, link.map(str::to_owned));
+        ui.guitar_links.set(owner, ui.set.cards[0].id, link.map(|id| ui.setup_matches.reference(id, id)));
         ui.select_app_section(AppSection::Rehearsal);
         ui.guitar.session = true;
         ui.guitar.snapshot.setups = vec![setup("clean", "Clean"), setup("lead", "Lead")];
@@ -264,17 +287,18 @@ mod tests {
         ui.duplicate_selected_card();
         let card_copy = ui.set.cards[1].id;
         assert_ne!(card_copy, original);
-        assert_eq!(ui.guitar_links.get(first, card_copy), Some("lead"));
+        assert_eq!(ui.guitar_links.get(first, card_copy).map(|link| link.setup.as_str()), Some("lead"));
 
-        ui.guitar_links.set(first, card_copy, Some("clean".into()));
+        let clean = ui.setup_matches.reference("clean", "Clean");
+        ui.guitar_links.set(first, card_copy, Some(clean));
         let second = SessionSet::Working(ui.duplicate_working_set());
         assert_ne!(first, second);
         assert_eq!(ui.set.cards.len(), 2);
         assert_ne!(ui.set.cards[0].id, original);
         assert_ne!(ui.set.cards[1].id, card_copy);
-        assert_eq!(ui.guitar_links.get(second, ui.set.cards[0].id), Some("lead"));
-        assert_eq!(ui.guitar_links.get(second, ui.set.cards[1].id), Some("clean"));
-        assert_eq!(ui.guitar_links.get(first, original), Some("lead"));
+        assert_eq!(ui.guitar_links.get(second, ui.set.cards[0].id).map(|link| link.setup.as_str()), Some("lead"));
+        assert_eq!(ui.guitar_links.get(second, ui.set.cards[1].id).map(|link| link.setup.as_str()), Some("clean"));
+        assert_eq!(ui.guitar_links.get(first, original).map(|link| link.setup.as_str()), Some("lead"));
     }
 
     #[test]
@@ -284,11 +308,11 @@ mod tests {
         let removed = ui.set.cards[0].clone();
         ui.set.remove(0);
         assert!(ui.to_persisted().guitar_links.is_empty());
-        assert_eq!(ui.guitar_links.get(owner, removed.id), Some("lead"));
+        assert_eq!(ui.guitar_links.get(owner, removed.id).map(|link| link.setup.as_str()), Some("lead"));
 
         let id = removed.id;
         ui.set.cards.insert(0, removed);
-        assert_eq!(ui.to_persisted().guitar_links.get(owner, id), Some("lead"));
+        assert_eq!(ui.to_persisted().guitar_links.get(owner, id).map(|link| link.setup.as_str()), Some("lead"));
     }
 
     #[test]
@@ -299,18 +323,49 @@ mod tests {
         let saved = ui.save_working_set().unwrap();
         let retained = SessionSet::Retained(saved);
         assert_eq!(ui.retained_sets.get(saved).unwrap().set.cards[0].id, card);
-        ui.guitar_links.set(working, card, Some("clean".into()));
+        let clean = ui.setup_matches.reference("clean", "Clean");
+        ui.guitar_links.set(working, card, Some(clean));
 
         let persisted = ui.to_persisted();
         let mut reopened = UiState::new();
         reopened.apply_persisted(&persisted, Default::default());
-        assert_eq!(reopened.guitar_links.get(working, card), Some("clean"));
-        assert_eq!(reopened.guitar_links.get(retained, card), Some("lead"));
+        assert_eq!(reopened.guitar_links.get(working, card).map(|link| link.setup.as_str()), Some("clean"));
+        assert_eq!(reopened.guitar_links.get(retained, card).map(|link| link.setup.as_str()), Some("lead"));
         assert!(reopened.open_retained_set(saved));
         let copy = reopened.set.cards[0].id;
         let copy_owner = SessionSet::Working(reopened.working_sets.active_id);
         assert_ne!(copy, card);
-        assert_eq!(reopened.guitar_links.get(copy_owner, copy), Some("lead"));
+        assert_eq!(reopened.guitar_links.get(copy_owner, copy).map(|link| link.setup.as_str()), Some("lead"));
+    }
+
+    #[test]
+    fn a_link_from_another_device_waits_for_an_explicit_match() {
+        let mut ui = rehearsal_with_card(None);
+        let owner = SessionSet::Working(ui.working_sets.active_id);
+        let card = ui.set.cards[0].id;
+        let there = woodshed_core::guitar_links::SetupMatches::fresh();
+        let theirs = there.reference("lead", "Their lead");
+        ui.guitar_links.set(owner, card, Some(theirs.clone()));
+        let mut host = harness(ui);
+        let load = Selector::class("card-guitar-load");
+        assert_eq!(count(&host, &load), 0);
+        let told = Selector::class("card-guitar-missing").containing("Their lead");
+        assert_eq!(count(&host, &told), 1);
+        assert!(host.click_on(&Selector::class("card-guitar-match").containing("Match to Clean")));
+        assert_eq!(host.state().guitar_links.get(owner, card), Some(&theirs));
+        assert_eq!(count(&host, &load), 1);
+
+        let saved = host.state().to_persisted();
+        let mut reopened = UiState::new();
+        reopened.apply_persisted(&saved, Default::default());
+        assert_eq!(reopened.setup_matches.local(&theirs), Some("clean"));
+        reopened.select_app_section(AppSection::Rehearsal);
+        reopened.guitar.session = true;
+        reopened.guitar.snapshot.setups = vec![setup("lead", "Lead")];
+        let host = harness(reopened);
+        assert_eq!(count(&host, &load), 0, "a deleted setup is not replaced");
+        let missing = Selector::class("card-guitar-missing").containing("Setup clean is missing");
+        assert_eq!(count(&host, &missing), 1);
     }
 
     #[test]
@@ -329,11 +384,11 @@ mod tests {
         let card = host.state().set.cards[0].id;
         assert!(host.click_on(&Selector::class("card-guitar-link").containing("Use Clean")));
         assert_eq!(
-            host.state().guitar_links.get(owner, card),
+            host.state().guitar_links.get(owner, card).map(|link| link.setup.as_str()),
             Some("clean")
         );
         assert!(host.click_on(&Selector::class("card-guitar-unlink")));
-        assert_eq!(host.state().guitar_links.get(owner, card), None);
+        assert_eq!(host.state().guitar_links.get(owner, card).map(|link| link.setup.as_str()), None);
 
         let mut dangling = rehearsal_with_card(Some("gone"));
         dangling.guitar.snapshot.setups.clear();

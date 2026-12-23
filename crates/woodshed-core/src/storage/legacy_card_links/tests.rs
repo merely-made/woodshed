@@ -1,4 +1,5 @@
 use super::*;
+use crate::guitar_links::SetupRef;
 
 use crate::StageState;
 use crate::storage::{PersistedSession, SessionStore, decode_session};
@@ -41,11 +42,15 @@ fn add_legacy_values(authored: &mut Value) {
     }
 }
 
+fn named(setup: &str) -> SetupRef {
+    SetupMatches::default().reference(setup, setup)
+}
+
 fn assert_three_links(session: &PersistedSession, owners: [SessionSet; 3]) {
     for (owner, setup) in owners.into_iter().zip(["active", "inactive", "retained"]) {
         let set = owner.get(session).unwrap();
         assert_eq!(set.cards[0].id, CARD, "never renumber a stored occurrence");
-        assert_eq!(session.guitar_links.get(owner, CARD), Some(setup));
+        assert_eq!(session.guitar_links.get(owner, CARD), Some(&named(setup)));
         let set_wire = to_value(set).unwrap().to_string();
         assert!(!set_wire.contains("guitar_setup"));
         assert!(!set_wire.contains("guitar_links"));
@@ -94,7 +99,7 @@ fn a_legacy_sealed_checkpoint_imports_before_its_cards_are_decoded_or_unfolded()
 fn an_existing_owner_link_wins_and_invalid_or_unassigned_fields_are_removed() {
     let mut links = GuitarLinks::default();
     let owner = SessionSet::Working(WorkingSets::legacy().active_id);
-    links.set(owner, CARD, Some("new".into()));
+    links.set(owner, CARD, Some(named("new")));
     let mut legacy = json!({
         "set":{"cards":[
             {"id": 7, "guitar_setup": "old"},
@@ -117,16 +122,16 @@ fn an_existing_owner_link_wins_and_invalid_or_unassigned_fields_are_removed() {
 fn checkpoint_save_keeps_only_card_links_in_their_own_loaded_bank() {
     let (mut session, owners) = session_with_three_owners();
     for (owner, setup) in owners.into_iter().zip(["active", "inactive", "retained"]) {
-        session.guitar_links.set(owner, CARD, Some(setup.into()));
+        session.guitar_links.set(owner, CARD, Some(named(setup)));
     }
     let absent_owner = SessionSet::Retained(SavedSetId::fresh());
     let absent_card = CardId::fresh();
     session
         .guitar_links
-        .set(absent_owner, CARD, Some("unknown owner".into()));
+        .set(absent_owner, CARD, Some(named("unknown owner")));
     session
         .guitar_links
-        .set(owners[0], absent_card, Some("removed Card".into()));
+        .set(owners[0], absent_card, Some(named("removed Card")));
 
     let reopened = decode_session(&session.into_local_checkpoint().unwrap())
         .unwrap()

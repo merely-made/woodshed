@@ -1,4 +1,5 @@
 mod packs;
+pub(crate) mod shared;
 mod stems;
 
 use std::collections::BTreeSet;
@@ -19,6 +20,7 @@ use hocket_recorder::Recorder;
 use personae::{Ed25519PublicKey, IdentityProvider};
 
 use crate::identity::{LocalIdentity, parse_contact_token};
+use crate::shared::worker::{JoinedWorker, SharedCommand, SharedUpdate};
 use crate::project_io::{ProjectCommand, ProjectReply, ProjectRequest, ProjectScope, ProjectUpdate};
 
 enum ProjectStatus {
@@ -106,7 +108,8 @@ pub struct AppState {
     stems_status: stems::StemsStatus,
     stems_worker: ActorHandle<crate::stems_io::StemRequest>,
     stems_path: PathBuf,
-    project_worker: ActorHandle<ProjectRequest>,
+    project_worker: JoinedWorker<ProjectRequest>,
+    pub(crate) shared: shared::SharedProjects,
     update_status: crate::update::UpdateStatus,
     update_settings: crate::update::UpdateSettings,
     update_worker: ActorHandle<crate::update::worker::UpdateCommand>,
@@ -196,7 +199,8 @@ impl AppState {
             stems_worker,
             stems_path: crate::stems_io::settings_path(),
             pending_project: None,
-            project_worker,
+            project_worker: JoinedWorker::new(project_worker),
+            shared: shared::SharedProjects::default(),
             update_status: crate::update::UpdateStatus::Idle,
             update_settings,
             update_worker,
@@ -236,6 +240,9 @@ impl AppState {
     }
 
     pub fn project_label(&self) -> String {
+        if self.shared.ready {
+            return self.shared.wanted_name();
+        }
         self.project_path
             .as_deref()
             .and_then(|path| path.file_stem())
@@ -255,6 +262,8 @@ impl AppState {
             ProjectStatus::Saved => {
                 if self.is_dirty() {
                     "unsaved changes".to_string()
+                } else if self.shared.from_file() {
+                    "opened from a file".to_string()
                 } else {
                     "saved".to_string()
                 }
@@ -668,6 +677,7 @@ impl AppState {
             );
             self.recorder.audio_pack = received.bundle.audio_pack;
             self.project_path = None;
+            self.shared.stand_alone("untitled");
             self.recipient = Some(sender);
             self.project_status = ProjectStatus::HandoffAccepted;
             self.resync_tempo();
@@ -703,6 +713,7 @@ impl AppState {
         let request = self.project_requests.issue();
         let scope = self.project_scope();
         self.project_status = match &command {
+            ProjectCommand::Shared(command) => self.shared_status(command),
             ProjectCommand::Save { .. } => ProjectStatus::Saving,
             ProjectCommand::Open { .. } => ProjectStatus::Loading,
             ProjectCommand::ExportMix { .. } => ProjectStatus::Exporting,
@@ -717,6 +728,13 @@ impl AppState {
                 media_count: media.len(),
                 missing_media: self.recorder.missing_media.clone(),
             }),
+            ProjectCommand::Shared(SharedCommand::Keep { project, media, .. }) => {
+                Some(ProjectRevision {
+                    bundle: project.bundle.clone(),
+                    media_count: media.len(),
+                    missing_media: self.recorder.missing_media.clone(),
+                })
+            },
             _ => None,
         };
         self.pending_project = Some(PendingProject { request, scope, saved_revision });
@@ -765,6 +783,10 @@ impl AppState {
             self.project_status = ProjectStatus::Error("stop recording before saving".to_string());
             return;
         }
+        if self.shared.ready {
+            self.keep_project();
+            return;
+        }
         let path = match self.project_path.clone() {
             Some(path) => Some(path),
             None => rfd::FileDialog::new()
@@ -790,7 +812,8 @@ impl AppState {
                 media: self.recorder.store.clone(),
                 saved_head: self.recorder.history.head,
             });
-            self.continue_after_save = admitted && self.preservation.is_some();
+            self.continue_after_save =
+                admitted && !self.shared.ready && self.preservation.is_some();
         }
     }
 
@@ -895,6 +918,16 @@ impl AppState {
     }
 
     pub fn apply_project_update(&mut self, reply: ProjectReply) {
+        let listed = matches!(
+            reply.update.value,
+            ProjectUpdate::Shared(SharedUpdate::Listed(_))
+        );
+        if listed && reply.scope != self.project_scope() {
+            if let ProjectUpdate::Shared(SharedUpdate::Listed(listed)) = reply.update.value {
+                self.library_opened(listed);
+            }
+            return;
+        }
         let Some(pending) = self.pending_project.as_ref() else {
             return;
         };
@@ -927,6 +960,12 @@ impl AppState {
                 self.project_status = ProjectStatus::Idle;
             },
 
+            ProjectUpdate::Shared(update) => {
+                self.apply_shared_update(update, pending.saved_revision);
+            },
+            ProjectUpdate::Saved { path, .. } if self.shared.ready => {
+                self.project_status = ProjectStatus::Exported(path);
+            },
             ProjectUpdate::Saved { path, saved_head } => {
                 let Some(revision) = pending.saved_revision else {
                     return;
@@ -944,6 +983,7 @@ impl AppState {
                 }
             },
             ProjectUpdate::Opened { path, loaded } => {
+                self.shared.loaded = None;
                 self.loaded_project = Some((path, loaded));
                 if self.preservation.is_none() {
                     self.preservation = Some(Preservation::Open);
@@ -973,7 +1013,7 @@ impl AppState {
     }
 
     pub(crate) fn is_dirty(&self) -> bool {
-        !self.saved_revision.matches(&self.recorder)
+        !self.saved_revision.matches(&self.recorder) || self.shared.renamed()
     }
 
     pub fn preservation_pending(&self) -> bool {
@@ -1048,6 +1088,7 @@ impl AppState {
     pub fn discard_loaded_project(&mut self) {
         if self.preservation.is_none() {
             self.loaded_project = None;
+            self.shared.loaded = None;
         }
     }
 
@@ -1087,7 +1128,7 @@ impl AppState {
                 );
                 self.recorder.audio_pack = loaded.bundle.audio_pack;
                 self.pack_notice.clear();
-                self.project_path = Some(path);
+                self.stand_on_loaded(path);
                 self.saved_revision = ProjectRevision::current(&self.recorder);
                 self.project_status = ProjectStatus::Saved;
                 self.resync_tempo();
@@ -1115,7 +1156,7 @@ impl AppState {
         false
     }
 
-    fn now_ms() -> u64 {
+    pub(crate) fn now_ms() -> u64 {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
@@ -1140,6 +1181,7 @@ impl AppState {
         self.apply_audio_device_selection();
         self.recorder
             .service(&mut self.audio, Self::now_ms(), delta);
+        self.take_late_audio();
         if let Some(error) = self.audio.take_device_failure() {
             self.restart_audio_devices(self.applied_audio_input, self.applied_audio_output);
             self.audio_status = format!("{error}; {}", self.audio_status);

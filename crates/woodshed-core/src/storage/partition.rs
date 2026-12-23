@@ -269,7 +269,9 @@ partition!(PersistedSession => AuthoredSession, DeviceSession {
         chord_idx: usize, arpeggio_idx: usize, arpeggio_position_idx: usize,
         progression_idx: Option<usize>, progression_expanded: usize, exercise_idx: usize,
         workspace_json: Option<String>, scope_navigation_json: Option<String>,
-        relationship_reading_json: Option<String>, overview_presentation_json: Option<String>
+        relationship_reading_json: Option<String>, overview_presentation_json: Option<String>,
+        #[serde(default)]
+        setup_matches: crate::guitar_links::SetupMatches
     }
     split { catalog_explorations: CatalogExplorations, active_exploration: Option<CatalogExplorationState> }
 });

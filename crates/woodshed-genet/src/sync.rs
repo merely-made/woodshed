@@ -13,6 +13,7 @@ pub type Ctx<'a> = AppCtx<'a, UiState, Logic, UiChild>;
 pub fn after_dispatch(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     crate::guitar::after_dispatch(shared, ctx);
     crate::persona::after_dispatch(shared, ctx);
+    crate::arrivals::settle(shared, ctx);
     crate::appearance::after_dispatch(ctx);
     if ctx.runner.state().set_graph_drag_active {
         shared.view_only_dispatches = shared.view_only_dispatches.saturating_add(1);
