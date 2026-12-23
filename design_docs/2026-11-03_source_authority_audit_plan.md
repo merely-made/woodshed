@@ -22,6 +22,7 @@ After failed save: “keep the window open with Retry and an explicit Discard-an
 Recheck open work against current source before implementation.
 
 - 2026-12-23: V04 (the Overview's Tuner link opens the Tuner page), T7 (Quartal Tetrad ends on a minor tenth, and every catalog chord ascends) and the scene-motion half of V01 (the app's Reduce motion setting stills the Overview) are fixed, each with a test that failed on the old code. The Linux library tests ran; no headed, audio or hardware gate did. The CSS half of V01, T6, H3 and H4 stay open.
+- 2026-12-23, later: the CSS half of V01 (Reduce motion sets every transition to zero length; Genet reads neither an easing nor `none` in the `transition` shorthand, so it drops the stylesheet's own transitions and the old override alike), R12 (a cached item reads "matches" only after a comparison that matched), R15 (the listening total no longer says "this week"), H3 (a graph repaints when only a link's strength or marks change) and H4 (the retained-Set and personal-reason fields reach the native text path, and so does the passage name) are fixed. V02 is fixed for the Looper, Guitar and Tools sections and for the open Relationship recipe; behind the persona and appearance screens the Overview still ticks. Each has a test that fails on the old code. Library tests on Linux only; no headed run.
 
 ## Coverage question for review
 
