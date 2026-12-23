@@ -188,9 +188,10 @@ pub const SCENE_CSS: &str = r#"
 
 .rs-chain { display: flex; flex-direction: column; gap: var(--space-8); }
 .rs-chain-row { position: relative; height: 108px; }
-.rs-chain-node { position: absolute; transform: translate(-50%, -50%); }
+.rs-chain-node { position: absolute; transform: translate(-50%, -50%); z-index: 1; }
 .rs-chain-line { position: absolute; height: 1px; background: var(--t-surface-2); z-index: 0; }
-.rs-chain-line-next { background: transparent; border-top: 1px dashed var(--t-text-dim); }
+.rs-chain-line-next { background: transparent; overflow: hidden; }
+.rs-chain-dashes { display: block; height: 8px; border: 1px dashed var(--t-text-dim); }
 .rs-chain-drop { position: absolute; width: 1px; background: var(--t-surface-2); z-index: 0; }
 .rs-chain-label { position: absolute; transform: translate(-50%, 0); font-family: var(--font-mono);
   font-size: var(--text-label); color: var(--t-text-dim); white-space: nowrap;

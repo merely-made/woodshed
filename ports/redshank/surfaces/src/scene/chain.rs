@@ -71,15 +71,21 @@ pub(super) fn note_gnode(note: &NoteSummary, extra: &str, style: &str) -> FullVi
 }
 
 fn line(left: f32, width: f32, top: f32, dashed: bool) -> FullView {
-    let class = if dashed {
-        "rs-chain-line rs-chain-line-next"
+    let style = format!("left:{left}px;top:{top}px;width:{width}px;");
+    if dashed {
+        let dashes = el("span", ()).attr("class", "rs-chain-dashes");
+        Box::new(
+            el("span", dashes)
+                .attr("class", "rs-chain-line rs-chain-line-next")
+                .attr("style", style),
+        )
     } else {
-        "rs-chain-line"
-    };
-    Box::new(el("span", ()).attr("class", class).attr(
-        "style",
-        format!("left:{left}px;top:{top}px;width:{width}px;"),
-    ))
+        Box::new(
+            el("span", ())
+                .attr("class", "rs-chain-line")
+                .attr("style", style),
+        )
+    }
 }
 
 fn label_at(x: f32, y: f32, pinned: bool, words: String) -> FullView {

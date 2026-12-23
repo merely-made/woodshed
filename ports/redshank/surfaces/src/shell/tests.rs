@@ -1,5 +1,6 @@
 use super::*;
-use crate::{Mode, RecoveryState, Seed, theme};
+use crate::scene::test_fixture::{FEED, fixture};
+use crate::{LibraryPlace, Mode, RecoveryState, Scene, Seed, theme};
 use cambium::{DomHandle, GenetAppRunner, PointerClick};
 use cambium_genet_winit_host::Harness;
 use genet_scripted_dom::{NodeId, ScriptedDom};
@@ -13,6 +14,7 @@ use redshank_model::AnnotationId;
 
 type FullLogic = fn(&RedshankSurfaceState) -> FullView;
 type FullRunner = GenetAppRunner<RedshankSurfaceState, FullLogic, FullView, ()>;
+type FullHarness = Harness<RedshankSurfaceState, FullLogic, FullView>;
 
 fn now_playing() -> NowPlaying {
     NowPlaying {
@@ -361,6 +363,72 @@ fn dock_height_is_identical_at_phone_width() {
             "{name} phone dock height {height} != {first}"
         );
     }
+}
+
+fn border_sides(harness: &FullHarness, node: NodeId, part: &str) -> [Option<String>; 4] {
+    ["top", "right", "bottom", "left"]
+        .map(|side| harness.computed_value(node, &format!("border-{side}-{part}")))
+}
+
+fn window_refuses_border(harness: &FullHarness, node: NodeId) -> bool {
+    let styles = border_sides(harness, node, "style");
+    let any = |names: &[&str]| {
+        styles
+            .iter()
+            .flatten()
+            .any(|style| names.contains(&style.as_str()))
+    };
+    any(&["double", "ridge", "inset", "outset"])
+        || any(&["dashed", "dotted"])
+            && ["style", "width", "color"].iter().any(|part| {
+                let sides = border_sides(harness, node, part);
+                sides.iter().any(|side| *side != sides[0])
+            })
+}
+
+#[test]
+fn every_view_has_only_borders_a_window_can_draw() {
+    let logic: FullLogic = crate::surface;
+    let class = LocalName::from("class");
+    let mut dashes = 0;
+    for (width, height) in [(960.0, 640.0), (412.0, 892.0)] {
+        let mut harness = Harness::new(theme::sheet(), fixture(), logic);
+        harness.layout_at(width, height);
+        for tab in SurfaceTab::ALL {
+            for scene in Scene::ALL {
+                for place in [
+                    LibraryPlace::Overview,
+                    LibraryPlace::LocalAudio,
+                    LibraryPlace::Feed(FEED.to_owned()),
+                ] {
+                    let view = format!("{tab:?}, {scene:?}, {place:?} at {width}");
+                    harness.update(|state| {
+                        state.active_tab = tab;
+                        state.scene = scene;
+                        state.place = place;
+                    });
+                    let mut pending = vec![harness.with_dom(|dom| dom.document())];
+                    while let Some(node) = pending.pop() {
+                        let name = harness.with_dom(|dom| {
+                            pending.extend(dom.dom_children(node));
+                            dom.attribute(node, &Namespace::from(""), &class)
+                                .map(str::to_owned)
+                        });
+                        assert!(
+                            !window_refuses_border(&harness, node),
+                            "{view}: the border of {name:?}"
+                        );
+                        dashes += usize::from(
+                            name.as_deref() == Some("rs-chain-dashes")
+                                && border_sides(&harness, node, "style")[0].as_deref()
+                                    == Some("dashed"),
+                        );
+                    }
+                }
+            }
+        }
+    }
+    assert!(dashes > 0, "the line to the next refresh has no dashes");
 }
 
 #[test]
