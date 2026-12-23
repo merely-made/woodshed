@@ -30,7 +30,7 @@ fn summary(state: &RedshankSurfaceState) -> String {
             .iter()
             .map(|session| session.stop_ms.saturating_sub(session.start_ms))
             .sum();
-        return format!("{} this week", format_span(listened));
+        return format!("{} listened", format_span(listened));
     }
     if let Some(feed) = state
         .selected_feed

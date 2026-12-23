@@ -150,7 +150,7 @@ mod tests {
     }
 
     #[test]
-    fn sessions_group_by_day_with_a_total_and_a_week_summary() {
+    fn sessions_group_by_day_with_a_total_and_a_listening_summary() {
         let runner = runner(trail_state());
         let markup = runner.dom().borrow().outer_html(runner.root());
         assert_eq!(markup.matches("rs-trail-card").count(), 6);
@@ -158,7 +158,8 @@ mod tests {
         assert!(markup.contains("aria-label=\"Day TODAY\""));
         assert_eq!(markup.matches("aria-label=\"Session 21").count(), 6);
         assert!(markup.contains("29m"));
-        assert!(markup.contains("1h 10m this week"));
+        assert!(markup.contains("1h 10m listened"));
+        assert!(!markup.contains("week"));
     }
 
     #[test]

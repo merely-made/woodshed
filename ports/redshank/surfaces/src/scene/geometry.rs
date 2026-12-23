@@ -202,8 +202,10 @@ pub fn note_times(notes: &[&NoteSummary]) -> String {
 }
 
 pub fn representation(item: &ItemRow) -> &'static str {
+    let checked = item.representation.as_ref().and_then(|it| it.matches);
     match item.source {
-        SourceKind::Offline => "cached · matches",
+        SourceKind::Offline if checked == Some(true) => "cached · matches",
+        SourceKind::Offline => "cached",
         SourceKind::Local => "local file",
         SourceKind::HostBlob => "host blob",
         SourceKind::Cloud => "cloud",
@@ -221,7 +223,26 @@ pub fn note_body(note: &NoteSummary) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::publication_instant;
+    use super::{publication_instant, representation};
+    use crate::{RepresentationSummary, SourceKind};
+
+    #[test]
+    fn a_cached_item_is_said_to_match_only_when_the_comparison_did() {
+        let mut item = crate::scene::test_fixture::fixture().items[0].clone();
+        item.source = SourceKind::Offline;
+        assert_eq!(representation(&item), "cached");
+        for (matches, label) in [
+            (None, "cached"),
+            (Some(false), "cached"),
+            (Some(true), "cached · matches"),
+        ] {
+            item.representation = Some(RepresentationSummary {
+                matches,
+                ..Default::default()
+            });
+            assert_eq!(representation(&item), label);
+        }
+    }
 
     #[test]
     fn publication_dates_compare_utc_instants_across_feed_formats() {
