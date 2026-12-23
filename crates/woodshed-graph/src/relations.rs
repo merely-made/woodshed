@@ -290,7 +290,7 @@ fn add_scale_relations(builder: &mut RelationBuilder) {
                     &to_id,
                     RelationKind::ModeOf,
                     88,
-                    "Same tones, different centre".to_string(),
+                    "Same interval pattern, rotated".to_string(),
                 ));
                 continue;
             }

@@ -76,7 +76,7 @@ pub fn saved_arrangement_stage(set: &Set) -> Result<StageState, String> {
     }
     let tuning_index = crate::tunings()
         .iter()
-        .position(|t| t.name == saved.tuning && t.instrument.to_string() == saved.instrument)
+        .position(|t| t.answers_to(&saved.tuning) && t.instrument.to_string() == saved.instrument)
         .ok_or("Saved instrument/tuning is unavailable; attachment retained for repair")?;
     let tuning = Tuning::from_spec(&crate::tunings()[tuning_index]);
     if tuning.strings.iter().map(|p| p.midi()).collect::<Vec<_>>() != saved.open_midi {
@@ -94,6 +94,7 @@ pub fn saved_arrangement_stage(set: &Set) -> Result<StageState, String> {
 mod tests {
     use super::*;
     use woodshedding::rehearsal::arrangement::{CardAlignment, Placement, Span};
+    use woodshedding::tuning::Instrument;
     fn arranged_set() -> (StageState, Set) {
         let mut stage = StageState::new();
         stage.select_progression(
@@ -146,6 +147,22 @@ mod tests {
             saved_arrangement_stage(&reopened).unwrap().root_name(),
             stage.root_name()
         );
+    }
+
+    #[test]
+    fn a_song_saved_under_a_tunings_earlier_name_still_opens() {
+        let (mut stage, mut set) = arranged_set();
+        let tenor = crate::tunings()
+            .iter()
+            .position(|t| t.name == "Tenor" && t.instrument == Instrument::Bass)
+            .unwrap();
+        stage.set_tuning(tenor);
+        let saved = set.progression_arrangement.as_mut().unwrap();
+        saved.instrument = stage.tuning().instrument.to_string();
+        saved.tuning = "Tenor (fifths)".into();
+        saved.open_midi = stage.tuning().strings.iter().map(|p| p.midi()).collect();
+        let reopened = saved_arrangement_stage(&set).unwrap();
+        assert_eq!(reopened.tuning().name, "Tenor");
     }
 
     #[test]

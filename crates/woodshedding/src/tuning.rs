@@ -127,6 +127,17 @@ pub struct TuningSpec {
     pub category: TuningCategory,
 }
 
+const RENAMED: &[(Instrument, &str, &str)] = &[(Instrument::Bass, "Tenor (fifths)", "Tenor")];
+
+impl TuningSpec {
+    pub fn answers_to(&self, name: &str) -> bool {
+        self.name == name
+            || RENAMED.iter().any(|(instrument, earlier, now)| {
+                *instrument == self.instrument && *earlier == name && *now == self.name
+            })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Tuning {
     pub name: String,
@@ -157,14 +168,14 @@ impl Tuning {
     pub fn find(name: &str) -> Option<Tuning> {
         catalog()
             .iter()
-            .find(|s| s.name == name)
+            .find(|s| s.answers_to(name))
             .map(Tuning::from_spec)
     }
 
     pub fn find_for(name: &str, instrument: Instrument) -> Option<Tuning> {
         catalog()
             .iter()
-            .find(|s| s.name == name && s.instrument == instrument)
+            .find(|s| s.answers_to(name) && s.instrument == instrument)
             .map(Tuning::from_spec)
     }
 
@@ -1088,7 +1099,7 @@ static CATALOG: &[TuningSpec] = &[
         category: TuningCategory::Dropped,
     },
     TuningSpec {
-        name: "Tenor (fifths)",
+        name: "Tenor",
         strings: &[
             p(NoteName::A, 1),
             p(NoteName::D, 2),
@@ -1782,7 +1793,19 @@ mod tests {
         assert!(Tuning::find_for("Drop B", Instrument::Bass).is_some());
         assert!(Tuning::find_for("Drop A 5-string", Instrument::Bass).is_some());
         assert!(Tuning::find_for("Piccolo", Instrument::Bass).is_some());
-        assert!(Tuning::find_for("Tenor (fifths)", Instrument::Bass).is_some());
+        assert!(Tuning::find_for("Tenor", Instrument::Bass).is_some());
+    }
+
+    #[test]
+    fn the_tenor_bass_keeps_its_fourths_and_answers_to_its_earlier_name() {
+        let tenor = Tuning::find_for("Tenor", Instrument::Bass).unwrap();
+        let open: Vec<_> = tenor.strings.iter().map(|pitch| pitch.midi()).collect();
+        assert!(open.windows(2).all(|pair| pair[1] - pair[0] == 5));
+        assert_eq!(
+            Tuning::find_for("Tenor (fifths)", Instrument::Bass),
+            Some(tenor)
+        );
+        assert!(Tuning::find_for("Tenor (fifths)", Instrument::Banjo).is_none());
     }
 
     #[test]

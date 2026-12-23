@@ -211,7 +211,7 @@ impl ShapeContext {
             (Some(name), None) => {
                 let matches: Vec<_> = tuning_catalog()
                     .iter()
-                    .filter(|spec| spec.name == name)
+                    .filter(|spec| spec.answers_to(name))
                     .collect();
                 match matches.as_slice() {
                     [spec] => Ok(Tuning::from_spec(spec)),

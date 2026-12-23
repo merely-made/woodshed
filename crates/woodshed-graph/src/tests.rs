@@ -434,6 +434,10 @@ fn modes_of_one_scale_relate_as_modes() {
         .expect("Dorian is a rotation of the major scale");
     assert!(major.kinds().contains(&RelationKind::ModeOf));
     assert_eq!(major.primary().authority, RelationAuthority::Computed);
+    assert_eq!(
+        major.primary().explanation,
+        "Same interval pattern, rotated"
+    );
 }
 
 #[test]
