@@ -264,9 +264,7 @@ fn hooks(
                 .note_drive(phase.elapsed(), drive_rebuilt);
             let (out_enabled, out_playing, out_bpm) = drive::clock_out(ctx.runner.state());
             shared.midi.set_clock_out(out_enabled, out_playing, out_bpm);
-            ctx.runner.update(|ui| {
-                animating |= sync::poll_midi_state(ui, &mut shared.midi);
-            });
+            animating |= sync::service_midi(ctx.runner, &mut shared.midi);
             let phase = std::time::Instant::now();
             if drag_active && !drive_rebuilt {
                 woodshed_views::leaf_sync::sync_set_graph(

@@ -254,6 +254,7 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 .exploration-instance-name, .working-instance-name {{ color: {text}; font-size: 12px; }}
 .staging-target-label {{ color: {text_dim}; font-size: 11px; }}
 .staging-target-choices, .overview-instance-actions {{ display: flex; flex-wrap: wrap; gap: 6px; }}
+.overview-instance-actions [aria-disabled=true] {{ opacity: 0.5; }}
 .staging-target-active {{ background-color: {tertiary}; color: {on_primary}; }}
 .session-overview {{ display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 12px; }}
 .relationship-screen {{ display: flex; flex-direction: column; gap: 10px; padding: 16px; max-width: 1100px; }}

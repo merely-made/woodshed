@@ -2,9 +2,10 @@ use super::*;
 pub(super) fn writer(ui: &UiState, d: &Draft, count: usize, a: &Card, b: &Card) -> Vec<UiChild> {
     let v = &d.version;
     let mut out = vec![row(vec![
-        Box::new(map_state(text_field(&d.name), |u: &mut UiState| {
-            &mut u.desk.draft.as_mut().unwrap().name
-        })),
+        Box::new(map_state(
+            text_field_typed(&d.name).attr("data-woodshed-field", "passage-name"),
+            |u: &mut UiState| &mut u.desk.draft.as_mut().unwrap().name,
+        )),
         change("New version", |d| {
             d.version.id = VersionId::fresh();
             d.name = TextInput::new("Variation")

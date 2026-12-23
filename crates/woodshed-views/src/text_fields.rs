@@ -70,6 +70,40 @@ where
             }),
         });
     }
+    let session_key = {
+        let dom = runner.dom();
+        let dom = dom.borrow();
+        let ns = Namespace::from("");
+        let attr = LocalName::from("data-woodshed-field");
+        dom.attribute(node, &ns, &attr)
+            .or_else(|| dom.parent(node).and_then(|p| dom.attribute(p, &ns, &attr)))
+            .map(str::to_owned)
+    };
+    if let Some(key) = session_key {
+        return match key.as_str() {
+            "retained-set-name" => Some(FocusedTextSlot {
+                node,
+                get: Box::new(|ui: &UiState| &ui.retained_set_name),
+                get_mut: Box::new(|ui: &mut UiState| &mut ui.retained_set_name),
+            }),
+            "personal-reason-note" => Some(FocusedTextSlot {
+                node,
+                get: Box::new(|ui: &UiState| &ui.personal_relation_note),
+                get_mut: Box::new(|ui: &mut UiState| &mut ui.personal_relation_note),
+            }),
+            "passage-name" => {
+                runner.state().passage_name()?;
+                Some(FocusedTextSlot {
+                    node,
+                    get: Box::new(|ui: &UiState| ui.passage_name().expect("mounted passage name")),
+                    get_mut: Box::new(|ui: &mut UiState| {
+                        ui.passage_name_mut().expect("mounted passage name")
+                    }),
+                })
+            },
+            _ => None,
+        };
+    }
     if runner.state().appearance.workshop_open {
         let dom = runner.dom();
         let dom = dom.borrow();

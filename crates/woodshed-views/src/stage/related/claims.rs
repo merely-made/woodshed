@@ -278,7 +278,8 @@ pub(in super::super) fn opened_claims_link(ui: &UiState) -> UiChild {
                     map_state(
                         text_field_typed(&ui.personal_relation_note)
                             .attr("aria-label", "Personal reason note (optional)")
-                            .attr("data-field", "personal-reason"),
+                            .attr("data-field", "personal-reason")
+                            .attr("data-woodshed-field", "personal-reason-note"),
                         |ui: &mut UiState| &mut ui.personal_relation_note,
                     ),
                 ),

@@ -1,5 +1,5 @@
 use super::*;
-use cambium::text_field;
+use cambium::text_field_typed;
 use woodshed_core::{PracticeHold, PracticeProgram, working_sets::WorkingSetId};
 use woodshedding::{
     identity::{LineId, VersionId},
@@ -23,6 +23,15 @@ pub(super) fn row(children: Vec<UiChild>) -> UiChild {
 }
 fn caption(t: impl Into<String>) -> UiChild {
     Box::new(el("div", text(t.into())).attr("class", "cmp-caption"))
+}
+
+impl UiState {
+    pub(crate) fn passage_name(&self) -> Option<&TextInput> {
+        self.desk.draft.as_ref().map(|draft| &draft.name)
+    }
+    pub(crate) fn passage_name_mut(&mut self) -> Option<&mut TextInput> {
+        self.desk.draft.as_mut().map(|draft| &mut draft.name)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]

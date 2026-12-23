@@ -79,3 +79,33 @@ fn midi_sync_rescan_keeps_route_by_name() {
     assert_eq!(backend.requested.as_deref(), Some("B"));
     assert!(!ui.midi.refresh_requested);
 }
+
+#[test]
+fn midi_service_rebuilds_the_tree_only_when_a_shown_value_changes() {
+    let builds = std::rc::Rc::new(std::cell::Cell::new(0));
+    let counted = builds.clone();
+    let logic: Logic = Box::new(move |_| {
+        counted.set(counted.get() + 1);
+        Box::new(cambium::el("div", cambium::text("ui")))
+    });
+    let dom = std::rc::Rc::new(std::cell::RefCell::new(
+        genet_scripted_dom::ScriptedDom::new(),
+    ));
+    let mut runner = cambium::GenetAppRunner::new(dom, logic, UiState::new());
+    let mut backend = RoutingBackend {
+        accepted: Some("A".into()),
+        ..Default::default()
+    };
+    let started = builds.get();
+    service_midi(&mut runner, &mut backend);
+    assert_eq!(runner.state().midi.connected_out.as_deref(), Some("A"));
+    assert_eq!(builds.get(), started + 1);
+    for _ in 0..3 {
+        service_midi(&mut runner, &mut backend);
+    }
+    assert_eq!(builds.get(), started + 1);
+    backend.error = Some("A went away".into());
+    service_midi(&mut runner, &mut backend);
+    assert_eq!(runner.state().midi.error.as_deref(), Some("A went away"));
+    assert_eq!(builds.get(), started + 2);
+}

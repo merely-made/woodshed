@@ -3445,8 +3445,8 @@ fn rail_layout(ui: &UiState) -> bool {
 fn tab_content(ui: &UiState) -> UiChild {
     let content = match ui.section {
         AppSection::Stage => match ui.workspace.active_panel() {
-            Some(WorkspacePanel::Overview) if ui.relationship_open => relationship::screen(ui),
-            Some(WorkspacePanel::Overview) => overview::screen(ui),
+            _ if ui.overview_visible() => overview::screen(ui),
+            Some(WorkspacePanel::Overview) => relationship::screen(ui),
             Some(WorkspacePanel::Arrangement) => music_editor::screen(ui),
             Some(WorkspacePanel::Related) => {
                 Box::new(el("div", related::panel(ui)).attr("class", "related-workspace"))

@@ -93,11 +93,21 @@ pub fn sync_all(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u6
     sync_rehearsal_fretboard(cache, ui, leaves);
 }
 
+fn hash_weighting<N>(relation: &cambium::GraphCanvasRelation<N>, h: &mut impl Hasher) {
+    relation.marks.forward.hash(h);
+    relation.marks.reverse.hash(h);
+    relation.marks.opposed.hash(h);
+    relation.strength.to_bits().hash(h);
+}
+
 fn painted_camera(viewport: sprigging::GraphViewport) -> (f32, f32, f32) {
     (viewport.pan.0, viewport.pan.1, viewport.zoom)
 }
 
 fn sync_overview(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u64>) {
+    if !ui.overview_visible() {
+        return;
+    }
     let swatch = crate::stage::overview_swatch(ui);
     let mut h = hasher();
     swatch.width.hash(&mut h);
@@ -188,6 +198,7 @@ fn sync_related_swatch(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegi
         relation.id.hash(&mut h);
         relation.visible.hash(&mut h);
         relation.emphasized.hash(&mut h);
+        hash_weighting(relation, &mut h);
         for point in &relation.route {
             point.0.to_bits().hash(&mut h);
             point.1.to_bits().hash(&mut h);
@@ -230,6 +241,7 @@ fn sync_set_graph_swatch(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRe
         relation.id.hash(&mut h);
         relation.visible.hash(&mut h);
         relation.emphasized.hash(&mut h);
+        hash_weighting(relation, &mut h);
         for point in &relation.route {
             point.0.to_bits().hash(&mut h);
             point.1.to_bits().hash(&mut h);
@@ -458,3 +470,8 @@ use note_clock::NoteClockLeaf;
 mod layers;
 
 use layers::{OverviewAmbientLeaf, StageGuideSegment, StageGuidesLeaf, related_kind_color};
+
+#[cfg(test)]
+mod overview_tests;
+#[cfg(test)]
+mod relation_tests;

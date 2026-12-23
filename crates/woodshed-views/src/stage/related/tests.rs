@@ -324,3 +324,26 @@ fn selecting_related_inverse_claim_opens_original_directed_pair() {
 
 #[path = "tests/claims.rs"]
 mod claims;
+
+#[test]
+fn personal_reason_note_is_an_editable_text_field() {
+    use cambium_genet_winit_host::Harness;
+    use taproot::Selector;
+
+    let mut ui = UiState::new();
+    ui.personal_relations = Some(PersonalRelationSource::empty(
+        PersonalRelationSourceId::from_random_uuid_bytes([7; 16]),
+    ));
+    ui.personal_link_pair = Some(("chord:Major".into(), "chord:Minor".into()));
+    ui.practice_saved = true;
+    ui.seal = Some(crate::persona::PracticeSeal::Sealed {
+        persona: "personae:alice".into(),
+        protection: "test".into(),
+    });
+    ui.personal_relation_note = cambium::TextInput::new("Shared root".to_string());
+    let mut host = Harness::new("", ui, opened_claims_link as fn(&UiState) -> UiChild);
+    host.layout_at(1180.0, 4000.0);
+    assert!(host.click_on(&Selector::role("textbox")));
+    let slot = crate::text_fields::focused_text(host.runner()).expect("a text slot");
+    assert_eq!((slot.get)(host.state()).text(), "Shared root");
+}

@@ -4,7 +4,7 @@ use super::canvas_camera::{
 use super::{UiChild, UiState, WorkspacePanel};
 use cambium::{
     GraphCanvasEvent, GraphCanvasInput, GraphCanvasNode, GraphCanvasRelation, GraphCanvasSubgraph,
-    GraphCanvasSwatch, clickable, el, graph_canvas_with_wheel, map_state, text, text_field,
+    GraphCanvasSwatch, clickable, el, graph_canvas_with_wheel, map_state, text, text_field_typed,
 };
 use cartography::canvas::controls::CanvasCommand;
 use std::collections::BTreeMap;
@@ -334,8 +334,18 @@ pub fn overview_swatch(ui: &UiState) -> GraphCanvasSwatch<OverviewNodeId, &'stat
 }
 
 impl UiState {
+    pub fn overview_visible(&self) -> bool {
+        self.section == super::AppSection::Stage
+            && self.workspace.active_panel() == Some(WorkspacePanel::Overview)
+            && !self.relationship_open
+    }
+
+    fn app_reduces_motion(&self) -> bool {
+        self.app_settings.accessibility.reduce_motion
+    }
+
     fn overview_motion_reduced(&self) -> bool {
-        self.overview_reduced_motion || self.app_settings.accessibility.reduce_motion
+        self.overview_reduced_motion || self.app_reduces_motion()
     }
 
     pub fn reconcile_overview_dynamics(&mut self) {
@@ -360,7 +370,7 @@ impl UiState {
     }
 
     pub fn tick_overview_dynamics(&mut self) -> bool {
-        if self.workspace.active_panel() != Some(WorkspacePanel::Overview) {
+        if !self.overview_visible() {
             return false;
         }
         self.reconcile_overview_dynamics();
@@ -368,7 +378,7 @@ impl UiState {
     }
 
     pub fn tick_overview_atmosphere(&mut self) -> bool {
-        if self.workspace.active_panel() != Some(WorkspacePanel::Overview) {
+        if !self.overview_visible() {
             return false;
         }
         let changed = self.overview_ambient.reconcile(self.overview_atmosphere);
@@ -1026,9 +1036,11 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
                 el(
                     "div",
                     (
-                        map_state(text_field(&ui.retained_set_name), |ui: &mut UiState| {
-                            &mut ui.retained_set_name
-                        }),
+                        map_state(
+                            text_field_typed(&ui.retained_set_name)
+                                .attr("data-woodshed-field", "retained-set-name"),
+                            |ui: &mut UiState| &mut ui.retained_set_name,
+                        ),
                         clickable(
                             el("div", text("Retain Set")).attr("class", "t-btn overview-save"),
                             |ui: &mut UiState, _| {
@@ -1105,8 +1117,12 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
                                     "Enable scene motion"
                                 }),
                             )
-                            .attr("class", "t-btn overview-motion-toggle"),
+                            .attr("class", "t-btn overview-motion-toggle")
+                            .attr("aria-disabled", ui.app_reduces_motion().to_string()),
                             |ui: &mut UiState, _| {
+                                if ui.app_reduces_motion() {
+                                    return;
+                                }
                                 apply_canvas_command(
                                     ui,
                                     CanvasSurface::Overview,
@@ -1123,15 +1139,21 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
                                     "Reduce scene motion"
                                 }),
                             )
-                            .attr("class", "t-btn overview-reduced-motion-toggle"),
+                            .attr("class", "t-btn overview-reduced-motion-toggle")
+                            .attr("aria-disabled", ui.app_reduces_motion().to_string()),
                             |ui: &mut UiState, _| {
+                                if ui.app_reduces_motion() {
+                                    return;
+                                }
                                 ui.overview_reduced_motion = !ui.overview_reduced_motion;
                                 ui.reconcile_overview_dynamics();
                             },
                         ),
                         el(
                             "div",
-                            text(if ui.overview_motion_reduced() {
+                            text(if ui.app_reduces_motion() {
+                                "Reduce motion is on in Settings: arrangement and atmosphere stay still."
+                            } else if ui.overview_reduced_motion {
                                 "Reduced motion: arrangement and atmosphere stay still."
                             } else if ui.overview_motion {
                                 "Scene motion animates arrangement and atmosphere."
@@ -1708,11 +1730,63 @@ mod tests {
         let mut host = Harness::new("", ui, screen as fn(&UiState) -> UiChild);
         host.layout_at(1180.0, 4000.0);
         let status = Selector::class("overview-detail")
-            .containing("Reduced motion: arrangement and atmosphere stay still.");
+            .containing("Reduce motion is on in Settings: arrangement and atmosphere stay still.");
         assert_eq!(
             host.with_dom(|dom| taproot::matching_classes(dom, &status).len()),
             1
         );
+        for toggle in ["overview-motion-toggle", "overview-reduced-motion-toggle"] {
+            let off = Selector::class(toggle).with_attr("aria-disabled", "true");
+            assert!(host.click_on(&off), "{toggle}");
+        }
+        assert!(host.state().overview_motion);
+        assert!(!host.state().overview_reduced_motion);
+
+        host.update(|ui| ui.app_settings.accessibility.reduce_motion = false);
+        host.layout_at(1180.0, 4000.0);
+        for toggle in ["overview-motion-toggle", "overview-reduced-motion-toggle"] {
+            let on = Selector::class(toggle).with_attr("aria-disabled", "false");
+            assert!(host.click_on(&on), "{toggle}");
+        }
+        assert!(!host.state().overview_motion);
+        assert!(host.state().overview_reduced_motion);
+    }
+
+    #[test]
+    fn overview_ticks_stop_wherever_the_overview_is_not_the_open_page() {
+        let mut ui = with_card();
+        ui.set_overview_atmosphere(super::super::overview_atmosphere::AtmosphereKind::Orbits);
+        ui.overview_motion = true;
+        ui.overview_reduced_motion = false;
+        ui.activate_workspace_panel(WorkspacePanel::Overview);
+        assert!(ui.tick_overview_dynamics());
+        assert!(ui.tick_overview_atmosphere());
+        for section in [AppSection::Looper, AppSection::Guitar, AppSection::Tools] {
+            ui.select_app_section(section);
+            assert_eq!(ui.workspace.active_panel(), Some(WorkspacePanel::Overview));
+            assert!(!ui.tick_overview_dynamics(), "{section:?}");
+            assert!(!ui.tick_overview_atmosphere(), "{section:?}");
+        }
+        ui.activate_workspace_panel(WorkspacePanel::Overview);
+        assert!(ui.tick_overview_atmosphere());
+        ui.relationship_open = true;
+        assert!(!ui.tick_overview_dynamics());
+        assert!(!ui.tick_overview_atmosphere());
+    }
+
+    #[test]
+    fn retained_set_name_is_an_editable_text_field() {
+        use cambium_genet_winit_host::Harness;
+        use taproot::Selector;
+
+        let mut ui = with_card();
+        ui.retained_set_name = cambium::TextInput::new("Evening set");
+        ui.activate_workspace_panel(WorkspacePanel::Overview);
+        let mut host = Harness::new("", ui, screen as fn(&UiState) -> UiChild);
+        host.layout_at(1180.0, 4000.0);
+        assert!(host.click_on(&Selector::role("textbox")));
+        let slot = crate::text_fields::focused_text(host.runner()).expect("a text slot");
+        assert_eq!((slot.get)(host.state()).text(), "Evening set");
     }
 
     #[test]

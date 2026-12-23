@@ -103,3 +103,18 @@ fn committing_from_write_keeps_the_workbench_on_write() {
         1
     );
 }
+
+#[test]
+fn passage_name_is_an_editable_text_field() {
+    use cambium_genet_winit_host::Harness;
+    use taproot::Selector;
+
+    let (mut ui, _) = pair();
+    ui.desk.page = Page::Write;
+    ui.desk.draft.as_mut().unwrap().name = TextInput::new("Walk down");
+    let mut host = Harness::new("", ui, panel as fn(&UiState) -> UiChild);
+    host.layout_at(1180.0, 4000.0);
+    assert!(host.click_on(&Selector::role("textbox")));
+    let slot = crate::text_fields::focused_text(host.runner()).expect("a text slot");
+    assert_eq!((slot.get)(host.state()).text(), "Walk down");
+}

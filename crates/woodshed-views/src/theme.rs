@@ -183,10 +183,7 @@ pub fn apply_accessibility(mut css: String, reduce_motion: bool, text_scale: f32
         css = scale_font_sizes(&css, text_scale);
     }
     if reduce_motion {
-        css.push_str(
-            "\n.search-item, .prog-card, .pill, .lens, .film-card, .recipe-tile, \
-             .bar-chip, .search-wrap [role=textbox] { transition: none; }\n",
-        );
+        css.push_str("\n* { transition-duration: 0s !important; }\n");
     }
     css
 }
@@ -223,5 +220,9 @@ fn scale_px_declarations(css: &str, needle: &str, scale: f32) -> String {
 
 #[path = "theme/stylesheet.rs"]
 mod stylesheet;
+
+#[cfg(test)]
+#[path = "theme/tests.rs"]
+mod tests;
 
 use stylesheet::stage_css_with_roles;

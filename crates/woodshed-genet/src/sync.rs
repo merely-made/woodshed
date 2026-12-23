@@ -266,11 +266,31 @@ pub(crate) fn poll_midi_state(
     midi: &mut impl woodshed_core::midi::MidiBackend,
 ) -> bool {
     midi.poll();
+    copy_midi_state(ui, midi);
+    midi.needs_service()
+}
+
+pub(crate) fn service_midi(
+    runner: &mut cambium::GenetAppRunner<UiState, Logic, UiChild, ()>,
+    midi: &mut impl woodshed_core::midi::MidiBackend,
+) -> bool {
+    midi.poll();
+    let shown = &runner.state().midi;
+    let current = shown.connected_in.as_deref() == midi.connected_input()
+        && shown.connected_out.as_deref() == midi.connected_output()
+        && shown.error.as_deref() == midi.error()
+        && shown.output_notice.as_deref() == midi.output_status();
+    if !current {
+        runner.update(|ui| copy_midi_state(ui, midi));
+    }
+    midi.needs_service()
+}
+
+fn copy_midi_state(ui: &mut UiState, midi: &impl woodshed_core::midi::MidiBackend) {
     ui.midi.connected_in = midi.connected_input().map(str::to_string);
     ui.midi.connected_out = midi.connected_output().map(str::to_string);
     ui.midi.error = midi.error().map(str::to_string);
     ui.midi.output_notice = midi.output_status().map(str::to_string);
-    midi.needs_service()
 }
 
 #[cfg(test)]
