@@ -334,6 +334,10 @@ pub fn overview_swatch(ui: &UiState) -> GraphCanvasSwatch<OverviewNodeId, &'stat
 }
 
 impl UiState {
+    fn overview_motion_reduced(&self) -> bool {
+        self.overview_reduced_motion || self.app_settings.accessibility.reduce_motion
+    }
+
     pub fn reconcile_overview_dynamics(&mut self) {
         let swatch = overview_arrangement_swatch(self);
         let items: Vec<_> = swatch
@@ -345,7 +349,7 @@ impl UiState {
         self.overview_dynamics.reconcile(
             &items,
             self.overview_motion,
-            self.overview_reduced_motion,
+            self.overview_motion_reduced(),
             cartography::canvas::PhysicsLaw::Springs.id(),
             &self
                 .overview_roles
@@ -369,7 +373,7 @@ impl UiState {
         }
         let changed = self.overview_ambient.reconcile(self.overview_atmosphere);
         self.overview_ambient
-            .tick(self.overview_motion && !self.overview_reduced_motion)
+            .tick(self.overview_motion && !self.overview_motion_reduced())
             | changed
     }
 
@@ -553,6 +557,7 @@ impl UiState {
                 }
             },
             OverviewNodeId::Process(OverviewProcess::Tuner) => {
+                self.tool_page = super::ToolPage::Tuner;
                 self.select_app_section(AppSection::Tools)
             },
             OverviewNodeId::Catalog(_) => self.activate_workspace_panel(WorkspacePanel::Related),
@@ -1126,7 +1131,7 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
                         ),
                         el(
                             "div",
-                            text(if ui.overview_reduced_motion {
+                            text(if ui.overview_motion_reduced() {
                                 "Reduced motion: arrangement and atmosphere stay still."
                             } else if ui.overview_motion {
                                 "Scene motion animates arrangement and atmosphere."
@@ -1663,6 +1668,51 @@ mod tests {
         assert_eq!(ui.overview_atmosphere.seed, 3);
         assert_eq!(serde_json::to_value(&ui.set).unwrap(), owner);
         assert!(!ui.rehearsal_running && !ui.song_playing && !ui.tuner.enabled);
+    }
+
+    #[test]
+    fn opening_the_tuner_activity_lands_on_the_tuner_page() {
+        let mut ui = with_card();
+        ui.tuner.enabled = true;
+        ui.audio_availability = woodshed_core::audio::AudioAvailability {
+            input: woodshed_core::audio::AudioStreamStatus::Admitted,
+            tuner_active: true,
+            ..Default::default()
+        };
+        ui.tool_page = super::super::ToolPage::Metronome;
+        ui.activate_workspace_panel(WorkspacePanel::Overview);
+        ui.open_overview_node(OverviewNodeId::Process(OverviewProcess::Tuner));
+        assert_eq!(ui.section, AppSection::Tools);
+        assert!(ui.tool_page == super::super::ToolPage::Tuner);
+    }
+
+    #[test]
+    fn app_reduce_motion_stills_the_overview_and_its_status_line() {
+        use cambium_genet_winit_host::Harness;
+        use taproot::Selector;
+
+        let mut ui = with_card();
+        ui.set_overview_atmosphere(super::super::overview_atmosphere::AtmosphereKind::Orbits);
+        ui.overview_motion = true;
+        ui.overview_reduced_motion = false;
+        ui.activate_workspace_panel(WorkspacePanel::Overview);
+        assert!(ui.tick_overview_dynamics());
+        assert!(ui.tick_overview_atmosphere());
+
+        ui.app_settings.accessibility.reduce_motion = true;
+        let revision = ui.overview_ambient.revision();
+        assert!(!ui.tick_overview_dynamics());
+        assert!(!ui.tick_overview_atmosphere());
+        assert_eq!(ui.overview_ambient.revision(), revision);
+
+        let mut host = Harness::new("", ui, screen as fn(&UiState) -> UiChild);
+        host.layout_at(1180.0, 4000.0);
+        let status = Selector::class("overview-detail")
+            .containing("Reduced motion: arrangement and atmosphere stay still.");
+        assert_eq!(
+            host.with_dom(|dom| taproot::matching_classes(dom, &status).len()),
+            1
+        );
     }
 
     #[test]

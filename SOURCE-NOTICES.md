@@ -90,6 +90,7 @@ SPDX-License-Identifier: MPL-2.0
 - `ports/hocket/crates/hocket-engine/src/lib.rs`
 - `ports/hocket/crates/hocket-engine/tests/capture_pipeline.rs`
 - `ports/hocket/crates/hocket-genet/src/appearance.rs`
+- `ports/hocket/crates/hocket-genet/src/appearance/tests.rs`
 - `ports/hocket/crates/hocket-genet/src/appearance_tests.rs`
 - `ports/hocket/crates/hocket-genet/src/appearance_view.rs`
 - `ports/hocket/crates/hocket-genet/src/identity.rs`

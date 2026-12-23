@@ -135,6 +135,7 @@ impl Interval {
     pub const MINOR_NINTH: Self = Self::unchecked(9, Quality::Minor);
     pub const MAJOR_NINTH: Self = Self::unchecked(9, Quality::Major);
     pub const AUGMENTED_NINTH: Self = Self::unchecked(9, Quality::Augmented);
+    pub const MINOR_TENTH: Self = Self::unchecked(10, Quality::Minor);
     pub const PERFECT_ELEVENTH: Self = Self::unchecked(11, Quality::Perfect);
     pub const AUGMENTED_ELEVENTH: Self = Self::unchecked(11, Quality::Augmented);
     pub const MINOR_THIRTEENTH: Self = Self::unchecked(13, Quality::Minor);

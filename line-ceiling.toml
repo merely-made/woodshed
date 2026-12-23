@@ -53,10 +53,6 @@ path = "ports/hocket/crates/hocket-engine/src/offline_tests.rs"
 reason = "Execute the production graph without enumerating or opening audio devices. Existing source-size debt; a responsibility split must preserve Offline and existing module visibility."
 
 [[exception]]
-path = "ports/hocket/crates/hocket-genet/src/appearance.rs"
-reason = "Application appearance over Tabard's choice store and authoring workshop. Existing source-size debt; a responsibility split must preserve AppearanceState and existing module visibility."
-
-[[exception]]
 path = "ports/hocket/crates/hocket-genet/src/state.rs"
 reason = "Standalone application services around the reusable Hocket recorder. Existing source-size debt; a responsibility split must preserve ProjectStatus, PersonaSwitch, PendingProject and existing module visibility."
 
@@ -67,10 +63,6 @@ reason = "Automated native-window receipts, driven through desktop commands. Exi
 [[exception]]
 path = "ports/redshank/desktop/src/main.rs"
 reason = "Src main. Existing source-size debt; a responsibility split must preserve AppRunner, Context, IoReply and existing module visibility."
-
-[[exception]]
-path = "ports/redshank/desktop/src/scenario.rs"
-reason = "The scenario lane: Redshank drives itself. Existing source-size debt; a responsibility split must preserve Logic, Ctx, ScenarioLane and existing module visibility."
 
 [[exception]]
 path = "ports/redshank/desktop/src/session.rs"
@@ -89,40 +81,12 @@ path = "ports/redshank/playback/src/worker.rs"
 reason = "Worker. Existing source-size debt; a responsibility split must preserve Levels, Controls, PreviewSession and existing module visibility."
 
 [[exception]]
-path = "ports/redshank/storage/src/lib.rs"
-reason = "Src lib. Existing source-size debt; a responsibility split must preserve StoreError, ModelStore, JsonDirectoryStore and existing module visibility."
-
-[[exception]]
-path = "ports/redshank/surfaces/src/dock.rs"
-reason = "Family A bottom dock: identity, seek track, transport, capture. Existing source-size debt; a responsibility split must preserve existing entry points, fixture identity and module visibility."
-
-[[exception]]
 path = "ports/redshank/surfaces/src/lib.rs"
 reason = "Reusable Redshank listening surfaces. Existing source-size debt; a responsibility split must preserve CompactView, FullView, TransportState and existing module visibility."
 
 [[exception]]
 path = "ports/redshank/surfaces/src/redshank.css"
 reason = "Redshank. Existing source-size debt; a responsibility split must preserve existing entry points, fixture identity and module visibility."
-
-[[exception]]
-path = "ports/redshank/surfaces/src/shell.rs"
-reason = "Header, destinations, layout switch, work area, phone bar. Existing source-size debt; a responsibility split must preserve existing entry points, fixture identity and module visibility."
-
-[[exception]]
-path = "ports/redshank/surfaces/src/tabs/library.rs"
-reason = "The library tab body: subscription roster, episode list, quiet field. Existing source-size debt; a responsibility split must preserve existing entry points, fixture identity and module visibility."
-
-[[exception]]
-path = "ports/redshank/surfaces/src/tabs/listen.rs"
-reason = "The listen tab body: Up next beside Notes. Existing source-size debt; a responsibility split must preserve existing entry points, fixture identity and module visibility."
-
-[[exception]]
-path = "ports/redshank/surfaces/src/tabs/notes.rs"
-reason = "The notes tab body: episode header, timeline strip, clusters and spans. Existing source-size debt; a responsibility split must preserve existing entry points, fixture identity and module visibility."
-
-[[exception]]
-path = "ports/redshank/surfaces/src/tabs/settings.rs"
-reason = "The settings tab body: four sections of label/control rows. Existing source-size debt; a responsibility split must preserve existing entry points, fixture identity and module visibility."
 
 [[exception]]
 path = "ports/redshank/web/src/lib.rs"
@@ -135,11 +99,3 @@ reason = "The Phase 1 control run. Existing source-size debt; a responsibility s
 [[exception]]
 path = "ports/ringdown/crates/ringdown-client/src/lib.rs"
 reason = "The protocol driver: everything above the wire, and nothing that touches it. Existing source-size debt; a responsibility split must preserve TransportError, FileInfo, Sent and existing module visibility."
-
-[[exception]]
-path = "ports/ringdown/crates/ringdown/src/compress.rs"
-reason = "The vendor's JSON compression, as used by the LLT2 transport. Existing source-size debt; a responsibility split must preserve NibbleWriter, NibbleReader, EncodeError and existing module visibility."
-
-[[exception]]
-path = "ports/ringdown/crates/ringdown/src/rpc.rs"
-reason = "The JSON-RPC layer: requests, responses, and the 32 methods. Existing source-size debt; a responsibility split must preserve Request, DeviceError, Response and existing module visibility."

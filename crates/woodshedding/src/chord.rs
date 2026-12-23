@@ -470,7 +470,7 @@ static CATALOG: &[ChordFormula] = &[
             I::PERFECT_UNISON,
             I::PERFECT_FOURTH,
             I::MINOR_SEVENTH,
-            I::MINOR_THIRD,
+            I::MINOR_TENTH,
         ],
         category: ChordCategory::Quartal,
     },

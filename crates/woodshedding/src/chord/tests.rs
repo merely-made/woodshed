@@ -214,3 +214,30 @@ fn all_catalog_chords_apply_cleanly_to_c() {
         );
     }
 }
+
+#[test]
+fn c_quartal_tetrad_is_c_f_bb_eb_stacked_upward() {
+    let tetrad = find("Quartal Tetrad");
+    let notes = tetrad.apply_to(nat(NoteName::C, 4)).unwrap();
+    assert_eq!(
+        notes,
+        vec![
+            nat(NoteName::C, 4),
+            nat(NoteName::F, 4),
+            pitch(NoteName::B, Accidental::Flat, 4),
+            pitch(NoteName::E, Accidental::Flat, 5),
+        ]
+    );
+}
+
+#[test]
+fn every_chord_formula_ascends() {
+    for formula in catalog() {
+        let notes = formula.apply_to(nat(NoteName::C, 4)).unwrap();
+        assert!(
+            notes.windows(2).all(|pair| pair[0].midi() < pair[1].midi()),
+            "{} does not ascend: {notes:?}",
+            formula.name
+        );
+    }
+}

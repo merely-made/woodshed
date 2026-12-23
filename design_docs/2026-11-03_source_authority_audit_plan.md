@@ -19,7 +19,9 @@ After failed save: “keep the window open with Retry and an explicit Discard-an
 
 ## Findings and progress
 
-No fresh build, test, headed, audio or hardware gate was run for this successor. Recheck open work against current source before implementation.
+Recheck open work against current source before implementation.
+
+- 2026-12-23: V04 (the Overview's Tuner link opens the Tuner page), T7 (Quartal Tetrad ends on a minor tenth, and every catalog chord ascends) and the scene-motion half of V01 (the app's Reduce motion setting stills the Overview) are fixed, each with a test that failed on the old code. The Linux library tests ran; no headed, audio or hardware gate did. The CSS half of V01, T6, H3 and H4 stay open.
 
 ## Coverage question for review
 
