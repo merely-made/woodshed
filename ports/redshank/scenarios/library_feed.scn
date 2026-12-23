@@ -19,7 +19,7 @@ act tab:overview
 settle 15
 capture overview-feed-chain
 act tab:library
-act feed:
+act place:overview
 settle 10
 capture library-roster-again
 log library_feed complete

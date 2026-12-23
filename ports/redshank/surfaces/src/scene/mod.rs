@@ -4,11 +4,13 @@ pub mod geometry;
 pub mod orrery;
 pub mod trail;
 
-use crate::{CompactCommand, FullView, RedshankSurfaceState, Scene, format_bytes, format_span};
+use crate::{
+    CompactCommand, FullView, LibraryPlace, RedshankSurfaceState, Scene, format_bytes, format_span,
+};
 use cambium::{PointerClick, button, el, text};
 
 pub fn is_overview(state: &RedshankSurfaceState) -> bool {
-    state.selected_feed.is_none()
+    state.place == LibraryPlace::Overview
 }
 
 fn grouped(value: usize) -> String {
@@ -32,17 +34,18 @@ fn summary(state: &RedshankSurfaceState) -> String {
             .sum();
         return format!("{} listened", format_span(listened));
     }
-    if let Some(feed) = state
-        .selected_feed
-        .as_deref()
-        .and_then(|url| state.feed(url))
-    {
+    if let Some(feed) = state.current_feed() {
         return format!(
             "{} ep · {} unplayed · {}",
             feed.episode_count,
             feed.unplayed_count,
             format_bytes(feed.offline_bytes),
         );
+    }
+    if state.place == LibraryPlace::LocalAudio {
+        let files = geometry::episodes(state, None);
+        let notes: usize = files.iter().map(|item| item.note_count).sum();
+        return format!("{} files · {} notes", grouped(files.len()), grouped(notes));
     }
     let episodes: usize = state.feeds.iter().map(|feed| feed.episode_count).sum();
     let notes: usize = state.items.iter().map(|item| item.note_count).sum();
@@ -264,8 +267,8 @@ pub const SCENE_CSS: &str = r#"
 #[cfg(test)]
 pub(super) mod test_fixture {
     use crate::{
-        CompactPlayerState, Face, FeedRow, FullView, ItemRow, ListeningSessionRow, NoteSummary,
-        NoteSummaryBody, NowPlaying, RedshankSurfaceState, SourceKind, TransportState,
+        CompactPlayerState, Face, FeedRow, FullView, ItemRow, LibraryPlace, ListeningSessionRow,
+        NoteSummary, NoteSummaryBody, NowPlaying, RedshankSurfaceState, SourceKind, TransportState,
     };
     use cambium::{DomHandle, GenetAppRunner};
     use genet_scripted_dom::{NodeId, ScriptedDom};
@@ -379,7 +382,7 @@ pub(super) mod test_fixture {
             markers: Vec::new(),
         };
         RedshankSurfaceState {
-            selected_feed: Some(FEED.to_owned()),
+            place: LibraryPlace::Feed(FEED.to_owned()),
             compact: CompactPlayerState {
                 transport: TransportState::Playing,
                 now_playing: Some(now),

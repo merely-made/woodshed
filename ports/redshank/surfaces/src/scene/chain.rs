@@ -1,7 +1,7 @@
 use super::{card, geometry};
 use crate::{
-    CompactCommand, Face, FeedRow, FullView, ItemRow, NoteKind, NoteSummary, RedshankSurfaceState,
-    format_time,
+    CompactCommand, Face, FeedRow, FullView, ItemRow, LibraryPlace, NoteKind, NoteSummary,
+    RedshankSurfaceState, format_time,
 };
 use cambium::{PointerClick, button_with, el, text};
 
@@ -244,12 +244,13 @@ fn cell(child: FullView) -> FullView {
     Box::new(el("div", child).attr("class", "rs-chain-cell"))
 }
 
-fn vertical(state: &RedshankSurfaceState, feed: &FeedRow) -> FullView {
+fn vertical(state: &RedshankSurfaceState, feed: Option<&FeedRow>) -> FullView {
     let now = geometry::now_playing(state);
-    let episodes = geometry::episodes(state, Some(feed.feed_url.as_str()));
+    let url = feed.map(|feed| feed.feed_url.as_str());
+    let episodes = geometry::episodes(state, url);
     let mut cells: Vec<FullView> = Vec::new();
 
-    if feed.last_refreshed_ms.is_some() {
+    if feed.is_some_and(|feed| feed.last_refreshed_ms.is_some()) {
         cells.push(cell(Box::new(
             el("span", ()).attr("class", "rs-node rs-node-next"),
         )));
@@ -270,16 +271,17 @@ fn vertical(state: &RedshankSurfaceState, feed: &FeedRow) -> FullView {
     Box::new(
         el("div", cells)
             .attr("class", "rs-chain-vertical")
-            .attr("aria-label", format!("Chain {}", feed.feed_url)),
+            .attr("aria-label", format!("Chain {}", url.unwrap_or("local"))),
     )
 }
 
 pub fn panel(state: &RedshankSurfaceState) -> FullView {
     let mut children: Vec<FullView> = Vec::new();
-    if super::is_overview(state) {
-        children.push(overview(state));
-    } else if let Some(feed) = state.current_feed() {
-        children.push(vertical(state, feed));
+    match (&state.place, state.current_feed()) {
+        (LibraryPlace::Overview, _) => children.push(overview(state)),
+        (LibraryPlace::LocalAudio, _) => children.push(vertical(state, None)),
+        (LibraryPlace::Feed(_), Some(feed)) => children.push(vertical(state, Some(feed))),
+        (LibraryPlace::Feed(_), None) => {},
     }
     if let Some(card) = card::connections_card(state) {
         children.push(card);
@@ -290,7 +292,7 @@ pub fn panel(state: &RedshankSurfaceState) -> FullView {
 #[cfg(test)]
 mod tests {
     use super::super::test_fixture::*;
-    use crate::{CompactCommand, RedshankSurfaceState, Scene};
+    use crate::{CompactCommand, LibraryPlace, RedshankSurfaceState, Scene};
     use cambium::PointerClick;
 
     #[test]
@@ -319,7 +321,7 @@ mod tests {
     #[test]
     fn overview_draws_one_row_per_feed_and_a_local_audio_row() {
         let mut state = fixture();
-        state.selected_feed = None;
+        state.place = LibraryPlace::Overview;
         let runner = runner(state);
         let markup = runner.dom().borrow().outer_html(runner.root());
         assert!(markup.contains("aria-label=\"Chain https://allusionist.example/feed\""));
@@ -327,6 +329,21 @@ mod tests {
         assert!(markup.contains("Local audio"));
         assert!(markup.contains("rs-chain-legend"));
         assert!(markup.contains("next refresh"));
+    }
+
+    #[test]
+    fn local_audio_is_a_chain_of_its_own() {
+        let mut state = fixture();
+        state.place = LibraryPlace::LocalAudio;
+        let runner = runner(state);
+        let markup = runner.dom().borrow().outer_html(runner.root());
+        assert!(markup.contains("aria-label=\"Chain local\""));
+        assert!(markup.contains("rs-chain-vertical"));
+        assert!(markup.contains("Heartilation"));
+        assert!(!markup.contains("210 · One"));
+        assert!(!markup.contains("rs-chain-legend"));
+        assert!(markup.contains("1 files · 0 notes"));
+        assert!(!markup.contains("aria-label=\"Refresh\""));
     }
 
     #[test]
@@ -397,7 +414,7 @@ mod tests {
                 .contains("214 ep · 3 unplayed · 340 MiB")
         );
         let mut state = fixture();
-        state.selected_feed = None;
+        state.place = LibraryPlace::Overview;
         let all = runner(state);
         assert!(
             all.dom()
@@ -410,7 +427,7 @@ mod tests {
     #[test]
     fn a_pinned_episode_is_marked_and_the_card_offers_unpin() {
         let mut state = fixture();
-        state.selected_feed = None;
+        state.place = LibraryPlace::Overview;
         for row in &mut state.items {
             if row.id == item_id("e213") {
                 row.pinned = true;

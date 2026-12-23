@@ -1,6 +1,6 @@
 use super::*;
 use crate::tabs::tests_support::{act, click, commands, markup, open_menu, playing, runner};
-use crate::{Face, ItemRow};
+use crate::{Face, ItemRow, LibraryPlace};
 use redshank_model::ItemId;
 
 fn feed() -> FeedRow {
@@ -40,7 +40,7 @@ fn episode(id: &str, title: &str) -> ItemRow {
 fn library() -> RedshankSurfaceState {
     let mut state = RedshankSurfaceState::default();
     state.feeds.push(feed());
-    state.selected_feed = Some("https://example.test/feed.xml".into());
+    state.place = LibraryPlace::Feed("https://example.test/feed.xml".into());
     state.items.push(episode("e-214", "214 · The backlog"));
     state.items.push(ItemRow {
         position_ms: 600_000,
@@ -130,17 +130,55 @@ fn refresh_failure_offers_a_retry_that_refreshes() {
 }
 
 #[test]
-fn selecting_a_feed_and_local_audio_emits_select_feed() {
+fn overview_each_feed_and_local_audio_are_separate_choices() {
     let mut runner = runner(library(), panel);
+    click(&mut runner, "Select overview");
     click(&mut runner, "Select The Allusionist");
     click(&mut runner, "Select local audio");
     assert_eq!(
         commands(&mut runner),
         [
-            CompactCommand::SelectFeed(Some("https://example.test/feed.xml".into())),
-            CompactCommand::SelectFeed(None),
+            CompactCommand::SelectPlace(LibraryPlace::Overview),
+            CompactCommand::SelectPlace(LibraryPlace::Feed("https://example.test/feed.xml".into())),
+            CompactCommand::SelectPlace(LibraryPlace::LocalAudio),
         ]
     );
+}
+
+#[test]
+fn local_audio_lists_local_files_beside_a_subscription() {
+    let mut state = library();
+    state.compact = playing();
+    state.items.push(ItemRow {
+        feed_url: None,
+        feed_title: None,
+        source: SourceKind::Local,
+        ..episode("tape", "Kitchen tape")
+    });
+    state.place = LibraryPlace::LocalAudio;
+    let local = markup(state.clone(), episode_section);
+    assert!(local.contains("LOCAL AUDIO"));
+    assert!(local.contains("Kitchen tape"));
+    assert!(!local.contains("214 · The backlog"));
+
+    state.place = LibraryPlace::Overview;
+    let overview = markup(state, episode_section);
+    assert!(overview.contains("Choose a feed or local audio to list its episodes."));
+    assert!(!overview.contains("Kitchen tape"));
+}
+
+#[test]
+fn only_the_chosen_place_is_marked() {
+    for place in [
+        LibraryPlace::Overview,
+        LibraryPlace::LocalAudio,
+        LibraryPlace::Feed("https://example.test/feed.xml".into()),
+    ] {
+        let mut state = library();
+        state.place = place;
+        let markup = markup(state, panel);
+        assert_eq!(markup.matches("rs-row-active rs-library-row").count(), 1);
+    }
 }
 
 #[test]

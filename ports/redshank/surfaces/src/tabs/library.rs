@@ -1,7 +1,7 @@
 use super::rows;
 use crate::{
-    CompactCommand, FeedRow, FullView, ItemRow, MenuTarget, RedshankSurfaceState, Scene,
-    SourceKind, TransportState, format_bytes, format_time, scene,
+    CompactCommand, FeedRow, FullView, ItemRow, LibraryPlace, MenuTarget, RedshankSurfaceState,
+    Scene, SourceKind, TransportState, format_bytes, format_time, scene,
 };
 use cambium::{TextInput, button, el, lens, text, textarea};
 
@@ -29,7 +29,7 @@ fn feed_row(state: &RedshankSurfaceState, feed: &FeedRow) -> FullView {
     let select_title = title.clone();
     let select = Box::new(
         button(title.clone(), move |state: &mut RedshankSurfaceState, _| {
-            state.request(CompactCommand::SelectFeed(Some(url.clone())));
+            state.request(CompactCommand::SelectPlace(LibraryPlace::Feed(url.clone())));
         })
         .attr("class", "rs-library-title")
         .attr("aria-label", format!("Select {select_title}")),
@@ -80,55 +80,79 @@ fn feed_row(state: &RedshankSurfaceState, feed: &FeedRow) -> FullView {
     )
 }
 
-fn local_row(state: &RedshankSurfaceState) -> FullView {
-    let local: Vec<&ItemRow> = state
-        .items
-        .iter()
-        .filter(|item| item.feed_url.is_none())
-        .collect();
-    let placeholders = local
-        .iter()
-        .filter(|item| item.source == SourceKind::Cloud)
-        .count();
-    let selected = state.selected_feed.is_none() && state.current_feed().is_none();
+fn place_row(
+    state: &RedshankSurfaceState,
+    place: LibraryPlace,
+    (title, label): (&'static str, &'static str),
+    tag: String,
+    detail: String,
+) -> FullView {
+    let class = if state.place == place {
+        "rs-row rs-row-active rs-library-row"
+    } else {
+        "rs-row rs-library-row"
+    };
     let select = Box::new(
-        button("Local audio", |state: &mut RedshankSurfaceState, _| {
-            state.request(CompactCommand::SelectFeed(None));
+        button(title, move |state: &mut RedshankSurfaceState, _| {
+            state.request(CompactCommand::SelectPlace(place.clone()));
         })
         .attr("class", "rs-library-title")
-        .attr("aria-label", "Select local audio"),
+        .attr("aria-label", label),
     ) as FullView;
     Box::new(
         el(
             "div",
             (
-                rows::face(&crate::Face::Tag(local.len().to_string()), ""),
+                rows::face(&crate::Face::Tag(tag), ""),
                 el(
                     "div",
                     (
                         select,
-                        el(
-                            "div",
-                            text(format!(
-                                "{} files · {placeholders} cloud placeholder",
-                                local.len()
-                            )),
-                        )
-                        .attr("class", "rs-library-detail"),
+                        el("div", text(detail)).attr("class", "rs-library-detail"),
                     ),
                 )
                 .attr("class", "rs-library-cell"),
             ),
         )
-        .attr(
-            "class",
-            if selected {
-                "rs-row rs-row-active rs-library-row"
-            } else {
-                "rs-row rs-library-row"
-            },
-        ),
+        .attr("class", class),
     )
+}
+
+fn overview_row(state: &RedshankSurfaceState) -> FullView {
+    place_row(
+        state,
+        LibraryPlace::Overview,
+        ("Overview", "Select overview"),
+        "all".to_owned(),
+        "every feed and local audio".to_owned(),
+    )
+}
+
+fn local_items(state: &RedshankSurfaceState) -> Vec<&ItemRow> {
+    state
+        .items
+        .iter()
+        .filter(|item| item.feed_url.is_none())
+        .collect()
+}
+
+fn local_row(state: &RedshankSurfaceState) -> FullView {
+    let local = local_items(state);
+    let placeholders = local
+        .iter()
+        .filter(|item| item.source == SourceKind::Cloud)
+        .count();
+    place_row(
+        state,
+        LibraryPlace::LocalAudio,
+        ("Local audio", "Select local audio"),
+        local.len().to_string(),
+        format!("{} files · {placeholders} cloud placeholder", local.len()),
+    )
+}
+
+fn section_title(title: &'static str) -> FullView {
+    Box::new(el("div", rows::section_head(title, String::new())).attr("class", "rs-library-head"))
 }
 
 fn subscribe_field() -> FullView {
@@ -332,8 +356,7 @@ fn episode_row(state: &RedshankSurfaceState, item: &ItemRow) -> FullView {
 }
 
 fn episode_section(state: &RedshankSurfaceState) -> FullView {
-    let feed = state.current_feed().cloned();
-    let (head, items): (FullView, Vec<&ItemRow>) = match &feed {
+    let (head, items, empty): (FullView, Vec<&ItemRow>, &str) = match state.current_feed() {
         Some(feed) => {
             let refresh = rows::action(
                 "Refresh",
@@ -364,23 +387,21 @@ fn episode_section(state: &RedshankSurfaceState) -> FullView {
                 .attr("class", "rs-library-head"),
             ) as FullView;
             let items = scene::geometry::episodes(state, Some(&feed.feed_url));
-            (head, items)
+            (head, items, "No episodes in this feed yet.")
         },
-        None => {
-            let head = Box::new(
-                el("div", rows::section_head("LOCAL AUDIO", String::new()))
-                    .attr("class", "rs-library-head"),
-            ) as FullView;
-            let items = state
-                .items
-                .iter()
-                .filter(|item| item.feed_url.is_none())
-                .collect();
-            (head, items)
-        },
+        None if state.place == LibraryPlace::LocalAudio => (
+            section_title("LOCAL AUDIO"),
+            local_items(state),
+            "No local files yet.",
+        ),
+        None => (
+            section_title("OVERVIEW"),
+            Vec::new(),
+            "Choose a feed or local audio to list its episodes.",
+        ),
     };
     let rows_out: Vec<FullView> = if items.is_empty() {
-        vec![rows::empty_row("No episodes in this feed yet.")]
+        vec![rows::empty_row(empty)]
     } else {
         items.iter().map(|item| episode_row(state, item)).collect()
     };
@@ -428,6 +449,7 @@ pub fn panel(state: &RedshankSurfaceState) -> FullView {
                 "SUBSCRIPTIONS · NODES",
                 format!("{} feeds", state.feeds.len()),
             ),
+            overview_row(state),
             feeds,
             local_row(state),
             subscribe_field(),

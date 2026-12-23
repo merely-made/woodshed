@@ -42,13 +42,21 @@ fn the_command_vocabulary_parses_every_documented_label() {
     );
     assert_eq!(
         parse_named("feed:http://127.0.0.1:8765/feed.xml"),
-        Some(Named::Command(CompactCommand::SelectFeed(Some(
-            "http://127.0.0.1:8765/feed.xml".into()
-        ))))
+        Some(Named::Command(CompactCommand::SelectPlace(
+            LibraryPlace::Feed("http://127.0.0.1:8765/feed.xml".into())
+        )))
     );
     assert_eq!(
-        parse_named("feed:"),
-        Some(Named::Command(CompactCommand::SelectFeed(None)))
+        parse_named("place:overview"),
+        Some(Named::Command(CompactCommand::SelectPlace(
+            LibraryPlace::Overview
+        )))
+    );
+    assert_eq!(
+        parse_named("place:local"),
+        Some(Named::Command(CompactCommand::SelectPlace(
+            LibraryPlace::LocalAudio
+        )))
     );
 }
 
@@ -58,6 +66,7 @@ fn an_unknown_label_is_a_miss_the_loop_can_fail_on() {
     assert_eq!(parse_named("tab:nowhere"), None);
     assert_eq!(parse_named("seek:soon"), None);
     assert_eq!(parse_named("select:"), None);
+    assert_eq!(parse_named("feed:"), None);
     assert_eq!(parse_named("subscribe: "), None);
 }
 

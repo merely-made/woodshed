@@ -49,15 +49,16 @@ transcript reads retain their separate 4 MiB bound.
 `voice-cancel`, `export-notes`, `tab:listen|library|notes|overview|settings`,
 `scene:chain|orrery|trail`, `layout:dock|rail`, `notes:this|all`,
 `seed:wetland|brand`, `mode:dark|light|hc-dark|hc-light`, `seek:<ms>`,
-`select:<item-id>`, `feed:<url>` (bare `feed:` clears the selection).
+`select:<item-id>`, `feed:<url>`, `place:overview|local` (every feed at once, or
+local files).
 
 ## Snapshot fields an `assert snap` can read
 
 `tab`, `transport`, `position-ms`, `duration-ms`, `buffered-percent`,
 `recording`, `queue-size`, `note-count`, `marker-count`, `layout`, `scene`,
 `seed`, `mode`, `item-count`, `feed-count`, `session-count`, `rate-percent`,
-`volume-percent`, `voice-available`, `notes-filter`, `selected-feed`,
-`item-id`, `item-title`, `text-capture`, `notice`, `unavailable`, `focused`,
+`volume-percent`, `voice-available`, `notes-filter`, `place` (`overview`,
+`local` or `feed`), `selected-feed`, `item-id`, `item-title`, `text-capture`, `notice`, `unavailable`, `focused`,
 `transcript-item`, `transcript-cues`, `transcript-active` (cues containing
 the playhead; a count because cues may overlap).
 

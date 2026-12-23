@@ -1725,7 +1725,7 @@ impl Desktop {
                     format!("Unpinned {title}")
                 });
             },
-            CompactCommand::SelectFeed(url) => state.selected_feed = url,
+            CompactCommand::SelectPlace(place) => state.place = place,
             CompactCommand::SelectTab(tab) => state.active_tab = tab,
             CompactCommand::SelectScene(scene) => state.scene = scene,
             CompactCommand::SetLayout(layout) => state.layout = layout,
@@ -2556,6 +2556,7 @@ fn main() {
     }
     let snapshot = desktop.runtime.snapshot();
     desktop.project(&mut state, &snapshot);
+    state.place = state.opening_place();
     let wake_runtime = desktop.runtime.clone();
     let desktop = Rc::new(RefCell::new(desktop));
     let diagnostics = desktop.borrow().persistence.diagnostics.clone();
@@ -3104,7 +3105,7 @@ mod tests {
         let capture = diagnostics::CaptureContext::new(true, desktop.clone()).unwrap();
         let mut state = RedshankSurfaceState::default();
         let secret = "private-file-feed-title-token";
-        state.selected_feed = Some(secret.into());
+        state.place = redshank_surfaces::LibraryPlace::Feed(secret.into());
         state.notice = Some(secret.into());
         state.compact.transport = redshank_surfaces::TransportState::Unavailable(secret.into());
         state.set_text_draft(secret);

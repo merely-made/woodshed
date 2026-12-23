@@ -15,7 +15,7 @@ command that is pure state is applied:
 
 | applied | how |
 |---|---|
-| `SelectTab`, `SelectScene`, `SelectFeed`, `SetLayout`, `SetNotesFilter` | direct |
+| `SelectTab`, `SelectScene`, `SelectPlace`, `SetLayout`, `SetNotesFilter` | direct |
 | `UpdateSettings` | settings, plus seed/mode scope class and skip intervals |
 | `Enqueue`, `Dequeue`, `MoveQueue` | the in-memory queue |
 | `Seek`, `SkipBackward`, `SkipForward` | `position_ms`, clamped to duration |

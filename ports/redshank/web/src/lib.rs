@@ -8,7 +8,7 @@ use redshank_model::{
     TimedTarget,
 };
 use redshank_surfaces::{
-    CompactCommand, CompactPlayerState, FONTS, Face, FeedRow, FullView, ItemRow,
+    CompactCommand, CompactPlayerState, FONTS, Face, FeedRow, FullView, ItemRow, LibraryPlace,
     ListeningSessionRow, Mode, NoteMarker, NoteSummary, NoteSummaryBody, NowPlaying, Recording,
     RedshankSurfaceState, RepresentationSummary, Seed, SourceKind, TextCapture, TransportState,
     VoiceNotePreview, sheet, surface,
@@ -216,7 +216,7 @@ fn fixture(seed: Seed, mode: Mode) -> RedshankSurfaceState {
         last_refreshed_ms: Some(1_789_000_000_000),
         failure: None,
     }];
-    state.selected_feed = Some(FEED_URL.to_owned());
+    state.place = LibraryPlace::Feed(FEED_URL.to_owned());
     state.queue = vec![item_id("marsh-1"), item_id("marsh-2"), item_id("marsh-3")];
     state.notes = notes;
     state.sessions = sessions;
@@ -243,7 +243,7 @@ fn apply(state: &mut RedshankSurfaceState, command: CompactCommand) {
     match command {
         C::SelectTab(tab) => state.active_tab = tab,
         C::SelectScene(scene) => state.scene = scene,
-        C::SelectFeed(url) => state.selected_feed = url,
+        C::SelectPlace(place) => state.place = place,
         C::SetLayout(layout) => state.layout = layout,
         C::SetNotesFilter(filter) => state.notes_filter = filter,
         C::ToggleMenu(_) | C::ToggleCluster(_) | C::SelectListenPane(_) => {

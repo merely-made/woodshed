@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod dock;
+pub mod place;
 pub mod rail;
 pub mod scene;
 pub mod shell;
@@ -14,6 +15,7 @@ use redshank_model::{
     NotePrivacy,
 };
 
+pub use place::LibraryPlace;
 pub use surface_api::{CompactDock, compact_descriptor, compact_session};
 pub use theme::{FONTS, sheet};
 
@@ -299,7 +301,7 @@ pub enum CompactCommand {
     PinItem(ItemId),
     Subscribe(String),
     RefreshSubscription(String),
-    SelectFeed(Option<String>),
+    SelectPlace(LibraryPlace),
     SelectTab(SurfaceTab),
     SelectScene(Scene),
     SetLayout(Layout),
@@ -561,7 +563,7 @@ pub struct RedshankSurfaceState {
     pub items: Vec<ItemRow>,
     pub subscriptions: Vec<FeedSubscription>,
     pub feeds: Vec<FeedRow>,
-    pub selected_feed: Option<String>,
+    pub place: LibraryPlace,
     pub queue: Vec<ItemId>,
     pub notes: Vec<NoteSummary>,
     pub note_identities:
@@ -617,19 +619,6 @@ impl RedshankSurfaceState {
 
     pub fn feed(&self, url: &str) -> Option<&FeedRow> {
         self.feeds.iter().find(|feed| feed.feed_url == url)
-    }
-
-    pub fn current_feed(&self) -> Option<&FeedRow> {
-        if let Some(url) = &self.selected_feed {
-            return self.feed(url);
-        }
-        if let Some(url) = self
-            .selected_item()
-            .and_then(|item| item.feed_url.as_deref())
-        {
-            return self.feed(url);
-        }
-        self.feeds.first()
     }
 
     fn selected_notes(&self) -> Vec<&NoteSummary> {

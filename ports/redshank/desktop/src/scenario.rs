@@ -1,8 +1,8 @@
 use cambium_genet_winit_host::{AppCtx, HostPointer, Key, KeyPress, NamedKey};
 use redshank_model::{AnnotationId, ItemId, ResumeCompleted, ThemeMode, ThemeSeed};
 use redshank_surfaces::{
-    CompactCommand, Layout, ListenPane, MenuTarget, Mode, NotesFilter, RedshankSurfaceState, Scene,
-    Seed, SurfaceTab, TransportState,
+    CompactCommand, Layout, LibraryPlace, ListenPane, MenuTarget, Mode, NotesFilter,
+    RedshankSurfaceState, Scene, Seed, SurfaceTab, TransportState,
 };
 use taproot::ProbeSnapshot;
 
@@ -264,10 +264,8 @@ pub fn parse_named(label: &str) -> Option<Named> {
         return (!url.is_empty())
             .then(|| Named::Command(CompactCommand::Subscribe(url.to_owned())));
     }
-    if let Some(rest) = label.strip_prefix("feed:") {
-        let rest = rest.trim();
-        let choice = (!rest.is_empty()).then(|| rest.to_owned());
-        return Some(Named::Command(CompactCommand::SelectFeed(choice)));
+    if let Some(place) = LibraryPlace::from_label(label) {
+        return Some(Named::Command(CompactCommand::SelectPlace(place)));
     }
     if let Some(rest) = label.strip_prefix("menu:") {
         let target = match rest.split_once(':') {
@@ -419,10 +417,8 @@ impl mandrake::Product for Product {
                 state.compact.voice_capture_available.to_string(),
             )
             .with_field("notes-filter", notes_filter_name(state.notes_filter))
-            .with_field(
-                "selected-feed",
-                state.selected_feed.clone().unwrap_or_default(),
-            )
+            .with_field("place", state.place.word())
+            .with_field("selected-feed", state.place.feed_url().unwrap_or_default())
             .with_field("notice", state.notice.clone().unwrap_or_default())
             .with_field("text-capture", state.text_capture.is_some().to_string())
             .with_field(
