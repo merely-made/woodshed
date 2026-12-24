@@ -1,12 +1,13 @@
 # Hocket as a panel in any host
 
 **Date:** 2026-12-24
-**Status:** draft. One ruling is open: [what the panel opens](#open-for-mark).
+**Status:** ready to implement. Mark ruled on [what the panel opens](#ruling) on
+2026-12-24.
 Written from source at `c3bf02c`, Cambium `983a70d`, Graphshell `0c6f035` and
 Turnstone `66e32ae`. Nothing was built or run for it.
 **Parents:** [Hosted Hocket](2026-12-08_hosted_hocket_plan.md) (take ownership),
 [Hosted audio](2026-12-04_audio_host_mounts_plan.md) (one runtime, many mounts).
-**Implementer:** Codex, after the ruling. Claude reviews the result.
+**Implementer:** Codex. Claude reviews the result.
 
 ## Goal
 
@@ -222,13 +223,12 @@ Redshank to `PlaybackRuntime::mount`, then register Hocket's surface.
 
 **Done when:** Turnstone plays an episode and a loop on one stream.
 
-## Open for Mark
+## Ruling
 
-- **What the panel opens.** (a) Hocket's own projects, with the Looper still
-  handling Set takes (recommended; steps above assume it). (b) The current
-  Set's takes. (c) Both. For (b) and (c), Hocket can change a track's active
-  layer, tempo and meter while Woodshed owns each take's timing, so someone
-  must rule on what an edit does to the Card.
+Mark, 2026-12-24: the panel opens Hocket's own projects. The Looper keeps
+handling Set takes, and takes reach Hocket by export, as now. Editing takes in
+the panel is outside this plan. It would first need a rule for what an edit to
+a track's active layer, tempo or meter does to the Card's timing.
 
 ## Not here
 
