@@ -1,0 +1,249 @@
+# Hocket as a panel in any host
+
+**Date:** 2026-12-24
+**Status:** draft. One ruling is open: [what the panel opens](#open-for-mark).
+Written from source at `c3bf02c`, Cambium `983a70d`, Graphshell `0c6f035` and
+Turnstone `66e32ae`. Nothing was built or run for it.
+**Parents:** [Hosted Hocket](2026-12-08_hosted_hocket_plan.md) (take ownership),
+[Hosted audio](2026-12-04_audio_host_mounts_plan.md) (one runtime, many mounts).
+**Implementer:** Codex, after the ruling. Claude reviews the result.
+
+## Goal
+
+One Hocket, shown three ways: in its own window, as a panel in Woodshed, and as
+a pane in Turnstone. All three run the same state and views. The host lends
+audio, storage, identity and dialogs. Closing the panel leaves the host's sound
+alone.
+
+## Where the code stands
+
+| Part | State |
+|---|---|
+| Model, project format, recorder transitions | Shared in root `crates/`, with no device or window code. |
+| Recorder view | Shared. `hocket_views::surface` takes any host state type, and `examples/two_mounts.rs` runs two recorders in one window on synthetic audio. |
+| Audio slot | Half done. `Engine::mount(&AudioHost)` exists, but the engine lives in `ports/hocket`, needs one graph input, and its adapter services the host itself. |
+| Everything else Hocket does | Only in `hocket-genet`. `AppState` mixes projects, packs, stems and hand-off with file dialogs, the clipboard, the updater, themes and device choice. |
+| Embedding descriptor | None. Redshank has one (`ports/redshank/surfaces/src/surface_api.rs`). |
+| A host that takes such a surface | Turnstone does: `src/contributed_surface.rs` admits retained sessions, paints their leaves, and handles focus and accessibility. Redshank's dock is a live example. |
+
+What Woodshed's Looper shows today is Hocket's view over Woodshed's own Set and
+playback. It is not an embedded Hocket.
+
+Three facts decide the audio work:
+
+1. Woodshed opens its audio graph with zero inputs. `Engine::mount` asks for
+   one, so mounting Hocket there returns `Unsupported`.
+2. `DesktopRecorderAudio::poll` calls `host.service_with`. Only the process
+   owner may service the host, so a hosted Hocket must not.
+3. Hocket needs its tick to run between the owner's health check and the graph
+   update, or a layer due on the bar line starts late.
+
+## Which contract
+
+Graphshell's [hosting contract](https://github.com/merely-made/graphshell/blob/main/design_docs/graphshell_docs/technical_architecture/2026-12-06_hosting_contract.md)
+(2026-12-06) names two ways for one app to appear in another. Its WIT file is still in
+Graphshell: `crates/graphshell-endpoint/wit/world.wit`.
+
+- **Tree mounting:** in process. The guest is a retained Cambium session or
+  view. Mark ruled this the default for Cambium apps on 2026-10-07 (AC1 in
+  Cambium's app composition brief).
+- **Projection mounting:** across a carrier. The guest sends scenes and
+  resources and receives intents. WIT is one carrier for it.
+
+The WIT file has no audio, microphone or clock interface. `block-guest` is a
+request and response adapter for document blocks. `projection-session` can
+carry a picture of the lanes and return "record" or "mute" as intents. So:
+
+- **The instrument embeds by tree mounting.** It needs the host's audio graph.
+- **A remote view can come later by projection mounting.** Hocket would run in
+  its own process with its own audio and offer an endpoint. That reaches hosts
+  that cannot link Rust, other machines and web pages. The contract's rule that
+  truth stays home suits it: recordings never cross.
+
+The line is therefore who owns the audio, rather than native against web. A
+native host in another process uses the projection too. A Hocket compiled to a
+WIT component could not record or play until someone designs an audio interface,
+and this plan does not propose one.
+
+The contract still leaves open whether tree mounting is a fast path of
+projection mounting. This plan works either way.
+
+## Shape
+
+```
+crates/hocket-model, -project, -recorder, -views    unchanged roles
+crates/hocket-engine     moved from ports/hocket; graph, plus the RecorderAudio adapter
+crates/hocket-app        new: whole-app state and views; no device, dialog, thread or window
+ports/hocket/crates/hocket-genet    thin host: window, workers, dialogs, updater, themes, devices
+```
+
+`hocket-app` never calls the host. It queues requests, and the host drains
+them and sends replies back, as Woodshed does with `ui.audio_requests` and
+Redshank with `CompactDock`.
+
+| Moves to `hocket-app` | Stays with each host |
+|---|---|
+| project status, save, open and discard prompts | file dialogs, `.hock` file I/O |
+| project list and other-device notices | the `music` store connection and its worker |
+| pack, stem, mix-export and hand-off state and views | worker threads, the stem model, signing |
+| copy and paste of loop audio as bytes | the system clipboard |
+| requests to close, with the unsaved-work answer | the window, updater, theme editor, device pickers |
+
+Each host states which services it offers. A control whose service is missing
+is left out, so a host can start with a recorder and a project list.
+
+## Steps
+
+### 1. Save a `.hock` project that has unavailable audio
+
+`project_io.rs` calls `ProjectStore::save`, which allows nothing to be missing,
+so a project that opened with one damaged layer cannot be saved. Projects kept
+in the `music` store already handle this. Only file copies are affected.
+
+- Add `allowed_missing` to `ProjectCommand::Save`, filled from
+  `recorder.missing_media`, and save through `plan_save`.
+- When the destination is a new file, say in the status that the copy lacks
+  that audio.
+
+**Done when:** a project with one missing and one corrupt layer saves, reopens
+with both still listed as unavailable, and a newly lost recording still refuses
+the save.
+
+### 2. Move the engine and split servicing from ticking
+
+- Move `ports/hocket/crates/hocket-engine` to `crates/hocket-engine`, with its
+  tests. Scheduling does not change, and Woodshed's playback stays separate.
+- Move `recorder_audio.rs` into it as `EngineAudio`, with two constructors:
+  `owned(selection)` for the standalone app and `borrowed(&AudioHost)`.
+- Give `EngineAudio` a `tick(&Health)` that never services the host. `owned`
+  calls it inside its own `service_with`.
+- Add `OutputRuntime::service_with(before_update)` and pass it through
+  `CpalBackend::service`, so Woodshed runs Hocket's tick at the same point.
+- On a stale mount, `borrowed` drops its voices, waits for the owner to reopen,
+  mounts again and calls `recorder.audio_restarted()`.
+
+**Done when:** the existing engine and adapter tests pass from their new home;
+an offline test runs Woodshed's output and Hocket on one host, a Hocket layer
+starts in the first block after the bar line, and dropping Hocket leaves
+Woodshed's samples identical; after a simulated device loss both sound again.
+
+### 3. Let the host feed the microphone
+
+Reopening Woodshed's stream with an input would cut its sound and turn the
+microphone on when the panel opens. Woodshed already opens one input stream on
+demand, after asking permission, and hands it to several analyzers.
+
+- Add `EngineInput::{Graph, Feed(InputFeed)}`. `Graph` is today's path. `Feed`
+  is a bounded queue of mono samples with its rate, health and overflow count,
+  and its mount asks for zero graph inputs.
+- In `woodshed-playback`, add Hocket's feed as another analyzer on
+  `InputSession`. Pressing Record in the panel requests input through the same
+  permission path as the Looper.
+- Refuse a feed whose rate differs from the output, naming both rates, as the
+  Looper does now. Resampling is later work for both.
+
+**Done when:** `Engine::mount` succeeds on a host with zero inputs; a fed
+capture has the exact length a graph capture has; overflow discards the take
+with a message; opening the panel requests no microphone.
+
+### 4. `hocket-app`
+
+- Create the crate from `AppState` by the table above. Keep `ProjectScope`,
+  request ids and the preservation rules exactly: they stop late replies from
+  landing in the wrong project.
+- Add `HocketApp::tick(&mut impl RecorderAudio, now_ms, delta)`,
+  `drain_requests()`, `apply(reply)`, `request_close()` and `may_close()`.
+- Move the views and make them generic over the host state, as `hocket-views`
+  is. Prefix every CSS class with `hocket-`. Today's `.app`, `.top`, `.body`,
+  `.rail`, `.peer` and `.chip` would restyle a host; Woodshed already has a
+  `.body`.
+- Take `RecorderMount` from the host instead of the constant `1`.
+- Put the libraries' colors behind the existing CSS variables so a host can
+  supply its own theme.
+
+**Done when:** `hocket-app` depends on none of `firewheel`, `rfd`,
+`genet-clipboard`, `cambium-desktop` or `tabard-workshop`; two `HocketApp`s
+with separate projects run in one window without sharing waveforms, replies or
+styles.
+
+### 5. Make the standalone app a thin host
+
+Split hand-off here, as Mark ruled on 2026-12-23: a worker hashes, copies and
+encodes, and the UI thread only signs. `state.rs::hand_off` still does all of it
+on the UI thread. The file format stays.
+
+Otherwise `hocket-genet` drains requests into its existing workers and dialogs,
+and behavior does not change.
+
+**Done when:** its lifecycle, correlation and appearance tests pass with no
+fewer cases than before; the `.scn` scenarios run unchanged; `state.rs` holds
+only host concerns.
+
+### 6. The Woodshed panel
+
+- Add `WorkspacePanel::Hocket` and a `HocketApp` in `UiState`, created when the
+  panel is first opened. `woodshed-views` stays free of audio drivers.
+- `woodshed-genet` owns `EngineAudio::borrowed` and the workers. The panel
+  offers projects, file copies, packs and mix export. Stems and hand-off come
+  after the first cut.
+- Hocket's project store connection moves from `hocket-genet/src/shared.rs` to
+  a root crate both hosts use. Woodshed opens it for its own current persona.
+- Closing Woodshed or switching persona asks `HocketApp` too. Unsaved loops
+  hold the close with the same Retry, Discard and Cancel choices.
+- Hocket keeps its own tempo. An empty project can copy Woodshed's tempo and
+  meter with one button. Following the host's clock is separate work.
+- Closing the panel stops its loops by default, with a setting to keep them
+  playing.
+
+**Done when:** offline, a click from Woodshed and a loop in the panel sound
+together, and closing the panel removes only the loop; a project saved in the
+panel opens in standalone Hocket, and the reverse; a persona switch with
+unsaved loops waits; old workspace layouts still open.
+
+### 7. The surface any Cambium host can mount
+
+- In `hocket-app`, add `surface_api.rs` in the form Redshank uses: descriptor
+  `hocket.recorder`, a scoped stylesheet, and `session(dom, handle)` built on
+  Cambium's `RunnerSurfaceSession` with leaves and `poll`.
+- The handle carries requests out and replies in, and the host calls the tick.
+  Report `Unavailable` when audio is gone. Pass focus out at the ends with
+  `set_focus_exits`.
+
+**Done when:** a test drives arm, record, mute and save through the session
+alone with synthetic audio; the session has no path to a device; dropping it
+mid-capture releases the capture.
+
+### 8. Turnstone, as the second host
+
+This happens in Turnstone's repository and needs its own short plan. Turnstone
+has no shared `AudioHost`: `RedshankHost` starts playback with its own stream.
+Hocket and Redshank together would open two. Turnstone should own one host, move
+Redshank to `PlaybackRuntime::mount`, then register Hocket's surface.
+
+**Done when:** Turnstone plays an episode and a loop on one stream.
+
+## Open for Mark
+
+- **What the panel opens.** (a) Hocket's own projects, with the Looper still
+  handling Set takes (recommended; steps above assume it). (b) The current
+  Set's takes. (c) Both. For (b) and (c), Hocket can change a track's active
+  layer, tempo and meter while Woodshed owns each take's timing, so someone
+  must rule on what an edit does to the Card.
+
+## Not here
+
+- Joining the two playback engines, a shared clock, or live editing of one
+  project in two hosts.
+- A projection endpoint for remote views, and any WIT audio interface.
+- Torn-out windows. Woodshed's workspace reports a tear-out, and its desktop
+  host does not act on it yet.
+- The appearance code shared by Hocket and Redshank. It stays in the hosts, so
+  it can be merged separately.
+
+## Checks still owed from earlier work
+
+- A `.hock` exported from Woodshed opens and plays on the Mac
+  ([section 6](2026-12-07_hands_on_checks.md)).
+- Desktop saves of Set takes are ordered but not all-or-nothing.
+- Two audible products on one physical stream, and unplugging it. Step 6 makes
+  the first real app that can show this.

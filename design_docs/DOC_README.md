@@ -35,6 +35,9 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
   — Setup links live in the Woodshed session by Set owner and Card ID.
   Flat and sealed sessions import former inline values; retained snapshots
   keep independent links. Set exports carry no links.
+- [Hocket as a panel in any host](2026-12-24_embedded_hocket_plan.md)
+  — **Draft; one ruling open.** Shared app state, borrowed audio and a host-fed
+  microphone, first in Woodshed and then in Turnstone.
 - [Hocket owns Woodshed's Looper takes](2026-12-08_hosted_hocket_plan.md)
   — Set takes become layers in a hosted Hocket session; Woodshed keeps links
   from Cards plus timing. Migration, one-way `.hock` export. Implemented; desktop crash atomicity, missing-media saves and standalone listening remain open.
