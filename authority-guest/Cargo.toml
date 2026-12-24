@@ -11,8 +11,12 @@ publish = false
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+listening = ["dep:listening-records"]
+
 [dependencies]
 music-records = { path = "../crates/music-records" }
+listening-records = { path = "../ports/redshank/records", optional = true }
 kernel = { package = "incipit-graph", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 graphshell-endpoint = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 serde = { version = "1", features = ["derive"] }

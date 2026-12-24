@@ -81,6 +81,14 @@ fn files(at: &Path) -> BTreeMap<std::path::PathBuf, Vec<u8>> {
     found
 }
 
+fn turn_sync_on() {
+    use mere_resident::settings::{default_app_dir, settings_path};
+    let settings = settings_path(&default_app_dir(), &ProfileId("practice".into()));
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    let on = r#"{"device_label":"test","sync":{"graph":"music-test","encrypted":true}}"#;
+    std::fs::write(settings, on).unwrap();
+}
+
 #[test]
 fn a_practice_lives_in_the_music_mere_and_the_old_store_is_untouched() {
     let root = tempfile::tempdir().unwrap();
@@ -137,7 +145,11 @@ fn embedded_child() {
     drop(store);
     drop(first);
 
+    turn_sync_on();
     let second = embed(&resident, persona).unwrap();
+    let meres = files(&resident.shared_root);
+    let synced = |path: &std::path::PathBuf| path.ends_with("causal.redb");
+    assert!(meres.keys().any(synced), "the practice did not move over");
     let store = open(Some(&resident));
     let text = store.storage.try_load().unwrap().unwrap();
     let plain = SessionStore::new(MemoryBackend::new());

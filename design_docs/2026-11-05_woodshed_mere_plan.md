@@ -195,9 +195,16 @@ Implemented 2026-12-23:
 
 The shared code is `domain-store` in Graphshell and `mere-records` in Mere.
 Graphshell's paired-device test covers two devices over live sync, with a test
-domain in place of `music`. Nothing here has run on two real machines, and `music`
-does not yet keep causal history by default: the owner's `causal_domains`
-setting or a causal guest turns it on.
+domain in place of `music`. Nothing here has run on two real machines.
+
+**Sync needs an approved validator.** `authority-guest` builds the validator for
+`music`, and for Redshank's `listening` with `--features listening`. Both claim
+causal history, which is what lets Djinn sync a domain. Until personal sync is
+set up, Djinn keeps the domain on this device. When sync becomes available it
+copies what is there into the synced store and leaves the first store on disk.
+Woodshed's test saves a practice before sync is on and opens the same practice
+after. No signed validator ships yet: the author signs one with Graphshell's
+`sign_domain_pack` example, and `djinn --approve-domain` installs it.
 
 ## Set ownership across sync
 
@@ -223,7 +230,7 @@ files on disk.
 
 ## Open questions
 
-- How the owner approves Woodshed's validator. No application ships that step
-  yet, Cleromancy included.
+- Who signs the release validators, and which installer runs
+  `djinn --approve-domain`. The packaging scripts carry no validator yet.
 - Whether authored themes (`themes.json`, application-wide today) should
   follow the person too.

@@ -6,12 +6,15 @@ use personae::InMemoryProvider;
 
 const NAME: &str = "woodshed-music-authority";
 
-fn component() -> Vec<u8> {
+fn component(domain: &str) -> Vec<u8> {
     let guest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../authority-guest");
     let mut cargo = Command::new("cargo");
     cargo
         .current_dir(&guest)
         .args(["build", "--release", "--target", "wasm32-wasip2"]);
+    if domain != DOMAIN {
+        cargo.args(["--features", domain]);
+    }
     for (key, _) in std::env::vars() {
         let kept = ["CARGO_HOME", "CARGO_BUILD_JOBS"].contains(&key.as_str());
         if !kept
@@ -22,14 +25,14 @@ fn component() -> Vec<u8> {
             cargo.env_remove(key);
         }
     }
-    let target = guest.join("target");
+    let target = guest.join("target").join(domain);
     cargo.env("CARGO_TARGET_DIR", &target);
     assert!(cargo.status().unwrap().success(), "the guest did not build");
     std::fs::read(target.join("wasm32-wasip2/release/woodshed_authority_guest.wasm")).unwrap()
 }
 
-pub fn install(shared_root: &Path, persona: PersonaId) {
-    let component = component();
+fn review(domain: &str) -> AuthorityReview {
+    let component = component(domain);
     let author = InMemoryProvider::from_seed([0x58; 32]);
     let mut header = PackHeader::participant(
         "https://example.test/packs/woodshed-music-authority",
@@ -47,9 +50,19 @@ pub fn install(shared_root: &Path, persona: PersonaId) {
     let pack = SignedPack::seal(&header, author.master_keypair()).unwrap();
     let hash = SignedPack::open(&pack).unwrap().address.to_hex();
     let review = AuthorityReview::prepare(&pack, &hash, &component).unwrap();
-    assert_eq!(review.domain, DOMAIN);
-    let store = GuestStore::at(shared_root, persona);
+    assert_eq!(review.domain, domain);
+    assert!(review.causal_history, "{domain} would stay on one device");
     review
+}
+
+#[test]
+fn redshanks_validator_lets_its_library_sync() {
+    review("listening");
+}
+
+pub fn install(shared_root: &Path, persona: PersonaId) {
+    let store = GuestStore::at(shared_root, persona);
+    review(DOMAIN)
         .approve(&store, AppId::new(CUSTODY_APP), false)
         .unwrap();
 }

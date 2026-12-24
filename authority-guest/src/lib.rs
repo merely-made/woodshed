@@ -1,11 +1,16 @@
 wit_bindgen::generate!({
     path: "wit",
-    world: "authority-guest",
+    world: "causal-authority-guest",
 });
 
 use ::kernel::graph::{Graph, NodeFacetStore};
-use exports::mere::script::domain_authority::{Claim, Guest};
+use exports::mere::script::domain_authority::{Claim, Guest as Authority};
 use serde::Deserialize;
+
+#[cfg(feature = "listening")]
+use listening_records::{self as records, read};
+#[cfg(not(feature = "listening"))]
+use music_records as records;
 
 const GRAPH_FORMAT: &str = "mere.graph-snapshot-and-facets/json";
 
@@ -26,12 +31,26 @@ fn restore(candidate: &[u8]) -> Result<Graph, String> {
     Ok(graph)
 }
 
-struct Music;
+#[cfg(feature = "listening")]
+fn check(graph: &Graph) -> Result<(), String> {
+    records::validate(&read(graph)?)
+}
 
-impl Guest for Music {
+#[cfg(not(feature = "listening"))]
+fn check(graph: &Graph) -> Result<(), String> {
+    records::validate(graph)
+}
+
+struct Records;
+
+impl Guest for Records {
+    fn causal_history() {}
+}
+
+impl Authority for Records {
     fn describe() -> Claim {
         Claim {
-            domain: music_records::DOMAIN.into(),
+            domain: records::DOMAIN.into(),
             version: "v1".into(),
             graph_format: GRAPH_FORMAT.into(),
             admission: false,
@@ -39,7 +58,7 @@ impl Guest for Music {
     }
 
     fn validate(candidate: Vec<u8>) -> Result<(), String> {
-        music_records::validate(&restore(&candidate)?)
+        check(&restore(&candidate)?)
     }
 
     fn admit(_: Vec<u8>, _: Vec<u8>) -> Result<(), String> {
@@ -47,4 +66,4 @@ impl Guest for Music {
     }
 }
 
-export!(Music);
+export!(Records);
