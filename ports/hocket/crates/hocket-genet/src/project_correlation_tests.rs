@@ -32,6 +32,7 @@ pub(super) fn next(requests: &Receiver<ProjectRequest>) -> ProjectRequest {
 }
 pub(super) fn save(state: &AppState, path: &str) -> ProjectCommand {
     ProjectCommand::Save {
+        allowed_missing: state.recorder.missing_media.clone(),
         path: path.into(),
         saved_head: state.recorder.history.head,
         bundle: ProjectBundle::new(
@@ -77,6 +78,7 @@ fn status_changes_do_not_release_pending_work_and_duplicates_do_nothing() {
     state.apply_project_update(reply(
         &request,
         ProjectUpdate::Saved {
+            incomplete: false,
             path: "one.hock".into(),
             saved_head: state.recorder.history.head,
         },
@@ -86,6 +88,7 @@ fn status_changes_do_not_release_pending_work_and_duplicates_do_nothing() {
     state.apply_project_update(reply(
         &request,
         ProjectUpdate::Saved {
+            incomplete: false,
             path: "wrong.hock".into(),
             saved_head: state.recorder.history.head,
         },
@@ -109,6 +112,7 @@ fn unsolicited_results_never_associate_a_file_or_change_status() {
         update: Correlated::new(
             RequestId(1),
             ProjectUpdate::Saved {
+                incomplete: false,
                 path: "unsolicited.hock".into(),
                 saved_head: state.recorder.history.head,
             },
@@ -133,6 +137,7 @@ fn same_session_acceptance_waits_for_save_and_old_failure_cannot_release_new_wor
     state.apply_project_update(reply(
         &old,
         ProjectUpdate::Saved {
+            incomplete: false,
             path: "old.hock".into(),
             saved_head: state.recorder.history.head,
         },
@@ -154,6 +159,7 @@ fn same_session_acceptance_waits_for_save_and_old_failure_cannot_release_new_wor
     state.apply_project_update(reply(
         &old,
         ProjectUpdate::Saved {
+            incomplete: false,
             path: "old.hock".into(),
             saved_head: state.recorder.history.head,
         },
@@ -162,6 +168,7 @@ fn same_session_acceptance_waits_for_save_and_old_failure_cannot_release_new_wor
     state.apply_project_update(reply(
         &current,
         ProjectUpdate::Saved {
+            incomplete: false,
             path: "new.hock".into(),
             saved_head: state.recorder.history.head,
         },
@@ -244,6 +251,7 @@ fn edits_during_save_remain_dirty_after_matching_completion() {
     state.apply_project_update(reply(
         &request,
         ProjectUpdate::Saved {
+            incomplete: false,
             path: "snapshot.hock".into(),
             saved_head,
         },
@@ -384,4 +392,101 @@ fn real_worker_round_trip_connects_save_open_and_handoff_to_the_live_host() {
     assert!(state.incoming.is_some());
     assert!(!state.is_project_io_active());
     assert_eq!(state.project_label(), "saved");
+}
+
+#[test]
+fn file_save_preserves_unavailable_layers_but_refuses_new_audio_loss() {
+    use hocket_project::project_store::ProjectStore;
+    use muniment::{Backend, ZipBackend};
+    use pollster::block_on;
+
+    let dir = tempfile::tempdir().unwrap();
+    let original = dir.path().join("original.hock");
+    let copy = dir.path().join("copy.hock");
+    let (worker, updates) = crate::project_io::spawn_project_worker(Arc::new(|| {}));
+    let mut state = make_state(worker);
+    let finish = |state: &mut AppState| {
+        state.apply_project_update(updates.recv_timeout(Duration::from_secs(5)).unwrap());
+    };
+    let track = state.session.tracks[0].id;
+    for (time, sample) in [(1, 0.25), (2, -0.5)] {
+        state
+            .recorder
+            .append_imported_audio(track, &[sample; 64], 48_000, time)
+            .unwrap();
+    }
+    state.save_project_at(Some(original.clone()));
+    finish(&mut state);
+    assert!(!state.is_dirty());
+    let backend = ZipBackend::open(&original).unwrap();
+    let keys = block_on(backend.list("media/")).unwrap();
+    assert_eq!(keys.len(), 2);
+    block_on(backend.delete(&keys[0])).unwrap();
+    block_on(backend.put(&keys[1], b"damaged")).unwrap();
+    let reopen = |path: &std::path::Path| {
+        block_on(ProjectStore::new(ZipBackend::open(path).unwrap()).load()).unwrap()
+    };
+    let damaged = reopen(&original);
+    assert_eq!(damaged.missing_media.len(), 1);
+    assert_eq!(damaged.unreadable_media.len(), 1);
+
+    assert!(state.submit_project(ProjectCommand::Open {
+        path: original.clone()
+    }));
+    finish(&mut state);
+    assert_eq!(state.missing_media, damaged.unavailable_media());
+    let added = state
+        .recorder
+        .append_imported_audio(track, &[0.75; 64], 48_000, 3)
+        .unwrap();
+    let good = state.session.phrases[&added].media;
+    state.save_project_at(Some(original.clone()));
+    finish(&mut state);
+    assert!(!state.is_dirty(), "{}", state.project_status_label());
+    let saved = reopen(&original);
+    assert_eq!(saved.bundle, state.recorder.project_bundle());
+    assert_eq!(saved.missing_media, damaged.missing_media);
+    assert_eq!(saved.unreadable_media, damaged.unreadable_media);
+    assert!(saved.media.get(&good).is_some());
+
+    let standalone = dir.path().join("standalone.hock");
+    state.save_project_at(Some(standalone.clone()));
+    finish(&mut state);
+    assert_eq!(state.project_path.as_ref(), Some(&standalone));
+    assert_eq!(
+        state.project_status_label(),
+        "copy saved without some audio"
+    );
+    assert_eq!(
+        reopen(&standalone).unavailable_media(),
+        damaged.unavailable_media()
+    );
+
+    state.library_opened(Vec::new());
+    state.save_project_at(Some(copy.clone()));
+    finish(&mut state);
+    let copied = reopen(&copy);
+    assert_eq!(copied.bundle, saved.bundle);
+    assert_eq!(copied.unavailable_media(), damaged.unavailable_media());
+    assert!(copied.media.get(&good).is_some());
+    assert!(
+        state.project_status_label().contains("audio"),
+        "{}",
+        state.project_status_label()
+    );
+    assert_eq!(state.project_path.as_ref(), Some(&standalone));
+
+    let before = std::fs::read(&copy).unwrap();
+    let lost = state
+        .recorder
+        .append_imported_audio(track, &[0.125; 64], 48_000, 4)
+        .unwrap();
+    assert!(state.project_status_label().contains("unsaved changes"));
+    let lost = state.session.phrases[&lost].media;
+    state.recorder.store.retain(|key| *key != lost);
+    state.save_project_at(Some(copy.clone()));
+    finish(&mut state);
+    assert!(matches!(state.project_status, ProjectStatus::Error(_)));
+    assert!(state.is_dirty());
+    assert_eq!(std::fs::read(copy).unwrap(), before);
 }

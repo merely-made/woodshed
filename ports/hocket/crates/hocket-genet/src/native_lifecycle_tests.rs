@@ -64,6 +64,7 @@ fn cancelled_and_failed_save_keep_work_and_success_alone_continues_close() {
     state.save_project_at(Some("retry.hock".into()));
     let saved = next(&requests);
     state.apply_project_update(reply(&saved, ProjectUpdate::Saved {
+        incomplete: false,
         path: "retry.hock".into(), saved_head: state.recorder.history.head,
     }));
     assert!(!state.is_dirty());
@@ -83,6 +84,7 @@ fn close_during_in_flight_save_waits_and_acknowledges_only_submitted_revision() 
     assert!(!state.project_close_ready());
     edit(&mut state);
     state.apply_project_update(reply(&pending, ProjectUpdate::Saved {
+        incomplete: false,
         path: "snapshot.hock".into(), saved_head: head,
     }));
     assert!(state.is_dirty());
@@ -98,6 +100,7 @@ fn cancellation_while_preservation_save_is_pending_does_not_close_on_success() {
     let pending = next(&requests);
     state.cancel_preservation();
     state.apply_project_update(reply(&pending, ProjectUpdate::Saved {
+        incomplete: false,
         path: "kept.hock".into(), saved_head: state.recorder.history.head,
     }));
     assert!(!state.is_dirty());
@@ -114,6 +117,7 @@ fn unchanged_head_media_added_during_save_remains_dirty() {
     state.recorder.store.put(&[0.25, -0.5], 48_000);
     assert_eq!(state.recorder.history.head, head);
     state.apply_project_update(reply(&pending, ProjectUpdate::Saved {
+        incomplete: false,
         path: "before-media.hock".into(), saved_head: head,
     }));
     assert!(state.is_dirty());
@@ -187,6 +191,7 @@ fn unchanged_saved_head_imports_retained_branch_and_media_as_dirty() {
     let saved = next(&requests);
     let head = state.recorder.history.head;
     state.apply_project_update(reply(&saved, ProjectUpdate::Saved {
+        incomplete: false,
         path: "root.hock".into(), saved_head: head,
     }));
     let identity = personae::InMemoryProvider::from_seed([19; 32]);

@@ -28,6 +28,9 @@ Desktop prototype; active plans and physical-device checks live in
   `manifest.cbor` and lossless [`wavicle`](../../crates/wavicle/README.md)
   `media/<hash>.wv` audio. Woodshed's **Export to Hocket...** writes an
   independent `.hock` copy of recorded Card and guitar-loop tracks.
+  If audio is missing or damaged when you open a project, Hocket keeps
+  those layers silent and lets you save edits. A new copy warns about
+  omitted audio. If another recording goes missing, Hocket refuses to save.
 - **Pass the mic:** exchanges contact tokens and writes signed handoff files
   with branch retention and review before adoption. Handoff files are signed
   for attribution and **unencrypted**; use a private channel for private audio.

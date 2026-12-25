@@ -102,8 +102,20 @@ impl<B: Backend> ProjectStore<B> {
         bundle: &ProjectBundle,
         media: &impl MediaStore,
     ) -> Result<(), ProjectStoreError> {
+        self.save_with_unavailable(bundle, media, &BTreeSet::new())
+            .await
+    }
+
+    /// Keep references to audio that was missing or unreadable at load time.
+    /// Any other missing recording still prevents the entire write.
+    pub async fn save_with_unavailable(
+        &self,
+        bundle: &ProjectBundle,
+        media: &impl MediaStore,
+        allowed_missing: &BTreeSet<MediaRef>,
+    ) -> Result<(), ProjectStoreError> {
         let writes = self
-            .plan_save(bundle, media, &BTreeMap::new(), &BTreeSet::new())
+            .plan_save(bundle, media, &BTreeMap::new(), allowed_missing)
             .await?;
         self.backend.apply(&writes).await?;
         Ok(())

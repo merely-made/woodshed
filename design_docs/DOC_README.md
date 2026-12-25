@@ -36,11 +36,12 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
   Flat and sealed sessions import former inline values; retained snapshots
   keep independent links. Set exports carry no links.
 - [Hocket as a panel in any host](2026-12-24_embedded_hocket_plan.md)
-  — **Ready to implement.** Shared app state, borrowed audio and a host-fed
-  microphone, first in Woodshed and then in Turnstone.
+  preserves unavailable audio references on file saves. Next, move the
+  engine and let the host service the shared audio stream.
 - [Hocket owns Woodshed's Looper takes](2026-12-08_hosted_hocket_plan.md)
-  — Set takes become layers in a hosted Hocket session; Woodshed keeps links
-  from Cards plus timing. Migration, one-way `.hock` export. Implemented; desktop crash atomicity, missing-media saves and standalone listening remain open.
+  as layers in a hosted session. Woodshed keeps Card links and timing.
+  Migration and one-way `.hock` export work. Desktop crash atomicity and
+  standalone listening remain open.
 - [Typed practice suggestions](2026-12-04_practice_suggestions_plan.md)
   — A suggestion is a pick from a rules-ranked menu or a 2 to 8 role
   progression, admitted like hand-staged material and accepted by the player.

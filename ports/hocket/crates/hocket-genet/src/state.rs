@@ -31,6 +31,7 @@ enum ProjectStatus {
     WritingHandoff,
     ReadingHandoff,
     Saved,
+    IncompleteCopy,
     Exported(PathBuf),
     HandedOff(PathBuf),
     HandoffReceived(String),
@@ -268,6 +269,10 @@ impl AppState {
                     "saved".to_string()
                 }
             },
+            ProjectStatus::IncompleteCopy if self.is_dirty() => {
+                "copy saved without some audio, unsaved changes".into()
+            },
+            ProjectStatus::IncompleteCopy => "copy saved without some audio".into(),
             ProjectStatus::Exported(path) => format!(
                 "exported {}",
                 path.file_name().unwrap_or_default().to_string_lossy()
@@ -804,12 +809,12 @@ impl AppState {
             return;
         }
         if let Some(path) = path {
-            let bundle =
-                self.recorder.project_bundle();
+            let bundle = self.recorder.project_bundle();
             let admitted = self.submit_project(ProjectCommand::Save {
                 path,
                 bundle,
                 media: self.recorder.store.clone(),
+                allowed_missing: self.recorder.missing_media.clone(),
                 saved_head: self.recorder.history.head,
             });
             self.continue_after_save =
@@ -963,10 +968,11 @@ impl AppState {
             ProjectUpdate::Shared(update) => {
                 self.apply_shared_update(update, pending.saved_revision);
             },
-            ProjectUpdate::Saved { path, .. } if self.shared.ready => {
-                self.project_status = ProjectStatus::Exported(path);
-            },
-            ProjectUpdate::Saved { path, saved_head } => {
+            ProjectUpdate::Saved {
+                path,
+                saved_head,
+                incomplete,
+            } => {
                 let Some(revision) = pending.saved_revision else {
                     return;
                 };
@@ -975,9 +981,21 @@ impl AppState {
                     self.project_status = ProjectStatus::Error("save revision mismatch".into());
                     return;
                 }
+                if self.shared.ready {
+                    self.project_status = if incomplete {
+                        ProjectStatus::IncompleteCopy
+                    } else {
+                        ProjectStatus::Exported(path)
+                    };
+                    return;
+                }
+                self.project_status = if incomplete && self.project_path.as_ref() != Some(&path) {
+                    ProjectStatus::IncompleteCopy
+                } else {
+                    ProjectStatus::Saved
+                };
                 self.project_path = Some(path);
                 self.saved_revision = revision;
-                self.project_status = ProjectStatus::Saved;
                 if std::mem::take(&mut self.continue_after_save) {
                     self.retry_preservation();
                 }

@@ -1,10 +1,9 @@
 # Hocket as a panel in any host
 
 **Date:** 2026-12-24
-**Status:** ready to implement. Mark ruled on [what the panel opens](#ruling) on
-2026-12-24.
-Written from source at `c3bf02c`, Cambium `983a70d`, Graphshell `0c6f035` and
-Turnstone `66e32ae`. Nothing was built or run for it.
+**Status (2026-12-25)** In progress. Step 1 landed. Step 2 moves the engine
+and separates Hocket's tick from servicing the host.
+Mark ruled on [what the panel opens](#ruling) on 2026-12-24.
 **Parents:** [Hosted Hocket](2026-12-08_hosted_hocket_plan.md) (take ownership),
 [Hosted audio](2026-12-04_audio_host_mounts_plan.md) (one runtime, many mounts).
 **Implementer:** Codex. Claude reviews the result.
@@ -97,14 +96,17 @@ is left out, so a host can start with a recorder and a project list.
 
 ### 1. Save a `.hock` project that has unavailable audio
 
-`project_io.rs` calls `ProjectStore::save`, which allows nothing to be missing,
-so a project that opened with one damaged layer cannot be saved. Projects kept
-in the `music` store already handle this. Only file copies are affected.
+**Findings and progress, 2026-12-25.** The file worker used the strict
+`ProjectStore::save` even for projects that opened with silent layers.
+[ProjectCommand::Save](../ports/hocket/crates/hocket-genet/src/project_io.rs)
+now carries the recorder's set of missing and unreadable recordings with the
+save request. [ProjectStore::save_with_unavailable](../crates/hocket-project/src/project_store.rs)
+passes it to `plan_save`. New copies report any audio omitted from the saved
+project. Saving in place keeps corrupt media available for explicit repair.
 
-- Add `allowed_missing` to `ProjectCommand::Save`, filled from
-  `recorder.missing_media`, and save through `plan_save`.
-- When the destination is a new file, say in the status that the copy lacks
-  that audio.
+The [file round trip](../ports/hocket/crates/hocket-genet/src/project_correlation_tests.rs)
+covers a new take alongside both kinds of unavailable audio, copying from a
+file or the library, and a refused write leaving the destination unchanged.
 
 **Done when:** a project with one missing and one corrupt layer saves, reopens
 with both still listed as unavailable, and a newly lost recording still refuses

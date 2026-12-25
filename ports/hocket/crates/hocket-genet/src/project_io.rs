@@ -2,10 +2,10 @@ use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
 use armillary::{ActorHandle, Correlated, Emitter, Wake, spawn};
-use hocket_model::{NodeId, ProjectBundle, Session, SessionId, TrackId};
+use hocket_model::{MediaRef, NodeId, ProjectBundle, Session, SessionId, TrackId};
 use hocket_project::export::{ExportLength, render_mix, write_stereo_wav};
 use hocket_project::handoff::{HandoffEnvelope, ReceivedHandoff};
-use hocket_project::media::InMemoryStore;
+use hocket_project::media::{InMemoryStore, MediaStore};
 use hocket_project::project_store::{LoadedProject, ProjectStore};
 use muniment::ZipBackend;
 use personae::Ed25519PublicKey;
@@ -38,6 +38,7 @@ pub enum ProjectCommand {
         path: PathBuf,
         bundle: ProjectBundle,
         media: InMemoryStore,
+        allowed_missing: BTreeSet<MediaRef>,
         saved_head: NodeId,
     },
     Open {
@@ -66,6 +67,7 @@ pub enum ProjectUpdate {
     PackRendered { revision: String, track: TrackId, bpm: f32, meter: hocket_model::TimeSignature, bars: u8, samples: Vec<f32> },
     Saved {
         path: PathBuf,
+        incomplete: bool,
         saved_head: NodeId,
     },
     Opened {
@@ -137,16 +139,30 @@ fn run_command(request: ProjectRequest, shared: &mut SharedWorker, updates: &Emi
             path,
             bundle,
             media,
+            allowed_missing,
             saved_head,
         } => {
             let result = ZipBackend::open(&path)
                 .map_err(|error| error.to_string())
                 .and_then(|backend| {
-                    pollster::block_on(ProjectStore::new(backend).save(&bundle, &media))
-                        .map_err(|error| error.to_string())
+                    pollster::block_on(ProjectStore::new(backend).save_with_unavailable(
+                        &bundle, &media, &allowed_missing,
+                    ))
+                    .map_err(|error| error.to_string())
                 });
             match result {
-                Ok(()) => emit(ProjectUpdate::Saved { path, saved_head }),
+                Ok(()) => {
+                    let incomplete = bundle
+                        .session
+                        .phrases
+                        .values()
+                        .any(|p| media.get(&p.media).is_none());
+                    emit(ProjectUpdate::Saved {
+                        path,
+                        saved_head,
+                        incomplete,
+                    })
+                },
                 Err(message) => emit(ProjectUpdate::Failed {
                     action: "save",
                     message,
@@ -225,7 +241,6 @@ mod tests {
 
     use super::*;
     use hocket_model::{Edit, History, Layer, Phrase, Session};
-    use hocket_project::media::MediaStore;
     use personae::{IdentityProvider, InMemoryProvider};
 
     fn test_scope() -> ProjectScope {
@@ -261,6 +276,7 @@ mod tests {
         assert!(send(
             &worker,
             ProjectCommand::Save {
+                allowed_missing: BTreeSet::new(),
                 path: path.clone(),
                 bundle: bundle.clone(),
                 media: InMemoryStore::new(),
@@ -269,6 +285,7 @@ mod tests {
         ));
         match receive(&updates) {
             ProjectUpdate::Saved {
+                incomplete: false,
                 path: saved,
                 saved_head: head,
             } => {
@@ -435,6 +452,7 @@ mod tests {
         .unwrap();
         let commands = [
             ProjectCommand::Save {
+                allowed_missing: BTreeSet::new(),
                 path: dir.path().to_owned(),
                 saved_head: bundle.history.head,
                 bundle: bundle.clone(),

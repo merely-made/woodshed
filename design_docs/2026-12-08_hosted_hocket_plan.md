@@ -24,10 +24,10 @@ are migration inputs. `music-domain/src/capture.rs` owns `TakeLinks`.
   is not durable atomicity. Keep the original all-or-nothing criterion
   open until interruption at each boundary reopens a consistent old or
   new session with its corresponding media.
-- **Missing media:** hosted saves can preserve already-unavailable
-  references. Standalone [project save](../crates/hocket-project/src/project_store.rs)
-  still passes an empty allowance. Preserve existing missing references
-  without admitting newly missing recordings when closing this gap.
+- **Missing media (2026-12-25).** Hosted saves and standalone
+  [file saves](2026-12-24_embedded_hocket_plan.md#1-save-a-hock-project-that-has-unavailable-audio)
+  preserve references to audio unavailable on open. Newly missing
+  recordings still block the save.
 - **Export:** the software round trip exercises project loading. The
   [standalone check](2026-12-07_hands_on_checks.md#6-woodshed-takes-open-in-hocket-mac-first-any-os)
   additionally requires audible playback and reopening Woodshed.
@@ -216,7 +216,7 @@ Test: export, then `ProjectStore::load` on the zip returns the same session and 
   - `WoodshedCandidate` gained `take_links`, validated under both admissions, so a bad link refuses the session the same way a bad legacy ref does.
   - `plan_save(bundle, media, pre_encoded, allowed_missing)` takes plain `BTreeMap`/`BTreeSet` references. Pre-encoded bytes are trusted as given; only the fallback encode re-checks the in-memory hash.
   - Save no longer heals a corrupt stored blob. `ProjectStore::repair_media(media, bundle)` does that explicitly, and the old heal test now covers it.
-  - `LoadedProject` gained `unreadable_media` and `unavailable_media()`. Standalone Hocket passes both sets to its recorder as missing, so a project with a corrupt blob now opens with that layer silent instead of failing to open. Its own save still passes no `allowed_missing`, so such a project opens but will not save until the layer is removed; plumbing the recorder's missing set into its save command is a follow-up.
+  - `LoadedProject` gained `unreadable_media` and `unavailable_media()`. Standalone Hocket passes both sets to its recorder as missing, so a project with a corrupt blob now opens with that layer silent instead of failing to open.
 - **Review fixes folded in (2026-12-09):** Purge keeps each Card's `TrackId` so `TakeLink.track` stays valid, and asks for confirmation. Two review points stay open and are noted, not changed: the bundle budget reuses `MAX_CAPTURE_FRAMES` (about 6.3 minutes at 44.1 kHz for all takes, cleared ones included, which is the same total the legacy manifest already enforced); and a legacy ref refused for budget during migration stays in `loop_captures` and is retried on each open.
 - **Decided 2026-12-09 (markik, card): guitar loops get their own Card-less track in the hosted bundle.** `TakeLinks` gains `guitar: Vec<GuitarTake>` (track, phrase, `TakeTiming`) and `guitar_active: Option<PhraseId>`, sharing the phrase-uniqueness check with Card links. `HostedRecorder::accept_guitar` appends to one `Guitar loop` track and selects the new layer, with no session-wide `SetBpm`/`SetTimeSignature`/`SetBarsPerPhrase` edits. Hocket's phrase gets the loop's bars and a quarter-note tempo (`guitar_bpm * 4 / beat_unit`, the review's compound-meter fix); Woodshed's `TakeTiming` for it is a `seconds-v1` clock with the exact duration, since `TakeTiming` has no beat unit. Purge keeps the selected guitar loop. R7's in-memory `GuitarLoops` recorder goes away, so guitar loops are sealed, persisted and exported with Card takes and reset with the persona session. (Superseded in steps 6 and 7: the plaintext WAV copy in Ringdown's `loops/` folder is now removed once read.)
 - **Step 5 (2026-12-09):** `SessionStore::try_save_batch(contents, ops)` commits extra ops and the session slot in one `apply`, with the same readback and write-error bookkeeping as `try_save`; `plan_commit` returns only the Hocket ops. `InMemoryStore` gained `retain`, `iter` and `total_frames`. `HostedRecorder` adds `checkpoint`/`rollback` so a failed batch restores the in-memory bundle and links. When Purge leaves no links, `plan_commit` deletes the session's whole prefix, since an empty `TakeLinks` is not saved and the next take starts a new session id. `open` refuses links that name tracks or phrases the bundle lacks (relaxed in step 6). Overview shows `recorder_links.active` (with `TakeTiming` seconds) alongside unmigrated legacy refs; `UiState` carries `recorder_links` and `stored_take(id)`.
@@ -228,7 +228,6 @@ Test: export, then `ProjectStore::load` on the zip returns the same session and 
   - Card takes are encoded on the codec worker lane; guitar loops are encoded on the control thread by `plan_save`'s fallback, since they arrive outside the recorder.
   - Purge asks for confirmation in the Looper. "Export to Hocket…" stages the zip in a temporary folder beside the destination and renames it into place, refusing destinations inside the persona store.
   - The guitar loop's plaintext staging copy beside Ringdown's settings is deleted once read (success or failure), so the only durable copy is the sealed one in the persona's bundle. A loop not yet saved when the persona switches is dropped with the old session, not carried over; fetch it again from the guitar. The 7/8 tempo fix and the removal of session-wide tempo, meter and bar edits on a failed import (Ringdown review finding 13) landed in step 5.
-  - Standalone Hocket's save still passes no `allowed_missing` (unchanged from step 4).
 
 ## Done when
 
