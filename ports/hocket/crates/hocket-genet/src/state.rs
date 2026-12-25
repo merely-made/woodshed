@@ -1277,6 +1277,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn keyboard_highlight_moves_without_switching_the_input_device() {
+        use cambium_genet_winit_host::{KeyPress, NamedKey};
+        use taproot::Selector;
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut host = crate::appearance_tests::mounted(&dir);
+        host.update(|state| {
+            state.audio_input_select.label = "Microphone".into();
+            state.audio_devices.inputs.push(hocket_engine::AudioDevice {
+                id: "input-1".into(),
+                name: "Studio input".into(),
+                is_default: false,
+            });
+        });
+        assert!(host.click_on(&Selector::class("select-box").with_attr("aria-label", "Microphone")));
+        host.press_key(&KeyPress::named(NamedKey::ArrowDown));
+        assert_eq!(host.state().audio_input_select.selected, 0);
+        assert_eq!(host.state().audio_input_select.highlighted(), Some(1));
+        let rows =
+            host.with_dom(|dom| taproot::matching_classes(dom, &Selector::class("select-option")));
+        let background = |i: usize| host.computed_value(rows[i], "background-color").unwrap();
+        assert_ne!(background(0), background(1));
+    }
+
+    #[test]
     fn device_options_reserve_zero_for_the_system_default() {
         let devices = vec![hocket_engine::AudioDevice {
             id: "input-1".to_string(),

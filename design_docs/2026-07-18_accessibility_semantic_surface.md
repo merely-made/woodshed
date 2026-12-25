@@ -9,6 +9,14 @@ Cambium desktop host (`cambium-desktop`, from Mere) now owns the AccessKit sync
 Per this record, Tier 1 beyond the fretboard and Tier 3 remain open; the body
 below is the 2026-07-18 record.
 
+## Keyboard selection, 2026-12-25
+
+Cambium marks the pending option with `.highlighted` while the current
+selection stays put. Woodshed, Ringdown and Hocket show that row with
+a fill and an inset stripe so it remains visible when the pointer hovers
+over another option. The view tests move the highlight with Arrow Down and
+check the computed backgrounds. Fretboard keyboard access remains open.
+
 ## The framing
 
 Every cambium app emits one artifact: a semantic, ARIA-attributed DOM, laid out

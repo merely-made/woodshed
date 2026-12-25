@@ -530,3 +530,20 @@ fn patterns_stay_hidden_where_the_host_does_not_carry_them() {
         0
     );
 }
+
+#[test]
+fn keyboard_highlight_distinguishes_the_pending_message_type() {
+    use cambium_genet_winit_host::{KeyPress, NamedKey};
+
+    let mut host = mount(Tab::Inputs);
+    assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Effect Next edit")));
+    assert!(host.click_on(&Selector::class("select-box")));
+    host.press_key(&KeyPress::named(NamedKey::ArrowDown));
+    let rows =
+        host.with_dom(|dom| taproot::matching_classes(dom, &Selector::class("select-option")));
+    let background = |i: usize| host.computed_value(rows[i], "background-color").unwrap();
+    assert_eq!(host.state().view.kind.highlighted(), Some(1));
+    assert_ne!(background(0), background(1));
+    assert_ne!(background(1), background(2));
+    assert!(host.state().commands.is_empty());
+}

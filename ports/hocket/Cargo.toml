@@ -42,8 +42,6 @@ firewheel = { git = "https://github.com/mark-ik/firewheel.git", branch = "main",
     "stream_nodes",
 ] }
 
-winit = ">=0.31.0-beta.4"
-
 cambium = { git = "https://github.com/merely-made/cambium.git", branch = "main", version = ">=0.6.0" }
 sprigging = { git = "https://github.com/merely-made/cambium.git", branch = "main", version = ">=0.3.0" }
 layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.1" }
@@ -53,26 +51,14 @@ genet-clipboard = { git = "https://github.com/merely-made/genet.git", branch = "
 taproot = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 surface-api = { git = "https://github.com/merely-made/cambium.git", branch = "main", version = ">=0.3.0" }
 workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main", version = ">=0.1.0" }
-image = { version = "0.25", default-features = false, features = ["png"] }
-netrender = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
 paint_list_api = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
-paint_list_render = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
-wgpu = { version = "30.0.2", default-features = false, features = ["std"] }
 tinct = { git = "https://github.com/merely-made/graphshell.git", branch = "main", version = ">=0.2.0" }
 mandrake = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 tabard = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 tabard-workshop = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["native-host"] }
 
-hound = "3.5"
-
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-
-uuid = { version = "1.10", features = ["v4", "serde"] }
-
-blake3 = "1.5"
-
-tokio = { version = "1.50", features = ["rt", "rt-multi-thread", "time", "sync"] }
 
 [patch.crates-io]
 ostiary = { version = ">=0.0.1", git = "https://github.com/merely-made/armillary.git", branch = "main" }

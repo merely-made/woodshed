@@ -103,7 +103,9 @@ pub fn sheet() -> String {
                               background-color: var(--surface-2); border: 1px solid var(--line);
                               box-sizing: border-box; }
 .device-select .select-option { color: var(--text-dim); font-size: 11px; padding: 5px 8px; }
-.device-select .select-option:hover { color: var(--text); background-color: var(--raised); }
+.device-select .select-option:hover, .device-select .select-option.highlighted {
+    color: var(--text); background-color: var(--raised); }
+.device-select .select-option.highlighted { box-shadow: inset 3px 0 0 var(--tabard-color-primary, var(--voice-amber)); }
 "#,
         hocket_views::theme::sheet()
     )

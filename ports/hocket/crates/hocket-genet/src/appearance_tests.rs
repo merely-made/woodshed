@@ -5,7 +5,7 @@ use taproot::Selector;
 
 type Host = Harness<AppState, Logic, Child>;
 
-fn mounted(dir: &tempfile::TempDir) -> Host {
+pub(super) fn mounted(dir: &tempfile::TempDir) -> Host {
     mounted_with_runtime(dir, Rc::new(RefCell::new(Runtime::new(None))))
 }
 

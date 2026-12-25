@@ -44,6 +44,11 @@ pub fn sheet() -> &'static str {
 .ringdown .rd-primary { border: 1px solid var(--rd-accent); color: var(--rd-accent); }
 .ringdown .rd-editor { border: 1px solid var(--rd-line); border-radius: 10px; padding: 10px;
   margin-bottom: 10px; background-color: var(--rd-surface); }
+.ringdown .select-list { background-color: var(--rd-ground); border: 1px solid var(--rd-line);
+  min-width: 100%; z-index: 10; }
+.ringdown .select-option { padding: 4px 10px; white-space: nowrap; }
+.ringdown .select-option:hover, .ringdown .select-option.highlighted { background-color: var(--rd-raised); }
+.ringdown .select-option.highlighted { box-shadow: inset 3px 0 0 var(--rd-accent); }
 .ringdown .rd-field-row { display: flex; flex-direction: column; margin: 0 10px 6px 0; }
 .ringdown .rd-field-label { color: var(--rd-dim); font-size: 12px; }
 .ringdown .rd-patterns { display: flex; flex-wrap: wrap; align-items: flex-start; }

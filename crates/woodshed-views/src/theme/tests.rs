@@ -52,3 +52,28 @@ fn reduce_motion_stops_the_transition_of_every_control() {
     assert_eq!(moving(false), CONTROLS);
     assert_eq!(moving(true), Vec::<&str>::new());
 }
+
+#[test]
+fn keyboard_highlight_moves_before_a_tuning_is_selected() {
+    use cambium::SelectState;
+    use cambium_genet_winit_host::{KeyPress, NamedKey};
+
+    for mode in super::ThemeMode::ALL {
+        let mut host = Harness::new(
+            super::apply_accessibility(mode.css(), true, 1.0),
+            SelectState::new(0),
+            |state: &SelectState| cambium::select(state, &["Standard", "Drop D"]),
+        );
+        host.layout_at(400.0, 200.0);
+        assert!(host.click_on(&Selector::class("select-box")));
+        host.press_key(&KeyPress::named(NamedKey::ArrowDown));
+        assert_eq!(host.state().selected, 0);
+        assert_eq!(host.state().highlighted(), Some(1));
+        let rows =
+            host.with_dom(|dom| taproot::matching_classes(dom, &Selector::class("select-option")));
+        let background = |i: usize| host.computed_value(rows[i], "background-color").unwrap();
+        assert_ne!(background(0), background(1), "{mode:?}");
+        host.press_key(&KeyPress::named(NamedKey::Escape));
+        assert_eq!(host.state().selected, 0);
+    }
+}
