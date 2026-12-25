@@ -2025,3 +2025,83 @@ fn the_related_swatch_is_a_note_clock_until_settings_choose_the_graph() {
         assert!(class_count(&h, "graph-canvas-swatch") > 0);
     }
 }
+
+#[test]
+fn stage_and_catalog_scroll_with_touch_pan_without_accidental_selection() {
+    let mut h = harness(420.0, 664.0);
+    let initial_id = h.state().stage.catalog_id();
+    let before = h.element_scroll_total();
+    h.touch_start(1, 210.0, 480.0, 0.0);
+    h.touch_move(1, 210.0, 360.0, 16.0);
+    h.touch_move(1, 210.0, 220.0, 32.0);
+    h.touch_end(1, 210.0, 220.0, 40.0);
+    let after_pan = h.element_scroll_total();
+    assert!(
+        after_pan > before,
+        "narrow Stage touch pan did not scroll: {before} -> {after_pan}"
+    );
+    assert_eq!(
+        h.state().stage.catalog_id(),
+        initial_id,
+        "touch pan must not trigger accidental catalog clicks"
+    );
+    assert!(h.step_touch_inertia(56.0));
+    assert!(
+        h.element_scroll_total() > after_pan,
+        "touch inertia did not advance Stage scroll"
+    );
+}
+
+#[test]
+fn settings_scrollbar_drag_track_jump_and_keyboard_scroll_work() {
+    use cambium_genet_winit_host::{Key, KeyPress, Modifiers, NamedKey, ScrollAxis};
+
+    let mut h = harness(420.0, 500.0);
+    h.update(|ui| {
+        ui.section = woodshed_core::storage::AppSection::Settings;
+        ui.app_settings.page = woodshed_core::settings::SettingsPage::Stage;
+    });
+    let bar = h
+        .scrollbars()
+        .into_iter()
+        .find(|bar| bar.axis == ScrollAxis::Vertical && bar.range > 40.0)
+        .expect("settings vertical overlay scrollbar");
+
+    let thumb_cx = bar.thumb_rect.0 + bar.thumb_rect.2 * 0.5;
+    let thumb_cy = bar.thumb_rect.1 + bar.thumb_rect.3 * 0.5;
+    let before = h.element_scroll_total();
+    h.press_at(thumb_cx, thumb_cy);
+    h.move_to(thumb_cx, thumb_cy + 40.0);
+    h.release_at(thumb_cx, thumb_cy + 40.0);
+    let dragged = h.element_scroll_total();
+    assert!(dragged > before, "thumb drag did not scroll Settings");
+
+    let bottom_y = bar.track_rect.1 + bar.track_rect.3 - 4.0;
+    h.press_at(thumb_cx, bottom_y);
+    h.release_at(thumb_cx, bottom_y);
+    let jumped = h.element_scroll_total();
+    assert!(
+        jumped > dragged,
+        "track click did not jump Settings scroll down: {dragged} -> {jumped}"
+    );
+
+    h.set_modifiers(Modifiers {
+        shift: true,
+        ..Modifiers::NONE
+    });
+    let top_y = bar.track_rect.1 + 4.0;
+    h.press_at(thumb_cx, top_y);
+    h.release_at(thumb_cx, top_y);
+    let stepped = h.element_scroll_total();
+    assert!(
+        stepped < jumped,
+        "Shift+Click did not page-step Settings scroll up: {jumped} -> {stepped}"
+    );
+
+    h.set_modifiers(Modifiers::NONE);
+    h.move_to(120.0, 220.0);
+    h.press_key(&KeyPress::new(Key::Named(NamedKey::Home)));
+    assert_eq!(h.element_scroll_total(), 0.0);
+    h.press_key(&KeyPress::new(Key::Named(NamedKey::PageDown)));
+    assert!(h.element_scroll_total() > 0.0);
+}

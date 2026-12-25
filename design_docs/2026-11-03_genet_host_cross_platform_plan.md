@@ -24,7 +24,7 @@ fallback belong to the page, not to the practice model.
 - Release and platform: platform archive and extracted launch with source-bound evidence; native manual assistive technology and audio quality are independent (708–737).
 
 ## Deferred
-Mobile shell is downstream of web deployment, not scheduled by this plan. Shared renderer defects belong to Genet, while app shell sizing stays Woodshed-owned.
+Mobile shell is downstream of web deployment, not scheduled by this plan. Shared renderer defects belong to Genet, while app shell sizing stays Woodshed-owned. Touch panning, inertia, painted/draggable overlay scrollbars, non-passive cursor-synced web wheel routing, and keyboard container scrolling are owned by Cambium in `cambium/design_docs/cambium_docs/implementation_strategy/2026-12-23_touch_and_scroll_stack_plan.md`.
 
 
 ## Findings and progress
