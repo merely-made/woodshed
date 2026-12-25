@@ -6,12 +6,11 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use crate::recorder_audio::DesktopRecorderAudio;
 use armillary::{ActorHandle, Correlated, RequestId, RequestIds};
 use audio_primitives::MeterBallistics;
 use cambium::SelectState;
 use genet_clipboard::{Clipboard, ClipboardItem, SystemClipboard, TextClipboard};
-use hocket_engine::{AudioDeviceSelection, AudioDevices, available_audio_devices};
+use hocket_engine::{AudioDeviceSelection, AudioDevices, EngineAudio, available_audio_devices};
 use hocket_model::{History, MediaRef, ProjectBundle, Session};
 use hocket_project::export::ExportLength;
 use hocket_project::handoff::{HandoffEnvelope, ReceivedHandoff};
@@ -94,7 +93,7 @@ pub struct AppState {
     pub appearance: crate::appearance::AppearanceState,
     pub window_commands: cambium_genet_winit_host::WindowCommands,
     pub recorder: Recorder,
-    audio: DesktopRecorderAudio,
+    audio: EngineAudio,
     last_meter_tick: Instant,
     project_path: Option<PathBuf>,
     saved_revision: ProjectRevision,
@@ -171,7 +170,11 @@ impl AppState {
         } else {
             available_audio_devices()
         };
-        let audio = DesktopRecorderAudio::new(receipt);
+        let audio = if receipt {
+            EngineAudio::from_owned(Err("audio inactive in appearance receipt".into()))
+        } else {
+            EngineAudio::owned(&AudioDeviceSelection::default())
+        };
         let audio_status = if receipt {
             "appearance receipt · audio inactive"
         } else {
@@ -251,7 +254,19 @@ impl AppState {
             .unwrap_or_else(|| "untitled".to_string())
     }
 
-    pub(crate) fn audio_probe(&self) -> serde_json::Value { self.audio.output_probe() }
+    pub(crate) fn audio_probe(&self) -> serde_json::Value {
+        match self.audio.engine() {
+            Ok(engine) => serde_json::json!({
+                "assigned": engine.voice_count(),
+                "queued": engine.pending_layer_count(),
+                "bar_phase": engine.click_in_bar_phase(),
+                "sample_rate": engine.sample_rate(),
+                "meter_active": engine.peak_db()[0].is_finite(),
+                "input_frames": engine.recent_input().len(),
+            }),
+            Err(error) => serde_json::json!({"error": error}),
+        }
+    }
 
     pub fn project_status_label(&self) -> String {
         match &self.project_status {

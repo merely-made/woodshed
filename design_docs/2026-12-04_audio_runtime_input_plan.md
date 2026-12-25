@@ -96,7 +96,8 @@ cargo test -p woodshed-audio            # 178 today; expect 178 plus any added
 cargo test -p woodshed-genet audio      # 111 today
 cargo check -p woodshed-genet
 (cd ports/redshank && cargo test -p redshank-desktop -p redshank-playback)   # 103 and 40 today
-(cd ports/hocket && cargo test -p hocket-engine && cargo check -p hocket-genet)
+cargo test -p hocket-engine
+(cd ports/hocket && cargo check -p hocket-genet)
 cargo clippy -p audio-runtime --tests   # no new warnings in audio-runtime
 rg -n 'cpal' --glob 'Cargo.toml' crates ports   # comments and Firewheel feature selections
 ```

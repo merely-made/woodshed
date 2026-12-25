@@ -5,7 +5,6 @@ mod appearance_view;
 mod identity;
 mod leaves;
 mod project_io;
-mod recorder_audio;
 mod scenario;
 mod shared;
 mod shared_view;

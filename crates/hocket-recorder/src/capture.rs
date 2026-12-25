@@ -2,6 +2,7 @@ use super::*;
 
 impl Recorder {
     pub fn service(&mut self, audio: &mut impl RecorderAudio, now_ms: u64, delta_secs: f32) {
+        let observation = audio.poll();
         let had_error = self.availability.error.is_some();
         self.availability = audio.availability();
         if self.availability.sample_rate == 0 {
@@ -18,7 +19,6 @@ impl Recorder {
         if let Some(error) = &self.availability.error {
             self.status = error.clone();
         }
-        let observation = audio.poll();
         self.phase = observation.phase;
         self.meter_db = observation.meter_db;
         for (meter, db) in self.meters.iter_mut().zip(self.meter_db) {
@@ -35,7 +35,7 @@ impl Recorder {
             self.availability.error = Some(error);
         }
         if let Some(completion) = observation.completed {
-            if let Err(error) = self.promote(completion, audio, now_ms) {
+            if let Err(error) = self.promote(completion, audio, now_ms, observation.restarted) {
                 self.status = error;
             }
         } else if observation.retired_capture.is_some_and(|token| {
@@ -44,6 +44,11 @@ impl Recorder {
                 .is_some_and(|ticket| ticket.token == token)
         }) {
             self.ticket = None;
+        }
+        // Account for the old ticket first. Restarting clears the ticket and
+        // replays the saved layers, including any take completed before loss.
+        if observation.restarted {
+            self.audio_restarted();
         }
         for key in self.pending_stops.clone() {
             self.stop_voice(audio, key);
@@ -96,6 +101,7 @@ impl Recorder {
         completion: CaptureCompletion,
         audio: &mut impl RecorderAudio,
         now: u64,
+        restarting: bool,
     ) -> Result<(), String> {
         let Some(ticket) = &self.ticket else {
             return Ok(());
@@ -139,7 +145,7 @@ impl Recorder {
             track_id: ticket.track,
             layer_index,
         };
-        if self.occurrence_is_audible(index, usize::from(layer_index)) {
+        if !restarting && self.occurrence_is_audible(index, usize::from(layer_index)) {
             audio.play_layer(
                 key,
                 completion.samples,

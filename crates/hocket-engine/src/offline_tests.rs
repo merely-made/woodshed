@@ -288,7 +288,7 @@ fn reader_finish_drains_and_restart_discards_old_generation() {
         .mount
         .with(|m| {
             m.context()
-                .queue_event_for(offline.engine.reader_id, event.into())
+                .queue_event_for(offline.engine.reader_id.unwrap(), event.into())
         })
         .unwrap();
     offline.engine.host().service().unwrap();
@@ -322,7 +322,7 @@ fn reader_finish_drains_and_restart_discards_old_generation() {
         .mount
         .with(|m| {
             m.context()
-                .queue_event_for(offline.engine.reader_id, event.into())
+                .queue_event_for(offline.engine.reader_id.unwrap(), event.into())
         })
         .unwrap();
     offline.engine.host().service().unwrap();
@@ -919,4 +919,30 @@ fn repeated_input_overflow_still_services_playback_and_stop_graph_changes() {
     assert!(matches!(offline.tick(), Err(EngineError::InputOverflow(_))));
     let stopped = offline.process(&[0.0; 4096]);
     assert_level(&stopped, 0.0);
+}
+
+#[test]
+fn an_output_only_graph_plays_layers_and_refuses_capture() {
+    let mut graph = graph_config();
+    graph.num_graph_inputs = ChannelCount::ZERO;
+    let host = AudioHost::offline(graph, 48_000, 0, 2).unwrap();
+    let mut engine = Engine::mount(&host).unwrap();
+    assert!(engine.reader_id.is_none());
+    engine.set_click_enabled(false).unwrap();
+    engine
+        .play_layer(Offline::key(0), vec![0.25; 32], 1.0, true)
+        .unwrap();
+    host.service_with(|_| engine.tick().unwrap()).unwrap();
+    let mut out = [0.0; 1024];
+    host.render(&[], &mut out).unwrap();
+    assert_level(&out, 0.25);
+    assert!(!engine.input_available());
+    assert!(matches!(
+        engine.start_free_capture(),
+        Err(EngineError::InputUnavailable)
+    ));
+    assert!(matches!(
+        engine.arm_bar_aligned_capture(1, 0),
+        Err(EngineError::InputUnavailable)
+    ));
 }

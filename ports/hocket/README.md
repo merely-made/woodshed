@@ -6,10 +6,11 @@ holds a small set of mono tracks, recording appends a layer, and collaboration
 works by passing a project file around rather than jamming live over a network.
 
 Hocket lives under Woodshed's `ports/hocket` directory as an independently
-versioned and tested Cargo workspace (`hocket-engine`, `hocket-genet`,
-`hocket-headless`). Its portable model, `.hock` archive codec, controller, and
-Cambium surface crates (`hocket-model`, `hocket-project`, `hocket-recorder`,
-`hocket-views`) live in root `crates/` so Woodshed's Looper shares them.
+versioned and tested Cargo workspace (`hocket-genet` and `hocket-headless`).
+Woodshed's Looper shares the model, `.hock` archive codec, recorder and
+Cambium views in the root `crates/` directory. The shared
+[`hocket-engine`](../../crates/hocket-engine) can own the standalone audio
+stream or play loops on a host's stream. The Looper keeps its own playback.
 
 ## Status
 

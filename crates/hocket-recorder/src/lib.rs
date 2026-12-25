@@ -94,6 +94,8 @@ pub struct AudioAvailability {
 }
 
 pub struct AudioObservation {
+    /// The previous graph is gone. Restore the clock and audible layers once.
+    pub restarted: bool,
     pub phase: CapturePhase,
     pub meter_db: [f32; 2],
     pub completed: Option<CaptureCompletion>,
@@ -104,6 +106,7 @@ pub struct AudioObservation {
 impl Default for AudioObservation {
     fn default() -> Self {
         Self {
+            restarted: false,
             phase: CapturePhase::Idle,
             meter_db: [f32::NEG_INFINITY; 2],
             completed: None,

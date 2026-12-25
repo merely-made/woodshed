@@ -13,14 +13,12 @@ case "$workspace" in
   woodshed)
     workspace_dir="$root"
     packages=(-p woodshedding -p audio-primitives -p timed-text
-      -p woodshed-audio -p woodshed-core -p woodshed-graph
+      -p woodshed-audio -p woodshed-playback -p woodshed-core -p woodshed-graph
       -p woodshed-views -p woodshed-instrument -p woodshed-genet)
     ;;
   hocket)
     workspace_dir="$root/ports/hocket"
-    packages=(-p hocket-model -p hocket-project -p hocket-recorder -p hocket-views
-      -p hocket-engine -p hocket-genet
-      -p hocket-headless)
+    packages=(-p hocket-genet -p hocket-headless)
     ;;
   redshank)
     workspace_dir="$root/ports/redshank"
@@ -58,10 +56,20 @@ trap 'rm -rf "$validation_dir"' EXIT
 cd "$validation_dir"
 echo "$workspace: $mode (Rust $toolchain; outside repository Cargo config)"
 
-if [[ "$mode" == lockfile ]]; then
-  cargo "+$toolchain" metadata --manifest-path "$workspace_dir/Cargo.toml" \
-    --locked --format-version 1 > /dev/null
-else
-  cargo "+$toolchain" test --manifest-path "$workspace_dir/Cargo.toml" \
-    --locked "${packages[@]}"
+validate_manifest() {
+  local manifest="$1"
+  shift
+  if [[ "$mode" == lockfile ]]; then
+    cargo "+$toolchain" metadata --manifest-path "$manifest" \
+      --locked --format-version 1 > /dev/null
+  else
+    cargo "+$toolchain" test --manifest-path "$manifest" --locked "$@"
+  fi
+}
+
+if [[ "$workspace" == hocket ]]; then
+  # Cargo needs each package's own workspace to run its tests with dev-dependencies.
+  validate_manifest "$root/Cargo.toml" -p hocket-model -p hocket-project \
+    -p hocket-recorder -p hocket-views -p hocket-engine
 fi
+validate_manifest "$workspace_dir/Cargo.toml" "${packages[@]}"

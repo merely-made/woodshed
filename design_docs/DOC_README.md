@@ -36,8 +36,8 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
   Flat and sealed sessions import former inline values; retained snapshots
   keep independent links. Set exports carry no links.
 - [Hocket as a panel in any host](2026-12-24_embedded_hocket_plan.md)
-  preserves unavailable audio references on file saves. Next, move the
-  engine and let the host service the shared audio stream.
+  covers file saves with unavailable audio and shared playback on one
+  output stream. The next step feeds microphone audio from the host.
 - [Hocket owns Woodshed's Looper takes](2026-12-08_hosted_hocket_plan.md)
   as layers in a hosted session. Woodshed keeps Card links and timing.
   Migration and one-way `.hock` export work. Desktop crash atomicity and

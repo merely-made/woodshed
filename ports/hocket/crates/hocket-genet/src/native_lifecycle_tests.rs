@@ -333,7 +333,7 @@ fn device_loss_during_capture_remounts_and_retires_the_recorders_ticket() {
     let (mut state, _requests) = fixture();
     let graph = Engine::runtime_config(&AudioDeviceSelection::default()).graph;
     let host = AudioHost::offline(graph, 48_000, 1, 2).unwrap();
-    state.audio = DesktopRecorderAudio::from_engine(Ok(Engine::mount(&host).unwrap()));
+    state.audio = EngineAudio::from_owned(Ok(Engine::mount(&host).unwrap()));
     state.tick();
     host.render(&[0.0; 256], &mut [0.0; 512]).unwrap();
     state.recorder.toggle_master_clock();

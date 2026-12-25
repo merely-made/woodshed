@@ -1,7 +1,7 @@
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use woodshed_audio::output_runtime::{OutputError, OutputRuntime};
+use woodshed_audio::output_runtime::{AudioHost, Health, OutputError, OutputRuntime};
 use woodshed_audio::{
     Bar, CalibrationOutcome, CalibrationSession, ChordRef, InputEngine, InputEngineBuilder,
     InputHealth, LooperCaptureHandle, OnsetAnalyzer, OnsetHandle, SequencerPattern, Song, Sound,
@@ -29,8 +29,8 @@ use heartbeat::OutputHeartbeat;
 pub use loop_projection::CaptureSnapshot;
 use loop_projection::LoopCaptures;
 pub use requests::{
-    AudioObservation, CardPreviewAdmission, admit_playback, observe_audio, publish_state,
-    push_continuous, realize_request, service_audition_request,
+    AudioObservation, CardPreviewAdmission, admit_playback, observe_audio, observe_audio_with,
+    publish_state, push_continuous, realize_request, service_audition_request,
 };
 
 fn click_pattern(bpm: f32) -> SequencerPattern {
@@ -473,9 +473,19 @@ impl CpalBackend {
         }
     }
 
+    /// The output host stays the same across device retries.
+    pub fn audio_host(&self) -> Option<&AudioHost> {
+        self.output.as_ref().map(OutputRuntime::host)
+    }
+
     pub fn service(&mut self) {
+        self.service_with(|_| {});
+    }
+
+    /// Advance guest mounts at the owner's update point, once per serviced frame.
+    pub fn service_with(&mut self, before_update: impl FnOnce(&Health)) {
         if let Some(output) = &mut self.output {
-            let result = output.service();
+            let result = output.service_with(before_update);
             let problem = result.err().or_else(|| output.last_error().cloned());
             if !output.output_is_current() {
                 self.retire_output_capture();

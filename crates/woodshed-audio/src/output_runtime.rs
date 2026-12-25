@@ -3,7 +3,8 @@ use crate::{
     chord_audio::{ChordRender, render_chord},
     song::{PendingChange, Song, SongCursor},
 };
-use audio_runtime::{AudioHost, AudioMount, MountError, MountNeeds, RuntimeConfig};
+pub use audio_runtime::{AudioHost, Health};
+use audio_runtime::{AudioMount, MountError, MountNeeds, RuntimeConfig};
 use firewheel::{
     FirewheelConfig,
     channel_config::ChannelCount,
@@ -226,6 +227,12 @@ impl OutputRuntime {
     }
 
     pub fn service(&mut self) -> Result<(), OutputError> {
+        self.service_with(|_| {})
+    }
+
+    /// Run guest ticks after the health check and before this frame's graph update.
+    /// A mounted output leaves both jobs to its host.
+    pub fn service_with(&mut self, before_update: impl FnOnce(&Health)) -> Result<(), OutputError> {
         self.collect_takes();
         self.mount.with(|_| ())?;
         if let Some(completion) = (self.shared.commands.load(Ordering::Acquire) < COMMAND_BOUND)
@@ -242,7 +249,7 @@ impl OutputRuntime {
         if self.owns_host {
             let health = self
                 .host()
-                .service()
+                .service_with(before_update)
                 .map_err(|e| err(format!("output service: {e}")))?;
             if let Some(problem) = health.messages.last() {
                 self.last_error = Some(err(format!("output stream: {problem}")));

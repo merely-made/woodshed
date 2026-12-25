@@ -1,8 +1,8 @@
 # Hocket as a panel in any host
 
 **Date:** 2026-12-24
-**Status (2026-12-25)** In progress. Step 1 landed. Step 2 moves the engine
-and separates Hocket's tick from servicing the host.
+**Status (2026-12-25)** In progress. Steps 1 and 2 landed. Step 3 connects
+Hocket to the host's microphone input on demand.
 Mark ruled on [what the panel opens](#ruling) on 2026-12-24.
 **Parents:** [Hosted Hocket](2026-12-08_hosted_hocket_plan.md) (take ownership),
 [Hosted audio](2026-12-04_audio_host_mounts_plan.md) (one runtime, many mounts).
@@ -21,7 +21,7 @@ alone.
 |---|---|
 | Model, project format, recorder transitions | Shared in root `crates/`, with no device or window code. |
 | Recorder view | Shared. `hocket_views::surface` takes any host state type, and `examples/two_mounts.rs` runs two recorders in one window on synthetic audio. |
-| Audio slot | Half done. `Engine::mount(&AudioHost)` exists, but the engine lives in `ports/hocket`, needs one graph input, and its adapter services the host itself. |
+| Audio slot | Shared in `crates/hocket-engine`. The owner services the graph. Hocket can play on an output-only host. Recording there needs step 3. |
 | Everything else Hocket does | Only in `hocket-genet`. `AppState` mixes projects, packs, stems and hand-off with file dialogs, the clipboard, the updater, themes and device choice. |
 | Embedding descriptor | None. Redshank has one (`ports/redshank/surfaces/src/surface_api.rs`). |
 | A host that takes such a surface | Turnstone does: `src/contributed_surface.rs` admits retained sessions, paints their leaves, and handles focus and accessibility. Redshank's dock is a live example. |
@@ -29,14 +29,10 @@ alone.
 What Woodshed's Looper shows today is Hocket's view over Woodshed's own Set and
 playback. It is not an embedded Hocket.
 
-Three facts decide the audio work:
-
-1. Woodshed opens its audio graph with zero inputs. `Engine::mount` asks for
-   one, so mounting Hocket there returns `Unsupported`.
-2. `DesktopRecorderAudio::poll` calls `host.service_with`. Only the process
-   owner may service the host, so a hosted Hocket must not.
-3. Hocket needs its tick to run between the owner's health check and the graph
-   update, or a layer due on the bar line starts late.
+Woodshed opens its output graph with zero inputs. Hocket uses the graph
+reader when an input exists and skips it otherwise. Hocket's clock stays
+independent. Its tick runs between the owner's health check and graph update
+so that a loop due on the bar line starts in the next block.
 
 ## Which contract
 
@@ -114,16 +110,27 @@ the save.
 
 ### 2. Move the engine and split servicing from ticking
 
-- Move `ports/hocket/crates/hocket-engine` to `crates/hocket-engine`, with its
-  tests. Scheduling does not change, and Woodshed's playback stays separate.
-- Move `recorder_audio.rs` into it as `EngineAudio`, with two constructors:
-  `owned(selection)` for the standalone app and `borrowed(&AudioHost)`.
-- Give `EngineAudio` a `tick(&Health)` that never services the host. `owned`
-  calls it inside its own `service_with`.
-- Add `OutputRuntime::service_with(before_update)` and pass it through
-  `CpalBackend::service`, so Woodshed runs Hocket's tick at the same point.
-- On a stale mount, `borrowed` drops its voices, waits for the owner to reopen,
-  mounts again and calls `recorder.audio_restarted()`.
+**Findings and progress, 2026-12-25.** The engine, its tests and
+[`EngineAudio`](../crates/hocket-engine/src/recorder_audio.rs) now live in the
+root workspace. Standalone Hocket uses `owned(selection)`. Its poll calls
+`tick` inside the owner's `service_with`. A guest uses `borrowed(host)`.
+The Woodshed integration test borrows `CpalBackend::audio_host()` and calls
+[`observe_audio_with`](../crates/woodshed-playback/src/requests.rs) with
+`|health| audio.tick(health)`. This uses the same output service as a frame
+without guests. The two applications keep their own clocks and playback code.
+
+The host skips the callback when its stream stops. The adapter checks the
+mount on poll as well as on tick, drops stale voices and waits for the owner
+to reopen. A fresh mount reports a restart once. The recorder accounts for
+any finished take before `audio_restarted()` restores its clock and layers.
+A borrowed poll can fall between owner ticks, so Record and Stop drain
+queued microphone samples under the previous capture state.
+
+Playback on a zero-input graph moved forward from step 3 to exercise
+Woodshed's actual output configuration. The [offline comparison](../crates/woodshed-playback/src/tests/hocket.rs)
+runs a second copy of the same backing to check timing, recovery and the
+samples left after Hocket unmounts. The microphone feed and native device
+checks remain open.
 
 **Done when:** the existing engine and adapter tests pass from their new home;
 an offline test runs Woodshed's output and Hocket on one host, a Hocket layer
@@ -137,8 +144,8 @@ microphone on when the panel opens. Woodshed already opens one input stream on
 demand, after asking permission, and hands it to several analyzers.
 
 - Add `EngineInput::{Graph, Feed(InputFeed)}`. `Graph` is today's path. `Feed`
-  is a bounded queue of mono samples with its rate, health and overflow count,
-  and its mount asks for zero graph inputs.
+  is a bounded queue of mono samples with its rate, health and overflow count.
+  Attach it to the output-only mount introduced in step 2.
 - In `woodshed-playback`, add Hocket's feed as another analyzer on
   `InputSession`. Pressing Record in the panel requests input through the same
   permission path as the Looper.

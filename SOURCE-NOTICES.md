@@ -14,6 +14,12 @@ SPDX-License-Identifier: MPL-2.0
 
 - `crates/audio-stems/src/lib.rs`
 - `crates/audio-stems/src/tests.rs`
+- `crates/hocket-engine/src/capture.rs`
+- `crates/hocket-engine/src/click.rs`
+- `crates/hocket-engine/src/lib.rs`
+- `crates/hocket-engine/src/recorder_audio.rs`
+- `crates/hocket-engine/src/recorder_audio/tests.rs`
+- `crates/hocket-engine/tests/capture_pipeline.rs`
 - `crates/hocket-model/src/history.rs`
 - `crates/hocket-model/src/history/edit.rs`
 - `crates/hocket-model/src/history/tests.rs`
@@ -85,10 +91,6 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/woodshedding/src/blocks/mod.rs`
 - `crates/woodshedding/src/blocks/plaintext.rs`
 - `crates/woodshedding/src/blocks/tests.rs`
-- `ports/hocket/crates/hocket-engine/src/capture.rs`
-- `ports/hocket/crates/hocket-engine/src/click.rs`
-- `ports/hocket/crates/hocket-engine/src/lib.rs`
-- `ports/hocket/crates/hocket-engine/tests/capture_pipeline.rs`
 - `ports/hocket/crates/hocket-genet/src/appearance.rs`
 - `ports/hocket/crates/hocket-genet/src/appearance/tests.rs`
 - `ports/hocket/crates/hocket-genet/src/appearance_tests.rs`
@@ -97,8 +99,6 @@ SPDX-License-Identifier: MPL-2.0
 - `ports/hocket/crates/hocket-genet/src/leaves.rs`
 - `ports/hocket/crates/hocket-genet/src/main.rs`
 - `ports/hocket/crates/hocket-genet/src/project_io.rs`
-- `ports/hocket/crates/hocket-genet/src/recorder_audio.rs`
-- `ports/hocket/crates/hocket-genet/src/recorder_audio/tests.rs`
 - `ports/hocket/crates/hocket-genet/src/scenario.rs`
 - `ports/hocket/crates/hocket-genet/src/state.rs`
 - `ports/hocket/crates/hocket-genet/src/theme.rs`
@@ -184,6 +184,10 @@ SPDX-License-Identifier: MPL-2.0
 
 - `crates/audio-primitives/src/capture.rs`
 - `crates/audio-primitives/tests/capture_harness.rs`
+- `crates/hocket-engine/src/alloc_tests.rs`
+- `crates/hocket-engine/src/layer_clock.rs`
+- `crates/hocket-engine/src/layer_sample.rs`
+- `crates/hocket-engine/src/offline_tests.rs`
 - `crates/woodshed-core/src/arrangement_document.rs`
 - `crates/woodshed-core/src/arrangement_scene.rs`
 - `crates/woodshed-core/src/bin/woodshed-arrangement-scene.rs`
@@ -192,10 +196,6 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/woodshed-core/src/fretboard_scene.rs`
 - `crates/woodshed-core/src/progression_scene.rs`
 - `crates/woodshed-views/src/stage/ontology.rs`
-- `ports/hocket/crates/hocket-engine/src/alloc_tests.rs`
-- `ports/hocket/crates/hocket-engine/src/layer_clock.rs`
-- `ports/hocket/crates/hocket-engine/src/layer_sample.rs`
-- `ports/hocket/crates/hocket-engine/src/offline_tests.rs`
 - `ports/hocket/crates/hocket-genet/src/native_lifecycle_tests.rs`
 - `ports/hocket/crates/hocket-genet/src/project_correlation_tests.rs`
 - `ports/hocket/crates/hocket-genet/src/state/stems.rs`

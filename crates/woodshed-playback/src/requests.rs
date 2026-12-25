@@ -213,7 +213,15 @@ impl AudioObservation {
 }
 
 pub fn observe_audio(backend: &mut CpalBackend) -> AudioObservation {
-    backend.service();
+    observe_audio_with(backend, |_| {})
+}
+
+/// Sample Woodshed and tick any guests in a single service of the output host.
+pub fn observe_audio_with(
+    backend: &mut CpalBackend,
+    before_update: impl FnOnce(&woodshed_audio::output_runtime::Health),
+) -> AudioObservation {
+    backend.service_with(before_update);
     AudioObservation {
         playing: backend.observe_song_playing(),
         bar: backend.song_bar(),

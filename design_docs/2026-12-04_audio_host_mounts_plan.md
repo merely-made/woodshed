@@ -136,6 +136,10 @@ Add `host.rs` with the API above. Tests, all offline:
 
 ### 2. hocket-engine
 
+**Update, 2026-12-25.** [Embedded Hocket step 2](2026-12-24_embedded_hocket_plan.md#2-move-the-engine-and-split-servicing-from-ticking)
+supersedes the input requirement and desktop adapter below. Hocket now
+plays on output-only hosts. Only the owner services the host.
+
 - `Engine` holds an `AudioMount` instead of `AudioRuntime`. Every `self.runtime.context_mut()` becomes `self.mount.with(|m| ..)`, and nodes are added with `m.add_node`. The meter node connects to `m.output()`, and the input reader to `m.input()`.
 - Add `Engine::mount(host: &AudioHost) -> Result<Self, EngineError>`, with `MountNeeds { input_channels: 1 }`.
 - `Engine::new` and `new_with_audio_devices` open an `AudioHost` with today's `RuntimeConfig` and call `mount`, so standalone behavior is unchanged.
@@ -184,7 +188,8 @@ Run each from its own workspace root, with the lockfiles restored (`house resolv
 cargo test -p audio-runtime
 cargo test -p woodshed-audio
 cargo test -p woodshed-genet audio
-(cd ports/hocket && cargo test -p hocket-engine && cargo test -p hocket-genet && cargo check -p hocket-headless)
+cargo test -p hocket-engine
+(cd ports/hocket && cargo test -p hocket-genet && cargo check -p hocket-headless)
 (cd ports/redshank && cargo test -p redshank-playback -p redshank-desktop)
 cargo clippy -p audio-runtime --tests
 rg -n 'graph_out_node_id' crates ports --glob '*.rs'   # only crates/audio-runtime/

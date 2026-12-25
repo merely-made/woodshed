@@ -7,6 +7,7 @@ fn backend(factory: InputFactory) -> CpalBackend {
     CpalBackend::offline_with_input(factory)
 }
 
+mod hocket;
 mod output_recovery;
 
 fn render(audio: &mut CpalBackend, frames: usize) {

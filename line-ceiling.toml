@@ -45,11 +45,11 @@ path = "crates/woodshedding/src/tuning.rs"
 reason = "String instrument tunings. Existing source-size debt; a responsibility split must preserve Instrument, TuningCategory, TuningSpec and existing module visibility."
 
 [[exception]]
-path = "ports/hocket/crates/hocket-engine/src/lib.rs"
+path = "crates/hocket-engine/src/lib.rs"
 reason = "Hocket audio engine, built on standalone Firewheel 0.14. Existing source-size debt; a responsibility split must preserve AudioDevice, AudioDevices, AudioDeviceSelection and existing module visibility."
 
 [[exception]]
-path = "ports/hocket/crates/hocket-engine/src/offline_tests.rs"
+path = "crates/hocket-engine/src/offline_tests.rs"
 reason = "Execute the production graph without enumerating or opening audio devices. Existing source-size debt; a responsibility split must preserve Offline and existing module visibility."
 
 [[exception]]

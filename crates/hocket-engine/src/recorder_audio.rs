@@ -1,11 +1,19 @@
-use hocket_engine::{AudioDeviceSelection, AudioHost, Engine};
+use crate::{AudioDeviceSelection, AudioHost, Engine};
+use audio_runtime::Health;
 use hocket_recorder::{
     AudioAvailability, AudioObservation, CaptureCompletion, CaptureMode, CapturePhase,
     CaptureToken, LayerKey, RecorderAudio, StemPlayback, StemVoice,
 };
 
-pub struct DesktopRecorderAudio {
-    host: Option<AudioHost>,
+enum HostAccess {
+    Owned(Option<AudioHost>),
+    Borrowed(AudioHost),
+}
+
+/// Recorder audio on a standalone device or a mount serviced by its host.
+pub struct EngineAudio {
+    host: HostAccess,
+    pending: AudioObservation,
     engine: Result<Engine, String>,
     accepted: Option<(CaptureToken, u32, CaptureMode)>,
     device_failure: Option<String>,
@@ -18,7 +26,7 @@ struct StemHandoff {
 }
 
 impl StemHandoff {
-    fn start(self, engine: &mut Engine) -> Result<(), hocket_engine::EngineError> {
+    fn start(self, engine: &mut Engine) -> Result<(), crate::EngineError> {
         let keys: Vec<_> = self.voices.iter().map(|v| key(v.key)).collect();
         let started = self
             .voices
@@ -47,31 +55,48 @@ impl StemHandoff {
     }
 }
 
-impl DesktopRecorderAudio {
-    pub fn new(receipt: bool) -> Self {
-        let engine = if receipt {
-            Err("audio inactive in appearance receipt".into())
-        } else {
-            Engine::new().map_err(|error| error.to_string())
-        };
-        Self::from_engine(engine)
+impl EngineAudio {
+    pub fn owned(selection: &AudioDeviceSelection) -> Self {
+        Self::from_owned(Engine::new_with_audio_devices(selection).map_err(|e| e.to_string()))
     }
 
-    pub(crate) fn from_engine(engine: Result<Engine, String>) -> Self {
+    /// Take responsibility for servicing a pre-opened engine, or start inactive.
+    pub fn from_owned(engine: Result<Engine, String>) -> Self {
+        let host = engine.as_ref().ok().map(|engine| engine.host().clone());
+        Self::new(HostAccess::Owned(host), engine)
+    }
+
+    /// The owner drives `tick` inside its `AudioHost::service_with` callback.
+    pub fn borrowed(host: &AudioHost) -> Self {
+        Self::new(HostAccess::Borrowed(host.clone()), Self::mount_guest(host))
+    }
+
+    fn mount_guest(host: &AudioHost) -> Result<Engine, String> {
+        let mut engine = Engine::mount(host).map_err(|e| e.to_string())?;
+        // Wait for the recorder to supply the project's clock and click choice.
+        engine.set_click_enabled(false).map_err(|e| e.to_string())?;
+        Ok(engine)
+    }
+
+    fn new(host: HostAccess, engine: Result<Engine, String>) -> Self {
         Self {
-            host: engine.as_ref().ok().map(|engine| engine.host().clone()),
+            host,
             engine,
             accepted: None,
             device_failure: None,
             stem_handoffs: Vec::new(),
+            pending: AudioObservation::default(),
         }
     }
 
     pub fn restart(&mut self, selection: &AudioDeviceSelection) -> Result<(), String> {
+        let HostAccess::Owned(host) = &mut self.host else {
+            return Err("the host controls the audio device".into());
+        };
         if self.accepted.is_some() {
             return Err("stop capture before changing audio".into());
         }
-        self.engine = if let Some(host) = &self.host {
+        self.engine = if let Some(host) = host {
             match host.reopen(Engine::runtime_config(selection)) {
                 Ok(()) => Engine::mount(host).map_err(|e| e.to_string()),
                 Err(e) if host.sample_rate().is_some() => return Err(e.to_string()),
@@ -79,34 +104,129 @@ impl DesktopRecorderAudio {
             }
         } else {
             Engine::new_with_audio_devices(selection)
-                .inspect(|engine| self.host = Some(engine.host().clone()))
+                .inspect(|engine| *host = Some(engine.host().clone()))
                 .map_err(|e| e.to_string())
         };
         self.stem_handoffs.clear();
         self.engine.as_ref().map(|_| ()).map_err(Clone::clone)
     }
 
+    /// Advance Hocket between the host's health poll and graph update.
+    /// The next recorder poll consumes any error, even if more ticks intervene.
+    pub fn tick(&mut self, health: &Health) {
+        self.refresh_mount();
+        let Ok(engine) = &mut self.engine else { return };
+        let issue = match health.messages.last() {
+            Some(message) => Some(message.clone()),
+            None => engine
+                .tick()
+                .and_then(|()| Self::advance_stems(engine, &mut self.stem_handoffs))
+                .err()
+                .map(|e| e.to_string()),
+        };
+        if self.pending.error.is_none() {
+            self.pending.error = issue;
+        }
+    }
+
+    fn advance_stems(
+        engine: &mut Engine,
+        handoffs: &mut Vec<StemHandoff>,
+    ) -> Result<(), crate::EngineError> {
+        let mut i = 0;
+        while i < handoffs.len() {
+            if handoffs[i]
+                .voices
+                .iter()
+                .any(|v| engine.is_layer_assigned(key(v.key)))
+            {
+                handoffs.swap_remove(i).start(engine)?;
+            } else {
+                i += 1;
+            }
+        }
+        Ok(())
+    }
+
+    // A stopped host skips the before-update callback. Check on poll as well
+    // as on tick so a dead stream can never strand a capture ticket.
+    fn refresh_mount(&mut self) {
+        let HostAccess::Borrowed(host) = &self.host else {
+            return;
+        };
+        if self
+            .engine
+            .as_ref()
+            .is_ok_and(|engine| engine.mount.is_current())
+        {
+            return;
+        }
+        let host = host.clone();
+        if self.engine.is_ok() {
+            self.retire("audio host stopped".into());
+        }
+        if host.sample_rate().is_some() {
+            self.engine = Self::mount_guest(&host);
+            self.pending.restarted = self.engine.is_ok();
+        }
+    }
+
+    fn retire(&mut self, error: String) {
+        self.pending.restarted = false;
+        self.pending.error = None;
+        if let Ok(engine) = &mut self.engine
+            && self.accepted.is_some()
+        {
+            self.pending.completed = take_completed(engine, &mut self.accepted);
+            self.pending.retired_capture = self.accepted.take().map(|(token, _, _)| token);
+        }
+        self.stem_handoffs.clear();
+        self.engine = Err(error);
+    }
+
+    fn service_owned(&mut self, host: AudioHost) {
+        let error = match host.service_with(|health| self.tick(health)) {
+            Ok(health) if health.all_ok() => return,
+            Ok(mut health) => health
+                .messages
+                .pop()
+                .unwrap_or_else(|| "audio device stream stopped".into()),
+            Err(error) if host.sample_rate().is_some() => {
+                self.pending.error = Some(error.to_string());
+                return;
+            },
+            Err(error) => error.to_string(),
+        };
+        self.device_failure = Some(error.clone());
+        self.retire(error);
+    }
+
     pub fn take_device_failure(&mut self) -> Option<String> {
         self.device_failure.take()
     }
 
-    pub(crate) fn output_probe(&self) -> serde_json::Value {
-        match &self.engine {
-            Ok(engine) => {
-                serde_json::json!({"assigned":engine.voice_count(), "queued":engine.pending_layer_count(),
-                "bar_phase":engine.click_in_bar_phase(), "sample_rate":engine.sample_rate(),
-                "meter_active":engine.peak_db()[0].is_finite(), "input_frames":engine.recent_input().len()})
-            },
-            Err(error) => serde_json::json!({"error":error}),
-        }
+    pub fn engine(&self) -> Result<&Engine, &str> {
+        self.engine.as_ref().map_err(String::as_str)
     }
-    fn engine(&mut self) -> Result<&mut Engine, String> {
+
+    fn engine_mut(&mut self) -> Result<&mut Engine, String> {
         self.engine.as_mut().map_err(|error| error.clone())
+    }
+
+    // A borrowed poll doesn't tick. Drain frames under the *previous* capture
+    // state so pre-arm audio stays out and the last frames before Stop stay in.
+    fn at_capture_boundary(&mut self) -> Result<&mut Engine, String> {
+        let borrowed = matches!(self.host, HostAccess::Borrowed(_));
+        let engine = self.engine_mut()?;
+        if borrowed {
+            engine.read_input().map_err(|error| error.to_string())?;
+        }
+        Ok(engine)
     }
 }
 
-fn key(value: LayerKey) -> hocket_engine::LayerKey {
-    hocket_engine::LayerKey::new(value.track_id, value.layer_index)
+fn key(value: LayerKey) -> crate::LayerKey {
+    crate::LayerKey::new(value.track_id, value.layer_index)
 }
 
 fn take_completed(
@@ -122,7 +242,7 @@ fn take_completed(
     })
 }
 
-impl RecorderAudio for DesktopRecorderAudio {
+impl RecorderAudio for EngineAudio {
     fn availability(&self) -> AudioAvailability {
         match &self.engine {
             Ok(engine) => AudioAvailability {
@@ -137,94 +257,48 @@ impl RecorderAudio for DesktopRecorderAudio {
         }
     }
     fn poll(&mut self) -> AudioObservation {
-        let Ok(engine) = &mut self.engine else {
-            return AudioObservation {
-                error: self.engine.as_ref().err().cloned(),
-                ..Default::default()
-            };
-        };
-        let host = engine.host().clone();
-        let mut tick_error = None;
-        let service = host.service_with(|health| {
-            tick_error = match health.messages.last() {
-                Some(message) => Some(message.clone()),
-                None => engine
-                    .tick()
-                    .and_then(|()| {
-                        let mut i = 0;
-                        while i < self.stem_handoffs.len() {
-                            if self.stem_handoffs[i]
-                                .voices
-                                .iter()
-                                .any(|voice| engine.is_layer_assigned(key(voice.key)))
-                            {
-                                self.stem_handoffs.swap_remove(i).start(engine)?;
-                            } else {
-                                i += 1;
-                            }
-                        }
-                        Ok(())
-                    })
-                    .err()
-                    .map(|e| e.to_string()),
-            };
-        });
-        let failure = match service {
-            Ok(health) if health.all_ok() => None,
-            Ok(mut health) => Some(
-                health
-                    .messages
-                    .pop()
-                    .unwrap_or_else(|| "audio device stream stopped".into()),
-            ),
-            Err(error) if host.sample_rate().is_some() => {
-                tick_error = Some(error.to_string());
-                None
+        match &self.host {
+            HostAccess::Borrowed(_) => self.refresh_mount(),
+            HostAccess::Owned(Some(host)) if self.engine.is_ok() => {
+                self.service_owned(host.clone())
             },
-            Err(error) => Some(error.to_string()),
-        };
-        if let Some(error) = failure {
-            let completed = take_completed(engine, &mut self.accepted);
-            let retired_capture = self.accepted.take().map(|(token, _, _)| token);
-            self.device_failure = Some(error.clone());
-            self.engine = Err(error.clone());
-            return AudioObservation {
-                completed,
-                retired_capture,
-                error: Some(error),
-                ..Default::default()
-            };
+            HostAccess::Owned(_) => {},
         }
+        let mut observation = std::mem::take(&mut self.pending);
+        let engine = match &mut self.engine {
+            Ok(engine) => engine,
+            Err(error) => {
+                observation.error = Some(error.clone());
+                return observation;
+            },
+        };
         let phase = match engine.pending_capture_progress() {
-            hocket_engine::CapturePhase::Idle => CapturePhase::Idle,
-            hocket_engine::CapturePhase::Waiting {
+            crate::CapturePhase::Idle => CapturePhase::Idle,
+            crate::CapturePhase::Waiting {
                 bars_remaining,
                 samples_until_next_bar,
             } => CapturePhase::Waiting {
                 bars_remaining,
                 samples_until_next_bar,
             },
-            hocket_engine::CapturePhase::Recording { progress } => {
-                CapturePhase::Recording { progress }
-            },
-            hocket_engine::CapturePhase::FreeRecording { samples_done } => {
+            crate::CapturePhase::Recording { progress } => CapturePhase::Recording { progress },
+            crate::CapturePhase::FreeRecording { samples_done } => {
                 CapturePhase::FreeRecording { samples_done }
             },
-            hocket_engine::CapturePhase::Complete => CapturePhase::Complete,
+            crate::CapturePhase::Complete => CapturePhase::Complete,
         };
-        let completed = take_completed(engine, &mut self.accepted);
-        let retired_capture = if matches!(phase, CapturePhase::Idle) && completed.is_none() {
-            self.accepted.take().map(|(token, _, _)| token)
-        } else {
-            None
-        };
-        AudioObservation {
-            phase,
-            meter_db: engine.peak_db(),
-            completed,
-            retired_capture,
-            error: tick_error,
+        observation.phase = phase;
+        observation.meter_db = engine.peak_db();
+        if observation.completed.is_none() {
+            observation.completed = take_completed(engine, &mut self.accepted);
         }
+        if matches!(observation.phase, CapturePhase::Idle)
+            && observation.completed.is_none()
+            && observation.retired_capture.is_none()
+        {
+            observation.retired_capture = self.accepted.take().map(|(token, _, _)| token);
+        }
+        observation
     }
     fn set_clock(
         &mut self,
@@ -233,22 +307,25 @@ impl RecorderAudio for DesktopRecorderAudio {
         denominator: u8,
         click: bool,
     ) -> Result<(), String> {
-        let engine = self.engine()?;
+        let engine = self.engine_mut()?;
         engine
             .set_tempo(bpm, numerator, denominator)
             .map_err(|error| error.to_string())?;
         engine.set_click_enabled(click).map_err(|e| e.to_string())
     }
     fn set_click(&mut self, enabled: bool) -> Result<(), String> {
-        self.engine()?
+        self.engine_mut()?
             .set_click_enabled(enabled)
             .map_err(|e| e.to_string())
     }
     fn begin_capture(&mut self, token: CaptureToken, mode: CaptureMode) -> Result<(), String> {
-        if self.accepted.is_some() {
+        if self.accepted.is_some()
+            || self.pending.completed.is_some()
+            || self.pending.retired_capture.is_some()
+        {
             return Err("capture is still owned by the audio adapter".into());
         }
-        let engine = self.engine()?;
+        let engine = self.at_capture_boundary()?;
         let rate = engine.sample_rate();
         match mode {
             CaptureMode::Clocked { bars, count_in } => {
@@ -268,7 +345,7 @@ impl RecorderAudio for DesktopRecorderAudio {
         {
             return Err("free capture ticket is not current".into());
         }
-        self.engine()?.stop_free_capture();
+        self.at_capture_boundary()?.stop_free_capture();
         Ok(())
     }
     fn play_layer(
@@ -292,7 +369,7 @@ impl RecorderAudio for DesktopRecorderAudio {
                 return Ok(());
             }
         }
-        let engine = self.engine()?;
+        let engine = self.engine_mut()?;
         if aligned {
             engine.play_layer_at_next_bar_at_sample_rate(
                 key(layer),
@@ -314,7 +391,7 @@ impl RecorderAudio for DesktopRecorderAudio {
     }
 
     fn stop_layer(&mut self, layer: LayerKey) -> Result<(), String> {
-        self.engine()?
+        self.engine_mut()?
             .stop_layer(key(layer))
             .map_err(|e| e.to_string())?;
         let mut i = 0;
@@ -326,7 +403,7 @@ impl RecorderAudio for DesktopRecorderAudio {
             handoff.voices.retain(|v| v.key != layer);
             if handoff.voices.is_empty() {
                 if let Some(source) = handoff.source {
-                    self.engine()?
+                    self.engine_mut()?
                         .stop_layer(key(source))
                         .map_err(|e| e.to_string())?;
                 }
@@ -339,7 +416,7 @@ impl RecorderAudio for DesktopRecorderAudio {
     }
 }
 
-impl StemPlayback for DesktopRecorderAudio {
+impl StemPlayback for EngineAudio {
     fn queue_stem_group(
         &mut self,
         source: Option<LayerKey>,
@@ -353,7 +430,7 @@ impl StemPlayback for DesktopRecorderAudio {
         {
             return Err("wait for the source stem to start before separating it again".into());
         }
-        let engine = self.engine()?;
+        let engine = self.engine_mut()?;
         for (i, voice) in voices.iter().enumerate() {
             if let Err(error) = engine.play_layer_at_next_bar_at_sample_rate(
                 key(voice.key),

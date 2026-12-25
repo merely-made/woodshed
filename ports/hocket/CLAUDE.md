@@ -19,8 +19,6 @@ Read `design_docs/DOC_README.md` before planning or changing subsystem scope.
 
 ```
 crates/
-  hocket-engine/    Firewheel capture, playback and click graph on the shared
-                    `audio-runtime` device stream
   hocket-headless/  Explicit manual audio-device demonstration (`--run`)
   hocket-genet/     Genet/winit application host and recorder adapters
 ```
@@ -30,8 +28,10 @@ Masonry application and `hocket-widgets` crate are not part of this workspace.
 
 The root `../../crates/hocket-model`, `hocket-project`, `hocket-recorder` and
 `hocket-views` libraries supply model, portable project operations, recorder
-transitions and reusable Cambium views. The root
-`../../crates/audio-primitives` path dependency provides shared pure DSP helpers. Hocket remains its own nested workspace and release. Do not couple
+transitions and reusable Cambium views. The shared `../../crates/hocket-engine`
+supplies the Firewheel graph and `EngineAudio` adapter. Standalone Hocket
+owns the device. Embedded Hocket ticks on the host's stream.
+The root `../../crates/audio-primitives` path dependency provides shared pure DSP helpers. Hocket remains its own nested workspace and release. Do not couple
 it to a Woodshed application crate or another port.
 
 `audio-stems` supplies model separation for `hocket-genet` only, off the audio thread.

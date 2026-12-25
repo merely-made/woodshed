@@ -15,8 +15,9 @@ and physical audio qualification remain open.
   guitar track; project decoding alone is insufficient.
 - [Embedded Hocket](../../../design_docs/2026-12-24_embedded_hocket_plan.md)
   started with file saves on 2026-12-25. Hocket preserves references to
-  missing and corrupt layers on reopen and refuses any new loss. Sharing
-  the audio host with Woodshed comes next.
+  missing and corrupt layers on reopen and refuses any new loss. The shared
+  engine can now play on Woodshed's audio host. Feeding the microphone
+  through Woodshed's existing permission path comes next.
 - [Stem separation](../../../design_docs/2026-12-04_hocket_stems_plan.md)
   runs in the standalone worker. The source remains muted and the stems
   take over together at the source position. Tiny-checkpoint and offline

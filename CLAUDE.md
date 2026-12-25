@@ -82,6 +82,8 @@ crates/
   hocket-model/     Shared recorder Session/History/Phrase/Layer authority.
   hocket-project/   Portable recorder media, projects, export and handoff.
   hocket-recorder/  Device-free recorder transitions and host audio seams.
+  hocket-engine/    Loop scheduling, capture and the recorder audio adapter.
+                     A borrowed mount ticks inside its owner's graph update.
   hocket-views/     Mount-scoped reusable Cambium recorder surface.
   woodshed-audio/    Input analyzers and output graph on audio-runtime,
                      tuner-grade pitch detection, MIDI, looping, calibration.

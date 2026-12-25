@@ -2,7 +2,7 @@
 name = "hocket-engine"
 version = "0.1.0"
 description = "Audio engine for Hocket: transport, click track, loop scheduling, capture."
-edition.workspace = true
+edition = "2024"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -14,7 +14,8 @@ publish = false
 hocket-model = { workspace = true }
 audio-primitives = { workspace = true }
 audio-runtime = { workspace = true }
-firewheel = { workspace = true }
+hocket-recorder.workspace = true
+firewheel = { workspace = true, features = ["sampler_node", "peak_meter_node", "stream_nodes"] }
 
 [dev-dependencies]
 hocket-project.workspace = true

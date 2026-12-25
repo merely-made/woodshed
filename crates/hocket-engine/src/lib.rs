@@ -2,6 +2,9 @@ pub mod capture;
 pub mod click;
 mod layer_clock;
 mod layer_sample;
+mod recorder_audio;
+
+pub use recorder_audio::EngineAudio;
 
 use layer_clock::LayerClock;
 use layer_sample::{LayerCursor, LayerSample};
@@ -11,7 +14,7 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-use audio_runtime::{AudioMount, MountError, MountNeeds, RuntimeConfig};
+use audio_runtime::{AudioMount, MountCx, MountError, RuntimeConfig};
 use firewheel::core::node::NodeID;
 use firewheel::nodes::stream::media_channel_config;
 use firewheel::{
@@ -74,7 +77,7 @@ pub struct Engine {
     suppress_wraps: bool,
     reader_state: StreamReaderState,
     #[cfg(test)]
-    reader_id: NodeID,
+    reader_id: Option<NodeID>,
     meter_state: PeakMeterStereoState,
     sample_rate: u32,
     onset_detector: OnsetDetector,
@@ -84,10 +87,7 @@ pub struct Engine {
 
 enum PendingCapture {
     Idle,
-    Waiting {
-        countdown: BarCountdown,
-        bars: u8,
-    },
+    Waiting { countdown: BarCountdown, bars: u8 },
     Recording(capture::Capture),
     FreeRecording(Vec<f32>),
     Complete(CompletedTake<Vec<f32>, u32>),
@@ -132,31 +132,19 @@ impl Engine {
     }
 
     pub fn mount(host: &AudioHost) -> Result<Self, EngineError> {
-        let mount = host.mount("Hocket", MountNeeds { input_channels: 1 })?;
+        let mount = host.mount("Hocket", Default::default())?;
         let (sample_rate, click_id, reader_id, meter_id, reader_state, meter_state) =
             mount.with(|m| {
                 let sample_rate = m.sample_rate();
-                let sr_nz = NonZeroU32::new(sample_rate)
-                    .ok_or_else(|| EngineError::Graph("zero graph sample rate".into()))?;
                 let click_id = m
                     .add_node(SamplerNode::default(), None)
                     .map_err(|e| EngineError::Graph(format!("click node: {e:?}")))?;
-                let reader_id = m
-                    .add_node(
-                        StreamReaderNode,
-                        Some(StreamReaderConfig {
-                            channels: NonZeroChannelCount::MONO,
-                        }),
-                    )
-                    .map_err(|e| EngineError::Graph(format!("reader node: {e:?}")))?;
+                let (reader_id, reader_state) = graph_reader(m)?;
                 let meter_id = m
                     .add_node(PeakMeterStereoNode { enabled: true }, None)
                     .map_err(|e| EngineError::Graph(format!("meter node: {e:?}")))?;
 
-                let in_id = m.input();
                 let out_id = m.output();
-                m.connect(in_id, reader_id, &[(0, 0)])
-                    .map_err(|e| EngineError::Graph(format!("in→reader: {e:?}")))?;
                 m.connect(click_id, meter_id, &[(0, 0), (1, 1)])
                     .map_err(|e| EngineError::Graph(format!("click→meter: {e:?}")))?;
                 m.connect(meter_id, out_id, &[(0, 0), (1, 1)])
@@ -170,15 +158,6 @@ impl Engine {
                     1.0,
                     true,
                 );
-
-                let mut reader_state = cx
-                    .node_state::<StreamReaderState>(reader_id)
-                    .ok_or_else(|| EngineError::Graph("reader state missing".into()))?
-                    .clone();
-                let new_stream_event = reader_state
-                    .start_stream(sr_nz, sr_nz, media_channel_config(0.5))
-                    .map_err(|e| EngineError::Graph(format!("reader start: {e}")))?;
-                cx.queue_event_for(reader_id, new_stream_event.into());
 
                 let meter_state = cx
                     .node_state::<PeakMeterStereoState>(meter_id)
@@ -227,7 +206,14 @@ impl Engine {
 
     pub fn tick(&mut self) -> Result<(), EngineError> {
         self.mount.with(|_| ())?;
-        let input_error = if self.reader_state.overflow_occurred() {
+        self.step_tempo_resync();
+        let input = self.read_input();
+        self.advance_pending_layers()?;
+        input
+    }
+
+    fn read_input(&mut self) -> Result<(), EngineError> {
+        if self.reader_state.overflow_occurred() {
             let rejected = self
                 .reader_state
                 .stats()
@@ -235,19 +221,10 @@ impl Engine {
             self.abort_incomplete_capture();
             self.input_scratch.clear();
             self.reader_state.discard_frames();
-            Some(EngineError::InputOverflow(rejected))
-        } else {
-            None
-        };
-        self.step_tempo_resync();
-        if input_error.is_none() {
-            self.drain_and_advance_capture();
+            return Err(EngineError::InputOverflow(rejected));
         }
-        self.advance_pending_layers()?;
-        match input_error {
-            Some(error) => Err(error),
-            None => Ok(()),
-        }
+        self.drain_and_advance_capture();
+        Ok(())
     }
 
     pub fn recent_input(&self) -> &[f32] {
@@ -806,6 +783,30 @@ impl Drop for Engine {
     fn drop(&mut self) {
         self.stop();
     }
+}
+
+fn graph_reader(
+    mount: &mut MountCx<'_>,
+) -> Result<(Option<NodeID>, StreamReaderState), EngineError> {
+    let channels = NonZeroChannelCount::MONO;
+    if mount.input_channels() == 0 {
+        // An inactive reader has no queue or graph node. The click still drives playback.
+        return Ok((None, StreamReaderState::new(channels)));
+    }
+    let rate = NonZeroU32::new(mount.sample_rate())
+        .ok_or_else(|| EngineError::Graph("zero graph sample rate".into()))?;
+    let id = mount.add_node(StreamReaderNode, Some(StreamReaderConfig { channels }))?;
+    mount.connect(mount.input(), id, &[(0, 0)])?;
+    let cx = mount.context();
+    let mut reader = cx
+        .node_state::<StreamReaderState>(id)
+        .ok_or_else(|| EngineError::Graph("reader state missing".into()))?
+        .clone();
+    let event = reader
+        .start_stream(rate, rate, media_channel_config(0.5))
+        .map_err(|e| EngineError::Graph(format!("reader start: {e}")))?;
+    cx.queue_event_for(id, event.into());
+    Ok((Some(id), reader))
 }
 
 fn graph_config() -> FirewheelConfig {
