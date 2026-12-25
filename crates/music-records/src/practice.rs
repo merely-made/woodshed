@@ -1,4 +1,5 @@
-use crate::{Records, recording};
+use crate::{Practising, Records, recording};
+use mere_records::changes::{ByRecord, Fault, Look, check_all};
 use music_domain::capture::{LoopCaptureManifest, TakeLinks};
 use music_domain::retained_sets::RetainedSets;
 use music_domain::working_sets::WorkingSets;
@@ -139,7 +140,64 @@ pub fn join(records: &Records) -> Result<Option<Practice>, String> {
     Ok(Some(practice))
 }
 
+fn known() -> impl Iterator<Item = &'static str> {
+    let own = [SETTINGS, PRACTICE, WORKING, SAVED];
+    own.into_iter().chain(recording::KINDS)
+}
+
+/// What was practised is a list that only grows, so each entry is judged by
+/// itself. The rest is one body of work and is judged as one.
+impl ByRecord for Practising {
+    fn together<'k>(&self, key: &'k str) -> &'k str {
+        match key.split_once('/') {
+            Some((kind, _)) if known().any(|one| one == kind) => "",
+            _ => key,
+        }
+    }
+
+    fn check(
+        &self,
+        key: &str,
+        _was: Option<&Value>,
+        is: Option<&Value>,
+        look: &Look<'_>,
+    ) -> Result<(), Fault> {
+        let kind = key.split('/').next().unwrap_or_default();
+        if let Some((list, _, _)) = LISTS.iter().find(|(_, _, list)| *list == kind) {
+            let Some(body) = is else {
+                return Ok(());
+            };
+            serde_json::from_value::<Listed>(body.clone())
+                .map_err(|error| format!("{key}: {error}"))?;
+            return match look.one(&format!("{PRACTICE}/{list}"))? {
+                Some(Value::Object(_)) => Ok(()),
+                _ => Err(format!("{kind} records have no {list} record").into()),
+            };
+        }
+        if is.is_some() && !known().any(|one| one == kind) {
+            return Err(format!("unknown music record {key}").into());
+        }
+        let kinds: Vec<String> = known().map(|one| format!("{one}/")).collect();
+        let kinds: Vec<&str> = kinds.iter().map(String::as_str).collect();
+        let rest = look.part([], &kinds)?;
+        let lost = LISTS.iter().filter(|(list, _, _)| {
+            let list = rest.0.get(&format!("{PRACTICE}/{list}"));
+            !list.is_some_and(Value::is_object)
+        });
+        let lost: Vec<String> = lost.map(|(_, _, kind)| format!("{kind}/")).collect();
+        let left = look.part([], &lost.iter().map(String::as_str).collect::<Vec<_>>())?;
+        if let Some(left) = left.0.keys().next() {
+            return Err(format!("{left} is in no list").into());
+        }
+        Ok(whole(&rest)?)
+    }
+}
+
 pub fn validate(records: &Records) -> Result<(), String> {
+    check_all(&Practising, records)
+}
+
+fn whole(records: &Records) -> Result<(), String> {
     recording::validate(records)?;
     let session = join(records)?.unwrap_or_default().session;
     if session.is_empty() {
@@ -168,6 +226,13 @@ pub fn validate(records: &Records) -> Result<(), String> {
         audio_pack: pack.as_ref(),
     };
     music_domain::validate_candidate(Some(&candidate), &[])
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Listed {
+    order: u64,
+    entry: Value,
 }
 
 #[derive(Deserialize)]
@@ -270,12 +335,6 @@ fn put_list(
 }
 
 fn listed(records: &Records, kind: &str) -> Result<Vec<Value>, String> {
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Listed {
-        order: u64,
-        entry: Value,
-    }
     let mut entries = Vec::new();
     for (id, _) in records.of(kind) {
         let Listed { order, entry } = records.get(&format!("{kind}/{id}"))?;

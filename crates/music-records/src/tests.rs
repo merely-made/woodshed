@@ -1,5 +1,6 @@
 use super::*;
 use kernel::graph::Graph;
+use mere_records::changes::judged_over;
 use serde_json::{Value, json};
 use std::slice;
 use woodshedding::identity::{SavedSetId, WorkingSetId};
@@ -213,4 +214,21 @@ fn versions_that_disagree_do_not_settle_an_edit() {
     ));
     assert_eq!(Practising.merge(&shared, &theirs, &theirs).unwrap(), theirs);
     assert_eq!(Practising.prefer(&shared, &ours, &theirs), ours);
+}
+
+#[test]
+fn a_save_is_judged_by_what_it_changes() {
+    let (mut one, two) = (practice(), practice());
+    let held = records(&one, &Records::default());
+    one.session["working_sets"]["active_name"] = "Renamed".into();
+    one.session["practice_history"]["events"] = json!([
+        { "at_ms": 9, "subject_id": "c", "kind": "Rehearsed" },
+    ]);
+    let strays = ["passage/1", "suggestion/1", "sketch/1", "recording/1"];
+    let strays = strays.map(|key| (key.to_owned(), json!({ "order": 1, "entry": {} })));
+    let edited = records(&one, &held);
+    let apart = records(&two, &Records::default());
+    let pool = [held.clone(), edited, apart, Records(strays.into())];
+    let accepted = judged_over(&VOCABULARY, &Practising, &held, &pool, 1_500);
+    assert!(accepted > 100 && accepted < 1_400, "{accepted}");
 }

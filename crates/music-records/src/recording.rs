@@ -11,6 +11,7 @@ pub const LINKS: &str = "practice/recorder_links";
 const RECORDING: &str = "recording";
 const EDIT: &str = "recording-edit";
 const MEDIA: &str = "recording-media";
+pub(crate) const KINDS: [&str; 3] = [RECORDING, EDIT, MEDIA];
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -35,7 +36,7 @@ pub(crate) fn holds(key: &str) -> bool {
 
 pub(crate) fn of_recording(key: &str) -> bool {
     let kind = key.split_once('/').map(|(kind, _)| kind);
-    kind.is_some_and(|kind| [RECORDING, EDIT, MEDIA].contains(&kind))
+    kind.is_some_and(|kind| KINDS.contains(&kind))
 }
 
 pub fn media_name(media: MediaRef) -> String {

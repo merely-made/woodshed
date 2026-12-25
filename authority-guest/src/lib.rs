@@ -1,10 +1,12 @@
 wit_bindgen::generate!({
     path: "wit",
-    world: "causal-authority-guest",
+    world: "checking-authority-guest",
 });
 
 use ::kernel::graph::{Graph, NodeFacetStore};
 use exports::mere::script::domain_authority::{Claim, Guest as Authority};
+#[cfg(feature = "listening")]
+use mere_records::changes::{Answer, Changed, Found};
 use serde::Deserialize;
 
 #[cfg(feature = "listening")]
@@ -65,5 +67,19 @@ impl Authority for Records {
         Ok(())
     }
 }
+
+#[cfg(feature = "listening")]
+fn check_changes(changed: &[Changed], found: &Found) -> Result<Answer, String> {
+    records::VOCABULARY.check(&records::Listening, changed, found)
+}
+
+#[cfg(not(feature = "listening"))]
+use records::check as check_changes;
+
+mere_records::check_by_changes!(
+    Records,
+    exports::mere::script::domain_changes,
+    check_changes
+);
 
 export!(Records);

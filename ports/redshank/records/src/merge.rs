@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use mere_records::changes::ByRecord;
 use mere_records::keyed::{Merging, Records, Sides};
 use redshank_model::MAX_LISTENING_SESSIONS;
 use serde_json::Value;
@@ -12,6 +13,10 @@ pub struct Listening;
 impl Merging for Listening {
     fn validate(&self, records: &Records) -> Result<(), String> {
         validate(records)
+    }
+
+    fn by_record(&self) -> Option<&dyn ByRecord> {
+        Some(self)
     }
 
     fn both_changed(&self, key: &str, sides: Sides<'_>) -> Option<Option<Value>> {

@@ -1,4 +1,5 @@
 use super::*;
+use mere_records::changes::judged_over;
 use mere_records::keyed::Conflict;
 use mere_test_surface::Surface;
 use redshank_model::{AnnotationId, CaptureAnchor, FeedEpisodeFacts, NotePrivacy};
@@ -118,7 +119,12 @@ fn a_library_round_trips_and_the_device_keeps_its_paths_and_levels() {
     let held = read(&graph).unwrap();
     assert_eq!(join(&held, &device).unwrap(), model);
     let shown = held.canonical();
-    for local in ["someone", "cache", "settings/volume", "last_refreshed_ms\":9"] {
+    for local in [
+        "someone",
+        "cache",
+        "settings/volume",
+        "last_refreshed_ms\":9",
+    ] {
         assert!(!shown.contains(local), "{local} left the device");
     }
     let elsewhere = join(&held, &Device::default()).unwrap();
@@ -225,4 +231,44 @@ fn a_record_that_does_not_belong_is_refused() {
     assert!(with("settings/volume_percent", json!(5)).is_err());
     assert!(with("unheard/of", json!(5)).is_err());
     assert!(with("queue", json!(["local", "local"])).is_err());
+}
+
+#[test]
+fn a_save_is_judged_by_what_it_changes() {
+    let mut model = listener();
+    let audio = |blob: &str| NoteBody::Audio {
+        blob_id: blob.into(),
+        media_type: "audio/wav".into(),
+        duration_ms: 1,
+    };
+    model
+        .add_annotation(note("b", "local", audio("blob")))
+        .unwrap();
+    let (mut held, _) = parts(&model);
+    put_voice(&mut held, "blob", json!({ "at": 1 })).unwrap();
+    validate(&held).unwrap();
+    let mut other = Records::default();
+    put(&mut other, "voice", "nobody", &json!({ "at": 2 })).unwrap();
+    put(
+        &mut other,
+        "note",
+        "c",
+        &note("c", "episode/one", audio("blob")),
+    )
+    .unwrap();
+    put(
+        &mut other,
+        "note",
+        "b",
+        &note("b", "local", text("Not spoken")),
+    )
+    .unwrap();
+    put(&mut other, "pin", "episode/one", &true).unwrap();
+    put(&mut other, "progress", "episode/one", &progress(3, 4)).unwrap();
+    other.0.insert("queue".into(), json!(["local"]));
+    other.0.insert("settings/volume_percent".into(), json!(3));
+    other.0.insert("draft".into(), json!(3));
+    let pool = [held.clone(), other];
+    let accepted = judged_over(&VOCABULARY, &Listening, &held, &pool, 1_500);
+    assert!(accepted > 100 && accepted < 1_400, "{accepted}");
 }

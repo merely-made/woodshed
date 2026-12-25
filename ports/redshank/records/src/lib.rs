@@ -1,15 +1,17 @@
 #![forbid(unsafe_code)]
 
 mod merge;
+mod rules;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use mere::session::SessionGraph;
+use mere_records::changes::check_all;
 use mere_records::keyed::{Merging, Records, Vocabulary};
 use redshank_model::{
     Annotation, DerivedPosition, FeedSubscription, ItemId, LibraryItem, ListenerSettings,
-    ListeningSession, MAX_LISTENING_SESSIONS, MediaSource, ModelError, NoteBody, Progress,
-    RedshankModel, RepresentationReceipt, SavedTranscript,
+    ListeningSession, MediaSource, NoteBody, Progress, RedshankModel, RepresentationReceipt,
+    SavedTranscript,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -307,44 +309,7 @@ pub fn voices(records: &Records) -> Result<Vec<(String, Option<Value>)>, String>
 }
 
 pub fn validate(records: &Records) -> Result<(), String> {
-    let model = join(records, &Device::default())?;
-    let items = &model.library;
-    let named = (model.queue.iter())
-        .chain(&model.selected_item)
-        .chain(model.progress.keys())
-        .chain(model.pinned.iter())
-        .chain(model.transcripts.keys())
-        .chain(model.annotations.values().map(|note| &note.target.item_id));
-    for id in named {
-        if !items.contains_key(id) {
-            return Err(format!("the library has no {}", id.0));
-        }
-    }
-    if model.queue.iter().collect::<BTreeSet<_>>().len() != model.queue.len() {
-        return Err("the queue lists one recording twice".into());
-    }
-    if model.listening_sessions.len() > MAX_LISTENING_SESSIONS {
-        return Err("there are too many listening sessions".into());
-    }
-    let invalid = |error: ModelError| format!("{error:?}");
-    model
-        .settings
-        .validate_alignment_settings()
-        .map_err(invalid)?;
-    for id in model.derived_positions.keys() {
-        if !model.annotations.contains_key(id) {
-            return Err(format!("an alignment has no note {}", id.0));
-        }
-    }
-    let used: BTreeSet<String> = (model.annotations.values())
-        .filter_map(voice)
-        .map(|blob_id| key("voice", blob_id))
-        .collect();
-    let mut voices = records.0.keys().filter(|key| key.starts_with("voice/"));
-    match voices.find(|key| !used.contains(*key)) {
-        Some(key) => Err(format!("{key} belongs to no note")),
-        None => Ok(()),
-    }
+    check_all(&Listening, records)
 }
 
 pub fn read<G: SessionGraph>(graph: &G) -> Result<Records, String> {
