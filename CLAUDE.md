@@ -82,6 +82,7 @@ crates/
   hocket-model/     Shared recorder Session/History/Phrase/Layer authority.
   hocket-project/   Portable recorder media, projects, export and handoff.
   hocket-recorder/  Device-free recorder transitions and host audio seams.
+  hocket-app/       Portable Hocket state, host requests and whole-app views.
   hocket-engine/    Loop scheduling, capture and the recorder audio adapter.
                      A borrowed mount ticks inside its owner's graph update.
   hocket-views/     Mount-scoped reusable Cambium recorder surface.

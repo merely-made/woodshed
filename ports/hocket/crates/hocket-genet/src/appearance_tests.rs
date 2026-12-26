@@ -180,7 +180,7 @@ fn saved_same_identity_reopens_for_apply_without_changing_installed_appearance()
             .appearance
             .workshop
             .text_field_mut("mode-sheet")
-            .unwrap() = cambium::TextInput::new(".app { background:#123456; }");
+            .unwrap() = cambium::TextInput::new(".hocket-app { background:#123456; }");
         state.appearance.workshop.apply_stylesheet();
     });
     click(&mut host, "save");
@@ -196,7 +196,7 @@ fn saved_same_identity_reopens_for_apply_without_changing_installed_appearance()
         host.state()
             .appearance
             .stylesheet()
-            .ends_with(".app { background:#123456; }")
+            .ends_with(".hocket-app { background:#123456; }")
     );
     assert!(!host.close_requested());
 }

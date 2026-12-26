@@ -13,11 +13,7 @@ use std::collections::BTreeSet;
 
 use crate::shared::worker::{SharedCommand, SharedUpdate, SharedWorker};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ProjectScope {
-    pub generation: u64,
-    pub session: SessionId,
-}
+pub use hocket_app::ProjectScope;
 
 pub struct ProjectRequest {
     pub scope: ProjectScope,

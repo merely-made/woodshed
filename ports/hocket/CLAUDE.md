@@ -49,6 +49,8 @@ it to a Woodshed application crate or another port.
   capture completion carries the admitted session generation, track and clock.
 - Keep `hocket-views` mount-scoped and independent of desktop AppState/services.
   Full and compact presentations consume the same recorder state and actions.
+- Keep `hocket-app` independent of windows and devices. Hosts drain commands
+  and echo the original ticket with each reply, including cancellations.
 - Keep `hocket-genet` thin. Host-local presentation state is acceptable;
   session, media, and collaboration semantics are not.
 - Build local durability before peer synchronization: a peer cannot reliably

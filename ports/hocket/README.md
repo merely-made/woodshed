@@ -13,6 +13,12 @@ Cambium views in the root `crates/` directory. The shared
 stream or play loops on a host's stream and record from its microphone
 feed. The Looper keeps its own playback.
 
+[`hocket-app`](../../crates/hocket-app) supplies the project, library, recorder
+and sharing controls for embedding. The standalone app shares its project
+types, preservation prompt and stylesheet. Its worker and dialog wiring still
+lives in the port. Custom styles should target `.hocket-app`, `.hocket-top`,
+`.hocket-rail` and the other prefixed classes.
+
 ## Status
 
 Desktop prototype; active plans and physical-device checks live in

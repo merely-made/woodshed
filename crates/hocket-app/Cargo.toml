@@ -1,0 +1,24 @@
+[package]
+name = "hocket-app"
+version = "0.1.0"
+description = "Hocket project state, host requests and mountable Cambium views."
+edition = "2024"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+armillary.workspace = true
+audio-pack-views.workspace = true
+audio-packs.workspace = true
+cambium.workspace = true
+hocket-model.workspace = true
+hocket-project.workspace = true
+hocket-recorder.workspace = true
+hocket-views.workspace = true
+personae.workspace = true
+
+[lints]
+workspace = true

@@ -272,6 +272,9 @@ fn take_completed(
 }
 
 impl RecorderAudio for EngineAudio {
+    fn stem_playback(&mut self) -> Option<&mut dyn StemPlayback> {
+        Some(self)
+    }
     fn availability(&self) -> AudioAvailability {
         match &self.engine {
             Ok(engine) => AudioAvailability {

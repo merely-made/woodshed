@@ -47,7 +47,7 @@ impl Recorder {
         source: StemSource,
         stems: &[(String, Vec<f32>, u32)],
         now: u64,
-        audio: &mut impl StemPlayback,
+        audio: &mut dyn StemPlayback,
     ) -> Result<Vec<TrackId>, String> {
         let live = audio.availability().sample_rate != 0;
         self.append_stems(source, stems, now, live.then_some(audio))

@@ -1,8 +1,8 @@
 # Hocket as a panel in any host
 
 **Date:** 2026-12-24
-**Status (2026-12-25)** In progress. Steps 1 through 3 landed. Step 4 moves
-the application state and views into `hocket-app`.
+**Status (2026-12-26)** Steps 1 through 4 landed. Step 5 connects the
+standalone host to the shared app and splits hand-off work from signing.
 Mark ruled on [what the panel opens](#ruling) on 2026-12-24.
 **Parents:** [Hosted Hocket](2026-12-08_hosted_hocket_plan.md) (take ownership),
 [Hosted audio](2026-12-04_audio_host_mounts_plan.md) (one runtime, many mounts).
@@ -22,7 +22,7 @@ alone.
 | Model, project format, recorder transitions | Shared in root `crates/`, with no device or window code. |
 | Recorder view | Shared. `hocket_views::surface` takes any host state type, and `examples/two_mounts.rs` runs two recorders in one window on synthetic audio. |
 | Audio slot | Shared in `crates/hocket-engine`. The owner services the graph. Hocket can play on an output-only host and record from the host's microphone feed. |
-| Everything else Hocket does | Only in `hocket-genet`. `AppState` mixes projects, packs, stems and hand-off with file dialogs, the clipboard, the updater, themes and device choice. |
+| Application | [`hocket-app`](../crates/hocket-app/) owns the portable state, views and host requests. The desktop still runs its own worker orchestration and transitions until step 5. |
 | Embedding descriptor | None. Redshank has one (`ports/redshank/surfaces/src/surface_api.rs`). |
 | A host that takes such a surface | Turnstone does: `src/contributed_surface.rs` admits retained sessions, paints their leaves, and handles focus and accessibility. Redshank's dock is a live example. |
 
@@ -180,6 +180,21 @@ with a message; opening the panel requests no microphone.
 - Take `RecorderMount` from the host instead of the constant `1`.
 - Put the libraries' colors behind the existing CSS variables so a host can
   supply its own theme.
+
+**Progress, 2026-12-26.** [HocketApp](../crates/hocket-app/src/lib.rs)
+takes a host mount and service choices. The [request protocol](../crates/hocket-app/src/protocol.rs)
+ties replies to one app instance, mount, project generation, session and request.
+Reopening the same panel rejects old replies. Other-device notices follow
+the exact open library source. Close approval covers the project revision
+and its name, including edits during a save.
+
+The [two-app test](../ports/hocket/crates/hocket-genet/src/embedded_tests.rs)
+mounts separate projects with the same track ID in one Cambium window harness.
+It clicks rendered Save controls, swaps a reply, unmounts one set of waveform
+leaves and checks the computed colors on each mount. The desktop shares the
+project types, preservation controls and prefixed stylesheet. Its workers,
+native dialogs and signing still use the existing desktop state. The Woodshed
+panel follows in step 6.
 
 **Done when:** `hocket-app` depends on none of `firewheel`, `rfd`,
 `genet-clipboard`, `cambium-desktop` or `tabard-workshop`; two `HocketApp`s

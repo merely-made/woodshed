@@ -16,12 +16,32 @@ pub enum PackAction {
     Edit { revision: String, edit: PackEdit },
 }
 
+#[derive(Clone, Copy)]
+pub struct PanelClasses {
+    pub panel: &'static str,
+    pub button: &'static str,
+    pub row: &'static str,
+}
+
 pub fn panel<S: 'static>(
     selection: Option<&PackSelection>,
     notice: &str,
     busy: bool,
     add_loop: bool,
     act: fn(&mut S, PackAction),
+) -> Child<S> {
+    panel_with_classes(selection, notice, busy, add_loop, act, PanelClasses {
+        panel: "audio-pack-panel", button: "t-btn", row: "transport",
+    })
+}
+
+pub fn panel_with_classes<S: 'static>(
+    selection: Option<&PackSelection>,
+    notice: &str,
+    busy: bool,
+    add_loop: bool,
+    act: fn(&mut S, PackAction),
+    classes: PanelClasses,
 ) -> Child<S> {
     let mut children: Vec<Child<S>> = vec![
         Box::new(el("h3", text("Drum kit"))),
@@ -32,7 +52,7 @@ pub fn panel<S: 'static>(
         ),
     ];
     if busy {
-        return Box::new(el("section", children).attr("aria-label", "Drum kit").attr("class", "audio-pack-panel").attr("style", "display:flex;flex-direction:column"));
+        return Box::new(el("section", children).attr("aria-label", "Drum kit").attr("class", classes.panel).attr("style", "display:flex;flex-direction:column"));
     }
     let controls: Vec<Child<S>> = [
         ("Basic drums", PackAction::Bundled, "pack-bundled"),
@@ -46,11 +66,11 @@ pub fn panel<S: 'static>(
                 act(s, action.clone())
             })
             .attr("data-action", key)
-            .attr("class", "t-btn"),
+            .attr("class", classes.button),
         ) as Child<S>
     })
     .collect();
-    children.push(Box::new(el("div", controls).attr("class", "transport")));
+    children.push(Box::new(el("div", controls).attr("class", classes.row)));
     if let Some(selection) = selection {
         let p = selection.pattern();
         children.push(Box::new(el(
@@ -79,11 +99,11 @@ pub fn panel<S: 'static>(
                     button(id, move |s: &mut S, _: cambium::PointerClick| {
                         act(s, action.clone())
                     })
-                    .attr("class", "t-btn"),
+                    .attr("class", classes.button),
                 ) as Child<S>
             })
             .collect();
-        children.push(Box::new(el("div", choices).attr("class", "transport")));
+        children.push(Box::new(el("div", choices).attr("class", classes.row)));
         for (track, t) in p.tracks.iter().enumerate() {
             let mut row: Vec<Child<S>> = vec![Box::new(el("span", text(&t.name)))];
             for (label, edit) in [
@@ -103,13 +123,13 @@ pub fn panel<S: 'static>(
                         act(s, action.clone())
                     })
                     .attr("aria-label", format!("{label} {}", t.name))
-                    .attr("class", "t-btn"),
+                    .attr("class", classes.button),
                 ));
             }
             if let Sound::Sample { gain, .. } = &t.sound {
                 row.push(Box::new(el("span", text(format!("{gain:.1}")))));
             }
-            children.push(Box::new(el("div", row).attr("class", "transport")));
+            children.push(Box::new(el("div", row).attr("class", classes.row)));
             let steps: Vec<Child<S>> = t
                 .steps
                 .iter()
@@ -134,7 +154,7 @@ pub fn panel<S: 'static>(
                             format!("{} step {} {label}", t.name, step + 1),
                         )
                         .attr("data-action", format!("pack-step-{track}-{step}"))
-                        .attr("class", "t-btn"),
+                        .attr("class", classes.button),
                     )];
                     if *value != Step::Empty {
                         for (label, delta) in [("←", -1.0), ("→", 1.0)] {
@@ -166,7 +186,7 @@ pub fn panel<S: 'static>(
                                         "aria-label",
                                         format!("Move {} step {} {label}", t.name, step + 1),
                                     )
-                                    .attr("class", "t-btn"),
+                                    .attr("class", classes.button),
                                 ));
                             }
                         }
@@ -185,7 +205,7 @@ pub fn panel<S: 'static>(
                 act(s, PackAction::ExportMidi)
             })
             .attr("data-action", "pack-export-midi")
-            .attr("class", "t-btn"),
+            .attr("class", classes.button),
         ));
         if add_loop {
             children.push(Box::new(
@@ -194,14 +214,14 @@ pub fn panel<S: 'static>(
                     move |s: &mut S, _: cambium::PointerClick| act(s, PackAction::AddLoop),
                 )
                 .attr("data-action", "pack-add-loop")
-                .attr("class", "t-btn"),
+                .attr("class", classes.button),
             ));
         }
     }
     Box::new(
         el("section", children)
             .attr("aria-label", "Drum kit")
-            .attr("class", "audio-pack-panel")
+            .attr("class", classes.panel)
             .attr("style", "display:flex;flex-direction:column"),
     )
 }

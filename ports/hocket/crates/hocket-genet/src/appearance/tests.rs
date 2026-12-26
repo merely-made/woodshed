@@ -51,7 +51,7 @@ fn save_is_separate_from_apply_and_same_id_changes_hold_the_applied_snapshot() {
     state.begin_edit().unwrap();
     assert_eq!(state.workshop.draft_theme().id, id);
     *state.workshop.text_field_mut("mode-sheet").unwrap() =
-        cambium::TextInput::new(".app { background:#123456; }");
+        cambium::TextInput::new(".hocket-app { background:#123456; }");
     state.workshop.apply_stylesheet();
     state.workshop.save();
     state.editor_open = false;
@@ -62,7 +62,7 @@ fn save_is_separate_from_apply_and_same_id_changes_hold_the_applied_snapshot() {
     state.apply_workshop().unwrap();
     state.commit_requested();
     state.editor_open = false;
-    assert!(state.stylesheet().ends_with(".app { background:#123456; }"));
+    assert!(state.stylesheet().ends_with(".hocket-app { background:#123456; }"));
     assert_eq!(loaded(&dir).stylesheet(), state.stylesheet());
 }
 
@@ -132,7 +132,7 @@ fn missing_theme_request_survives_fallback_and_custom_mode_keeps_exact_css() {
     let mut theme = Theme::new("user:concert", "Concert", crate::theme::builtin().seeds);
     theme.mode_sheets.insert(
         "custom:concert".into(),
-        vec![".app { color:#abcdef; }".into()],
+        vec![".hocket-app { color:#abcdef; }".into()],
     );
     ThemeLibraryStore::load(dir.path().join("themes.json"))
         .unwrap()
@@ -142,7 +142,7 @@ fn missing_theme_request_survives_fallback_and_custom_mode_keeps_exact_css() {
     state
         .select("user:concert", Some(Mode::Custom("concert".into())))
         .unwrap();
-    assert!(state.stylesheet().ends_with(".app { color:#abcdef; }"));
+    assert!(state.stylesheet().ends_with(".hocket-app { color:#abcdef; }"));
     assert_eq!(loaded(&dir).stylesheet(), state.stylesheet());
 }
 

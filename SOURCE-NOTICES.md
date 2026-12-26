@@ -14,6 +14,17 @@ SPDX-License-Identifier: MPL-2.0
 
 - `crates/audio-stems/src/lib.rs`
 - `crates/audio-stems/src/tests.rs`
+- `crates/hocket-app/src/app.css`
+- `crates/hocket-app/src/clipboard.rs`
+- `crates/hocket-app/src/lib.rs`
+- `crates/hocket-app/src/library.rs`
+- `crates/hocket-app/src/packs.rs`
+- `crates/hocket-app/src/preservation.rs`
+- `crates/hocket-app/src/project.rs`
+- `crates/hocket-app/src/requests.rs`
+- `crates/hocket-app/src/shared_view.rs`
+- `crates/hocket-app/src/stems.rs`
+- `crates/hocket-app/src/view.rs`
 - `crates/hocket-engine/src/capture.rs`
 - `crates/hocket-engine/src/click.rs`
 - `crates/hocket-engine/src/lib.rs`

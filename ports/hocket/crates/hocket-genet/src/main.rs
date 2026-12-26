@@ -1,6 +1,8 @@
 mod appearance;
 #[cfg(test)]
 mod appearance_tests;
+#[cfg(test)]
+mod embedded_tests;
 mod appearance_view;
 mod identity;
 mod leaves;

@@ -16,7 +16,7 @@ pub const EDITOR_CSS: &str = "
 
 pub const APPEARANCE_CSS: &str = "
 .hocket-desktop { display:flex;flex-direction:column;height:100vh;min-height:0;overflow:hidden; background: var(--ground); color: var(--text); }
-.hocket-desktop > .app { flex:1;height:auto;min-height:0; }
+.hocket-desktop > .hocket-app { flex:1;height:auto;min-height:0; }
 .hocket-appearance { max-height:35vh;overflow:scroll;flex-shrink:0; }
 
 .hocket-appearance { display: block; padding: 14px 24px; background: var(--surface); color: var(--text); }

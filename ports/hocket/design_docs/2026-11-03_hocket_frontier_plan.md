@@ -17,7 +17,8 @@ and physical audio qualification remain open.
   started with file saves on 2026-12-25. Hocket preserves references to
   missing and corrupt layers on reopen and refuses any new loss. The shared
   engine plays on Woodshed's audio host and records through its microphone
-  permission path. The next step extracts `hocket-app`.
+  permission path. Two projects now run side by side in a Cambium harness
+  using `hocket-app`. Step 5 connects the desktop workers and dialogs.
 - [Stem separation](../../../design_docs/2026-12-04_hocket_stems_plan.md)
   runs in the standalone worker. The source remains muted and the stems
   take over together at the source position. Tiny-checkpoint and offline

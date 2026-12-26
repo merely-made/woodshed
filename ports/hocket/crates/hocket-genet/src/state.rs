@@ -22,26 +22,7 @@ use crate::identity::{LocalIdentity, parse_contact_token};
 use crate::shared::worker::{JoinedWorker, SharedCommand, SharedUpdate};
 use crate::project_io::{ProjectCommand, ProjectReply, ProjectRequest, ProjectScope, ProjectUpdate};
 
-enum ProjectStatus {
-    Idle,
-    Saving,
-    Loading,
-    Exporting,
-    WritingHandoff,
-    ReadingHandoff,
-    Saved,
-    IncompleteCopy,
-    Exported(PathBuf),
-    HandedOff(PathBuf),
-    HandoffReceived(String),
-    TokenCopied,
-    RecipientSet(String),
-    HandoffAccepted,
-    AudioCopied,
-    AudioPasted,
-    StemNotice(String),
-    Error(String),
-}
+use hocket_app::{ProjectRevision, ProjectStatus};
 
 #[derive(Clone, Debug)]
 pub struct PersonaSwitch {
@@ -54,30 +35,6 @@ struct PendingProject {
     request: RequestId,
     scope: ProjectScope,
     saved_revision: Option<ProjectRevision>,
-}
-
-struct ProjectRevision {
-    bundle: ProjectBundle,
-    media_count: usize,
-    missing_media: BTreeSet<MediaRef>,
-}
-
-impl ProjectRevision {
-    fn current(recorder: &Recorder) -> Self {
-        Self {
-            bundle: recorder.project_bundle(),
-            media_count: recorder.store.len(),
-            missing_media: recorder.missing_media.clone(),
-        }
-    }
-
-    fn matches(&self, recorder: &Recorder) -> bool {
-        self.bundle.audio_pack == recorder.audio_pack
-            && self.bundle.session == recorder.session
-            && self.bundle.history == recorder.history
-            && self.media_count == recorder.store.len()
-            && self.missing_media == recorder.missing_media
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -269,49 +226,7 @@ impl AppState {
     }
 
     pub fn project_status_label(&self) -> String {
-        match &self.project_status {
-            ProjectStatus::Saving => "saving".to_string(),
-            ProjectStatus::Loading => "opening".to_string(),
-            ProjectStatus::Exporting => "exporting mix".to_string(),
-            ProjectStatus::WritingHandoff => "writing hand-off".to_string(),
-            ProjectStatus::ReadingHandoff => "opening hand-off".to_string(),
-            ProjectStatus::Saved => {
-                if self.is_dirty() {
-                    "unsaved changes".to_string()
-                } else if self.shared.from_file() {
-                    "opened from a file".to_string()
-                } else {
-                    "saved".to_string()
-                }
-            },
-            ProjectStatus::IncompleteCopy if self.is_dirty() => {
-                "copy saved without some audio, unsaved changes".into()
-            },
-            ProjectStatus::IncompleteCopy => "copy saved without some audio".into(),
-            ProjectStatus::Exported(path) => format!(
-                "exported {}",
-                path.file_name().unwrap_or_default().to_string_lossy()
-            ),
-            ProjectStatus::HandedOff(path) => format!(
-                "handed off {}",
-                path.file_name().unwrap_or_default().to_string_lossy()
-            ),
-            ProjectStatus::HandoffReceived(sender) => format!("hand-off received from {sender}"),
-            ProjectStatus::TokenCopied => "contact token copied".to_string(),
-            ProjectStatus::RecipientSet(fingerprint) => format!("handing to {fingerprint}"),
-            ProjectStatus::HandoffAccepted => "hand-off accepted".to_string(),
-            ProjectStatus::AudioCopied => "loop audio copied".to_string(),
-            ProjectStatus::StemNotice(notice) => notice.clone(),
-            ProjectStatus::AudioPasted => "audio pasted as a layer".to_string(),
-            ProjectStatus::Error(message) => format!("project error: {message}"),
-            ProjectStatus::Idle => {
-                if self.is_dirty() {
-                    "unsaved changes".to_string()
-                } else {
-                    "new session".to_string()
-                }
-            },
-        }
+        self.project_status.label(self.is_dirty(), self.shared.from_file())
     }
 
     pub fn identity_status_label(&self) -> String {
@@ -743,17 +658,11 @@ impl AppState {
             ProjectCommand::ExportMidi { .. } | ProjectCommand::RenderPack { .. } => ProjectStatus::Exporting,
         };
         let saved_revision = match &command {
-            ProjectCommand::Save { bundle, media, .. } => Some(ProjectRevision {
-                bundle: bundle.clone(),
-                media_count: media.len(),
-                missing_media: self.recorder.missing_media.clone(),
-            }),
+            ProjectCommand::Save { bundle, media, .. } => {
+                Some(ProjectRevision::saving(bundle, media, &self.recorder))
+            },
             ProjectCommand::Shared(SharedCommand::Keep { project, media, .. }) => {
-                Some(ProjectRevision {
-                    bundle: project.bundle.clone(),
-                    media_count: media.len(),
-                    missing_media: self.recorder.missing_media.clone(),
-                })
+                Some(ProjectRevision::saving(&project.bundle, media, &self.recorder))
             },
             _ => None,
         };
@@ -991,7 +900,7 @@ impl AppState {
                 let Some(revision) = pending.saved_revision else {
                     return;
                 };
-                if revision.bundle.history.head != saved_head {
+                if revision.head() != saved_head {
                     self.continue_after_save = false;
                     self.project_status = ProjectStatus::Error("save revision mismatch".into());
                     return;

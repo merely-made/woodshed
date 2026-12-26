@@ -117,6 +117,10 @@ impl Default for AudioObservation {
 }
 
 pub trait RecorderAudio {
+    /// Hosts with live, synchronized stem playback expose it for the handoff.
+    fn stem_playback(&mut self) -> Option<&mut dyn StemPlayback> {
+        None
+    }
     fn availability(&self) -> AudioAvailability;
     fn poll(&mut self) -> AudioObservation;
     fn set_clock(

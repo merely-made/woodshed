@@ -37,7 +37,7 @@ pub fn arrival(state: &AppState) -> Option<Child> {
     children.extend(actions);
     Some(Box::new(
         el("div", children)
-            .attr("class", "project-preservation")
+            .attr("class", "hocket-project-preservation")
             .attr("role", "status")
             .attr("aria-label", "Changes from another device"),
     ))
@@ -47,13 +47,13 @@ pub fn panel(state: &AppState) -> Child {
     let name = el(
         "div",
         (
-            el("span", text("Name")).attr("class", "projects-label"),
+            el("span", text("Name")).attr("class", "hocket-projects-label"),
             map_state(text_field(&state.shared.name), |state: &mut AppState| {
                 &mut state.shared.name
             }),
         ),
     )
-    .attr("class", "projects-name");
+    .attr("class", "hocket-projects-name");
     let files = el(
         "div",
         (
@@ -71,7 +71,7 @@ pub fn panel(state: &AppState) -> Child {
             .attr("data-action", "save-project-copy"),
         ),
     )
-    .attr("class", "projects-files");
+    .attr("class", "hocket-projects-files");
     let mut children: Vec<Child> = vec![Box::new(name)];
     if state.shared.listed.is_empty() {
         children.push(Box::new(el("p", text("Saved projects appear here."))));
@@ -80,7 +80,7 @@ pub fn panel(state: &AppState) -> Child {
     children.push(Box::new(files));
     Box::new(
         el("div", children)
-            .attr("class", "projects-panel")
+            .attr("class", "hocket-projects-panel")
             .attr("role", "region")
             .attr("aria-label", "Your projects"),
     )
@@ -96,17 +96,17 @@ fn row(state: &AppState, held: &Listed) -> Child {
         "Remove"
     };
     let class = if state.shared.is_open(id) {
-        "projects-row projects-row-open"
+        "hocket-projects-row hocket-projects-row-open"
     } else {
-        "projects-row"
+        "hocket-projects-row"
     };
     Box::new(
         el(
             "div",
             (
-                el("span", text(name.clone())).attr("class", "projects-title"),
+                el("span", text(name.clone())).attr("class", "hocket-projects-title"),
                 el("span", text(ago(AppState::now_ms(), held.changed_at_ms)))
-                    .attr("class", "projects-when mono"),
+                    .attr("class", "hocket-projects-when hocket-mono"),
                 button("Open", move |state: &mut AppState, _: PointerClick| {
                     state.open_kept_project(id);
                 })

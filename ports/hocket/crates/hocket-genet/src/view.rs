@@ -11,7 +11,13 @@ pub type Child = Box<dyn AnyView<AppState, (), GenetCtx, GenetElement>>;
 pub fn root(state: &AppState) -> Child {
     let mut children: Vec<Child> = vec![crate::appearance_view::chrome(state)];
     if state.preservation_pending() {
-        children.push(preservation_panel(state));
+        children.push(hocket_app::preservation_panel(
+            state.preservation_message(),
+            Some(AppState::choose_project_to_save),
+            AppState::discard_for_preservation,
+            AppState::cancel_preservation,
+            AppState::retry_preservation,
+        ));
     }
     if state.appearance.editor_open {
         children.push(crate::appearance_view::editor(state));
@@ -27,7 +33,7 @@ pub fn root(state: &AppState) -> Child {
                 "Dismiss loaded project",
                 |state: &mut AppState, _: cambium::PointerClick| state.discard_loaded_project(),
             ).attr("data-action", "dismiss-loaded-project"),
-        )).attr("class", "project-preservation")));
+        )).attr("class", "hocket-project-preservation")));
     }
     if state.appearance.open {
         children.push(crate::appearance_view::panel(state));
@@ -44,8 +50,8 @@ pub fn root(state: &AppState) -> Child {
             (
                 top(state),
                 body(state),
-                audio_pack_views::panel(state.recorder.audio_pack.as_ref(), &state.pack_notice,
-                    state.is_project_io_active(), true, AppState::pack_action),
+                audio_pack_views::panel_with_classes(state.recorder.audio_pack.as_ref(), &state.pack_notice,
+                    state.is_project_io_active(), true, AppState::pack_action, hocket_app::PACK_CLASSES),
                 hocket_views::transport(
                     &state.recorder,
                     STANDALONE_MOUNT,
@@ -55,27 +61,9 @@ pub fn root(state: &AppState) -> Child {
                 ),
             ),
         )
-        .attr("class", "app"),
+        .attr("class", "hocket-app"),
     ));
     Box::new(el("div", children).attr("class", "hocket-desktop"))
-}
-
-fn preservation_panel(state: &AppState) -> Child {
-    Box::new(el("div", (
-        el("p", text(state.preservation_message())).attr("role", "status"),
-        cambium::button("Save", |s: &mut AppState, _: cambium::PointerClick| {
-            s.choose_project_to_save();
-        }).attr("data-action", "preservation-save"),
-        cambium::button("Discard changes and continue", |s: &mut AppState, _: cambium::PointerClick| {
-            s.discard_for_preservation();
-        }).attr("data-action", "preservation-discard"),
-        cambium::button("Cancel", |s: &mut AppState, _: cambium::PointerClick| {
-            s.cancel_preservation();
-        }).attr("data-action", "preservation-cancel"),
-        cambium::button("Retry", |s: &mut AppState, _: cambium::PointerClick| {
-            s.retry_preservation();
-        }).attr("data-action", "preservation-retry"),
-    )).attr("class", "project-preservation").attr("aria-label", "Preserve current project"))
 }
 
 fn update_status_chip(state: &AppState) -> Child {
@@ -95,7 +83,7 @@ fn update_status_chip(state: &AppState) -> Child {
     match state.update_action_label() {
         Some(action) => Box::new(clickable(
             el("div", text(format!("{summary} · {action}")))
-                .attr("class", "update-status update-action mono")
+                .attr("class", "hocket-update-status hocket-update-action hocket-mono")
                 .attr("role", "button")
                 .attr("aria-live", "polite")
                 .attr("aria-label", format!("{summary}. Click to {action}.")),
@@ -103,7 +91,7 @@ fn update_status_chip(state: &AppState) -> Child {
         )),
         None => Box::new(
             el("span", text(summary))
-                .attr("class", "update-status mono")
+                .attr("class", "hocket-update-status hocket-mono")
                 .attr("aria-live", "polite"),
         ),
     }
@@ -124,18 +112,18 @@ fn top(state: &AppState) -> Child {
                     "span",
                     (
                         el("span", text("hocket")),
-                        el("span", text(".")).attr("class", "brand-dot"),
+                        el("span", text(".")).attr("class", "hocket-brand-dot"),
                     ),
                 )
-                .attr("class", "brand"),
-                el("span", text(state.project_label())).attr("class", "session-name mono"),
-                el("span", text(status)).attr("class", "project-status mono"),
+                .attr("class", "hocket-brand"),
+                el("span", text(state.project_label())).attr("class", "hocket-session-name hocket-mono"),
+                el("span", text(status)).attr("class", "hocket-project-status hocket-mono"),
                 update_status_chip(state),
-                el("div", ()).attr("class", "top-spacer"),
-                el("span", text(chip)).attr("class", "chip mono"),
+                el("div", ()).attr("class", "hocket-top-spacer"),
+                el("span", text(chip)).attr("class", "hocket-chip hocket-mono"),
                 clickable(
                     el("div", text("Open"))
-                        .attr("class", "project-command")
+                        .attr("class", "hocket-project-command")
                         .attr("role", "button")
                         .attr("aria-label", "Open project"),
                     |state: &mut AppState, _| {
@@ -148,7 +136,7 @@ fn top(state: &AppState) -> Child {
                 ),
                 clickable(
                     el("div", text("Save"))
-                        .attr("class", "project-command project-save")
+                        .attr("class", "hocket-project-command hocket-project-save")
                         .attr("role", "button")
                         .attr("aria-label", "Save project"),
                     |state: &mut AppState, _| state.choose_project_to_save(),
@@ -156,14 +144,14 @@ fn top(state: &AppState) -> Child {
                 export_length_control(state),
                 clickable(
                     el("div", text("Export mix"))
-                        .attr("class", "project-command")
+                        .attr("class", "hocket-project-command")
                         .attr("role", "button")
                         .attr("aria-label", "Export current loop mix as WAV"),
                     |state: &mut AppState, _| state.choose_mix_export(),
                 ),
                 clickable(
                     el("div", text("Copy audio"))
-                        .attr("class", "project-command")
+                        .attr("class", "hocket-project-command")
                         .attr("role", "button")
                         .attr("aria-label", "Copy the loop mix to the clipboard as audio"),
                     |state: &mut AppState, _| state.copy_audio(),
@@ -171,7 +159,7 @@ fn top(state: &AppState) -> Child {
                 (
                     clickable(
                         el("div", text("Paste audio"))
-                            .attr("class", "project-command")
+                            .attr("class", "hocket-project-command")
                             .attr("role", "button")
                             .attr(
                                 "aria-label",
@@ -183,7 +171,7 @@ fn top(state: &AppState) -> Child {
                 ),
             ),
         )
-        .attr("class", "top"),
+        .attr("class", "hocket-top"),
     )
 }
 
@@ -200,7 +188,7 @@ fn stems_command(state: &AppState) -> Child {
     };
     Box::new(clickable(
         el("div", text(label))
-            .attr("class", "project-command")
+            .attr("class", "hocket-project-command")
             .attr("role", "button")
             .attr("aria-label", accessible),
         |state: &mut AppState, _| {
@@ -215,14 +203,14 @@ fn stems_command(state: &AppState) -> Child {
 
 fn export_length_control(state: &AppState) -> Child {
     let cycle_class = if state.export_uses_bars() {
-        "export-mode-choice"
+        "hocket-export-mode-choice"
     } else {
-        "export-mode-choice export-mode-choice-on"
+        "hocket-export-mode-choice hocket-export-mode-choice-on"
     };
     let bars_class = if state.export_uses_bars() {
-        "export-mode-choice export-mode-choice-on"
+        "hocket-export-mode-choice hocket-export-mode-choice-on"
     } else {
-        "export-mode-choice"
+        "hocket-export-mode-choice"
     };
     let mut children: Vec<Child> = vec![
         Box::new(clickable(
@@ -246,22 +234,22 @@ fn export_length_control(state: &AppState) -> Child {
         children.extend([
             Box::new(clickable(
                 el("div", text("-"))
-                    .attr("class", "export-step")
+                    .attr("class", "hocket-export-step")
                     .attr("role", "button")
                     .attr("aria-label", "Export one fewer bar"),
                 |state: &mut AppState, _| state.adjust_export_bars(-1),
             )) as Child,
-            Box::new(el("span", text(format!("{bars} bars"))).attr("class", "export-bars mono")),
+            Box::new(el("span", text(format!("{bars} bars"))).attr("class", "hocket-export-bars hocket-mono")),
             Box::new(clickable(
                 el("div", text("+"))
-                    .attr("class", "export-step")
+                    .attr("class", "hocket-export-step")
                     .attr("role", "button")
                     .attr("aria-label", "Export one more bar"),
                 |state: &mut AppState, _| state.adjust_export_bars(1),
             )) as Child,
         ]);
     }
-    Box::new(el("div", children).attr("class", "export-length"))
+    Box::new(el("div", children).attr("class", "hocket-export-length"))
 }
 
 fn body(state: &AppState) -> Child {
@@ -278,28 +266,28 @@ fn body(state: &AppState) -> Child {
                 ),
             ),
         )
-        .attr("class", "body"),
+        .attr("class", "hocket-body"),
     )
 }
 
 fn peer(name: &str, initials: &str, voice: &str, sub: &str, turn: bool) -> Child {
-    let cls = if turn { "peer peer-turn" } else { "peer" };
+    let cls = if turn { "hocket-peer hocket-peer-turn" } else { "hocket-peer" };
     let av = el("div", text(initials.to_string()))
-        .attr("class", "av")
+        .attr("class", "hocket-av")
         .attr("style", format!("background-color: {voice}"));
     let who = el(
         "div",
         (
-            el("span", text(name.to_string())).attr("class", "who-name"),
-            el("span", text(sub.to_string())).attr("class", "who-sub"),
+            el("span", text(name.to_string())).attr("class", "hocket-who-name"),
+            el("span", text(sub.to_string())).attr("class", "hocket-who-sub"),
         ),
     )
-    .attr("class", "who");
+    .attr("class", "hocket-who");
     let mut kids: Vec<Child> = vec![Box::new(av), Box::new(who)];
     if turn {
         kids.push(Box::new(
             el("span", text("\u{25cf}"))
-                .attr("class", "mic")
+                .attr("class", "hocket-mic")
                 .attr("style", format!("color: {voice}")),
         ));
     }
@@ -312,20 +300,20 @@ fn rail(state: &AppState) -> Child {
     } else {
         "your turn"
     };
-    let amber = "#e0a64b";
+    let amber = "var(--voice-amber, #e0a64b)";
     let session_note = if state.missing_media.is_empty() {
         state.identity_status_label()
     } else {
         format!("{} media blob(s) unavailable", state.missing_media.len())
     };
     let mut kids: Vec<Child> = vec![
-        Box::new(el("div", text("the circle")).attr("class", "eyebrow")),
+        Box::new(el("div", text("the circle")).attr("class", "hocket-eyebrow")),
         peer("You", "YU", amber, you_sub, true),
-        Box::new(el("div", text(session_note)).attr("class", "handoff-note")),
+        Box::new(el("div", text(session_note)).attr("class", "hocket-handoff-note")),
     ];
     kids.push(Box::new(
         el("div", text(state.identity_home_label()))
-            .attr("class", "handoff-note")
+            .attr("class", "hocket-handoff-note")
             .attr("role", "status"),
     ));
     if let Some(staged) = state.persona_switch() {
@@ -338,7 +326,7 @@ fn rail(state: &AppState) -> Child {
                         "div",
                         text(format!("Speak as persona {}?", staged.profile)),
                     )
-                    .attr("class", "handoff-note"),
+                    .attr("class", "hocket-handoff-note"),
                     el(
                         "div",
                         text(format!(
@@ -347,29 +335,29 @@ fn rail(state: &AppState) -> Child {
                             staged.gaining_token,
                         )),
                     )
-                    .attr("class", "handoff-note"),
+                    .attr("class", "hocket-handoff-note"),
                     Box::new(clickable(
                         el("div", text("Switch and re-share"))
-                            .attr("class", "project-command")
+                            .attr("class", "hocket-project-command")
                             .attr("role", "button"),
                         |state: &mut AppState, _| state.confirm_persona_switch(),
                     )),
                     Box::new(clickable(
                         el("div", text("Keep this identity"))
-                            .attr("class", "project-command")
+                            .attr("class", "hocket-project-command")
                             .attr("role", "button"),
                         |state: &mut AppState, _| state.decline_persona_switch(),
                     )),
                 ),
             )
-            .attr("class", "handoff-review")
+            .attr("class", "hocket-handoff-review")
             .attr("role", "dialog")
             .attr("aria-label", "Confirm persona switch"),
         ));
     } else if state.family_to_join().is_some() {
         kids.push(Box::new(clickable(
             el("div", text("Use my shared persona"))
-                .attr("class", "project-command")
+                .attr("class", "hocket-project-command")
                 .attr("role", "button")
                 .attr(
                     "aria-label",
@@ -384,14 +372,14 @@ fn rail(state: &AppState) -> Child {
                 "div",
                 text("Your contact token changed. Copy it and send it to anyone who hands off to you."),
             )
-            .attr("class", "handoff-note")
+            .attr("class", "hocket-handoff-note")
             .attr("role", "status"),
         ));
     }
     if state.contact_token().is_some() {
         kids.push(Box::new(clickable(
             el("div", text("Copy token"))
-                .attr("class", "project-command")
+                .attr("class", "hocket-project-command")
                 .attr("role", "button")
                 .attr("aria-label", "Copy your contact token to the clipboard"),
             |state: &mut AppState, _| state.copy_contact_token(),
@@ -399,7 +387,7 @@ fn rail(state: &AppState) -> Child {
     }
     kids.push(Box::new(clickable(
         el("div", text("Paste recipient"))
-            .attr("class", "project-command")
+            .attr("class", "hocket-project-command")
             .attr("role", "button")
             .attr(
                 "aria-label",
@@ -409,12 +397,12 @@ fn rail(state: &AppState) -> Child {
     )));
     if let Some(fingerprint) = state.recipient_fingerprint() {
         kids.push(Box::new(
-            el("div", text(format!("handing to {fingerprint}"))).attr("class", "handoff-note"),
+            el("div", text(format!("handing to {fingerprint}"))).attr("class", "hocket-handoff-note"),
         ));
         if state.can_hand_off() {
             kids.push(Box::new(clickable(
                 el("div", text("Hand off"))
-                    .attr("class", "project-command project-save")
+                    .attr("class", "hocket-project-command hocket-project-save")
                     .attr("role", "button")
                     .attr("aria-label", "Write a signed hand-off for the recipient"),
                 |state: &mut AppState, _| state.hand_off(),
@@ -423,7 +411,7 @@ fn rail(state: &AppState) -> Child {
     }
     kids.push(Box::new(clickable(
         el("div", text("Receive"))
-            .attr("class", "project-command")
+            .attr("class", "hocket-project-command")
             .attr("role", "button")
             .attr("aria-label", "Open a hand-off file addressed to you"),
         |state: &mut AppState, _| state.choose_handoff_to_open(),
@@ -435,34 +423,34 @@ fn rail(state: &AppState) -> Child {
             el(
                 "div",
                 (
-                    el("div", text(format!("from {sender}"))).attr("class", "eyebrow"),
-                    el("div", text(summary)).attr("class", "handoff-note"),
+                    el("div", text(format!("from {sender}"))).attr("class", "hocket-eyebrow"),
+                    el("div", text(summary)).attr("class", "hocket-handoff-note"),
                     el(
                         "div",
                         (
                             clickable(
                                 el("div", text("Accept"))
-                                    .attr("class", "project-command project-save")
+                                    .attr("class", "hocket-project-command hocket-project-save")
                                     .attr("role", "button")
                                     .attr("aria-label", "Accept the staged hand-off"),
                                 |state: &mut AppState, _| state.accept_incoming(),
                             ),
                             clickable(
                                 el("div", text("Discard"))
-                                    .attr("class", "project-command")
+                                    .attr("class", "hocket-project-command")
                                     .attr("role", "button")
                                     .attr("aria-label", "Discard the staged hand-off"),
                                 |state: &mut AppState, _| state.discard_incoming(),
                             ),
                         ),
                     )
-                    .attr("class", "handoff-card-actions"),
+                    .attr("class", "hocket-handoff-card-actions"),
                 ),
             )
-            .attr("class", "handoff-card"),
+            .attr("class", "hocket-handoff-card"),
         ));
     }
-    Box::new(el("div", kids).attr("class", "rail"))
+    Box::new(el("div", kids).attr("class", "hocket-rail"))
 }
 
 fn audio_device_controls(state: &AppState) -> Child {
@@ -489,22 +477,22 @@ fn audio_device_controls(state: &AppState) -> Child {
                 el(
                     "div",
                     (
-                        el("span", text("in")).attr("class", "device-label mono"),
+                        el("span", text("in")).attr("class", "hocket-device-label hocket-mono"),
                         input_select,
                     ),
                 )
-                .attr("class", "device-select"),
+                .attr("class", "hocket-device-select"),
                 el(
                     "div",
                     (
-                        el("span", text("out")).attr("class", "device-label mono"),
+                        el("span", text("out")).attr("class", "hocket-device-label hocket-mono"),
                         output_select,
                     ),
                 )
-                .attr("class", "device-select"),
+                .attr("class", "hocket-device-select"),
             ),
         )
-        .attr("class", "audio-devices"),
+        .attr("class", "hocket-audio-devices"),
     )
 }
 
