@@ -120,8 +120,9 @@ impl HocketApp {
         };
         self.project_status = match result {
             Ok(ids) => ProjectStatus::StemNotice(format!(
-                "{} stem tracks added. The source layer is muted.",
-                ids.len()
+                "{} stem {} added. The source layer is muted.",
+                ids.len(),
+                if ids.len() == 1 { "track" } else { "tracks" }
             )),
             Err(reason) => ProjectStatus::Error(reason),
         }

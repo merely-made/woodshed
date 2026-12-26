@@ -477,7 +477,11 @@ fn format_2_and_ciborium_ordered_envelopes_are_refused() {
     let envelope =
         HandoffEnvelope::create(&bundle, &store, recipient.master_public_key(), &sender).unwrap();
     let canonical = envelope.to_bytes().unwrap();
-    assert_eq!(HandoffEnvelope::from_bytes(&canonical).unwrap(), envelope, "control");
+    assert_eq!(
+        HandoffEnvelope::from_bytes(&canonical).unwrap(),
+        envelope,
+        "control"
+    );
 
     let mut v2 = envelope.clone();
     v2.format_version = 2;
@@ -489,7 +493,14 @@ fn format_2_and_ciborium_ordered_envelopes_are_refused() {
     let Ok(cbor_core::Value::Map(entries)) = cbor_core::Value::decode(&canonical) else {
         panic!("an envelope is a map");
     };
-    let order = ["format_version", "session_id", "sender", "recipient", "payload", "signature"];
+    let order = [
+        "format_version",
+        "session_id",
+        "sender",
+        "recipient",
+        "payload",
+        "signature",
+    ];
     let mut ciborium_order = vec![0xa0 + order.len() as u8];
     for key in order {
         let (k, v) = entries.get_key_value(&cbor_core::Value::from(key)).unwrap();
@@ -501,4 +512,59 @@ fn format_2_and_ciborium_ordered_envelopes_are_refused() {
         HandoffEnvelope::from_bytes(&ciborium_order),
         Err(HandoffError::Decode(_))
     ));
+}
+
+#[test]
+fn prepared_handoff_is_bound_to_the_sender_and_keeps_the_v3_bytes() {
+    let me = InMemoryProvider::from_seed([1; 32]);
+    let other = InMemoryProvider::from_seed([2; 32]);
+    let mut store = InMemoryStore::new();
+    let bundle = bundle_with_media(&mut store);
+    let recipient = other.master_public_key();
+    // Reproduce the original single-call v3 encoding independently of create().
+    let session_id = bundle.session.id;
+    let salt = handoff_salt(session_id);
+    let sender = me.attest_derived_key(&salt).unwrap();
+    let payload = HandoffPayload {
+        bundle: bundle.clone(),
+        media: referenced_media(&bundle)
+            .into_iter()
+            .map(|r| (r, store.get(&r).unwrap().clone()))
+            .collect(),
+    };
+    let unsigned = UnsignedHandoff {
+        format_version: 3,
+        session_id,
+        sender: &sender,
+        recipient: recipient.to_bytes(),
+        payload: &payload,
+    };
+    let (_, signature) = me
+        .sign_derived(&salt, &cbor_bytes(&unsigned).unwrap())
+        .unwrap();
+    let reference = HandoffEnvelope {
+        format_version: 3,
+        session_id,
+        sender,
+        recipient: recipient.to_bytes(),
+        payload,
+        signature: signature.to_vec(),
+    };
+    let prepare = || {
+        let sender = HandoffSender::attest(bundle.session.id, &me).unwrap();
+        std::thread::scope(|scope| {
+            scope
+                .spawn(|| sender.prepare(bundle.clone(), &store, recipient))
+                .join()
+                .unwrap()
+                .unwrap()
+        })
+    };
+    assert!(matches!(
+        prepare().sign(&other),
+        Err(HandoffError::InvalidSenderAttestation)
+    ));
+    let signed = prepare().sign(&me).unwrap();
+    assert_eq!(signed.to_bytes().unwrap(), reference.to_bytes().unwrap());
+    assert_eq!(signed.receive(recipient).unwrap().bundle, bundle);
 }

@@ -11,10 +11,97 @@ pub fn surface<S: 'static>(
     app: &HocketApp,
     select: impl for<'a> Fn(&'a mut S) -> &'a mut HocketApp + 'static,
 ) -> hocket_views::Child<S> {
-    Box::new(map_state(root(app), select))
+    surface_with(app, select, HostControls::default())
 }
 
-fn root(state: &HocketApp) -> Child {
+/// Optional controls that operate on the host's own state.
+pub struct HostControls<S: 'static> {
+    pub status: Option<hocket_views::Child<S>>,
+    pub devices: Option<hocket_views::Child<S>>,
+    pub identity: Vec<hocket_views::Child<S>>,
+    pub session_note: Option<String>,
+    pub identity_available: bool,
+}
+
+impl<S> Default for HostControls<S> {
+    fn default() -> Self {
+        Self {
+            status: None,
+            devices: None,
+            identity: vec![],
+            session_note: None,
+            identity_available: true,
+        }
+    }
+}
+
+pub fn surface_with<S: 'static>(
+    state: &HocketApp,
+    select: impl for<'a> Fn(&'a mut S) -> &'a mut HocketApp + 'static,
+    controls: HostControls<S>,
+) -> hocket_views::Child<S> {
+    let select = std::rc::Rc::new(select);
+    let lift = |view: Child| -> hocket_views::Child<S> {
+        let select = select.clone();
+        Box::new(map_state(view, move |s: &mut S| select(s)))
+    };
+    let mut children = panels(state).into_iter().map(lift).collect::<Vec<_>>();
+    let mut header = top(state).into_iter().map(lift).collect::<Vec<_>>();
+    if let Some(status) = controls.status {
+        header.push(status);
+    }
+    header.extend(commands(state).into_iter().map(lift));
+    children.push(Box::new(el("div", header).attr("class", "hocket-top")));
+
+    let mut body = vec![];
+    if state.services.handoff {
+        let mut rail: Vec<_> = peers(state, controls.session_note)
+            .into_iter()
+            .map(lift)
+            .collect();
+        rail.extend(controls.identity);
+        rail.extend(
+            handoff(state, controls.identity_available)
+                .into_iter()
+                .map(lift),
+        );
+        body.push(Box::new(el("div", rail).attr("class", "hocket-rail")) as hocket_views::Child<S>);
+    }
+    body.push(lift(hocket_views::table(
+        &state.recorder,
+        state.mount,
+        RecorderLayout::Full,
+        recorder_action,
+    )));
+    children.push(Box::new(el("div", body).attr("class", "hocket-body")));
+    if state.services.packs {
+        children.push(lift(audio_pack_views::panel_with_classes(
+            state.recorder.audio_pack.as_ref(),
+            &state.pack_notice,
+            state.is_project_io_active(),
+            true,
+            HocketApp::pack_action,
+            PACK_CLASSES,
+        )));
+    }
+    children.push(hocket_views::transport(
+        &state.recorder,
+        state.mount,
+        RecorderLayout::Full,
+        move |s: &mut S, action| recorder_action(select(s), action),
+        controls.devices,
+    ));
+    Box::new(
+        el("div", children)
+            .attr(
+                "class",
+                format!("hocket-app hocket-mount-{}", state.mount.id()),
+            )
+            .attr("data-hocket-mount", state.mount.id().to_string()),
+    )
+}
+
+fn panels(state: &HocketApp) -> Vec<Child> {
     let mut children = vec![];
     if state.preservation_pending() {
         children.push(preservation_panel(
@@ -58,33 +145,7 @@ fn root(state: &HocketApp) -> Child {
         children.push(crate::shared_view::panel(state));
     }
 
-    children.push(top(state));
-    children.push(body(state));
-    if state.services.packs {
-        children.push(audio_pack_views::panel_with_classes(
-            state.recorder.audio_pack.as_ref(),
-            &state.pack_notice,
-            state.is_project_io_active(),
-            true,
-            HocketApp::pack_action,
-            PACK_CLASSES,
-        ));
-    }
-    children.push(hocket_views::transport(
-        &state.recorder,
-        state.mount,
-        RecorderLayout::Full,
-        recorder_action,
-        None,
-    ));
-    Box::new(
-        el("div", children)
-            .attr(
-                "class",
-                format!("hocket-app hocket-mount-{}", state.mount.id()),
-            )
-            .attr("data-hocket-mount", state.mount.id().to_string()),
-    )
+    children
 }
 
 fn command(label: &'static str, accessible: &'static str, action: fn(&mut HocketApp)) -> Child {
@@ -97,7 +158,7 @@ fn command(label: &'static str, accessible: &'static str, action: fn(&mut Hocket
     ))
 }
 
-pub const PACK_CLASSES: audio_pack_views::PanelClasses = audio_pack_views::PanelClasses {
+const PACK_CLASSES: audio_pack_views::PanelClasses = audio_pack_views::PanelClasses {
     panel: "hocket-pack-panel",
     button: "hocket-pack-button",
     row: "hocket-pack-row",
@@ -135,17 +196,8 @@ pub fn preservation_panel<S: 'static>(
     )
 }
 
-fn top(state: &HocketApp) -> Child {
-    let profile = match state.recorder.session.default_playback_mode {
-        PlaybackMode::Sum => "looper-pedal",
-        PlaybackMode::SelectOne { .. } => "deeler",
-    };
-    let chip = format!(
-        "{} tracks · {}",
-        state.recorder.session.tracks.len(),
-        profile
-    );
-    let mut items: Vec<Child> = vec![
+fn top(state: &HocketApp) -> Vec<Child> {
+    vec![
         Box::new(
             el(
                 "span",
@@ -165,6 +217,20 @@ fn top(state: &HocketApp) -> Child {
                 .attr("class", "hocket-project-status hocket-mono")
                 .attr("aria-live", "polite"),
         ),
+    ]
+}
+
+fn commands(state: &HocketApp) -> Vec<Child> {
+    let profile = match state.recorder.session.default_playback_mode {
+        PlaybackMode::Sum => "looper-pedal",
+        PlaybackMode::SelectOne { .. } => "deeler",
+    };
+    let chip = format!(
+        "{} tracks · {}",
+        state.recorder.session.tracks.len(),
+        profile
+    );
+    let mut items: Vec<Child> = vec![
         Box::new(el("div", ()).attr("class", "hocket-top-spacer")),
         Box::new(el("span", text(chip)).attr("class", "hocket-chip hocket-mono")),
     ];
@@ -222,7 +288,7 @@ fn top(state: &HocketApp) -> Child {
     if stems {
         items.push(stems_command(state));
     }
-    Box::new(el("div", items).attr("class", "hocket-top"))
+    items
 }
 
 fn stems_command(state: &HocketApp) -> Child {
@@ -305,20 +371,6 @@ fn export_length_control(state: &HocketApp) -> Child {
     Box::new(el("div", children).attr("class", "hocket-export-length"))
 }
 
-fn body(state: &HocketApp) -> Child {
-    let mut children = vec![];
-    if state.services.handoff {
-        children.push(rail(state));
-    }
-    children.push(hocket_views::table(
-        &state.recorder,
-        state.mount,
-        RecorderLayout::Full,
-        recorder_action,
-    ));
-    Box::new(el("div", children).attr("class", "hocket-body"))
-}
-
 fn peer(name: &str, initials: &str, voice: &str, sub: &str, turn: bool) -> Child {
     let cls = if turn {
         "hocket-peer hocket-peer-turn"
@@ -347,7 +399,7 @@ fn peer(name: &str, initials: &str, voice: &str, sub: &str, turn: bool) -> Child
     Box::new(el("div", kids).attr("class", cls))
 }
 
-fn rail(state: &HocketApp) -> Child {
+fn peers(state: &HocketApp, session: Option<String>) -> Vec<Child> {
     let you_sub = if state.recorder.is_recording() {
         "your turn \u{00b7} recording"
     } else {
@@ -355,24 +407,29 @@ fn rail(state: &HocketApp) -> Child {
     };
     let amber = "var(--voice-amber, #e0a64b)";
     let session_note = if state.recorder.missing_media.is_empty() {
-        "local session".to_string()
+        session.unwrap_or_else(|| "local session".to_string())
     } else {
         format!(
             "{} media blob(s) unavailable",
             state.recorder.missing_media.len()
         )
     };
-    let mut kids: Vec<Child> = vec![
+    vec![
         Box::new(el("div", text("the circle")).attr("class", "hocket-eyebrow")),
         peer("You", "YU", amber, you_sub, true),
         Box::new(el("div", text(session_note)).attr("class", "hocket-handoff-note")),
-    ];
+    ]
+}
 
-    kids.push(command(
-        "Copy token",
-        "Copy your contact token to the clipboard",
-        HocketApp::copy_contact_token,
-    ));
+fn handoff(state: &HocketApp, identity_available: bool) -> Vec<Child> {
+    let mut kids = vec![];
+    if identity_available {
+        kids.push(command(
+            "Copy token",
+            "Copy your contact token to the clipboard",
+            HocketApp::copy_contact_token,
+        ));
+    }
     kids.push(Box::new(clickable(
         el("div", text("Paste recipient"))
             .attr("class", "hocket-project-command")
@@ -388,7 +445,7 @@ fn rail(state: &HocketApp) -> Child {
             el("div", text(format!("handing to {fingerprint}")))
                 .attr("class", "hocket-handoff-note"),
         ));
-        if state.can_hand_off() {
+        if identity_available && state.can_hand_off() {
             kids.push(Box::new(clickable(
                 el("div", text("Hand off"))
                     .attr("class", "hocket-project-command hocket-project-save")
@@ -439,7 +496,7 @@ fn rail(state: &HocketApp) -> Child {
             .attr("class", "hocket-handoff-card"),
         ));
     }
-    Box::new(el("div", kids).attr("class", "hocket-rail"))
+    kids
 }
 
 fn recorder_action(state: &mut HocketApp, action: RecorderAction) {

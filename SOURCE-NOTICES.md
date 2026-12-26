@@ -110,6 +110,7 @@ SPDX-License-Identifier: MPL-2.0
 - `ports/hocket/crates/hocket-genet/src/leaves.rs`
 - `ports/hocket/crates/hocket-genet/src/main.rs`
 - `ports/hocket/crates/hocket-genet/src/project_io.rs`
+- `ports/hocket/crates/hocket-genet/src/project_io/tests.rs`
 - `ports/hocket/crates/hocket-genet/src/scenario.rs`
 - `ports/hocket/crates/hocket-genet/src/state.rs`
 - `ports/hocket/crates/hocket-genet/src/theme.rs`
@@ -173,7 +174,8 @@ SPDX-License-Identifier: MPL-2.0
 - `examples/turnstone-practice/listening.html`
 - `examples/turnstone-practice/piano.html`
 - `examples/turnstone-transport/pane.html`
-- `ports/hocket/crates/hocket-genet/src/state/packs.rs`
+- `ports/hocket/crates/hocket-genet/src/state/bridge.rs`
+- `ports/hocket/crates/hocket-genet/src/state/dialogs.rs`
 - `ports/ringdown/apps/probe/build.rs`
 - `ports/ringdown/apps/probe/src/main.rs`
 - `ports/ringdown/apps/probe/tests/standards_cli.rs`

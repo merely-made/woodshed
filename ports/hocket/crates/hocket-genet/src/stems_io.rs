@@ -1,5 +1,5 @@
-use crate::project_io::ProjectScope;
-use armillary::{ActorHandle, Correlated, Wake, spawn};
+use hocket_app::Ticket;
+use armillary::{ActorHandle, Wake, spawn};
 use audio_stems::{ModelPaths, Precision, Separator, Stem, StemsError};
 use hocket_recorder::StemSource;
 use serde::Deserialize;
@@ -68,12 +68,12 @@ pub(crate) struct Separate {
 }
 
 pub(crate) struct StemRequest {
-    pub scope: ProjectScope,
-    pub command: Correlated<Separate>,
+    pub ticket: Ticket,
+    pub command: Separate,
 }
 pub(crate) struct StemReply {
-    pub scope: ProjectScope,
-    pub update: Correlated<StemUpdate>,
+    pub ticket: Ticket,
+    pub update: StemUpdate,
 }
 pub(crate) enum StemUpdate {
     Progress(f32),
@@ -116,21 +116,16 @@ fn spawn_with<M: StemModel + 'static>(
 ) -> (ActorHandle<StemRequest>, Receiver<StemReply>) {
     spawn(wake, move |commands, updates| {
         let mut cache = None;
-        while let Ok(StemRequest { scope, command }) = commands.recv() {
-            let emit = |value| {
-                updates.emit(StemReply {
-                    scope,
-                    update: Correlated::new(command.request, value),
-                })
-            };
+        while let Ok(StemRequest { ticket, command }) = commands.recv() {
+            let emit = |update| updates.emit(StemReply { ticket, update });
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                run(&command.value, &mut cache, &load, &|f| {
+                run(&command, &mut cache, &load, &|f| {
                     emit(StemUpdate::Progress(f))
                 })
             }));
             emit(match result {
                 Ok(Ok(stems)) => StemUpdate::Separated {
-                    source: command.value.source,
+                    source: command.source,
                     stems,
                 },
                 Ok(Err(StemsError::Cancelled)) => StemUpdate::Cancelled,

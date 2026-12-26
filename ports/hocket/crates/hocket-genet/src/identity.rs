@@ -119,7 +119,7 @@ fn admit_family_offer(
 }
 
 pub struct LocalIdentity {
-    speaker: CustodyIdentity,
+    speaker: Box<dyn IdentityProvider>,
     home: IdentityHome,
     data_root: PathBuf,
 }
@@ -148,7 +148,7 @@ impl LocalIdentity {
                 ));
             }
             return Ok(Self {
-                speaker: family,
+                speaker: Box::new(family),
                 home: IdentityHome::Family {
                     profile: family_profile,
                     protection,
@@ -160,7 +160,7 @@ impl LocalIdentity {
             .is_some_and(|c| c.profile == family_profile && c.public_key == family_token);
         if note.public_key == family_token || joined {
             return Ok(Self {
-                speaker: family,
+                speaker: Box::new(family),
                 home: IdentityHome::Family {
                     profile: family_profile,
                     protection,
@@ -180,7 +180,7 @@ impl LocalIdentity {
             ));
         }
         Ok(Self {
-            speaker: own,
+            speaker: Box::new(own),
             home: IdentityHome::Apart {
                 profile: note.profile,
                 family_profile,
@@ -250,7 +250,7 @@ impl LocalIdentity {
             &actual_losing_token,
             family.protection(),
         )?;
-        self.speaker = family;
+        self.speaker = Box::new(family);
         self.home = home;
         Ok(())
     }
@@ -317,6 +317,15 @@ impl IdentityProvider for LocalIdentity {
     fn attest_derived_key(&self, salt: &[u8]) -> Result<DerivedKeyAttestation, IdentityError> {
         self.speaker.attest_derived_key(salt)
     }
+
+    fn sign_derived(
+        &self,
+        salt: &[u8],
+        message: &[u8],
+    ) -> Result<([u8; 32], [u8; 64]), IdentityError> {
+        // Custody signs in place and never exports a derived keypair.
+        self.speaker.sign_derived(salt, message)
+    }
 }
 
 fn default_data_root() -> Result<PathBuf, IdentityError> {
@@ -366,6 +375,41 @@ mod tests {
     use personae::IdentityProvider;
 
     use super::*;
+
+    struct SignOnly(personae::InMemoryProvider);
+    impl IdentityProvider for SignOnly {
+        fn master_public_key(&self) -> Ed25519PublicKey {
+            self.0.master_public_key()
+        }
+        fn derive_keypair(&self, _: &[u8]) -> Result<Ed25519Keypair, IdentityError> {
+            Err(IdentityError::DerivationFailed(
+                "identity stays in custody".into(),
+            ))
+        }
+        fn attest_derived_key(&self, salt: &[u8]) -> Result<DerivedKeyAttestation, IdentityError> {
+            self.0.attest_derived_key(salt)
+        }
+        fn sign_derived(
+            &self,
+            salt: &[u8],
+            bytes: &[u8],
+        ) -> Result<([u8; 32], [u8; 64]), IdentityError> {
+            self.0.sign_derived(salt, bytes)
+        }
+    }
+
+    impl LocalIdentity {
+        pub(crate) fn isolated() -> Self {
+            Self {
+                speaker: Box::new(SignOnly(personae::InMemoryProvider::from_seed([41; 32]))),
+                home: IdentityHome::Family {
+                    profile: "test".into(),
+                    protection: "memory".into(),
+                },
+                data_root: PathBuf::new(),
+            }
+        }
+    }
 
     #[test]
     fn contact_token_round_trips_and_rejects_malformed() {

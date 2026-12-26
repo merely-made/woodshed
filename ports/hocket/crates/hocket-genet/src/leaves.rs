@@ -19,5 +19,5 @@ impl WaveformCache {
 }
 
 pub fn reconcile(registry: &mut LeafRegistry<u64>, cache: &mut WaveformCache, state: &AppState) {
-    cache.0.reconcile(registry, &state.recorder);
+    cache.0.reconcile(registry, &state.app.recorder);
 }

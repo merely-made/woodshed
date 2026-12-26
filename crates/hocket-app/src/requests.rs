@@ -119,7 +119,10 @@ impl HocketApp {
             return false;
         };
         match (task, update) {
-            (_, Update::Cancelled) => {
+            (task, Update::Cancelled) => {
+                if matches!(task, Task::LoadPack(_) | Task::RenderPack(..)) {
+                    self.pack_notice.clear();
+                }
                 self.continue_after_save = false;
                 self.project_status = ProjectStatus::Idle;
             },

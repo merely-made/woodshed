@@ -14,9 +14,10 @@ stream or play loops on a host's stream and record from its microphone
 feed. The Looper keeps its own playback.
 
 [`hocket-app`](../../crates/hocket-app) supplies the project, library, recorder
-and sharing controls for embedding. The standalone app shares its project
-types, preservation prompt and stylesheet. Its worker and dialog wiring still
-lives in the port. Custom styles should target `.hocket-app`, `.hocket-top`,
+and sharing controls in the standalone window and in other hosts. The desktop
+connects it to the audio devices, dialogs, clipboard, identity and workers.
+A worker prepares and writes hand-offs. The desktop asks Djinn to sign them.
+Custom styles should target `.hocket-app`, `.hocket-top`,
 `.hocket-rail` and the other prefixed classes.
 
 ## Status

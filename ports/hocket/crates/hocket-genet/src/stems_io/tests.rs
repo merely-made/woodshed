@@ -1,3 +1,4 @@
+use hocket_app::ProjectScope;
 use super::*;
 use armillary::RequestId;
 use hocket_model::{PhraseId, SessionId, TrackId};
@@ -81,23 +82,20 @@ fn actor_emits_correlated_progress_reuses_weights_and_handles_mid_run_cancellati
         };
         let request = RequestId(n);
         assert!(worker.command(StemRequest {
-            scope,
-            command: Correlated::new(
-                request,
-                Separate {
+            ticket: crate::test_ticket(scope, request),
+            command: Separate {
                     source,
                     samples: vec![0.25],
                     sample_rate: 48_000,
                     settings,
                     cancel: cancel.clone()
                 }
-            )
         }));
         let next = || {
             let reply = replies.recv_timeout(Duration::from_secs(5)).unwrap();
-            assert_eq!(reply.scope, scope);
-            assert_eq!(reply.update.request, request);
-            reply.update.value
+            assert_eq!(reply.ticket.scope, scope);
+            assert_eq!(reply.ticket.request, request);
+            reply.update
         };
         assert!(matches!(next(), StemUpdate::Progress(0.5)));
         if n == 1 {

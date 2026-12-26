@@ -53,10 +53,6 @@ path = "crates/hocket-engine/src/offline_tests.rs"
 reason = "Execute the production graph without enumerating or opening audio devices. Existing source-size debt; a responsibility split must preserve Offline and existing module visibility."
 
 [[exception]]
-path = "ports/hocket/crates/hocket-genet/src/state.rs"
-reason = "Standalone application services around the reusable Hocket recorder. Existing source-size debt; a responsibility split must preserve ProjectStatus, PersonaSwitch, PendingProject and existing module visibility."
-
-[[exception]]
 path = "ports/redshank/desktop/src/headed_receipt.rs"
 reason = "Automated native-window receipts, driven through desktop commands. Existing source-size debt; a responsibility split must preserve Mode, Stage, HeadedReceipt and existing module visibility."
 

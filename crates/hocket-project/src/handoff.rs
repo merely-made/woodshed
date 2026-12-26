@@ -119,17 +119,41 @@ impl From<hocket_model::HistoryError> for HandoffError {
     }
 }
 
-impl HandoffEnvelope {
-    pub const FORMAT_VERSION: u16 = 3;
+/// The signing identity stays with its owner. Only this public attestation
+/// travels to the worker, bound to the session being sent.
+pub struct HandoffSender {
+    session_id: SessionId,
+    sender: DerivedKeyAttestation,
+}
 
-    pub fn create(
-        bundle: &ProjectBundle,
-        media: &impl MediaStore,
-        recipient: Ed25519PublicKey,
+pub struct PreparedHandoff {
+    sender: HandoffSender,
+    recipient: [u8; 32],
+    payload: HandoffPayload,
+    unsigned: Vec<u8>,
+}
+
+impl HandoffSender {
+    pub fn attest(
+        session_id: SessionId,
         identity: &impl IdentityProvider,
     ) -> Result<Self, HandoffError> {
+        let sender = identity.attest_derived_key(&handoff_salt(session_id))?;
+        Ok(Self { session_id, sender })
+    }
+
+    /// Validate and copy the referenced media and encode the exact v3 signing input.
+    pub fn prepare(
+        self,
+        bundle: ProjectBundle,
+        media: &impl MediaStore,
+        recipient: Ed25519PublicKey,
+    ) -> Result<PreparedHandoff, HandoffError> {
+        if bundle.session.id != self.session_id {
+            return Err(HandoffError::SessionMismatch);
+        }
         bundle.validate().map_err(HandoffError::Manifest)?;
-        let references = referenced_media(bundle);
+        let references = referenced_media(&bundle);
         let missing: BTreeSet<MediaRef> = references
             .iter()
             .filter(|reference| media.get(reference).is_none())
@@ -153,32 +177,58 @@ impl HandoffEnvelope {
             handoff_media.insert(reference, buffer.clone());
         }
         let payload = HandoffPayload {
-            bundle: bundle.clone(),
+            bundle,
             media: handoff_media,
         };
-        let salt = handoff_salt(bundle.session.id);
-        let sender = identity.attest_derived_key(&salt)?;
         let recipient = recipient.to_bytes();
         let unsigned = UnsignedHandoff {
-            format_version: Self::FORMAT_VERSION,
-            session_id: bundle.session.id,
-            sender: &sender,
+            format_version: HandoffEnvelope::FORMAT_VERSION,
+            session_id: self.session_id,
+            sender: &self.sender,
             recipient,
             payload: &payload,
         };
-        let (signer, signature) = identity.sign_derived(&salt, &cbor_bytes(&unsigned)?)?;
+        let unsigned = cbor_bytes(&unsigned)?;
+        Ok(PreparedHandoff {
+            sender: self,
+            recipient,
+            payload,
+            unsigned,
+        })
+    }
+}
+
+impl PreparedHandoff {
+    pub fn sign(self, identity: &impl IdentityProvider) -> Result<HandoffEnvelope, HandoffError> {
+        let HandoffSender { sender, session_id } = self.sender;
+        let (signer, signature) =
+            identity.sign_derived(&handoff_salt(session_id), &self.unsigned)?;
         if sender.derived() != &signer {
             return Err(HandoffError::InvalidSenderAttestation);
         }
-        let signature = signature.to_vec();
-        Ok(Self {
-            format_version: Self::FORMAT_VERSION,
-            session_id: bundle.session.id,
+        Ok(HandoffEnvelope {
+            format_version: HandoffEnvelope::FORMAT_VERSION,
+            session_id,
             sender,
-            recipient,
-            payload,
-            signature,
+            recipient: self.recipient,
+            payload: self.payload,
+            signature: signature.to_vec(),
         })
+    }
+}
+
+impl HandoffEnvelope {
+    pub const FORMAT_VERSION: u16 = 3;
+
+    pub fn create(
+        bundle: &ProjectBundle,
+        media: &impl MediaStore,
+        recipient: Ed25519PublicKey,
+        identity: &impl IdentityProvider,
+    ) -> Result<Self, HandoffError> {
+        HandoffSender::attest(bundle.session.id, identity)?
+            .prepare(bundle.clone(), media, recipient)?
+            .sign(identity)
     }
 
     pub fn to_bytes(&self) -> Result<Vec<u8>, HandoffError> {

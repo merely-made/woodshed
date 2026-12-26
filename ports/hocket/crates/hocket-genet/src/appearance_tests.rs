@@ -60,8 +60,8 @@ fn click(host: &mut Host, action: &str) {
 fn shared_workshop_text_dispatch_preserves_recorder_and_applies_only_on_request() {
     let dir = tempfile::tempdir().unwrap();
     let mut host = mounted(&dir);
-    let session = serde_json::to_value(&host.state().session).unwrap();
-    let history_head = host.state().history.head;
+    let session = serde_json::to_value(&host.state().app.recorder.session).unwrap();
+    let history_head = host.state().app.recorder.history.head;
     click(&mut host, "toggle-appearance");
     click(&mut host, "edit-appearance");
     assert!(host.state().appearance.editor_open);
@@ -82,10 +82,10 @@ fn shared_workshop_text_dispatch_preserves_recorder_and_applies_only_on_request(
     click(&mut host, "back-to-hocket");
     assert!(!host.state().appearance.editor_open);
     assert_eq!(
-        serde_json::to_value(&host.state().session).unwrap(),
+        serde_json::to_value(&host.state().app.recorder.session).unwrap(),
         session
     );
-    assert_eq!(host.state().history.head, history_head);
+    assert_eq!(host.state().app.recorder.history.head, history_head);
 }
 
 #[test]
@@ -125,10 +125,11 @@ fn shared_fields_keep_usable_height_and_titlebar_controls_stay_inside_the_viewpo
     host.layout_at(1180.0, 700.0);
     click(&mut host, "toggle-appearance");
     click(&mut host, "edit-appearance");
-    let bar = host.with_dom(|dom| {
-        taproot::matching_classes(dom, &Selector::class("cambium-title-bar"))[0]
-    });
-    let before = host.visible_rect(bar).expect("visible application title bar");
+    let bar = host
+        .with_dom(|dom| taproot::matching_classes(dom, &Selector::class("cambium-title-bar"))[0]);
+    let before = host
+        .visible_rect(bar)
+        .expect("visible application title bar");
     host.move_to(300.0, 250.0);
     host.wheel(0.0, 4000.0);
     assert_eq!(host.visible_rect(bar), Some(before));
@@ -206,7 +207,9 @@ fn canonical_mode_changes_preserve_the_visible_record_dot() {
     let dir = tempfile::tempdir().unwrap();
     let mut host = mounted(&dir);
     let dot = |host: &Host| {
-        host.with_dom(|dom| taproot::matching_classes(dom, &Selector::class("hocket-recorder-record-core"))[0])
+        host.with_dom(|dom| {
+            taproot::matching_classes(dom, &Selector::class("hocket-recorder-record-core"))[0]
+        })
     };
     let baseline = host.computed_value(dot(&host), "background-color").unwrap();
     click(&mut host, "toggle-appearance");
@@ -238,7 +241,7 @@ fn canonical_mode_changes_preserve_the_visible_record_dot() {
 fn standalone_uses_one_shared_recorder_status_node() {
     let dir = tempfile::tempdir().unwrap();
     let host = mounted(&dir);
-    let status = host.state().recorder.audio_status_label().to_string();
+    let status = host.state().app.recorder.audio_status_label().to_string();
     let matches = host.with_dom(|dom| {
         taproot::matching_with_projection(
             dom,
@@ -261,12 +264,14 @@ fn standalone_uses_one_shared_recorder_status_node() {
 fn separate_stems_is_reachable_from_the_desktop_toolbar() {
     let dir = tempfile::tempdir().unwrap();
     let mut host = mounted(&dir);
-    let head = host.state().history.head;
-    let command = Selector::role("button")
-        .with_attr("aria-label", "Split the armed track's newest layer into stem tracks");
+    let head = host.state().app.recorder.history.head;
+    let command = Selector::role("button").with_attr(
+        "aria-label",
+        "Split the armed track's newest layer into stem tracks",
+    );
     assert!(host.click_on(&command));
-    assert!(host.state().project_status_label().contains("stem"));
-    assert_eq!(host.state().history.head, head);
+    assert!(host.state().app.project_status_label().contains("stem"));
+    assert_eq!(host.state().app.recorder.history.head, head);
 }
 
 #[test]
@@ -307,4 +312,17 @@ fn hocket_looks_as_the_system_wants_until_a_person_decides_for_it() {
     assert!(host.click_on(&mode("dark")));
     set(&mut host, Preferences::default());
     assert_eq!(shown(&host), Some(Mode::Dark));
+}
+
+#[test]
+fn update_scenario_can_still_target_the_desktop_download_action() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut host = mounted(&dir);
+    host.update(|state| {
+        state.apply_update_status(crate::update::UpdateStatus::Available {
+            version: "0.3.0".into(),
+        })
+    });
+    host.relayout();
+    assert!(host.click_on(&Selector::class("update-action").containing("download")));
 }

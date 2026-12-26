@@ -1,15 +1,15 @@
 mod appearance;
 #[cfg(test)]
 mod appearance_tests;
+mod appearance_view;
 #[cfg(test)]
 mod embedded_tests;
-mod appearance_view;
 mod identity;
 mod leaves;
 mod project_io;
 mod scenario;
 mod shared;
-mod shared_view;
+
 mod state;
 mod stems_io;
 mod theme;
@@ -96,9 +96,7 @@ fn boot_state(
     state.appearance = appearance::load();
     state.window_commands = commands.clone();
     state.protect_appearance_exports();
-    if shared::worker::wanted() {
-        state.open_shared_projects();
-    }
+    state.dispatch_requests();
     let sheet = state.appearance.take_stylesheet_change().unwrap();
     Init {
         state,
@@ -179,8 +177,13 @@ fn hooks(runtime: &Rc<RefCell<Runtime>>) -> HostHooks<AppState, Logic, Child> {
             });
             if allow && !defer_scenario_close(&close_runtime) {
                 let mut restarting = false;
-                ctx.runner.update(|state| restarting = state.apply_restart_after_close_guard());
-                if restarting { CloseDisposition::KeepVisible } else { CloseDisposition::Exit }
+                ctx.runner
+                    .update(|state| restarting = state.apply_restart_after_close_guard());
+                if restarting {
+                    CloseDisposition::KeepVisible
+                } else {
+                    CloseDisposition::Exit
+                }
             } else {
                 CloseDisposition::KeepVisible
             }
@@ -190,8 +193,8 @@ fn hooks(runtime: &Rc<RefCell<Runtime>>) -> HostHooks<AppState, Logic, Child> {
             if !runner.state().appearance.editor_open {
                 return named_field(runner, node).then(|| FocusedTextSlot {
                     node,
-                    get: Box::new(|state: &AppState| &state.shared.name),
-                    get_mut: Box::new(|state: &mut AppState| &mut state.shared.name),
+                    get: Box::new(|state: &AppState| state.app.project_name()),
+                    get_mut: Box::new(|state: &mut AppState| state.app.project_name_mut()),
                 });
             }
             let field = tabard_workshop::native_host::focused_field(
@@ -231,22 +234,25 @@ fn named_field(runner: &AppRunner, node: NodeId) -> bool {
     };
     let parent = dom.parent(node);
     attribute(node, "role").as_deref() == Some("textbox")
-        && parent.and_then(|parent| attribute(parent, "class")).as_deref() == Some("projects-name")
+        && parent
+            .and_then(|parent| attribute(parent, "class"))
+            .as_deref()
+            == Some("hocket-projects-name")
 }
 
 fn close_admission(state: &mut AppState) -> bool {
     if state.appearance.editor_open {
         state.appearance.close_app = true;
         if !state.appearance.workshop.request_close() {
-            state.wait_for_appearance_close();
+            state.app.defer_close();
             return false;
         }
     }
-    state.request_project_close()
+    state.app.request_close()
 }
 
 fn guard_exit(ctx: &mut AppCtx<'_, AppState, Logic, Child>, runtime: &Rc<RefCell<Runtime>>) {
-    if !*ctx.close && !ctx.runner.state().project_close_ready() {
+    if !*ctx.close && !ctx.runner.state().app.may_close() {
         return;
     }
     let mut allow = false;
@@ -350,4 +356,18 @@ fn main() {
         hooks(&runtime),
     )
     .expect("run app");
+}
+
+#[cfg(test)]
+fn test_ticket(
+    scope: hocket_app::ProjectScope,
+    request: armillary::RequestId,
+) -> hocket_app::Ticket {
+    let mut app =
+        hocket_app::HocketApp::new(leaves::STANDALONE_MOUNT, hocket_app::Services::files());
+    app.choose_project_to_open();
+    let mut ticket = app.drain_requests().next().unwrap().ticket;
+    ticket.scope = scope;
+    ticket.request = request;
+    ticket
 }

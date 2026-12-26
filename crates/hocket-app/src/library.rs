@@ -54,6 +54,21 @@ impl Projects {
 }
 
 impl HocketApp {
+    pub fn project_name(&self) -> &TextInput {
+        &self.shared.name
+    }
+    pub fn project_name_mut(&mut self) -> &mut TextInput {
+        &mut self.shared.name
+    }
+
+    /// Hosts may retain an open connection for each of the current and staged projects.
+    pub fn open_source(&self) -> Option<(Ticket, LibrarySource)> {
+        self.shared.open
+    }
+    pub fn staged_source(&self) -> Option<LibrarySource> {
+        self.shared.loaded.as_ref().map(|(_, source, _)| *source)
+    }
+
     pub fn open_library(&mut self) {
         if self.services.library && !self.shared.ready {
             self.submit(Command::Library(LibraryCommand::Open));

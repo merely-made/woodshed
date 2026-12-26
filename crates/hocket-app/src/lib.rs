@@ -36,7 +36,7 @@ pub use project::{ProjectRevision, ProjectScope, ProjectStatus};
 pub use protocol::*;
 use requests::Pending;
 use stems::Separation;
-pub use view::{PACK_CLASSES, preservation_panel, surface};
+pub use view::{HostControls, preservation_panel, surface, surface_with};
 
 /// Capabilities offered by this host. The default shows just the recorder.
 /// Enabling the library queues an open request during construction.
@@ -147,7 +147,7 @@ impl HocketApp {
     }
 
     /// Dispatch every drained request. Cancellation and failure are replies too.
-    pub fn drain_requests(&mut self) -> impl Iterator<Item = Request> {
+    pub fn drain_requests(&mut self) -> impl Iterator<Item = Request> + use<> {
         std::mem::take(&mut self.outbox).into_iter()
     }
 
@@ -156,6 +156,30 @@ impl HocketApp {
             generation: self.project_generation,
             session: self.recorder.session.id,
         }
+    }
+
+    pub fn project_path(&self) -> Option<&std::path::Path> {
+        self.project_path.as_deref()
+    }
+
+    pub fn pack_notice(&self) -> &str {
+        &self.pack_notice
+    }
+
+    /// Test a nonterminal worker response before prompting or signing.
+    pub fn awaiting(&self, ticket: Ticket) -> bool {
+        ticket.belongs_to(self) && self.pending.as_ref().is_some_and(|p| p.ticket == ticket)
+    }
+
+    pub fn report_host_error(&mut self, message: String) {
+        self.project_status = ProjectStatus::Error(message);
+    }
+
+    pub fn identity_changed(&mut self) {
+        self.cancel_preservation();
+        self.retire_project_work();
+        self.recipient = None;
+        self.shared.loaded = None;
     }
 
     fn retire_project_work(&mut self) {
@@ -218,7 +242,14 @@ impl HocketApp {
     }
 
     pub fn choose_project_copy(&mut self) {
-        if self.services.files && self.shared.ready && self.ready_for("saving") {
+        if self.shared.ready {
+            self.save_as();
+        }
+    }
+
+    /// Request a new file destination even if a project already has a path.
+    pub fn save_as(&mut self) {
+        if self.services.files && self.ready_for("saving") {
             self.save_project_at(None);
         }
     }

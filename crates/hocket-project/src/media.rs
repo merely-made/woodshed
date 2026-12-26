@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
 use hocket_model::MediaRef;
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MediaBuffer {
@@ -23,7 +24,9 @@ pub trait MediaStore {
 
 #[derive(Default, Clone, Debug)]
 pub struct InMemoryStore {
-    buffers: BTreeMap<MediaRef, MediaBuffer>,
+    // Sending a project snapshot to a worker must not copy PCM on the UI thread.
+    // Edits detach the index while retaining immutable buffers shared by snapshots.
+    buffers: Arc<BTreeMap<MediaRef, Arc<MediaBuffer>>>,
 }
 
 impl InMemoryStore {
@@ -32,32 +35,39 @@ impl InMemoryStore {
     }
 
     pub fn retain(&mut self, mut keep: impl FnMut(&MediaRef) -> bool) {
-        self.buffers.retain(|reference, _| keep(reference));
+        Arc::make_mut(&mut self.buffers).retain(|reference, _| keep(reference));
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&MediaRef, &MediaBuffer)> {
-        self.buffers.iter()
+        self.buffers
+            .iter()
+            .map(|(key, buffer)| (key, buffer.as_ref()))
     }
 
     pub fn total_frames(&self) -> usize {
-        self.buffers.values().map(|buffer| buffer.samples.len()).sum()
+        self.buffers
+            .values()
+            .map(|buffer| buffer.samples.len())
+            .sum()
     }
 }
 
 impl MediaStore for InMemoryStore {
     fn put(&mut self, samples: &[f32], sample_rate: u32) -> MediaRef {
         let media_ref = hash_buffer(samples, sample_rate);
-        self.buffers
+        Arc::make_mut(&mut self.buffers)
             .entry(media_ref)
-            .or_insert_with(|| MediaBuffer {
-                samples: samples.to_vec(),
-                sample_rate,
+            .or_insert_with(|| {
+                Arc::new(MediaBuffer {
+                    samples: samples.to_vec(),
+                    sample_rate,
+                })
             });
         media_ref
     }
 
     fn get(&self, reference: &MediaRef) -> Option<&MediaBuffer> {
-        self.buffers.get(reference)
+        self.buffers.get(reference).map(Arc::as_ref)
     }
 
     fn len(&self) -> usize {
@@ -78,6 +88,20 @@ pub fn hash_buffer(samples: &[f32], sample_rate: u32) -> MediaRef {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn worker_snapshot_shares_sample_storage_and_survives_later_removal() {
+        let mut live = InMemoryStore::new();
+        let key = live.put(&[0.5; 128], 48_000);
+        let snapshot = live.clone();
+        assert!(std::ptr::eq(
+            live.get(&key).unwrap(),
+            snapshot.get(&key).unwrap()
+        ));
+        live.retain(|_| false);
+        assert!(live.is_empty());
+        assert_eq!(snapshot.get(&key).unwrap().samples, [0.5; 128]);
+    }
 
     #[test]
     fn retain_keeps_only_accepted_buffers() {

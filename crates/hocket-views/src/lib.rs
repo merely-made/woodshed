@@ -72,7 +72,7 @@ pub fn transport<S: 'static>(
     state: &Recorder,
     mount: RecorderMount,
     layout: RecorderLayout,
-    dispatch: Dispatch<S>,
+    dispatch: impl Fn(&mut S, RecorderAction) + Clone + 'static,
     accessory: Option<Child<S>>,
 ) -> Child<S> {
     projected_transport(

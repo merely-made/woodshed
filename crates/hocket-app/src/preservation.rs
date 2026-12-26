@@ -67,6 +67,13 @@ impl HocketApp {
                 })
     }
 
+    /// An independent host prompt can defer an already approved close.
+    pub fn defer_close(&mut self) {
+        if self.close_approval.take().is_some() {
+            self.preservation = Some(Preservation::Close);
+        }
+    }
+
     pub fn cancel_preservation(&mut self) {
         self.preservation = None;
         self.continue_after_save = false;

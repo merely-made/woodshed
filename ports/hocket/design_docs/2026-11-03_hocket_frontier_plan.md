@@ -18,7 +18,8 @@ and physical audio qualification remain open.
   missing and corrupt layers on reopen and refuses any new loss. The shared
   engine plays on Woodshed's audio host and records through its microphone
   permission path. Two projects now run side by side in a Cambium harness
-  using `hocket-app`. Step 5 connects the desktop workers and dialogs.
+  using `hocket-app`. Standalone Hocket runs the same app with native workers
+  and dialogs. Step 6 adds the Woodshed panel.
 - [Stem separation](../../../design_docs/2026-12-04_hocket_stems_plan.md)
   runs in the standalone worker. The source remains muted and the stems
   take over together at the source position. Tiny-checkpoint and offline

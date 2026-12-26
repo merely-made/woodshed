@@ -1,8 +1,8 @@
 # Hocket as a panel in any host
 
 **Date:** 2026-12-24
-**Status (2026-12-26)** Steps 1 through 4 landed. Step 5 connects the
-standalone host to the shared app and splits hand-off work from signing.
+**Status (2026-12-26)** Steps 1 through 5 landed. Standalone Hocket runs
+the shared app. Step 6 mounts that app in a Woodshed panel.
 Mark ruled on [what the panel opens](#ruling) on 2026-12-24.
 **Parents:** [Hosted Hocket](2026-12-08_hosted_hocket_plan.md) (take ownership),
 [Hosted audio](2026-12-04_audio_host_mounts_plan.md) (one runtime, many mounts).
@@ -22,7 +22,7 @@ alone.
 | Model, project format, recorder transitions | Shared in root `crates/`, with no device or window code. |
 | Recorder view | Shared. `hocket_views::surface` takes any host state type, and `examples/two_mounts.rs` runs two recorders in one window on synthetic audio. |
 | Audio slot | Shared in `crates/hocket-engine`. The owner services the graph. Hocket can play on an output-only host and record from the host's microphone feed. |
-| Application | [`hocket-app`](../crates/hocket-app/) owns the portable state, views and host requests. The desktop still runs its own worker orchestration and transitions until step 5. |
+| Application | [`hocket-app`](../crates/hocket-app/) owns the portable state, views and host requests. The desktop runs that app and supplies its native services. |
 | Embedding descriptor | None. Redshank has one (`ports/redshank/surfaces/src/surface_api.rs`). |
 | A host that takes such a surface | Turnstone does: `src/contributed_surface.rs` admits retained sessions, paints their leaves, and handles focus and accessibility. Redshank's dock is a live example. |
 
@@ -191,10 +191,8 @@ and its name, including edits during a save.
 The [two-app test](../ports/hocket/crates/hocket-genet/src/embedded_tests.rs)
 mounts separate projects with the same track ID in one Cambium window harness.
 It clicks rendered Save controls, swaps a reply, unmounts one set of waveform
-leaves and checks the computed colors on each mount. The desktop shares the
-project types, preservation controls and prefixed stylesheet. Its workers,
-native dialogs and signing still use the existing desktop state. The Woodshed
-panel follows in step 6.
+leaves and checks the computed colors on each mount. The shared app supplies
+project types, preservation controls and a prefixed stylesheet.
 
 **Done when:** `hocket-app` depends on none of `firewheel`, `rfd`,
 `genet-clipboard`, `cambium-desktop` or `tabard-workshop`; two `HocketApp`s
@@ -203,12 +201,28 @@ styles.
 
 ### 5. Make the standalone app a thin host
 
-Split hand-off here, as Mark ruled on 2026-12-23: a worker hashes, copies and
-encodes, and the UI thread only signs. `state.rs::hand_off` still does all of it
-on the UI thread. The file format stays.
+**Progress, 2026-12-26.** The [desktop](../ports/hocket/crates/hocket-genet/src/state.rs)
+hosts one `HocketApp`. Its [bridge](../ports/hocket/crates/hocket-genet/src/state/bridge.rs)
+drains requests into dialogs, clipboard access and workers. Replies carry the
+original ticket. The host keeps library connections and their merge bases
+while a project is open or staged. The shared app handles project transitions
+and decides whether a pending close or replacement can proceed.
 
-Otherwise `hocket-genet` drains requests into its existing workers and dialogs,
-and behavior does not change.
+For [hand-off](../crates/hocket-project/src/handoff.rs), a snapshot shares
+immutable audio with the recorder. The worker checks hashes, copies referenced
+audio and encodes the v3 signing input. The UI asks the current identity to
+attest and sign. It accepts a preparation once for the live request. The
+worker encodes and writes the signed file. The identity stays with the host.
+
+The nine unchanged [scenarios](../ports/hocket/scenarios/) ran on an isolated
+X11 display with software rendering and audio devices disabled. The appearance
+runs passed at 1180×980 and 1180×700. Keep the pointer outside the window
+during the smaller run. Hovering over the tracks can change the scrollbar
+between captures. The project runs used native dialogs and the X clipboard
+with a test signing identity.
+After a fresh launch, the saved project and its history matched, and each WAV
+export matched the reference byte for byte. The update scenarios used a test
+transport. These runs leave live Djinn and update delivery unverified.
 
 **Done when:** its lifecycle, correlation and appearance tests pass with no
 fewer cases than before; the `.scn` scenarios run unchanged; `state.rs` holds
