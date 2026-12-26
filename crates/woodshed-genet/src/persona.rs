@@ -335,6 +335,7 @@ pub(crate) fn install_persona_state(
     let event_clock = ui.event_clock;
     let audio_availability = ui.audio_availability.clone();
     let audio_error = ui.audio_error.clone();
+    let system_preferences = ui.system_preferences;
     let appearance = std::mem::take(&mut ui.appearance);
     let midi = std::mem::take(&mut ui.midi);
     let authoring_available = ui.appearance_authoring_available;
@@ -348,6 +349,7 @@ pub(crate) fn install_persona_state(
     ui.event_clock = event_clock;
     ui.audio_availability = audio_availability;
     ui.audio_error = audio_error;
+    ui.system_preferences = system_preferences;
     ui.appearance = appearance;
     ui.appearance.reset_active();
     ui.appearance.reset_font_editor(&ui.app_settings.appearance);

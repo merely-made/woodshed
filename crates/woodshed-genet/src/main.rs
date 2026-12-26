@@ -151,8 +151,6 @@ fn boot_state(
     }
     appearance::load_library(&mut ui, &shared);
     shared.theme = ui.theme();
-    shared.reduce_motion = ui.app_settings.accessibility.reduce_motion;
-    shared.text_scale = ui.app_settings.accessibility.text_scale.clone();
     let sheet = appearance::stylesheet(&ui);
     shared.appearance_sheet = Some(sheet.clone());
     if !device_free_receipt {
@@ -222,6 +220,7 @@ fn hooks(
     HostHooks {
         frame: Box::new(move |ctx: &mut Ctx<'_>| {
             let mut shared = frame_shared.borrow_mut();
+            appearance::follow_preferences(&mut shared, ctx);
             if !capture_persistence::session_current(&shared, ctx.runner.state()) {
                 sync::after_dispatch(&mut shared, ctx);
             }
@@ -290,6 +289,7 @@ fn hooks(
         }),
         after_dispatch: Box::new(move |ctx: &mut Ctx<'_>| {
             let mut shared = dispatch_shared.borrow_mut();
+            appearance::follow_preferences(&mut shared, ctx);
             if !ctx.runner.state().practice_discard_close {
                 sync::after_dispatch(&mut shared, ctx);
             } else {

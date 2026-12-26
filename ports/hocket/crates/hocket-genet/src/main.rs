@@ -141,6 +141,7 @@ fn hooks(runtime: &Rc<RefCell<Runtime>>) -> HostHooks<AppState, Logic, Child> {
         prepare_presentation: Box::new(|_, _| None),
         frame: Box::new(move |ctx| {
             let mut runtime = frame_runtime.borrow_mut();
+            follow_preferences(ctx);
             drain_worker_updates(ctx, &runtime);
             ctx.runner.update(AppState::tick);
             if ctx.runner.state().appearance.editor_open {
@@ -156,6 +157,7 @@ fn hooks(runtime: &Rc<RefCell<Runtime>>) -> HostHooks<AppState, Logic, Child> {
         }),
         after_dispatch: Box::new(move |ctx| {
             ctx.runner.update(AppState::tick);
+            follow_preferences(ctx);
             appearance_dispatch(ctx);
             guard_exit(ctx, &dispatch_runtime);
         }),
@@ -266,6 +268,26 @@ fn defer_scenario_close(runtime: &Rc<RefCell<Runtime>>) -> bool {
     };
     lane.request_close();
     true
+}
+
+/// Hocket hears what the system wants, and its window what a person chose for Hocket alone.
+fn follow_preferences(ctx: &mut AppCtx<'_, AppState, Logic, Child>) {
+    let mut is_new = false;
+    ctx.follow_preferences(
+        |state| state.appearance.preferences(),
+        |state, system| {
+            state.appearance.hear_system(system);
+            is_new = true;
+        },
+    );
+    if is_new {
+        let mut sheet = None;
+        ctx.runner
+            .update(|state| sheet = state.appearance.take_stylesheet_change());
+        if sheet.is_some() {
+            *ctx.set_sheet = sheet;
+        }
+    }
 }
 
 fn appearance_dispatch(ctx: &mut AppCtx<'_, AppState, Logic, Child>) {

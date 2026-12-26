@@ -151,6 +151,13 @@ centre, title for suggestions).
     the re-skin condition in `after_dispatch` now fires on a11y changes too, not
     just theme changes. Verified in-app: the board's root markers gained their
     ring, the whole UI enlarged at Larger, all three toggles registered.
+  - **Since 2026-12-26 the page follows the system.** Contrast, text size and
+    motion are as the system has them until a person chooses otherwise on this
+    page, whose rows are Cambium's `preference_rows`. `AccessibilitySettings`
+    holds the choices (`less_motion`, `more_contrast`, `text_size`, each `None`
+    until chosen) and still reads files with `reduce_motion` and `text_scale`.
+    Text size is the scale of the whole window now, so nothing rewrites the
+    sheet. More contrast brings the high-contrast mode of the theme.
 - **Tier 3 — keyboard the board.** Arrow between markers, mark / draw / play by
   key, so the practice loop is operable without a mouse. Serves motor-impaired
   players who cannot hit small targets.

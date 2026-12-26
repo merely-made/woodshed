@@ -4,7 +4,7 @@ use std::{collections::BTreeSet, io};
 
 use tabard::theme::choice::ThemeChoice;
 use tabard::theme::registry::{Mode, ThemeSource};
-use tabard::{Theme, ThemePresentation};
+use tabard::{SystemLook, Theme, ThemePresentation, resolve_theme_in};
 use tabard_workshop::WorkshopState;
 use tinct::Palette;
 use woodshed_core::settings::AppearanceSettings;
@@ -12,7 +12,12 @@ use woodshed_core::settings::AppearanceSettings;
 use crate::theme::{ThemeMode, stage_css, stage_css_from_roles};
 
 pub mod fonts;
+mod preferences;
 mod view;
+pub(crate) use preferences::{
+    SHOWN_PREFERENCES, held_preferences, keep_preferences, preference_controls,
+};
+pub use preferences::follow_preferences;
 pub use view::{appearance_page, appearance_stylesheet, workshop_screen};
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -42,6 +47,7 @@ pub struct AppearanceState {
     pub workshop_open: bool,
     pub font_editor: tabard_workshop::fonts::FontRoleEditor,
     pub available_fonts: Vec<String>,
+    look: SystemLook,
     active: RefCell<Option<(AppearanceSettings, AppearanceResolution)>>,
     pending: Option<AppearanceSelection>,
 }
@@ -64,6 +70,7 @@ impl AppearanceState {
             workshop_open: false,
             font_editor: tabard_workshop::fonts::FontRoleEditor::new(Default::default()),
             available_fonts: Vec::new(),
+            look: SystemLook::default(),
             active: RefCell::new(None),
             pending: None,
         }
@@ -87,6 +94,7 @@ impl AppearanceState {
             workshop_open: false,
             font_editor: tabard_workshop::fonts::FontRoleEditor::new(Default::default()),
             available_fonts: Vec::new(),
+            look: SystemLook::default(),
             active: RefCell::new(None),
             pending: None,
         })
@@ -167,10 +175,18 @@ impl AppearanceState {
     }
 
     fn resolve_current(&self, settings: &AppearanceSettings) -> AppearanceResolution {
+        self.resolve_with(settings, self.definition(&self.choice(settings).theme_id))
+    }
+
+    fn resolve_with(
+        &self,
+        settings: &AppearanceSettings,
+        theme: Option<Theme>,
+    ) -> AppearanceResolution {
         let choice = self.choice(settings);
-        let mut reason = None;
-        let theme = self.definition(&choice.theme_id).unwrap_or_else(|| {
-            reason = Some(format!(
+        let mut notices = Vec::new();
+        let theme = theme.unwrap_or_else(|| {
+            notices.push(format!(
                 "Theme {} is unavailable; using {}.",
                 choice.theme_id, settings.theme
             ));
@@ -178,33 +194,33 @@ impl AppearanceState {
                 .unwrap_or_default()
                 .definition()
         });
-        let mut mode = choice
-            .theme_mode
-            .clone()
-            .unwrap_or_else(|| default_mode(&theme));
-        if matches!(mode, Mode::Custom(_)) && theme.mode_sheet(&mode).is_none() {
-            reason = Some(format!(
-                "Mode {} is unavailable; using the theme default.",
-                mode.label()
-            ));
-            mode = default_mode(&theme);
-        }
-        match render(&theme, &mode) {
-            Ok((palette, stylesheet, presentation_notice)) => AppearanceResolution {
-                theme: theme.clone(),
-                mode,
-                palette,
-                stylesheet: fonts::with_requests(
-                    &stylesheet,
-                    &theme,
-                    &choice.fonts,
-                    &self.available_fonts,
-                ),
-                base_stylesheet: stylesheet,
-                fallback_reason: match (reason, presentation_notice) {
-                    (Some(reason), Some(notice)) => Some(format!("{reason} {notice}")),
-                    (reason, notice) => reason.or_else(|| notice.map(str::to_owned)),
-                },
+        let shown = resolve_theme_in(theme, &choice, self.look)
+            .map_err(|error| error.to_string())
+            .and_then(|shown| {
+                let mode = shown
+                    .resolved
+                    .theme_mode
+                    .expect("a resolved mode is explicit");
+                let rendered = rendered(&shown.theme, &mode, shown.presentation)?;
+                Ok((shown.theme, mode, shown.diagnostics, rendered))
+            });
+        match shown {
+            Ok((theme, mode, diagnostics, (palette, stylesheet, notice))) => {
+                notices.extend(diagnostics.iter().map(ToString::to_string));
+                notices.extend(notice.map(str::to_owned));
+                AppearanceResolution {
+                    mode,
+                    palette,
+                    stylesheet: fonts::with_requests(
+                        &stylesheet,
+                        &theme,
+                        &choice.fonts,
+                        &self.available_fonts,
+                    ),
+                    theme,
+                    base_stylesheet: stylesheet,
+                    fallback_reason: (!notices.is_empty()).then(|| notices.join(" ")),
+                }
             },
             Err(error) => {
                 let theme = ThemeMode::Slate.definition();
@@ -225,6 +241,35 @@ impl AppearanceState {
         }
     }
 
+    pub fn look(&self) -> SystemLook {
+        self.look
+    }
+
+    /// How the system wants every app to look, or the person this one. The theme stays as it was
+    /// when it was applied, whatever the library holds by now.
+    pub fn set_look(&mut self, look: SystemLook) {
+        self.look = look;
+        let again = |state: &Self, settings: &AppearanceSettings, shown: AppearanceResolution| {
+            let id = state.choice(settings).theme_id;
+            state.resolve_with(settings, Some(shown.theme).filter(|theme| theme.id == id))
+        };
+        if let Some((settings, shown)) = self.active.take() {
+            let shown = again(self, &settings, shown);
+            *self.active.get_mut() = Some((settings, shown));
+        }
+        if let Some(AppearanceSelection {
+            settings,
+            presentation,
+        }) = self.pending.take()
+        {
+            let presentation = again(self, &settings, presentation);
+            self.pending = Some(AppearanceSelection {
+                settings,
+                presentation,
+            });
+        }
+    }
+
     pub fn select(
         &self,
         settings: &mut AppearanceSettings,
@@ -239,10 +284,13 @@ impl AppearanceState {
         if let Some(builtin) = ThemeMode::from_theme_id(&theme.id) {
             settings.theme = builtin.label().into();
         }
-        let fonts = self.choice(settings).fonts;
-        let mut choice = ThemeChoice::new(theme.id, mode);
-        choice.fonts = fonts;
-        settings.theme_choice = Some(choice);
+        let previous = self.choice(settings);
+        settings.theme_choice = Some(ThemeChoice {
+            // Another theme leaves this to the system as before; a mode is a decision.
+            scheme_by_system: previous.scheme_by_system && mode.is_none(),
+            fonts: previous.fonts,
+            ..ThemeChoice::new(theme.id, mode)
+        });
         Ok(())
     }
 
@@ -289,6 +337,19 @@ impl AppearanceState {
             settings: candidate,
         });
         Ok(())
+    }
+
+    /// Leaves light or dark to the system.
+    pub fn request_scheme_by_system(&mut self, settings: &AppearanceSettings) {
+        let mut candidate = settings.clone();
+        candidate.theme_choice = Some(ThemeChoice {
+            scheme_by_system: true,
+            ..self.choice(settings)
+        });
+        self.pending = Some(AppearanceSelection {
+            presentation: self.resolve_current(&candidate),
+            settings: candidate,
+        });
     }
 
     pub fn request_workshop_selection(
@@ -369,11 +430,19 @@ fn default_mode(theme: &Theme) -> Mode {
     tabard::theme::seed::default_mode_for_def(theme)
 }
 
-fn render(theme: &Theme, mode: &Mode) -> Result<(Palette, String, Option<&'static str>), String> {
-    match theme
-        .presentation_for_mode(mode)
-        .map_err(|error| error.to_string())?
-    {
+type Rendered = (Palette, String, Option<&'static str>);
+
+fn render(theme: &Theme, mode: &Mode) -> Result<Rendered, String> {
+    let presentation = theme.presentation_for_mode(mode);
+    rendered(theme, mode, presentation.map_err(|error| error.to_string())?)
+}
+
+fn rendered(
+    theme: &Theme,
+    mode: &Mode,
+    presentation: ThemePresentation,
+) -> Result<Rendered, String> {
+    match presentation {
         ThemePresentation::Derived(resolved) => Ok((
             resolved.palette,
             format!(

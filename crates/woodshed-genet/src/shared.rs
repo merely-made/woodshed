@@ -226,8 +226,6 @@ pub struct Shared {
 
     pub theme: ThemeMode,
     pub appearance_sheet: Option<String>,
-    pub reduce_motion: bool,
-    pub text_scale: String,
 
     pub last_song: Option<woodshed_core::song::SongDoc>,
     pub last_loop_plan: Option<woodshed_core::loop_plan::LoopPlan>,
@@ -287,8 +285,6 @@ impl Shared {
             pending_roster,
             theme: ThemeMode::default(),
             appearance_sheet: None,
-            reduce_motion: false,
-            text_scale: "Normal".into(),
             last_song: None,
             last_loop_plan: None,
             last_audio_session: None,
@@ -308,15 +304,9 @@ impl Shared {
         }))
     }
 
-    pub fn accessible_sheet(&self) -> String {
-        if let Some(sheet) = &self.appearance_sheet {
-            return sheet.clone();
-        }
-        woodshed_views::theme::apply_accessibility(
-            self.theme.css(),
-            self.reduce_motion,
-            woodshed_views::theme::text_scale_factor(&self.text_scale),
-        )
+    pub fn sheet(&self) -> String {
+        let sheet = self.appearance_sheet.clone();
+        sheet.unwrap_or_else(|| self.theme.css())
     }
 
     pub fn reskin_sheet(&mut self, sheet: String) -> Option<String> {

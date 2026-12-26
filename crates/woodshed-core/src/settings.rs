@@ -332,31 +332,6 @@ pub struct LooperSettings {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioMidiSettings {}
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct AccessibilitySettings {
-    #[serde(default)]
-    pub reduce_motion: bool,
-    #[serde(default)]
-    pub distinguish_root: bool,
-    #[serde(default = "default_text_scale")]
-    pub text_scale: String,
-}
-
-fn default_text_scale() -> String {
-    "Normal".into()
-}
-
-impl Default for AccessibilitySettings {
-    fn default() -> Self {
-        Self {
-            reduce_motion: false,
-            distinguish_root: false,
-            text_scale: default_text_scale(),
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WindowSettings {
     pub x: f64,
@@ -366,6 +341,8 @@ pub struct WindowSettings {
     pub maximized: bool,
 }
 
+mod accessibility;
+pub use accessibility::AccessibilitySettings;
 mod guitar_events;
 pub use guitar_events::{GuitarEventRoute, GuitarEvents, LooperTransport};
 mod suggestions;

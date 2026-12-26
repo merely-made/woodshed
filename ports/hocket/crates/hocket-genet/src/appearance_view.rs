@@ -1,3 +1,4 @@
+use cambium::preferences::{Preference, preference_rows};
 use cambium::{PointerClick, button, el, lens, text};
 use tabard_workshop::embedded_workshop_view;
 
@@ -19,7 +20,7 @@ pub const APPEARANCE_CSS: &str = "
 .hocket-desktop > .hocket-app { flex:1;height:auto;min-height:0; }
 .hocket-appearance { max-height:35vh;overflow:scroll;flex-shrink:0; }
 
-.hocket-appearance { display: block; padding: 14px 24px; background: var(--surface); color: var(--text); }
+.hocket-appearance { display: block; padding: 14px 24px; background: var(--surface); color: var(--text); --cambium-setting-label-text: var(--text-dim); }
 .hocket-appearance-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .hocket-appearance-options button, .hocket-appearance-edit { display: block; padding: 8px 12px; border: 1px solid currentColor; background: transparent; color: inherit; }
 .hocket-appearance-options button[aria-pressed=\"true\"] { background: var(--voice-amber); color: #17130e; }
@@ -91,14 +92,17 @@ pub fn panel(state: &AppState) -> Child {
                 ) as Child
             }),
     );
-    let modes: Vec<Child> = appearance
+    let preferences = appearance.preferences();
+    let by_system = appearance.is_scheme_by_system();
+    let mut modes: Vec<Child> = appearance
         .modes()
         .into_iter()
         .map(|mode| {
             let key = mode.as_key();
-            let active = appearance
-                .applied()
-                .is_some_and(|resolved| resolved.resolved.theme_mode.as_ref() == Some(&mode));
+            let is_shown = |theme: &tabard::ResolvedThemeChoice| {
+                theme.resolved.theme_mode.as_ref() == Some(&mode)
+            };
+            let active = !by_system && appearance.applied().is_some_and(is_shown);
             Box::new(
                 button(
                     mode.label(),
@@ -115,6 +119,16 @@ pub fn panel(state: &AppState) -> Child {
             ) as Child
         })
         .collect();
+    modes.push(Box::new(
+        button(
+            Preference::Scheme.system_label(preferences.system),
+            |state: &mut AppState, _: PointerClick| {
+                state.appearance.request_scheme_by_system();
+            },
+        )
+        .attr("data-appearance-mode", "system")
+        .attr("aria-pressed", by_system.to_string()),
+    ));
     let mut children: Vec<Child> = vec![
         Box::new(el("h2", text("Appearance"))),
         Box::new(
@@ -127,6 +141,16 @@ pub fn panel(state: &AppState) -> Child {
                 .attr("class", "hocket-appearance-options")
                 .attr("aria-label", "Presentation mode"),
         ),
+        Box::new(preference_rows(
+            preferences.choices,
+            preferences.system,
+            &[
+                Preference::Contrast,
+                Preference::TextScale,
+                Preference::Motion,
+            ],
+            |state: &mut AppState, choices| state.appearance.choose_preferences(choices),
+        )),
     ];
     children.extend(appearance.diagnostics().into_iter().map(|notice| {
         Box::new(

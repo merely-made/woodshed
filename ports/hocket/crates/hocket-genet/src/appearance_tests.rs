@@ -268,3 +268,43 @@ fn separate_stems_is_reachable_from_the_desktop_toolbar() {
     assert!(host.state().project_status_label().contains("stem"));
     assert_eq!(host.state().history.head, head);
 }
+
+#[test]
+fn hocket_looks_as_the_system_wants_until_a_person_decides_for_it() {
+    use cambium::preferences::{Contrast, Preferences, Scheme};
+    use tabard::theme::registry::Mode;
+    let dir = tempfile::tempdir().unwrap();
+    let mut host = mounted(&dir);
+    let set = |host: &mut Host, system: Preferences| {
+        host.set_system_preferences(system);
+        host.after_dispatch();
+        host.relayout();
+    };
+    let shown = |host: &Host| {
+        let applied = host.state().appearance.applied()?;
+        applied.resolved.theme_mode.clone()
+    };
+    let strong_day = Preferences {
+        contrast: Contrast::More,
+        scheme: Some(Scheme::Light),
+        ..Preferences::default()
+    };
+    assert_eq!(shown(&host), None);
+    set(&mut host, strong_day);
+    assert_eq!(
+        shown(&host),
+        Some(Mode::HcDark),
+        "it stays dark until a person leaves that to the system"
+    );
+    click(&mut host, "toggle-appearance");
+    let mode = |mode| Selector::role("button").with_attr("data-appearance-mode", mode);
+    assert!(host.click_on(&mode("system")));
+    assert_eq!(shown(&host), Some(Mode::HcLight));
+    let normal = Selector::role("radio").with_attr("aria-label", "Normal");
+    assert!(host.click_on(&normal));
+    assert_eq!(shown(&host), Some(Mode::Light));
+    assert!(dir.path().join("preferences.json").exists());
+    assert!(host.click_on(&mode("dark")));
+    set(&mut host, Preferences::default());
+    assert_eq!(shown(&host), Some(Mode::Dark));
+}

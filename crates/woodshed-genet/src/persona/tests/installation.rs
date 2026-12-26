@@ -83,13 +83,18 @@ fn switching_persona_retains_the_global_authored_library_but_restores_incoming_s
     ui.appearance_notice = Some("Outgoing application selection applied.".into());
     ui.appearance_close_app = true;
     ui.set_theme(ThemeMode::Parchment);
-    ui.app_settings.accessibility.reduce_motion = true;
+    ui.app_settings.accessibility.less_motion = Some(true);
+    ui.system_preferences.text_scale = 1.5;
 
     reset_for_persona(&mut ui);
     assert_eq!(
         ui.app_settings,
         AppSettings::default(),
         "outgoing persona settings must not survive"
+    );
+    assert_eq!(
+        ui.system_preferences.text_scale, 1.5,
+        "the system is the same for every persona"
     );
     assert!(!ui.appearance_close_app);
     assert!(ui.appearance_notice.is_none());

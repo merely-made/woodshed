@@ -341,7 +341,7 @@ impl UiState {
     }
 
     fn app_reduces_motion(&self) -> bool {
-        self.app_settings.accessibility.reduce_motion
+        self.preferences().now().motion == cambium::preferences::Motion::Reduced
     }
 
     fn overview_motion_reduced(&self) -> bool {
@@ -1152,7 +1152,7 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
                         el(
                             "div",
                             text(if ui.app_reduces_motion() {
-                                "Reduce motion is on in Settings: arrangement and atmosphere stay still."
+                                "Motion is reduced, in Settings or by the system: arrangement and atmosphere stay still."
                             } else if ui.overview_reduced_motion {
                                 "Reduced motion: arrangement and atmosphere stay still."
                             } else if ui.overview_motion {
@@ -1709,7 +1709,8 @@ mod tests {
     }
 
     #[test]
-    fn app_reduce_motion_stills_the_overview_and_its_status_line() {
+    fn less_motion_stills_the_overview_and_its_status_line() {
+        use cambium::preferences::Motion;
         use cambium_genet_winit_host::Harness;
         use taproot::Selector;
 
@@ -1721,7 +1722,7 @@ mod tests {
         assert!(ui.tick_overview_dynamics());
         assert!(ui.tick_overview_atmosphere());
 
-        ui.app_settings.accessibility.reduce_motion = true;
+        ui.system_preferences.motion = Motion::Reduced;
         let revision = ui.overview_ambient.revision();
         assert!(!ui.tick_overview_dynamics());
         assert!(!ui.tick_overview_atmosphere());
@@ -1730,7 +1731,7 @@ mod tests {
         let mut host = Harness::new("", ui, screen as fn(&UiState) -> UiChild);
         host.layout_at(1180.0, 4000.0);
         let status = Selector::class("overview-detail")
-            .containing("Reduce motion is on in Settings: arrangement and atmosphere stay still.");
+            .containing("Motion is reduced, in Settings or by the system");
         assert_eq!(
             host.with_dom(|dom| taproot::matching_classes(dom, &status).len()),
             1
@@ -1742,7 +1743,7 @@ mod tests {
         assert!(host.state().overview_motion);
         assert!(!host.state().overview_reduced_motion);
 
-        host.update(|ui| ui.app_settings.accessibility.reduce_motion = false);
+        host.update(|ui| ui.app_settings.accessibility.less_motion = Some(false));
         host.layout_at(1180.0, 4000.0);
         for toggle in ["overview-motion-toggle", "overview-reduced-motion-toggle"] {
             let on = Selector::class(toggle).with_attr("aria-disabled", "false");

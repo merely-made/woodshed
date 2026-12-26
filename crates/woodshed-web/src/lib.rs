@@ -7,9 +7,9 @@ use std::rc::Rc;
 
 use audio::WebAudio;
 use cambium_genet_web_host::mount;
-use cambium_rootstock::{CloseDisposition, HostFont, HostHooks, HostOptions, Init};
+use cambium_rootstock::{AppCtx, CloseDisposition, HostFont, HostHooks, HostOptions, Init};
 use wasm_bindgen::prelude::*;
-use woodshed_views::appearance::appearance_stylesheet;
+use woodshed_views::appearance::{appearance_stylesheet, follow_preferences};
 use woodshed_views::leaf_sync::{self, LeafSync};
 use woodshed_views::stage::{UiChild, UiState, ViewportClass, stage_root};
 
@@ -50,6 +50,16 @@ fn browser_fonts() -> Vec<HostFont> {
 struct WebShared {
     leaf_sync: LeafSync,
     sheet: String,
+}
+
+impl WebShared {
+    fn reskin(&mut self, ctx: &mut AppCtx<'_, UiState, Logic, UiChild>) {
+        let sheet = appearance_stylesheet(ctx.runner.state());
+        if sheet != self.sheet {
+            self.sheet = sheet.clone();
+            *ctx.set_sheet = Some(sheet);
+        }
+    }
 }
 
 #[wasm_bindgen]
@@ -99,17 +109,16 @@ pub async fn start(canvas_id: Option<String>) -> Result<(), JsValue> {
                 animating = ui.tick_overview_dynamics() | ui.tick_overview_atmosphere() | sounding;
             });
             let mut shared = frame.borrow_mut();
+            if follow_preferences(ctx) {
+                shared.reskin(ctx);
+            }
             leaf_sync::sync_all(&mut shared.leaf_sync, ctx.runner.state(), ctx.leaves);
             animating
         }),
         after_dispatch: Box::new(move |ctx| {
             ctx.runner.update(|ui| dispatch_audio.borrow_mut().push(ui));
-            let sheet = appearance_stylesheet(ctx.runner.state());
-            let mut shared = dispatch.borrow_mut();
-            if sheet != shared.sheet {
-                shared.sheet = sheet.clone();
-                *ctx.set_sheet = Some(sheet);
-            }
+            follow_preferences(ctx);
+            dispatch.borrow_mut().reskin(ctx);
         }),
         after_frame: Box::new(|_ctx| {}),
         prepare_presentation: Box::new(|_, _| None),

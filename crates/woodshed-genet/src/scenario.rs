@@ -243,7 +243,7 @@ pub(crate) fn number_fixture_cards(ui: &mut UiState) {
 
 pub fn from_env(shared: Rc<RefCell<Shared>>) -> Option<mandrake::Lane<Product>> {
     let config = mandrake::LaneConfig::from_env("WOODSHED")?;
-    let sheet = shared.borrow().accessible_sheet();
+    let sheet = shared.borrow().sheet();
     Some(
         mandrake::Lane::from_config(
             config,
@@ -1222,7 +1222,7 @@ pub fn drive(lane: &mut mandrake::Lane<Product>, ctx: &mut Ctx<'_>) {
         let product = lane.product_mut();
         let mut shared = product.shared.borrow_mut();
         note_events(&mut shared, ctx.runner.state());
-        product.sheet = shared.accessible_sheet();
+        product.sheet = shared.sheet();
     }
     lane.after_frame(ctx);
 }
@@ -3302,7 +3302,7 @@ impl Automatable for Probe<'_, '_> {
             name: "woodshed",
             dom: &dom_ref,
             rect: [0.0, 0.0, w, h],
-            sheet: &self.shared.accessible_sheet(),
+            sheet: &self.shared.sheet(),
         }])
     }
 

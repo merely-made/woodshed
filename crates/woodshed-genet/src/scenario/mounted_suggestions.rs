@@ -124,7 +124,7 @@ impl Mounted {
                     crate::render::desktop_root(ui, &commands, WindowFrame::Host)
                 });
                 Init {
-                    sheet: shared.borrow().accessible_sheet(),
+                    sheet: shared.borrow().sheet(),
                     state: ui,
                     logic,
                     fonts: crate::fonts::bundled_fonts(),

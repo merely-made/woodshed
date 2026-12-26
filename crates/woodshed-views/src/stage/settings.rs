@@ -369,41 +369,18 @@ fn accessibility_page(ui: &UiState) -> UiChild {
             })
             .collect()
     }
-    let motion = toggle(ui.app_settings.accessibility.reduce_motion, |ui, v| {
-        ui.app_settings.accessibility.reduce_motion = v;
-    });
     let root = toggle(ui.app_settings.accessibility.distinguish_root, |ui, v| {
         ui.app_settings.accessibility.distinguish_root = v;
     });
-    let sizes: Vec<UiChild> = ["Normal", "Large", "Larger"]
-        .iter()
-        .map(|&name| {
-            let active = ui.app_settings.accessibility.text_scale.as_str() == name;
-            let class = if active {
-                "side-item side-active"
-            } else {
-                "side-item"
-            };
-            Box::new(clickable(
-                el("div", text(name)).attr("class", class),
-                move |ui: &mut UiState, _| {
-                    ui.app_settings.accessibility.text_scale = name.to_string();
-                },
-            )) as UiChild
-        })
-        .collect();
     Box::new(
         el(
             "div",
             (
                 el("div", text("Accessibility")).attr("class", "settings-heading"),
-                el("div", text("Reduce motion")).attr("class", "settings-heading settings-gap"),
-                el("div", motion).attr("class", "settings-options"),
+                crate::appearance::preference_controls(ui),
                 el("div", text("Distinguish root by outline"))
                     .attr("class", "settings-heading settings-gap"),
                 el("div", root).attr("class", "settings-options"),
-                el("div", text("Text size")).attr("class", "settings-heading settings-gap"),
-                el("div", sizes).attr("class", "settings-options"),
                 el(
                     "div",
                     text("Keyboard focus is visible, and the fretboard is announced to screen readers with each marker's note, interval, string, and fret."),

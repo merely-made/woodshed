@@ -1,12 +1,15 @@
 use std::path::PathBuf;
 
+use cambium::preferences::{AppPreferences, PreferenceChoices, Preferences};
+use redshank_surfaces::Mode as OwnMode;
 use tabard::theme::choice::{
     FileThemeChoiceStore, InMemoryThemeChoiceStore, ThemeChoice, ThemeChoiceStore,
 };
 use tabard::theme::registry::{Mode, ThemeSource};
-use tabard::theme::seed::default_mode_for_def;
-use tabard::{ResolvedThemeChoice, ThemePresentation, resolve_theme_choice};
-use tabard_workshop::WorkshopState;
+use tabard::{ResolvedThemeChoice, ThemePresentation};
+use tabard_workshop::{
+    AppLook, PREFERENCE_FILE, WorkshopState, read_preferences, system_look, write_preferences,
+};
 
 pub const PRODUCT_DEFAULT: &str = "redshank:default";
 pub const MODES: [Mode; 4] = [Mode::Light, Mode::Dark, Mode::HcLight, Mode::HcDark];
@@ -20,9 +23,11 @@ pub struct AppearanceState {
     pub notice: Option<String>,
     store: Box<dyn ThemeChoiceStore>,
     selection_path: Option<PathBuf>,
+    preferences_path: Option<PathBuf>,
     selection_error: Option<String>,
     library_error: Option<String>,
-    applied: Option<ResolvedThemeChoice>,
+    preferences_error: Option<String>,
+    look: AppLook,
     installed_sheet: Option<String>,
     pending_choice: Option<ThemeChoice>,
 }
@@ -41,9 +46,11 @@ impl Default for AppearanceState {
                 None,
             ))),
             selection_path: None,
+            preferences_path: None,
             selection_error: None,
             library_error: None,
-            applied: None,
+            preferences_error: None,
+            look: AppLook::new(own_theme(Default::default())),
             installed_sheet: None,
             pending_choice: None,
         }
@@ -68,15 +75,28 @@ impl AppearanceState {
                 state.library_error = Some(message);
             },
         }
+        let preferences = selection.with_file_name(PREFERENCE_FILE);
+        match read_preferences(&preferences) {
+            Ok(choices) => {
+                state.preferences_path = Some(preferences.clone());
+                state.show(|look| look.choose(choices));
+            },
+            Err(error) => {
+                state.preferences_error = Some(format!(
+                    "The preferences could not be read: {error}. Their file is preserved, and what is chosen now holds for this session."
+                ))
+            },
+        }
         let mut protected = protected_files;
-        protected.push(selection.clone());
+        protected.extend([selection.clone(), preferences]);
         state.workshop.set_protected_export_paths(protected);
         let existing = selection.exists();
         match FileThemeChoiceStore::load_strict(selection) {
             Ok(store) => {
-                if existing && store.choice().theme_id != PRODUCT_DEFAULT {
-                    match resolve_theme_choice(state.workshop.registry(), store.choice()) {
-                        Ok(resolved) => state.applied = Some(resolved),
+                if existing {
+                    let registry = state.workshop.registry();
+                    match state.look.restored(registry, store.choice().clone()) {
+                        Ok(look) => state.look = look,
                         Err(error) => {
                             state.notice = Some(format!(
                                 "The saved appearance could not be rendered: {error}. Redshank defaults remain active."
@@ -98,18 +118,67 @@ impl AppearanceState {
 
     pub fn protect_media(&mut self, paths: Vec<PathBuf>) {
         let mut paths = paths;
+        paths.extend(self.selection_path.clone());
         if let Some(path) = &self.selection_path {
-            paths.push(path.clone());
+            paths.push(path.with_file_name(PREFERENCE_FILE));
         }
         self.workshop.set_protected_export_paths(paths);
     }
 
+    /// The theme in place of Redshank's own look.
     pub fn applied(&self) -> Option<&ResolvedThemeChoice> {
-        self.applied.as_ref()
+        let theme = self.look.theme();
+        theme.filter(|theme| theme.theme.id != PRODUCT_DEFAULT)
+    }
+
+    /// The mode of Redshank's own look: that of its settings, with the contrast that is wanted, and
+    /// light or dark as in the system where that is left to it.
+    pub fn own_mode(&self, surface: &redshank_surfaces::RedshankSurfaceState) -> OwnMode {
+        let wanted = system_look(self.preferences().now());
+        let (dark, contrast) = match surface.mode {
+            OwnMode::Light => (false, false),
+            OwnMode::Dark => (true, false),
+            OwnMode::HcLight => (false, true),
+            OwnMode::HcDark => (true, true),
+        };
+        let by_system = wanted.dark.filter(|_| self.is_scheme_by_system());
+        match (by_system.unwrap_or(dark), contrast || wanted.high_contrast) {
+            (false, false) => OwnMode::Light,
+            (true, false) => OwnMode::Dark,
+            (false, true) => OwnMode::HcLight,
+            (true, true) => OwnMode::HcDark,
+        }
+    }
+
+    pub fn preferences(&self) -> AppPreferences {
+        self.look.preferences()
+    }
+
+    pub fn is_scheme_by_system(&self) -> bool {
+        self.look.choice().scheme_by_system
+    }
+
+    fn show(&mut self, how: impl FnOnce(&mut AppLook) -> Result<(), tabard::ModeExportError>) {
+        if let Err(error) = how(&mut self.look) {
+            self.notice = Some(format!("The appearance stays as it is: {error}"));
+        }
+    }
+
+    pub fn hear_system(&mut self, system: Preferences) {
+        self.show(|look| look.hear(system));
+    }
+
+    pub fn choose_preferences(&mut self, choices: PreferenceChoices) {
+        let kept = self.preferences_path.as_deref();
+        let kept = kept.map_or(Ok(()), |path| write_preferences(path, &choices));
+        match kept {
+            Ok(()) => self.show(|look| look.choose(choices)),
+            Err(error) => self.notice = Some(format!("Preferences were not saved: {error}")),
+        }
     }
 
     pub fn active_id(&self) -> &str {
-        self.applied.as_ref().map_or(PRODUCT_DEFAULT, |resolved| {
+        self.applied().map_or(PRODUCT_DEFAULT, |resolved| {
             resolved.resolved.theme_id.as_str()
         })
     }
@@ -130,57 +199,57 @@ impl AppearanceState {
         modes
     }
 
-    fn candidate(
-        &self,
-        id: &str,
-        mode: Option<Mode>,
-    ) -> Result<(ThemeChoice, Option<ResolvedThemeChoice>), String> {
+    fn candidate(&self, choice: ThemeChoice) -> Result<AppLook, String> {
         if let Some(error) = &self.selection_error {
             return Err(error.clone());
         }
-        let prepared = if id == PRODUCT_DEFAULT {
-            (ThemeChoice::new(PRODUCT_DEFAULT, None), None)
-        } else {
-            let theme = self
-                .workshop
-                .registry()
-                .theme_def(id)
-                .ok_or_else(|| format!("Theme {id} is unavailable."))?;
-            let mode = mode.unwrap_or_else(|| default_mode_for_def(theme));
-            theme
-                .presentation_for_mode(&mode)
-                .map_err(|error| error.to_string())?;
-            let choice = ThemeChoice::new(id, Some(mode));
-            let resolved = resolve_theme_choice(self.workshop.registry(), &choice)
-                .map_err(|error| error.to_string())?;
-            (choice, Some(resolved))
-        };
-        Ok(prepared)
+        self.look.with(self.workshop.registry(), choice)
+    }
+
+    fn choice_of(&self, id: &str, mode: Option<Mode>) -> ThemeChoice {
+        ThemeChoice {
+            theme_id: id.into(),
+            // Another theme leaves light or dark to the system as before; a mode is a decision.
+            scheme_by_system: mode.is_none() && self.is_scheme_by_system(),
+            // The own look has its mode in Redshank's settings.
+            theme_mode: mode.filter(|_| id != PRODUCT_DEFAULT),
+            ..self.store.choice().clone()
+        }
     }
 
     pub fn select(&mut self, id: &str, mode: Option<Mode>) -> Result<(), String> {
-        let (choice, candidate) = self.candidate(id, mode)?;
+        self.apply(self.choice_of(id, mode))
+    }
+
+    fn apply(&mut self, choice: ThemeChoice) -> Result<(), String> {
+        let candidate = self.candidate(choice)?;
         if let Some(parent) = self.selection_path.as_ref().and_then(|path| path.parent()) {
             std::fs::create_dir_all(parent)
                 .map_err(|error| format!("Appearance preferences were not saved: {error}"))?;
         }
         self.store
-            .set_choice(choice)
+            .set_choice(candidate.choice().clone())
             .map_err(|error| format!("Appearance preferences were not saved: {error}"))?;
-        self.applied = candidate;
+        self.look = candidate;
         self.notice = None;
         Ok(())
     }
 
     pub fn request_select(&mut self, id: &str, mode: Option<Mode>) -> Result<(), String> {
-        let (choice, _) = self.candidate(id, mode)?;
+        let choice = self.choice_of(id, mode);
+        self.candidate(choice.clone())?;
         self.pending_choice = Some(choice);
         Ok(())
     }
 
+    /// Leaves light or dark to the system.
+    pub fn request_scheme_by_system(&mut self) {
+        self.pending_choice = Some(self.look.choice_by_system());
+    }
+
     pub fn commit_requested(&mut self) {
         if let Some(choice) = self.pending_choice.take() {
-            self.notice = match self.select(&choice.theme_id, choice.theme_mode) {
+            self.notice = match self.apply(choice) {
                 Ok(()) => Some(
                     if self.store.is_persistent() {
                         "Saved appearance applied to Redshank."
@@ -212,31 +281,16 @@ impl AppearanceState {
                 "Save or discard the current workshop changes before opening another theme.".into(),
             );
         }
-        let (theme, mode) = if let Some(applied) = &self.applied {
+        let (theme, mode) = if let Some(applied) = self.applied() {
             (applied.theme.clone(), applied.resolved.theme_mode.clone())
         } else {
-            let mut theme = tabard::Theme::new(
-                PRODUCT_DEFAULT,
-                "Redshank",
-                redshank_surfaces::theme::seeds(surface.seed),
-            );
-            theme.source = ThemeSource::BuiltIn;
-            if surface.seed == redshank_surfaces::Seed::Wetland {
-                theme.mode_sheets.insert(
-                    "dark".into(),
-                    vec![redshank_surfaces::theme::tabard_role_css(
-                        surface.seed,
-                        redshank_surfaces::Mode::Dark,
-                    )],
-                );
-            }
-            let mode = match surface.mode {
-                redshank_surfaces::Mode::Light => Mode::Light,
-                redshank_surfaces::Mode::Dark => Mode::Dark,
-                redshank_surfaces::Mode::HcLight => Mode::HcLight,
-                redshank_surfaces::Mode::HcDark => Mode::HcDark,
+            let mode = match self.own_mode(surface) {
+                OwnMode::Light => Mode::Light,
+                OwnMode::Dark => Mode::Dark,
+                OwnMode::HcLight => Mode::HcLight,
+                OwnMode::HcDark => Mode::HcDark,
             };
-            (theme, Some(mode))
+            (own_theme(surface.seed), Some(mode))
         };
         self.workshop.edit_definition(&theme, mode)?;
         self.workshop.cancel_close();
@@ -263,17 +317,17 @@ impl AppearanceState {
             );
         }
         let chrome = format!(
-            "{}{}",
+            "{}{}{}",
             cambium::TITLE_BAR_CSS,
+            cambium::SETTING_ROWS_CSS,
             crate::appearance_view::APPEARANCE_CSS
         );
-        let inherited = redshank_surfaces::theme::host_role_css(surface.seed, surface.mode)
-            .replace(".rs-app", ".redshank-desktop");
+        let roles = redshank_surfaces::theme::host_role_css(surface.seed, self.own_mode(surface));
+        let inherited = roles.replace(".rs-app", ".redshank-desktop");
         let base = format!("{}\n{inherited}", redshank_surfaces::sheet());
-        let Some(applied) = &self.applied else {
-            return format!("{base}\n{chrome}");
+        let Some(applied) = self.applied() else {
+            return format!("{base}\n{roles}\n{chrome}");
         };
-        let roles = redshank_surfaces::theme::host_role_css(surface.seed, surface.mode);
         match &applied.presentation {
             ThemePresentation::Derived(mode) => format!(
                 "{base}\n{}\n{roles}\n{chrome}",
@@ -299,12 +353,11 @@ impl AppearanceState {
 
     pub fn diagnostics(&self) -> Vec<String> {
         let mut diagnostics: Vec<_> = self
-            .applied
-            .as_ref()
+            .applied()
             .into_iter()
             .flat_map(|resolved| resolved.diagnostics.iter().map(ToString::to_string))
             .collect();
-        if self.applied.as_ref().is_some_and(|resolved| {
+        if self.applied().is_some_and(|resolved| {
             matches!(
                 resolved.presentation,
                 ThemePresentation::AuthoredStylesheet(_)
@@ -312,16 +365,30 @@ impl AppearanceState {
         }) {
             diagnostics.push("Authored CSS controls Redshank's appearance. Omitted roles retain the selected legacy seed and mode colors.".into());
         }
-        for diagnostic in [&self.selection_error, &self.library_error, &self.notice]
-            .into_iter()
-            .flatten()
-        {
+        let errors = [
+            &self.selection_error,
+            &self.library_error,
+            &self.preferences_error,
+            &self.notice,
+        ];
+        for diagnostic in errors.into_iter().flatten() {
             if !diagnostics.contains(diagnostic) {
                 diagnostics.push(diagnostic.clone());
             }
         }
         diagnostics
     }
+}
+
+fn own_theme(seed: redshank_surfaces::Seed) -> tabard::Theme {
+    let seeds = redshank_surfaces::theme::seeds(seed);
+    let mut theme = tabard::Theme::new(PRODUCT_DEFAULT, "Redshank", seeds);
+    theme.source = ThemeSource::BuiltIn;
+    if seed == redshank_surfaces::Seed::Wetland {
+        let dark = redshank_surfaces::theme::tabard_role_css(seed, OwnMode::Dark);
+        theme.mode_sheets.insert("dark".into(), vec![dark]);
+    }
+    theme
 }
 
 #[derive(Default)]

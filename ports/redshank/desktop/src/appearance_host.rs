@@ -65,7 +65,13 @@ pub fn prepare_close(state: &mut DesktopState) -> bool {
     true
 }
 
+/// Redshank hears what the system wants, its window what a person chose for Redshank alone, and
+/// gets the sheet for both.
 pub fn refresh_stylesheet(ctx: &mut Context<'_>) {
+    ctx.follow_preferences(
+        |state| state.appearance.preferences(),
+        |state, system| state.appearance.hear_system(system),
+    );
     let mut sheet = None;
     ctx.runner
         .update(|state| sheet = state.appearance.take_stylesheet_change(&state.surface));

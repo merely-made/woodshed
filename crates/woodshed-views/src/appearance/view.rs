@@ -1,8 +1,10 @@
+use cambium::preferences::Preference;
 use cambium::{PointerClick, button, el, lens, text};
 use tabard_workshop::{WorkshopState, embedded_workshop_view, workshop_stylesheet};
 
+use super::default_mode;
 use crate::stage::{UiChild, UiState};
-use crate::theme::{apply_accessibility, text_scale_factor};
+use crate::theme::LESS_MOTION_CSS;
 
 pub(super) const APPEARANCE_CSS: &str = "
 .appearance-options, .appearance-modes { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
@@ -34,15 +36,12 @@ pub fn appearance_stylesheet(ui: &UiState) -> String {
             tabard_workshop::fonts::FONT_ROLE_CSS
         )
     };
-    apply_accessibility(
-        format!(
-            "{}\n{}\n{}",
-            css,
-            crate::stage::arrangement_editor::CSS,
-            crate::stage::music_editor::CSS
-        ),
-        ui.app_settings.accessibility.reduce_motion,
-        text_scale_factor(&ui.app_settings.accessibility.text_scale),
+    format!(
+        "{}\n{}\n{}\n{}",
+        css,
+        crate::stage::arrangement_editor::CSS,
+        crate::stage::music_editor::CSS,
+        LESS_MOTION_CSS
     )
 }
 
@@ -75,12 +74,17 @@ pub fn appearance_page(ui: &UiState) -> UiChild {
             ) as UiChild
         })
         .collect();
-    let modes: Vec<UiChild> = ui
-        .appearance
-        .modes(&resolved.theme.id)
+    let choice = ui.appearance.choice(&ui.app_settings.appearance);
+    let available = ui.appearance.modes(&resolved.theme.id);
+    // The one that was chosen, whatever the system makes of it.
+    let chosen = choice
+        .theme_mode
+        .filter(|mode| available.contains(mode))
+        .unwrap_or_else(|| default_mode(&resolved.theme));
+    let mut modes: Vec<UiChild> = available
         .into_iter()
         .map(|mode| {
-            let active = mode == resolved.mode;
+            let active = !choice.scheme_by_system && mode == chosen;
             let key = mode.as_key();
             Box::new(
                 button(mode.label(), move |ui: &mut UiState, _: PointerClick| {
@@ -107,6 +111,26 @@ pub fn appearance_page(ui: &UiState) -> UiChild {
             ) as UiChild
         })
         .collect();
+    modes.push(Box::new(
+        button(
+            Preference::Scheme.system_label(ui.system_preferences),
+            |ui: &mut UiState, _: PointerClick| {
+                ui.appearance_notice = None;
+                ui.appearance
+                    .request_scheme_by_system(&ui.app_settings.appearance);
+            },
+        )
+        .attr("data-appearance-mode", "system")
+        .attr("aria-pressed", choice.scheme_by_system.to_string())
+        .attr(
+            "class",
+            if choice.scheme_by_system {
+                "side-item side-active"
+            } else {
+                "side-item"
+            },
+        ),
+    ));
     let mut content: Vec<UiChild> = vec![
         Box::new(el("h2", text("Appearance")).attr("class", "settings-heading")),
         Box::new(el("p", text("Theme")).attr("class", "settings-line")),
@@ -145,7 +169,6 @@ pub fn appearance_page(ui: &UiState) -> UiChild {
         )));
         content.push(Box::new(el("p", text("Font sizes and line spacing from a theme apply to text panels and controls. Positioned fretboard and graph labels keep their existing sizes.")).attr("class", "settings-line")));
     }
-    let choice = ui.appearance.choice(&ui.app_settings.appearance);
     for notice in super::fonts::diagnostics(
         &resolved.theme,
         &choice.fonts,

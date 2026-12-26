@@ -12,13 +12,23 @@ fn loaded(dir: &tempfile::TempDir) -> AppearanceState {
 
 #[test]
 fn builtin_resolution_carries_the_chosen_measures_into_the_palette() {
+    let dir = tempfile::tempdir().unwrap();
     let mut choice = ThemeChoice::new(PRODUCT_DEFAULT, Some(Mode::Light));
     choice.measures.density = Some(tabard::Density::Compact);
-    let resolved = product_resolution(&choice).unwrap();
+    std::fs::write(
+        dir.path().join("choice.json"),
+        serde_json::to_vec(&choice).unwrap(),
+    )
+    .unwrap();
+    let mut state = loaded(&dir);
+    let resolved = state.applied().unwrap();
     assert_eq!(resolved.resolved.measures, choice.measures);
     assert_eq!(resolved.measures.density, tabard::Density::Compact);
-    let tabard::ThemePresentation::Derived(palette) = resolved.presentation else {
-        panic!("Hocket derives the light palette from its warm theme");
+    state.select(THEME_ID_DEFAULT, Some(Mode::Light)).unwrap();
+    let resolved = state.applied().unwrap();
+    assert_eq!(resolved.measures.density, tabard::Density::Compact);
+    let tabard::ThemePresentation::Derived(palette) = &resolved.presentation else {
+        panic!("a light palette is derived");
     };
     assert!(palette.css_custom_properties().contains("--tabard-control-2: 24px;"));
 }
@@ -251,4 +261,52 @@ fn appearance_stores_cannot_replace_application_files_or_nested_aliases() {
         let state = AppearanceState::load(real, aliased, vec![]);
         assert!(!state.authoring_available);
     }
+}
+
+#[test]
+fn preferences_are_kept_beside_the_choice_and_win_over_the_system() {
+    use cambium::preferences::{Contrast, Motion, Preferences};
+    let dir = tempfile::tempdir().unwrap();
+    let mut state = loaded(&dir);
+    let own = state.stylesheet();
+    let strong = Preferences {
+        contrast: Contrast::More,
+        ..Preferences::default()
+    };
+    state.hear_system(strong);
+    let shown = |state: &AppearanceState| state.applied()?.resolved.theme_mode.clone();
+    assert_eq!(shown(&state), Some(Mode::HcDark));
+    assert_ne!(state.stylesheet(), own);
+
+    state.choose_preferences(PreferenceChoices {
+        contrast: Some(Contrast::Normal),
+        ..PreferenceChoices::default()
+    });
+    assert_eq!(state.stylesheet(), own);
+    let mut again = loaded(&dir);
+    again.hear_system(strong);
+    assert_eq!(again.stylesheet(), own);
+    again.choose_preferences(PreferenceChoices {
+        motion: Some(Motion::Reduced),
+        ..PreferenceChoices::default()
+    });
+    let theme = again.applied().unwrap();
+    assert_eq!(theme.measures.motion, tabard::Motion::Reduced);
+    assert_eq!(shown(&again), Some(Mode::HcDark));
+}
+
+#[test]
+fn unreadable_preferences_stay_as_they_are() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(PREFERENCE_FILE);
+    std::fs::write(&path, "bad preferences").unwrap();
+    let mut state = loaded(&dir);
+    assert_eq!(state.diagnostics().len(), 1);
+    let choices = PreferenceChoices {
+        text_scale: Some(1.5),
+        ..PreferenceChoices::default()
+    };
+    state.choose_preferences(choices);
+    assert_eq!(state.preferences().choices, choices);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "bad preferences");
 }

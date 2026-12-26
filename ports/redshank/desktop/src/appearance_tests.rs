@@ -511,3 +511,52 @@ fn selected_span_note_menu_and_export_stay_inside_the_window() {
         }
     }
 }
+
+#[test]
+fn redshank_looks_as_the_system_wants_until_a_person_decides_for_it() {
+    use cambium::preferences::{Contrast, Preferences, Scheme};
+    use redshank_surfaces::Mode as OwnMode;
+    let dir = tempfile::tempdir().unwrap();
+    let selection = dir.path().join("appearance.json");
+    let library = dir.path().join("themes.json");
+    let mut host = launch(&selection, &library);
+    let shows = |host: &Host, mode: OwnMode| {
+        let palette = redshank_surfaces::theme::palette(Default::default(), mode);
+        rendered_color(host, "rs-app", "background-color", palette.bg);
+        rendered_color(host, "redshank-appearance", "color", palette.text);
+    };
+    let set = |host: &mut Host, system: Preferences| {
+        host.set_system_preferences(system);
+        host.after_dispatch();
+        host.relayout();
+    };
+    let named = |role: &str, name: &str| Selector::role(role).with_attr("aria-label", name);
+    let mode = |mode: &str| Selector::role("button").with_attr("data-appearance-mode", mode);
+    let strong_day = Preferences {
+        contrast: Contrast::More,
+        scheme: Some(Scheme::Light),
+        ..Preferences::default()
+    };
+    click(
+        &mut host,
+        Selector::role("button").with_attr("data-action", "toggle-appearance"),
+    );
+    shows(&host, OwnMode::Dark);
+    set(&mut host, strong_day);
+    shows(&host, OwnMode::HcDark);
+    click(&mut host, mode("system"));
+    shows(&host, OwnMode::HcLight);
+    click(&mut host, named("radio", "Normal"));
+    shows(&host, OwnMode::Light);
+
+    let mut again = launch(&selection, &library);
+    click(
+        &mut again,
+        Selector::role("button").with_attr("data-action", "toggle-appearance"),
+    );
+    set(&mut again, strong_day);
+    shows(&again, OwnMode::Light);
+    click(&mut again, named("radio", "As in the system (more)"));
+    shows(&again, OwnMode::HcLight);
+    assert_eq!(again.state().surface, RedshankSurfaceState::default());
+}

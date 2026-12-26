@@ -111,12 +111,12 @@ fn local_settings_and_portable_preferences_recombine_through_the_store() {
     let mut settings = AppSettings::default();
     settings.appearance.theme = "Ember".into();
     settings.tuning.tuning_idx = 3;
-    settings.accessibility.reduce_motion = true;
+    settings.accessibility.less_motion = Some(true);
     settings.page = SettingsPage::AudioMidi;
     settings.stage.set_graph_width = 815;
     let wire: Value =
         serde_json::from_str(&settings.clone().into_local_checkpoint().unwrap()).unwrap();
-    for key in ["theme", "tuning_idx", "reduce_motion"] {
+    for key in ["theme", "tuning_idx", "less_motion"] {
         assert!(find_key(&wire["authored"], key));
         assert!(!find_key(&wire["device"], key));
     }

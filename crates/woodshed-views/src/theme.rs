@@ -170,53 +170,9 @@ pub fn slate_stage_css() -> String {
     stage_css(&derive_palette(&slate_seeds()))
 }
 
-pub fn text_scale_factor(name: &str) -> f32 {
-    match name {
-        "Large" => 1.15,
-        "Larger" => 1.3,
-        _ => 1.0,
-    }
-}
-
-pub fn apply_accessibility(mut css: String, reduce_motion: bool, text_scale: f32) -> String {
-    if (text_scale - 1.0).abs() > 0.001 {
-        css = scale_font_sizes(&css, text_scale);
-    }
-    if reduce_motion {
-        css.push_str("\n* { transition-duration: 0s !important; }\n");
-    }
-    css
-}
-
-fn scale_font_sizes(css: &str, scale: f32) -> String {
-    let mut css = scale_px_declarations(css, "font-size: ", scale);
-    for role in tabard::typography::FontRole::ALL {
-        css = scale_px_declarations(&css, &format!("--tabard-font-{}-size: ", role.key()), scale);
-    }
-    css
-}
-
-fn scale_px_declarations(css: &str, needle: &str, scale: f32) -> String {
-    let mut out = String::with_capacity(css.len() + 32);
-    let mut rest = css;
-    while let Some(pos) = rest.find(needle) {
-        out.push_str(&rest[..pos + needle.len()]);
-        rest = &rest[pos + needle.len()..];
-        match rest.find("px") {
-            Some(px) => match rest[..px].trim().parse::<f32>() {
-                Ok(n) => {
-                    out.push_str(&((n * scale).round() as i32).to_string());
-                    out.push_str("px");
-                    rest = &rest[px + 2..];
-                },
-                Err(_) => {},
-            },
-            None => {},
-        }
-    }
-    out.push_str(rest);
-    out
-}
+pub(crate) const LESS_MOTION_CSS: &str = "
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0s !important; } }
+";
 
 #[path = "theme/stylesheet.rs"]
 mod stylesheet;

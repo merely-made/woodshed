@@ -89,6 +89,16 @@ pub fn stylesheet(ui: &UiState) -> String {
     )
 }
 
+/// Looks as the system wants, or the person: at the start, and when either has changed.
+pub fn follow_preferences(shared: &mut crate::shared::Shared, ctx: &mut Ctx<'_>) {
+    if !woodshed_views::appearance::follow_preferences(ctx) {
+        return;
+    }
+    if let Some(sheet) = shared.reskin_sheet(stylesheet(ctx.runner.state())) {
+        *ctx.set_sheet = Some(sheet);
+    }
+}
+
 pub fn after_dispatch(ctx: &mut Ctx<'_>) {
     after_dispatch_with_exporter(ctx, |artifact| {
         let extension = if artifact.format == ExportFormat::Css {

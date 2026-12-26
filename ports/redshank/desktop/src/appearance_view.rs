@@ -1,3 +1,4 @@
+use cambium::preferences::{Preference, preference_rows};
 use cambium::{PointerClick, button, el, lens, text};
 use tabard::theme::registry::THEME_ID_DEFAULT;
 use tabard_workshop::embedded_workshop_view;
@@ -19,7 +20,7 @@ pub const APPEARANCE_CSS: &str = "
 .redshank-desktop > .rs-app { flex:1;height:auto;min-height:0; }
 .redshank-appearance { max-height:35vh;overflow:auto; }
 
-.redshank-appearance { display: block; padding: 14px 24px; background: var(--t-surface); color: var(--t-text); }
+.redshank-appearance { display: block; padding: 14px 24px; background: var(--t-surface); color: var(--t-text); --cambium-setting-label-text: var(--t-text-dim); }
 .redshank-appearance-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .redshank-appearance-options button, .redshank-appearance-edit { display: block; padding: 8px 12px; border: 1px solid currentColor; background: transparent; color: inherit; }
 .redshank-appearance-options button[aria-pressed=\"true\"] { background: var(--t-primary); color: var(--t-on-primary); }
@@ -95,14 +96,17 @@ pub fn panel(state: &DesktopState) -> Child {
                 ) as Child
             }),
     );
-    let modes: Vec<Child> = appearance
+    let preferences = appearance.preferences();
+    let by_system = appearance.is_scheme_by_system();
+    let mut modes: Vec<Child> = appearance
         .modes()
         .into_iter()
         .map(|mode| {
             let key = mode.as_key();
-            let active = appearance
-                .applied()
-                .is_some_and(|resolved| resolved.resolved.theme_mode.as_ref() == Some(&mode));
+            let is_shown = |theme: &tabard::ResolvedThemeChoice| {
+                theme.resolved.theme_mode.as_ref() == Some(&mode)
+            };
+            let active = !by_system && appearance.applied().is_some_and(is_shown);
             Box::new(
                 button(
                     mode.label(),
@@ -123,6 +127,16 @@ pub fn panel(state: &DesktopState) -> Child {
             ) as Child
         })
         .collect();
+    modes.push(Box::new(
+        button(
+            Preference::Scheme.system_label(preferences.system),
+            |state: &mut DesktopState, _: PointerClick| {
+                state.appearance.request_scheme_by_system();
+            },
+        )
+        .attr("data-appearance-mode", "system")
+        .attr("aria-pressed", by_system.to_string()),
+    ));
     let mut children: Vec<Child> = vec![
         Box::new(el("h2", text("Appearance"))),
         Box::new(
@@ -135,6 +149,16 @@ pub fn panel(state: &DesktopState) -> Child {
                 .attr("class", "redshank-appearance-options")
                 .attr("aria-label", "Presentation mode"),
         ),
+        Box::new(preference_rows(
+            preferences.choices,
+            preferences.system,
+            &[
+                Preference::Contrast,
+                Preference::TextScale,
+                Preference::Motion,
+            ],
+            |state: &mut DesktopState, choices| state.appearance.choose_preferences(choices),
+        )),
     ];
     children.extend(appearance.diagnostics().into_iter().map(|notice| {
         Box::new(

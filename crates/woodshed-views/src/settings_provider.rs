@@ -1,3 +1,4 @@
+use cambium::preferences::{AppPreferences, Preference, Preferences};
 use surface_api::settings::{
     SettingControl, SettingMovement, SettingMutability, SettingOption, SettingScope,
     SettingSecurity, SettingSpec, SettingValue, SettingsError, SettingsProvider,
@@ -5,6 +6,7 @@ use surface_api::settings::{
 use woodshed_core::settings::AppSettings;
 use workbench::SettingsRef;
 
+use crate::appearance::{SHOWN_PREFERENCES, held_preferences, keep_preferences};
 use crate::theme::ThemeMode;
 
 pub const APPEARANCE_REFERENCE: &str = "pelt/appearance";
@@ -13,11 +15,17 @@ pub const ACCESSIBILITY_REFERENCE: &str = "pelt/accessibility";
 #[derive(Clone, Debug)]
 pub struct WoodshedSettingsProvider {
     settings: AppSettings,
+    system: Preferences,
 }
 
 impl WoodshedSettingsProvider {
-    pub fn new(settings: AppSettings) -> Self {
-        Self { settings }
+    /// `system` is what a preference that nobody has chosen follows.
+    pub fn new(settings: AppSettings, system: Preferences) -> Self {
+        Self { settings, system }
+    }
+
+    fn preferences(&self) -> AppPreferences {
+        held_preferences(&self.settings.accessibility, self.system)
     }
 
     pub fn settings(&self) -> &AppSettings {
@@ -35,16 +43,6 @@ fn theme_options() -> Vec<SettingOption> {
         .map(|mode| SettingOption {
             value: mode.label().into(),
             label: mode.label().into(),
-        })
-        .collect()
-}
-
-fn text_scale_options() -> Vec<SettingOption> {
-    ["Normal", "Large", "Larger"]
-        .into_iter()
-        .map(|value| SettingOption {
-            value: value.into(),
-            label: value.into(),
         })
         .collect()
 }
@@ -78,28 +76,19 @@ impl SettingsProvider for WoodshedSettingsProvider {
                 "Theme",
                 SettingValue::Text(self.settings.appearance.theme.clone()),
             )]),
-            ACCESSIBILITY_REFERENCE => Ok(vec![
-                ordinary_application(
-                    SettingControl::Toggle,
-                    "accessibility.reduce_motion",
-                    "Reduce motion",
-                    SettingValue::Boolean(self.settings.accessibility.reduce_motion),
-                ),
-                ordinary_application(
+            ACCESSIBILITY_REFERENCE => {
+                let held = self.preferences();
+                let mut rows = SHOWN_PREFERENCES
+                    .map(|preference| held.choices.setting(preference, held.system))
+                    .to_vec();
+                rows.push(ordinary_application(
                     SettingControl::Toggle,
                     "accessibility.distinguish_root",
                     "Distinguish root by outline",
                     SettingValue::Boolean(self.settings.accessibility.distinguish_root),
-                ),
-                ordinary_application(
-                    SettingControl::Choice {
-                        options: text_scale_options(),
-                    },
-                    "accessibility.text_scale",
-                    "Text size",
-                    SettingValue::Text(self.settings.accessibility.text_scale.clone()),
-                ),
-            ]),
+                ));
+                Ok(rows)
+            },
             _ => Err(SettingsError::UnsupportedReference(reference.clone())),
         }
     }
@@ -143,21 +132,17 @@ impl SettingsProvider for WoodshedSettingsProvider {
         }
 
         if reference.0 == ACCESSIBILITY_REFERENCE {
+            let shown = Preference::of_setting(setting_id)
+                .filter(|preference| SHOWN_PREFERENCES.contains(preference));
+            if shown.is_some() {
+                let mut choices = self.preferences().choices;
+                choices.apply(setting_id, &value)?;
+                keep_preferences(&mut self.settings.accessibility, choices);
+                return Ok(());
+            }
             match (setting_id, value) {
-                ("accessibility.reduce_motion", SettingValue::Boolean(value)) => {
-                    self.settings.accessibility.reduce_motion = value;
-                    return Ok(());
-                },
                 ("accessibility.distinguish_root", SettingValue::Boolean(value)) => {
                     self.settings.accessibility.distinguish_root = value;
-                    return Ok(());
-                },
-                ("accessibility.text_scale", SettingValue::Text(value))
-                    if text_scale_options()
-                        .iter()
-                        .any(|option| option.value == value) =>
-                {
-                    self.settings.accessibility.text_scale = value;
                     return Ok(());
                 },
                 (_, value) => {
@@ -182,7 +167,7 @@ mod tests {
 
     #[test]
     fn describes_theme_and_accessibility_with_axes() {
-        let provider = WoodshedSettingsProvider::new(AppSettings::default());
+        let provider = WoodshedSettingsProvider::new(AppSettings::default(), Preferences::default());
         let appearance = provider
             .describe(&SettingsRef(APPEARANCE_REFERENCE.into()))
             .unwrap();
@@ -198,7 +183,32 @@ mod tests {
         let accessibility = provider
             .describe(&SettingsRef(ACCESSIBILITY_REFERENCE.into()))
             .unwrap();
-        assert_eq!(accessibility.len(), 3);
+        assert_eq!(accessibility.len(), 4);
+    }
+
+    #[test]
+    fn a_preference_is_the_systems_until_it_is_set() {
+        let mut provider =
+            WoodshedSettingsProvider::new(AppSettings::default(), Preferences::default());
+        let reference = SettingsRef(ACCESSIBILITY_REFERENCE.into());
+        let size = Preference::TextScale.setting_id();
+        let shown = |provider: &WoodshedSettingsProvider| {
+            let rows = provider.describe(&reference).unwrap();
+            rows.into_iter().find(|row| row.id == size).unwrap().value
+        };
+        assert_eq!(shown(&provider), SettingValue::Text("system".into()));
+        for (value, kept) in [("1.5", Some(1.5)), ("system", None)] {
+            let value = SettingValue::Text(value.into());
+            provider.apply(&reference, size, value.clone()).unwrap();
+            assert_eq!(shown(&provider), value);
+            assert_eq!(provider.settings().accessibility.text_size, kept);
+        }
+        for (id, value) in [
+            (size, SettingValue::Text("enormous".into())),
+            (Preference::Scheme.setting_id(), SettingValue::Text("dark".into())),
+        ] {
+            assert!(provider.apply(&reference, id, value).is_err(), "{id}");
+        }
     }
 
     #[test]
@@ -208,7 +218,7 @@ mod tests {
             "theme:authored",
             Some(tabard::theme::registry::Mode::HcDark),
         ));
-        let mut provider = WoodshedSettingsProvider::new(settings);
+        let mut provider = WoodshedSettingsProvider::new(settings, Preferences::default());
         let reference = SettingsRef(APPEARANCE_REFERENCE.into());
         provider
             .apply(
@@ -234,7 +244,7 @@ mod tests {
                 .unwrap();
         choice.fonts = fonts.clone();
         settings.appearance.theme_choice = Some(choice);
-        let mut provider = WoodshedSettingsProvider::new(settings);
+        let mut provider = WoodshedSettingsProvider::new(settings, Preferences::default());
         provider
             .apply(
                 &SettingsRef(APPEARANCE_REFERENCE.into()),

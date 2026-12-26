@@ -1,3 +1,4 @@
+use cambium::preferences::{Motion, Preferences};
 use cambium::{AnyView, GenetCtx, GenetElement, el, text};
 use cambium_genet_winit_host::Harness;
 use taproot::Selector;
@@ -27,11 +28,18 @@ fn page(_: &()) -> Child {
     Box::new(el("div", children))
 }
 
-fn moving(reduce_motion: bool) -> Vec<&'static str> {
+fn wants(motion: Motion) -> Preferences {
+    Preferences {
+        motion,
+        ..Preferences::default()
+    }
+}
+
+fn moving(motion: Motion) -> Vec<&'static str> {
     let transitions = format!(".{} {{ transition: color 120ms; }}", CONTROLS.join(", ."));
-    let css = format!("{}\n{transitions}", super::slate_stage_css());
-    let css = super::apply_accessibility(css, reduce_motion, 1.0);
-    let mut host = Harness::new(css, (), page as fn(&()) -> Child);
+    let sheets = [&super::slate_stage_css(), super::LESS_MOTION_CSS, &transitions];
+    let mut host = Harness::new(sheets.join("\n"), (), page as fn(&()) -> Child);
+    host.set_system_preferences(wants(motion));
     host.layout_at(800.0, 2000.0);
     CONTROLS
         .into_iter()
@@ -48,9 +56,9 @@ fn moving(reduce_motion: bool) -> Vec<&'static str> {
 }
 
 #[test]
-fn reduce_motion_stops_the_transition_of_every_control() {
-    assert_eq!(moving(false), CONTROLS);
-    assert_eq!(moving(true), Vec::<&str>::new());
+fn less_motion_stops_the_transition_of_every_control() {
+    assert_eq!(moving(Motion::Full), CONTROLS);
+    assert_eq!(moving(Motion::Reduced), Vec::<&str>::new());
 }
 
 #[test]
@@ -60,10 +68,11 @@ fn keyboard_highlight_moves_before_a_tuning_is_selected() {
 
     for mode in super::ThemeMode::ALL {
         let mut host = Harness::new(
-            super::apply_accessibility(mode.css(), true, 1.0),
+            mode.css() + super::LESS_MOTION_CSS,
             SelectState::new(0),
             |state: &SelectState| cambium::select(state, &["Standard", "Drop D"]),
         );
+        host.set_system_preferences(wants(Motion::Reduced));
         host.layout_at(400.0, 200.0);
         assert!(host.click_on(&Selector::class("select-box")));
         host.press_key(&KeyPress::named(NamedKey::ArrowDown));
