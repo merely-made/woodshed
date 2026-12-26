@@ -1,9 +1,11 @@
 pub mod capture;
 pub mod click;
+mod input;
 mod layer_clock;
 mod layer_sample;
 mod recorder_audio;
 
+pub use input::{EngineInput, InputFeed};
 pub use recorder_audio::EngineAudio;
 
 use layer_clock::LayerClock;
@@ -75,6 +77,8 @@ pub struct Engine {
     pending_layers: Vec<PendingLayer>,
     tempo_resync: Option<TempoResync>,
     suppress_wraps: bool,
+    input: EngineInput,
+    feed_overflow: u64,
     reader_state: StreamReaderState,
     #[cfg(test)]
     reader_id: Option<NodeID>,
@@ -189,6 +193,8 @@ impl Engine {
             pending_layers: Vec::new(),
             tempo_resync: None,
             suppress_wraps: false,
+            input: EngineInput::Graph,
+            feed_overflow: 0,
             reader_state,
             #[cfg(test)]
             reader_id,
@@ -210,21 +216,6 @@ impl Engine {
         let input = self.read_input();
         self.advance_pending_layers()?;
         input
-    }
-
-    fn read_input(&mut self) -> Result<(), EngineError> {
-        if self.reader_state.overflow_occurred() {
-            let rejected = self
-                .reader_state
-                .stats()
-                .map_or(0, |stats| stats.rejected_source_frames);
-            self.abort_incomplete_capture();
-            self.input_scratch.clear();
-            self.reader_state.discard_frames();
-            return Err(EngineError::InputOverflow(rejected));
-        }
-        self.drain_and_advance_capture();
-        Ok(())
     }
 
     pub fn recent_input(&self) -> &[f32] {
@@ -262,29 +253,6 @@ impl Engine {
         self.recent_onsets.clear();
     }
 
-    fn drain_and_advance_capture(&mut self) {
-        let available = self.reader_state.available_frames();
-        if available == 0 {
-            self.input_scratch.clear();
-            self.advance_pending_capture_wait_only();
-            return;
-        }
-        let mut scratch = std::mem::take(&mut self.input_scratch);
-        scratch.clear();
-        scratch.resize(available, 0.0);
-        let _ = self.reader_state.read_interleaved(&mut scratch);
-        self.advance_pending_capture(&scratch);
-        if self.onset_enabled {
-            for ts in self.onset_detector.feed(&scratch) {
-                if self.recent_onsets.len() >= ONSET_HISTORY {
-                    self.recent_onsets.pop_front();
-                }
-                self.recent_onsets.push_back(ts);
-            }
-        }
-        self.input_scratch = scratch;
-    }
-
     pub fn samples_per_bar(&self) -> usize {
         click::frames_per_bar(
             self.sample_rate,
@@ -312,10 +280,6 @@ impl Engine {
 
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
-    }
-
-    pub fn input_available(&self) -> bool {
-        self.reader_state.is_active() && self.mount.with(|m| m.input_ok()).unwrap_or(false)
     }
 
     pub fn arm_bar_aligned_capture(
@@ -773,6 +737,7 @@ impl Engine {
     pub fn stop(&mut self) {
         self.mount.unmount();
         self.voice_nodes.clear();
+        self.input = EngineInput::Graph;
         self.reader_state.stop_stream();
         self.pending_capture = PendingCapture::Idle;
         self.pending_layers.clear();
@@ -876,6 +841,7 @@ pub enum EngineError {
     CpalInit(String),
     Graph(String),
     Tick(String),
+    Input(String),
     InputOverflow(u64),
     InputUnavailable,
     NoFreeVoices,
@@ -887,6 +853,7 @@ impl std::fmt::Display for EngineError {
             Self::CpalInit(m) => write!(f, "audio backend init failed: {m}"),
             Self::Graph(m) => write!(f, "audio graph error: {m}"),
             Self::Tick(m) => write!(f, "engine tick failed: {m}"),
+            Self::Input(reason) => write!(f, "audio input: {reason}"),
             Self::InputOverflow(frames) => write!(
                 f,
                 "input overflow: {frames} source frames rejected; unfinished capture aborted"
@@ -930,3 +897,6 @@ mod tests {
 mod alloc_tests;
 #[cfg(test)]
 mod offline_tests;
+
+#[cfg(test)]
+mod input_tests;

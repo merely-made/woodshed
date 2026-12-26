@@ -160,6 +160,8 @@ pub struct Recorder {
     generation: u64,
     epoch: SessionId,
     ticket: Option<Ticket>,
+    input_on_demand: bool,
+    pending_input: Option<Ticket>,
     phase: CapturePhase,
     actions: VecDeque<RecorderAction>,
     playing: BTreeSet<LayerKey>,
@@ -202,6 +204,8 @@ impl Recorder {
             generation: 0,
             epoch: SessionId::new(),
             ticket: None,
+            input_on_demand: false,
+            pending_input: None,
             phase: CapturePhase::Idle,
             actions: VecDeque::new(),
             playing: BTreeSet::new(),
@@ -231,6 +235,7 @@ impl Recorder {
         }
         self.generation = self.generation.wrapping_add(1);
         self.epoch = SessionId::new();
+        self.cancel_input_request();
         self.ticket = None;
         self.actions.clear();
         self.imported_replay.clear();
@@ -327,6 +332,7 @@ impl Recorder {
     pub fn audio_restarted(&mut self) {
         self.generation = self.generation.wrapping_add(1);
         self.epoch = SessionId::new();
+        self.cancel_input_request();
         self.ticket = None;
         self.phase = CapturePhase::Idle;
         self.playing.clear();

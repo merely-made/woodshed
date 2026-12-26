@@ -518,3 +518,6 @@ fn explicit_retry_retires_failed_worker_cached_stream_and_keeps_old_fault_latche
 
 #[path = "tests/consent.rs"]
 mod consent;
+
+#[cfg(not(target_arch = "wasm32"))]
+mod hocket;

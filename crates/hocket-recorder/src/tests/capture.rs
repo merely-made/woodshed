@@ -158,3 +158,41 @@ fn recreated_controller_for_same_session_cannot_reuse_capture_ticket() {
     assert_eq!(r.active_capture_token(), Some(current));
     assert!(r.store.is_empty());
 }
+
+#[test]
+fn a_late_input_reply_cannot_arm_another_track_project_or_mount() {
+    let mut r = Recorder::default();
+    let mut a = FakeAudio::default();
+    a.availability.input = false;
+    r.set_input_on_demand(true);
+    r.arm(0);
+    r.toggle_record();
+    service(&mut r, &mut a);
+    let first = r.input_request().unwrap();
+    assert!(!r.is_recording());
+    assert!(a.accepted.is_none());
+    r.arm(1);
+    r.toggle_record();
+    service(&mut r, &mut a);
+    let second = r.input_request().unwrap();
+    assert_ne!(first, second);
+    r.resolve_input(first, &mut a, Err("old failure".into()));
+    assert_eq!(r.input_request(), Some(second));
+    assert!(!r.audio_status_label().contains("old failure"));
+    r.audio_restarted();
+    r.resolve_input(second, &mut a, Ok(()));
+    assert!(a.accepted.is_none());
+    r.toggle_record();
+    service(&mut r, &mut a);
+    let third = r.input_request().unwrap();
+    r.replace_project(
+        r.session.clone(),
+        History::new(),
+        InMemoryStore::new(),
+        BTreeSet::new(),
+    );
+    a.availability.input = true;
+    r.resolve_input(third, &mut a, Ok(()));
+    assert!(a.accepted.is_none());
+    assert!(r.input_request().is_none());
+}

@@ -1,8 +1,8 @@
-use crate::{AudioDeviceSelection, AudioHost, Engine};
+use crate::{AudioDeviceSelection, AudioHost, Engine, EngineInput, InputFeed};
 use audio_runtime::Health;
 use hocket_recorder::{
     AudioAvailability, AudioObservation, CaptureCompletion, CaptureMode, CapturePhase,
-    CaptureToken, LayerKey, RecorderAudio, StemPlayback, StemVoice,
+    CaptureToken, LayerKey, Recorder, RecorderAudio, StemPlayback, StemVoice,
 };
 
 enum HostAccess {
@@ -69,6 +69,35 @@ impl EngineAudio {
     /// The owner drives `tick` inside its `AudioHost::service_with` callback.
     pub fn borrowed(host: &AudioHost) -> Self {
         Self::new(HostAccess::Borrowed(host.clone()), Self::mount_guest(host))
+    }
+
+    /// Lend a feed for one capture. A stale reply never takes over a newer ticket.
+    pub fn resolve_input(
+        &mut self,
+        recorder: &mut Recorder,
+        token: CaptureToken,
+        feed: Result<Box<dyn InputFeed>, String>,
+    ) {
+        if recorder.input_request() != Some(token) {
+            return;
+        }
+        let result = feed.and_then(|feed| {
+            self.engine_mut()?
+                .set_input(EngineInput::Feed(feed))
+                .map_err(|e| e.to_string())
+        });
+        recorder.resolve_input(token, self, result);
+        self.release_idle_feed();
+    }
+
+    fn release_idle_feed(&mut self) {
+        if self.accepted.is_none()
+            && let Ok(engine) = &mut self.engine
+            && matches!(engine.input, EngineInput::Feed(_))
+        {
+            engine.input = EngineInput::Graph;
+            engine.input_scratch.clear();
+        }
     }
 
     fn mount_guest(host: &AudioHost) -> Result<Engine, String> {
@@ -298,6 +327,7 @@ impl RecorderAudio for EngineAudio {
         {
             observation.retired_capture = self.accepted.take().map(|(token, _, _)| token);
         }
+        self.release_idle_feed();
         observation
     }
     fn set_clock(

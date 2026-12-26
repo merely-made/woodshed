@@ -1,12 +1,13 @@
 use super::*;
-use std::sync::atomic::Ordering;
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::atomic::Ordering;
 
 fn backend(factory: InputFactory) -> CpalBackend {
     CpalBackend::offline_with_input(factory)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 mod hocket;
 mod output_recovery;
 
@@ -473,6 +474,7 @@ fn selected_card_recording_stays_on_its_owner_and_preserves_neighbor_takes() {
             tuner: PitchAnalyzer::new().handle(),
             onset: OnsetAnalyzer::new().handle(),
             capture: capture.clone(),
+            hocket: LooperCaptureAnalyzer::new().handle(),
         })
     }));
     let mut plan = owned_plan(1);

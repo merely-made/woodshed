@@ -15,6 +15,8 @@ use woodshed_core::loop_plan::{LoopPlan, LoopSegmentId};
 use woodshed_core::song::SongDoc;
 
 mod heartbeat;
+#[cfg(not(target_arch = "wasm32"))]
+mod hocket_input;
 mod input_admission;
 mod loop_projection;
 mod microphone_access;
@@ -67,6 +69,7 @@ pub struct InputSession {
     tuner: TunerHandle,
     onset: OnsetHandle,
     capture: LooperCaptureHandle,
+    hocket: LooperCaptureHandle,
     health: InputHealth,
 }
 
@@ -88,6 +91,8 @@ impl InputSession {
         let (builder, capture) = InputEngineBuilder::new()
             .with_analyzer(onset_analyzer)
             .with_looper_capture();
+        // An independent consumer on the same microphone, disabled until Record.
+        let (builder, hocket) = builder.with_looper_capture();
         let (builder, tuner) = builder.with_pitch();
         tuner.set_enabled(false);
         let health = builder.health_handle();
@@ -96,6 +101,7 @@ impl InputSession {
             tuner,
             onset,
             capture,
+            hocket,
             health,
         })
     }
@@ -127,6 +133,8 @@ pub struct CpalBackend {
     input_admission: input_admission::Worker,
     input_wake: Option<Arc<dyn Fn() + Send + Sync>>,
     pending_capture: Option<input_admission::CaptureReservation>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pending_hocket: Option<hocket_input::PendingInput>,
     pending_calibration: bool,
     input_session_epoch: u64,
     backing_revision: u64,
@@ -518,6 +526,7 @@ impl CpalBackend {
             input.tuner.set_enabled(false);
             input.onset.set_enabled(false);
             input.capture.set_enabled(false);
+            input.hocket.set_enabled(false);
         }
         self.pending_capture = None;
         self.pending_calibration = false;
@@ -672,6 +681,8 @@ impl CpalBackend {
             input_admission: input_admission::Worker::new(),
             input_wake: None,
             pending_capture: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            pending_hocket: None,
             pending_calibration: false,
             input_session_epoch: 0,
             backing_revision: 0,
@@ -757,6 +768,7 @@ impl CpalBackend {
             input.tuner.set_enabled(false);
             input.onset.set_enabled(false);
             input.capture.set_enabled(false);
+            input.hocket.set_enabled(false);
         }
         if self.input.take().is_some() {
             self.capture_attached = false;

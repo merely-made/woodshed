@@ -21,6 +21,7 @@ impl Recorder {
                 if track.armed {
                     return Ok(());
                 }
+                self.cancel_input_request();
                 if self.is_recording() {
                     let ticket = self
                         .ticket
@@ -59,6 +60,10 @@ impl Recorder {
                     .commit(Edit::AddTrack { track }, &mut self.session, now);
             },
             RecorderAction::ToggleRecord => {
+                if self.pending_input.is_some() {
+                    self.cancel_input_request();
+                    return Ok(());
+                }
                 if self.is_recording() {
                     if let Some(ticket) = &self.ticket {
                         if ticket.mode == CaptureMode::Free {
@@ -67,7 +72,7 @@ impl Recorder {
                     }
                     return Err("capture is already armed or recording".into());
                 }
-                if !self.input_available() {
+                if !self.can_record() {
                     return Err("audio input is unavailable".into());
                 }
                 if self.needs_sync {
@@ -99,15 +104,12 @@ impl Recorder {
                     sample_rate: self.availability.sample_rate,
                     mode,
                 };
-                audio.begin_capture(token, mode)?;
-                self.ticket = Some(ticket);
-                self.phase = match mode {
-                    CaptureMode::Free => CapturePhase::FreeRecording { samples_done: 0 },
-                    CaptureMode::Clocked { count_in, .. } => CapturePhase::Waiting {
-                        bars_remaining: count_in.saturating_add(1),
-                        samples_until_next_bar: 0,
-                    },
-                };
+                if self.input_available() {
+                    self.start_capture(audio, ticket)?;
+                } else {
+                    self.pending_input = Some(ticket);
+                    self.reset_status_from_availability();
+                }
             },
             RecorderAction::ToggleTrackMute(id) => {
                 let from = self.session.track(id).ok_or("track is unavailable")?.muted;
@@ -160,6 +162,7 @@ impl Recorder {
                 }
             },
             RecorderAction::NudgeBpm(delta) => {
+                self.cancel_input_request();
                 if self.is_recording() {
                     return Err("stop capture before changing its clock".into());
                 }
@@ -212,6 +215,7 @@ impl Recorder {
                 }
             },
             RecorderAction::ToggleMasterClock => {
+                self.cancel_input_request();
                 if self.is_recording() {
                     return Err("stop capture before changing its clock".into());
                 }
@@ -238,7 +242,10 @@ impl Recorder {
                 }
                 self.reconcile_all(audio);
             },
-            RecorderAction::StopAll => self.stop_voices(audio),
+            RecorderAction::StopAll => {
+                self.cancel_input_request();
+                self.stop_voices(audio);
+            },
         }
         Ok(())
     }

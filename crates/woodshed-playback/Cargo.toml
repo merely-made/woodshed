@@ -27,9 +27,12 @@ objc2 = "0.6.4"
 block2 = "0.6.2"
 objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat", "block2"] }
 
-[dev-dependencies]
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 hocket-engine.workspace = true
 hocket-recorder.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+hocket-views.workspace = true
 
 [lints]
 workspace = true

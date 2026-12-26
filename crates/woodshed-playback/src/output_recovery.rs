@@ -8,6 +8,7 @@ impl CpalBackend {
         self.capture_attached = false;
         if let Some(input) = &self.input {
             input.capture.set_enabled(false);
+            input.hocket.set_enabled(false);
             input.onset.set_enabled(false);
         }
         if self.calib.phase() == woodshed_audio::calibration::CalibrationPhase::Running {

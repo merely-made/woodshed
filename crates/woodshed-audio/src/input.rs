@@ -154,7 +154,7 @@ pub struct LooperCaptureHandle {
     consumer: Arc<Mutex<Option<CaptureFeedConsumer>>>,
 }
 
-pub(crate) struct CaptureLease {
+pub struct CaptureLease {
     reader: Option<CaptureFeedConsumer>,
     home: LooperCaptureHandle,
 }
@@ -186,7 +186,7 @@ impl LooperCaptureHandle {
         }
     }
 
-    pub(crate) fn lend_consumer(&self) -> Option<CaptureLease> {
+    pub fn lend_consumer(&self) -> Option<CaptureLease> {
         self.take_consumer().map(|reader| CaptureLease {
             reader: Some(reader),
             home: self.clone(),
@@ -311,12 +311,24 @@ impl InputEngineBuilder {
         }
     }
 
+    /// Route one mono stream to the prepared analyzers, including offline hosts.
+    pub fn into_mono_callback(mut self, source_rate: u32) -> impl FnMut(&[f32]) + Send {
+        self.prepare_analyzers(source_rate);
+        let mut analyzers = self.analyzers;
+        move |mono| {
+            let now = Instant::now();
+            for analyzer in &mut analyzers {
+                analyzer.process(mono, source_rate as f32, now);
+            }
+        }
+    }
+
     pub fn build(self) -> Result<InputEngine, AudioError> {
         self.build_with_selection(&AudioDeviceSelection::default())
     }
 
     pub fn build_with_selection(
-        mut self,
+        self,
         selection: &AudioDeviceSelection,
     ) -> Result<InputEngine, AudioError> {
         let input = InputRequest {
@@ -324,11 +336,9 @@ impl InputEngineBuilder {
         }
         .resolve()?;
         let source_rate = input.sample_rate();
-        self.prepare_analyzers(source_rate);
-        let sample_rate_hz = source_rate as f32;
-        let health = self.health;
+        let health = self.health_handle();
         let callback_health = health.clone();
-        let mut analyzers = self.analyzers;
+        let mut analyze = self.into_mono_callback(source_rate);
         let mut mono = Vec::with_capacity(2048);
         let stream = input.open(
             move |data, channels| {
@@ -338,10 +348,7 @@ impl InputEngineBuilder {
                     let mean = frame.iter().copied().sum::<f32>() / channels as f32;
                     mono.push(mean);
                 }
-                let now = Instant::now();
-                for analyzer in &mut analyzers {
-                    analyzer.process(&mono, sample_rate_hz, now);
-                }
+                analyze(&mono);
             },
             move |err| callback_health.report_failure(format!("audio input stream: {err}")),
         )?;

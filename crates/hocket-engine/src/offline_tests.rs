@@ -12,7 +12,7 @@ impl Offline {
         Self::with_input_channels(sample_rate, 1)
     }
 
-    fn with_input_channels(sample_rate: u32, input_channels: u32) -> Self {
+    pub(crate) fn with_input_channels(sample_rate: u32, input_channels: u32) -> Self {
         let host = AudioHost::offline(graph_config(), sample_rate, input_channels, 2).unwrap();
         let mut engine = Engine::mount(&host).unwrap();
         engine.set_click_enabled(false).unwrap();

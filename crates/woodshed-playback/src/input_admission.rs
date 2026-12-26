@@ -10,6 +10,7 @@ struct Handles {
     tuner: TunerHandle,
     onset: OnsetHandle,
     capture: LooperCaptureHandle,
+    hocket: LooperCaptureHandle,
     health: InputHealth,
 }
 impl Handles {
@@ -18,6 +19,7 @@ impl Handles {
             tuner: session.tuner.clone(),
             onset: session.onset.clone(),
             capture: session.capture.clone(),
+            hocket: session.hocket.clone(),
             health: session.health.clone(),
         }
     }
@@ -27,6 +29,7 @@ impl Handles {
             tuner: self.tuner,
             onset: self.onset,
             capture: self.capture,
+            hocket: self.hocket,
             health: self.health,
         }
     }
@@ -343,7 +346,18 @@ impl CpalBackend {
     }
 
     pub(super) fn service_input_admission(&mut self) {
-        match self.input_admission.poll(Instant::now()) {
+        let reply = self.input_admission.poll(Instant::now());
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(request) = self.pending_hocket.as_mut().filter(|p| p.reply.is_none()) {
+            request.reply = match &reply {
+                Some(Reply::Ready(handles)) => {
+                    Some(Ok((handles.hocket.clone(), handles.health.clone())))
+                },
+                Some(Reply::Failed(reason)) => Some(Err(reason.clone())),
+                Some(Reply::Retired) | None => None,
+            };
+        }
+        match reply {
             Some(Reply::Ready(handles)) => {
                 let input = handles.into_session();
                 let failed = input.health.failure();

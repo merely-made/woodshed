@@ -100,6 +100,17 @@ impl CaptureFeedConsumer {
         None
     }
 
+    /// Drain one bounded snapshot, excluding frames from previous activations.
+    pub fn drain_into(&mut self, out: &mut Vec<f32>) {
+        let generation = self.control.0.generation.load(Ordering::Acquire);
+        for _ in 0..self.queue.slots() {
+            let Ok(frame) = self.queue.pop() else { break };
+            if generation & 1 != 0 && frame.generation == generation {
+                out.push(frame.sample);
+            }
+        }
+    }
+
     pub fn overflow_count(&self) -> u64 {
         self.control.0.overflow.load(Ordering::Acquire)
     }

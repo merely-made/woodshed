@@ -4,15 +4,19 @@ impl Recorder {
     pub fn service(&mut self, audio: &mut impl RecorderAudio, now_ms: u64, delta_secs: f32) {
         let observation = audio.poll();
         let had_error = self.availability.error.is_some();
+        let had_input = self.availability.input;
         self.availability = audio.availability();
         if self.availability.sample_rate == 0 {
+            self.cancel_input_request();
             self.status = self
                 .availability
                 .error
                 .clone()
                 .unwrap_or_else(|| "audio unavailable".into());
         } else if self.availability.error.is_none()
-            && (had_error || self.status == "audio unavailable")
+            && (had_error
+                || self.status == "audio unavailable"
+                || (self.input_on_demand && had_input && !self.availability.input))
         {
             self.reset_status_from_availability();
         }
@@ -32,7 +36,11 @@ impl Recorder {
         if let Some(error) = observation.error {
             self.status = error.clone();
             self.availability.input = false;
-            self.availability.error = Some(error);
+            // A dropped take is a lasting result, even when the next output
+            // tick is healthy. Keep the reason visible until the user retries.
+            if !self.input_on_demand || observation.retired_capture.is_none() {
+                self.availability.error = Some(error);
+            }
         }
         if let Some(completion) = observation.completed {
             if let Err(error) = self.promote(completion, audio, now_ms, observation.restarted) {
@@ -94,6 +102,75 @@ impl Recorder {
                 }
             }
         }
+    }
+
+    /// Hosts that can acquire a microphone on Record opt in explicitly.
+    pub fn set_input_on_demand(&mut self, enabled: bool) {
+        self.input_on_demand = enabled;
+        if !enabled {
+            self.cancel_input_request();
+        }
+    }
+
+    pub fn can_record(&self) -> bool {
+        self.input_available() || (self.input_on_demand && self.availability.sample_rate != 0)
+    }
+
+    pub fn input_request(&self) -> Option<CaptureToken> {
+        self.pending_input.as_ref().map(|ticket| ticket.token)
+    }
+
+    pub(super) fn cancel_input_request(&mut self) {
+        if self.pending_input.take().is_some() {
+            self.reset_status_from_availability();
+        }
+    }
+
+    /// Only the current request may turn an admitted input into a capture.
+    pub fn resolve_input(
+        &mut self,
+        token: CaptureToken,
+        audio: &mut impl RecorderAudio,
+        result: Result<(), String>,
+    ) {
+        if self.input_request() != Some(token) {
+            return;
+        }
+        let ticket = self.pending_input.take().unwrap();
+        self.availability = audio.availability();
+        let result = result.and_then(|()| {
+            if token.session != self.session.id
+                || token.epoch != self.epoch
+                || self.armed_index().map(|i| self.session.tracks[i].id) != Some(ticket.track)
+                || self.availability.sample_rate != ticket.sample_rate
+                || !self.input_available()
+                || self.needs_sync
+            {
+                return Err("Recording target or audio changed. Press Record again.".into());
+            }
+            self.start_capture(audio, ticket)
+        });
+        match result {
+            Ok(()) => self.reset_status_from_availability(),
+            Err(reason) => self.status = reason,
+        }
+    }
+
+    pub(super) fn start_capture(
+        &mut self,
+        audio: &mut impl RecorderAudio,
+        ticket: Ticket,
+    ) -> Result<(), String> {
+        audio.begin_capture(ticket.token, ticket.mode)?;
+        self.phase = match ticket.mode {
+            CaptureMode::Free => CapturePhase::FreeRecording { samples_done: 0 },
+            CaptureMode::Clocked { count_in, .. } => CapturePhase::Waiting {
+                bars_remaining: count_in.saturating_add(1),
+                samples_until_next_bar: 0,
+            },
+        };
+        self.ticket = Some(ticket);
+        Ok(())
     }
 
     pub(super) fn promote(
@@ -182,8 +259,12 @@ impl Recorder {
         if self.availability.error.is_some() || !self.pending_stops.is_empty() {
             return;
         }
-        self.status = if self.availability.input {
+        self.status = if self.pending_input.is_some() {
+            "Waiting for microphone access. Press Record again to cancel."
+        } else if self.availability.input {
             "system audio"
+        } else if self.input_on_demand {
+            "Record to request microphone access"
         } else {
             "output only · input unavailable"
         }

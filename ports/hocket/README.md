@@ -10,7 +10,8 @@ versioned and tested Cargo workspace (`hocket-genet` and `hocket-headless`).
 Woodshed's Looper shares the model, `.hock` archive codec, recorder and
 Cambium views in the root `crates/` directory. The shared
 [`hocket-engine`](../../crates/hocket-engine) can own the standalone audio
-stream or play loops on a host's stream. The Looper keeps its own playback.
+stream or play loops on a host's stream and record from its microphone
+feed. The Looper keeps its own playback.
 
 ## Status
 

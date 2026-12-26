@@ -143,8 +143,13 @@ pub fn recorder_projection(state: &Recorder) -> RecorderProjection<'_, HocketKey
                     HocketKey::Track(state.session.tracks[index].id)
                 })
             }),
-        label: "Record".into(),
-        enabled: state.input_available(),
+        label: if state.input_request().is_some() {
+            "Cancel microphone request"
+        } else {
+            "Record"
+        }
+        .into(),
+        enabled: state.can_record(),
     });
     transport.record_note = if let Some(track) = state
         .active_capture_track()

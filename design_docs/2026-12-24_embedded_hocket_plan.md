@@ -1,8 +1,8 @@
 # Hocket as a panel in any host
 
 **Date:** 2026-12-24
-**Status (2026-12-25)** In progress. Steps 1 and 2 landed. Step 3 connects
-Hocket to the host's microphone input on demand.
+**Status (2026-12-25)** In progress. Steps 1 through 3 landed. Step 4 moves
+the application state and views into `hocket-app`.
 Mark ruled on [what the panel opens](#ruling) on 2026-12-24.
 **Parents:** [Hosted Hocket](2026-12-08_hosted_hocket_plan.md) (take ownership),
 [Hosted audio](2026-12-04_audio_host_mounts_plan.md) (one runtime, many mounts).
@@ -21,7 +21,7 @@ alone.
 |---|---|
 | Model, project format, recorder transitions | Shared in root `crates/`, with no device or window code. |
 | Recorder view | Shared. `hocket_views::surface` takes any host state type, and `examples/two_mounts.rs` runs two recorders in one window on synthetic audio. |
-| Audio slot | Shared in `crates/hocket-engine`. The owner services the graph. Hocket can play on an output-only host. Recording there needs step 3. |
+| Audio slot | Shared in `crates/hocket-engine`. The owner services the graph. Hocket can play on an output-only host and record from the host's microphone feed. |
 | Everything else Hocket does | Only in `hocket-genet`. `AppState` mixes projects, packs, stems and hand-off with file dialogs, the clipboard, the updater, themes and device choice. |
 | Embedding descriptor | None. Redshank has one (`ports/redshank/surfaces/src/surface_api.rs`). |
 | A host that takes such a surface | Turnstone does: `src/contributed_surface.rs` admits retained sessions, paints their leaves, and handles focus and accessibility. Redshank's dock is a live example. |
@@ -129,8 +129,7 @@ queued microphone samples under the previous capture state.
 Playback on a zero-input graph moved forward from step 3 to exercise
 Woodshed's actual output configuration. The [offline comparison](../crates/woodshed-playback/src/tests/hocket.rs)
 runs a second copy of the same backing to check timing, recovery and the
-samples left after Hocket unmounts. The microphone feed and native device
-checks remain open.
+samples left after Hocket unmounts. Native device checks remain open.
 
 **Done when:** the existing engine and adapter tests pass from their new home;
 an offline test runs Woodshed's output and Hocket on one host, a Hocket layer
@@ -139,18 +138,29 @@ Woodshed's samples identical; after a simulated device loss both sound again.
 
 ### 3. Let the host feed the microphone
 
-Reopening Woodshed's stream with an input would cut its sound and turn the
-microphone on when the panel opens. Woodshed already opens one input stream on
-demand, after asking permission, and hands it to several analyzers.
+**Findings and progress, 2026-12-25.** [EngineInput](../crates/hocket-engine/src/input.rs)
+selects the graph reader or a bounded mono feed. Both run the same count-in,
+capture and onset code. Standalone Hocket keeps the graph reader.
 
-- Add `EngineInput::{Graph, Feed(InputFeed)}`. `Graph` is today's path. `Feed`
-  is a bounded queue of mono samples with its rate, health and overflow count.
-  Attach it to the output-only mount introduced in step 2.
-- In `woodshed-playback`, add Hocket's feed as another analyzer on
-  `InputSession`. Pressing Record in the panel requests input through the same
-  permission path as the Looper.
-- Refuse a feed whose rate differs from the output, naming both rates, as the
-  Looper does now. Resampling is later work for both.
+[Woodshed's adapter](../crates/woodshed-playback/src/hocket_input.rs) mounts
+playback with `CpalBackend::mount_hocket`. For each frame, tick the guest inside
+`observe_audio_with`, service the recorder, then call `service_hocket_input`.
+Only Record requests the microphone. The Looper and Hocket have separate
+queues on one input session. Hocket enables its queue only for an accepted
+capture and returns it when the take ends or the mount closes.
+
+A pending request carries the recorder's session, epoch and generation.
+Stop, another press of Record, changing the target or clock, replacing the
+project and remounting cancel it. A later tuner grant cannot reverse an
+earlier denial. Rate mismatches report both rates. Overflow or a failed
+stream discards an unfinished take and leaves a message.
+
+[The engine comparison](../crates/hocket-engine/src/input_tests.rs) matches
+9,600 samples across two bars after the same count-in.
+[The Woodshed tests](../crates/woodshed-playback/src/input_admission/tests/hocket.rs)
+exercise the Record control, permission worker, real analyzers and queue
+with simulated input. The desktop panel comes in step 6. Physical microphone
+and OS permission checks remain open.
 
 **Done when:** `Engine::mount` succeeds on a host with zero inputs; a fed
 capture has the exact length a graph capture has; overflow discards the take
