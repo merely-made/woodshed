@@ -429,26 +429,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "arboard"
-version = "3.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aeb9553e62312c8756a5979254fc6d7da8bbeb5986a1e17037fab932f7037917"
-dependencies = [
- "clipboard-win",
- "image",
- "log",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "parking_lot 0.12.5",
- "percent-encoding",
- "windows-sys 0.61.2",
- "x11rb 0.13.2",
-]
-
-[[package]]
 name = "arc-swap"
 version = "1.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1067,7 +1047,7 @@ dependencies = [
 [[package]]
 name = "backstep"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "bao-tree"
@@ -1307,7 +1287,7 @@ dependencies = [
  "bitflags",
  "cexpr",
  "clang-sys",
- "itertools 0.12.1",
+ "itertools 0.10.5",
  "lazy_static",
  "lazycell",
  "log",
@@ -1645,7 +1625,7 @@ dependencies = [
 [[package]]
 name = "buckram"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-flow",
  "genet-taffy",
@@ -2206,7 +2186,7 @@ dependencies = [
 [[package]]
 name = "cadency"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "cssparser",
 ]
@@ -2248,7 +2228,7 @@ dependencies = [
 [[package]]
 name = "cambium"
 version = "0.7.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "backstep",
  "control-tokens",
@@ -2279,7 +2259,7 @@ dependencies = [
 [[package]]
 name = "cambium-a11y"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "cambium-rootstock",
@@ -2296,7 +2276,7 @@ dependencies = [
 [[package]]
 name = "cambium-desktop"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "cambium",
@@ -2304,7 +2284,6 @@ dependencies = [
  "cambium-dialog",
  "cambium-rootstock",
  "cambium-winit",
- "genet-clipboard",
  "genet-parley",
  "genet-presenter",
  "genet-scripted-dom",
@@ -2321,13 +2300,13 @@ dependencies = [
  "wgpu",
  "windows-sys 0.61.2",
  "winit",
- "x11rb 0.14.0",
+ "x11rb",
 ]
 
 [[package]]
 name = "cambium-dialog"
 version = "3.21.3"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "windows-sys 0.61.2",
 ]
@@ -2335,7 +2314,7 @@ dependencies = [
 [[package]]
 name = "cambium-rootstock"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "backstep",
@@ -2364,7 +2343,7 @@ dependencies = [
 [[package]]
 name = "cambium-web"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "cambium",
@@ -2387,7 +2366,7 @@ dependencies = [
 [[package]]
 name = "cambium-winit"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "cambium",
  "web-time",
@@ -2677,15 +2656,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "clipboard-win"
-version = "5.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6972a9d60fcd316c19fb3fd476a164a844692b6941f705552e4787a66217f44c"
-dependencies = [
- "error-code",
-]
-
-[[package]]
 name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2816,7 +2786,7 @@ checksum = "136d3e02915a2cea4d74caa8681e2d44b1c3254bdbf17d11d41d587ff858832c"
 [[package]]
 name = "control-tokens"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "convert_case"
@@ -4750,7 +4720,7 @@ dependencies = [
 [[package]]
 name = "document-session-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "serde",
@@ -5098,7 +5068,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 [[package]]
 name = "engine-observables-api"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-paint-types",
  "serde",
@@ -5247,12 +5217,6 @@ dependencies = [
  "libc",
  "windows-sys 0.61.2",
 ]
-
-[[package]]
-name = "error-code"
-version = "3.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b5343afd4a8365a643ac588dab4cf234a190c7f6c88c9f6dd6ffe00837661b7"
 
 [[package]]
 name = "esaxx-rs"
@@ -5616,7 +5580,7 @@ dependencies = [
 [[package]]
 name = "fleece"
 version = "0.5.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "layout-dom-api",
  "sha2 0.11.3",
@@ -5909,7 +5873,7 @@ dependencies = [
 [[package]]
 name = "gemini-protocol"
 version = "0.1.7"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "log",
  "ring",
@@ -6136,19 +6100,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "genet-clipboard"
-version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
-dependencies = [
- "arboard",
-]
-
-[[package]]
 name = "genet-document-resources"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
- "cssparser",
  "genet-host-api",
  "genet-static-dom",
  "layout-dom-api",
@@ -6157,7 +6112,7 @@ dependencies = [
 [[package]]
 name = "genet-events"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-scripted-dom",
  "layout-dom-api",
@@ -6166,12 +6121,12 @@ dependencies = [
 [[package]]
 name = "genet-flow"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 
 [[package]]
 name = "genet-fontique"
 version = "0.11.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "hashbrown 0.17.2",
  "linebender_resource_handle",
@@ -6192,7 +6147,7 @@ dependencies = [
 [[package]]
 name = "genet-fonts"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "fontsan",
  "genet-parley",
@@ -6203,7 +6158,7 @@ dependencies = [
 [[package]]
 name = "genet-host-api"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "serde",
 ]
@@ -6211,7 +6166,7 @@ dependencies = [
 [[package]]
 name = "genet-livery"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "buckram",
  "cssparser",
@@ -6236,7 +6191,7 @@ dependencies = [
 [[package]]
 name = "genet-paint-types"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "app_units",
  "euclid",
@@ -6246,7 +6201,7 @@ dependencies = [
 [[package]]
 name = "genet-parley"
 version = "0.11.2"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-fontique",
  "harfrust",
@@ -6267,7 +6222,7 @@ dependencies = [
 [[package]]
 name = "genet-presenter"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "gloo-timers 0.3.0",
  "js-sys",
@@ -6282,7 +6237,7 @@ dependencies = [
 [[package]]
 name = "genet-render"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -6297,7 +6252,7 @@ dependencies = [
 [[package]]
 name = "genet-scripted-dom"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "encoding_rs",
  "engine-observables-api",
@@ -6315,7 +6270,7 @@ dependencies = [
 [[package]]
 name = "genet-static-dom"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "html5ever",
  "layout-dom-api",
@@ -6334,7 +6289,7 @@ dependencies = [
 [[package]]
 name = "genet-text"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "unicode-segmentation",
 ]
@@ -6342,7 +6297,7 @@ dependencies = [
 [[package]]
 name = "genet-winit"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -6598,7 +6553,7 @@ dependencies = [
 [[package]]
 name = "gopher-protocol"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "percent-encoding",
  "tokio",
@@ -7227,7 +7182,7 @@ dependencies = [
 [[package]]
 name = "html5ever"
 version = "0.40.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "log",
  "markup5ever",
@@ -8229,15 +8184,6 @@ dependencies = [
 
 [[package]]
 name = "itertools"
-version = "0.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba291022dbbd398a455acf126c1e341954079855bc60dfdda641363bd6922569"
-dependencies = [
- "either",
-]
-
-[[package]]
-name = "itertools"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285"
@@ -8559,7 +8505,7 @@ checksum = "d4345964bb142484797b161f473a503a434de77149dd8c7427788c6e13379388"
 [[package]]
 name = "layout-dom-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "markup5ever",
  "serde",
@@ -8781,7 +8727,7 @@ checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 [[package]]
 name = "livery"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "cadency",
  "cssparser",
@@ -8992,7 +8938,7 @@ checksum = "fc04a4c58212d57930a24bf47d3fa87485264a3a054e9c10e042eb373573ad3c"
 [[package]]
 name = "mandrake"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "apparatus-core",
  "cambium",
@@ -9524,7 +9470,7 @@ dependencies = [
 [[package]]
 name = "meristem"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "anymore",
  "tracing",
@@ -11283,7 +11229,7 @@ dependencies = [
 [[package]]
 name = "oxjsonld"
 version = "0.2.8"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "json-event-parser",
  "oxiri",
@@ -11295,7 +11241,7 @@ dependencies = [
 [[package]]
 name = "oxrdf"
 version = "0.3.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxilangtag",
  "oxiri",
@@ -11306,7 +11252,7 @@ dependencies = [
 [[package]]
 name = "oxrdfio"
 version = "0.2.8"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxjsonld",
  "oxrdf",
@@ -11318,7 +11264,7 @@ dependencies = [
 [[package]]
 name = "oxrdfxml"
 version = "0.2.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxilangtag",
  "oxiri",
@@ -11330,7 +11276,7 @@ dependencies = [
 [[package]]
 name = "oxsdatatypes"
 version = "0.2.5"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "js-sys",
  "thiserror 2.0.24",
@@ -11339,7 +11285,7 @@ dependencies = [
 [[package]]
 name = "oxttl"
 version = "0.2.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "memchr",
  "oxilangtag",
@@ -12413,7 +12359,7 @@ dependencies = [
 [[package]]
 name = "projection-editor"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "backstep",
  "scenograph",
@@ -12439,7 +12385,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ad9c5423459fa2f729b8d9235fab810aa29628b171467744fc86d21460ad70d"
 dependencies = [
  "anyhow",
- "itertools 0.15.0",
+ "itertools 0.10.5",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -13764,7 +13710,7 @@ dependencies = [
 [[package]]
 name = "scroll-protocol"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 
 [[package]]
 name = "sctk-adwaita"
@@ -14179,9 +14125,9 @@ dependencies = [
 
 [[package]]
 name = "siphasher"
-version = "1.0.6"
+version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cec46f711611ccc34f2e73b2c8a1ae785dc993c84467a374c7f9f70cc30acfb5"
+checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
 name = "skrifa"
@@ -14326,7 +14272,7 @@ checksum = "8c63890bd112432d974bab5e562a256e2ea23c6b690c02f0e2210d774e6ead2b"
 [[package]]
 name = "source-splice"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 
 [[package]]
 name = "spade"
@@ -14343,7 +14289,7 @@ dependencies = [
 [[package]]
 name = "spartan-protocol"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "idna",
  "log",
@@ -14467,7 +14413,7 @@ dependencies = [
 [[package]]
 name = "sprigging"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "netrender-vello",
@@ -14691,7 +14637,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "surface-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "workbench",
 ]
@@ -14949,7 +14895,7 @@ dependencies = [
 [[package]]
 name = "tabard"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "serde",
  "serde_json",
@@ -14959,7 +14905,7 @@ dependencies = [
 [[package]]
 name = "tabard-workshop"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "cambium",
  "control-tokens",
@@ -14986,7 +14932,7 @@ checksum = "55937e1799185b12863d447f42597ed69d9928686b8d88a1df17376a097d8369"
 [[package]]
 name = "taproot"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -16120,7 +16066,7 @@ dependencies = [
 [[package]]
 name = "uxtree"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "inker",
@@ -17827,7 +17773,7 @@ dependencies = [
  "winit-common",
  "winit-core",
  "x11-dl",
- "x11rb 0.14.0",
+ "x11rb",
  "xkbcommon-dl",
 ]
 
@@ -18296,7 +18242,7 @@ dependencies = [
 [[package]]
 name = "workbench"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "wrapcenum-derive"
@@ -18382,17 +18328,6 @@ dependencies = [
 
 [[package]]
 name = "x11rb"
-version = "0.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414"
-dependencies = [
- "gethostname",
- "rustix 1.1.7",
- "x11rb-protocol 0.13.2",
-]
-
-[[package]]
-name = "x11rb"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5a8885a854a8bfdf87a301e53e41b17c5f8f33639903131338b997b1eb614f44"
@@ -18403,15 +18338,9 @@ dependencies = [
  "libloading 0.9.1",
  "once_cell",
  "rustix 1.1.7",
- "x11rb-protocol 0.14.0",
+ "x11rb-protocol",
  "xcursor",
 ]
-
-[[package]]
-name = "x11rb-protocol"
-version = "0.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
 
 [[package]]
 name = "x11rb-protocol"
@@ -18996,6 +18925,26 @@ dependencies = [
  "syn 3.0.10",
  "winnow 1.0.5",
 ]
+
+[[patch.unused]]
+name = "sparesults"
+version = "0.3.6"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+
+[[patch.unused]]
+name = "spareval"
+version = "0.2.10"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+
+[[patch.unused]]
+name = "spargebra"
+version = "0.4.9"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+
+[[patch.unused]]
+name = "sparopt"
+version = "0.3.10"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
 # ---- authority-guest/Cargo.lock
 # This file is automatically @generated by Cargo.
 # It is not intended for manual editing.
@@ -20063,7 +20012,7 @@ dependencies = [
 [[package]]
 name = "oxjsonld"
 version = "0.2.8"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "json-event-parser",
  "oxiri",
@@ -20075,7 +20024,7 @@ dependencies = [
 [[package]]
 name = "oxrdf"
 version = "0.3.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxilangtag",
  "oxiri",
@@ -20086,7 +20035,7 @@ dependencies = [
 [[package]]
 name = "oxrdfio"
 version = "0.2.8"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxjsonld",
  "oxrdf",
@@ -20098,7 +20047,7 @@ dependencies = [
 [[package]]
 name = "oxrdfxml"
 version = "0.2.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxilangtag",
  "oxiri",
@@ -20110,7 +20059,7 @@ dependencies = [
 [[package]]
 name = "oxsdatatypes"
 version = "0.2.5"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "js-sys",
  "thiserror",
@@ -20119,7 +20068,7 @@ dependencies = [
 [[package]]
 name = "oxttl"
 version = "0.2.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "memchr",
  "oxilangtag",
@@ -21108,6 +21057,26 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[patch.unused]]
+name = "sparesults"
+version = "0.3.6"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+
+[[patch.unused]]
+name = "spareval"
+version = "0.2.10"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+
+[[patch.unused]]
+name = "spargebra"
+version = "0.4.9"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+
+[[patch.unused]]
+name = "sparopt"
+version = "0.3.10"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
 # ---- crates/wavicle/fuzz/Cargo.lock
 # This file is automatically @generated by Cargo.
 # It is not intended for manual editing.
@@ -22309,7 +22278,7 @@ dependencies = [
 [[package]]
 name = "authority-host"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "graphshell-endpoint",
  "guest-build",
@@ -22457,7 +22426,7 @@ dependencies = [
 [[package]]
 name = "backstep"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "bao-tree"
@@ -22942,7 +22911,7 @@ dependencies = [
 [[package]]
 name = "buckram"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-flow",
  "genet-taffy",
@@ -23491,7 +23460,7 @@ dependencies = [
 [[package]]
 name = "cadency"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "cssparser",
 ]
@@ -23523,7 +23492,7 @@ dependencies = [
 [[package]]
 name = "cambium"
 version = "0.7.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "backstep",
  "control-tokens",
@@ -23552,7 +23521,7 @@ dependencies = [
 [[package]]
 name = "cambium-a11y"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "cambium-rootstock",
@@ -23569,7 +23538,7 @@ dependencies = [
 [[package]]
 name = "cambium-desktop"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "cambium",
@@ -23577,7 +23546,6 @@ dependencies = [
  "cambium-dialog",
  "cambium-rootstock",
  "cambium-winit",
- "genet-clipboard",
  "genet-parley",
  "genet-presenter",
  "genet-scripted-dom",
@@ -23600,7 +23568,7 @@ dependencies = [
 [[package]]
 name = "cambium-dialog"
 version = "3.21.3"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "windows-sys 0.61.2",
 ]
@@ -23608,7 +23576,7 @@ dependencies = [
 [[package]]
 name = "cambium-rootstock"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "backstep",
@@ -23637,7 +23605,7 @@ dependencies = [
 [[package]]
 name = "cambium-winit"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "cambium",
  "web-time",
@@ -23647,7 +23615,7 @@ dependencies = [
 [[package]]
 name = "castellan-client"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "base64 0.23.1",
  "dramatis",
@@ -23667,7 +23635,7 @@ dependencies = [
 [[package]]
 name = "catchment"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "async-trait",
  "dirs 7.0.0",
@@ -23788,7 +23756,7 @@ dependencies = [
 [[package]]
 name = "chirograph"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -23877,9 +23845,9 @@ dependencies = [
 
 [[package]]
 name = "clipboard-win"
-version = "5.5.1"
+version = "5.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6972a9d60fcd316c19fb3fd476a164a844692b6941f705552e4787a66217f44c"
+checksum = "9b76efc7832e7f5d7c01ab24ca5cd8041a47dd58e2f6054bfb53a815a2b4bf6f"
 dependencies = [
  "error-code",
 ]
@@ -23999,7 +23967,7 @@ checksum = "136d3e02915a2cea4d74caa8681e2d44b1c3254bdbf17d11d41d587ff858832c"
 [[package]]
 name = "control-tokens"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "convert_case"
@@ -25270,7 +25238,7 @@ dependencies = [
 [[package]]
 name = "custody-wire"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -25693,7 +25661,7 @@ dependencies = [
 [[package]]
 name = "document-canvas"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "genet-parley",
  "inker",
@@ -25715,7 +25683,7 @@ dependencies = [
 [[package]]
 name = "document-session-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "serde",
@@ -25726,7 +25694,7 @@ dependencies = [
 [[package]]
 name = "domain-store"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "blake3",
  "catchment",
@@ -25736,7 +25704,6 @@ dependencies = [
  "mere-records",
  "mere-resident",
  "ostiary",
- "pandect",
  "personae",
  "serde_json",
  "tokio",
@@ -25763,7 +25730,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 [[package]]
 name = "dramatis"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "cbor-core",
  "gaz",
@@ -25776,7 +25743,7 @@ dependencies = [
 [[package]]
 name = "dramatis-resident"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -25880,7 +25847,7 @@ dependencies = [
 [[package]]
 name = "eidetic"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -25908,7 +25875,7 @@ dependencies = [
 [[package]]
 name = "eidetic-search"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "eidetic",
  "genet-text",
@@ -26040,7 +26007,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 [[package]]
 name = "engine-observables-api"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-paint-types",
  "serde",
@@ -26348,7 +26315,7 @@ checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 [[package]]
 name = "fieldbook"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "serde",
  "uuid",
@@ -26540,7 +26507,7 @@ dependencies = [
 [[package]]
 name = "fleece"
 version = "0.5.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "layout-dom-api",
  "sha2 0.11.3",
@@ -26610,17 +26577,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
-]
-
-[[package]]
-name = "friend-reads"
-version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
-dependencies = [
- "blake3",
- "insigne",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -26772,7 +26728,7 @@ dependencies = [
 [[package]]
 name = "gaz"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "insigne",
  "serde",
@@ -26782,7 +26738,7 @@ dependencies = [
 [[package]]
 name = "gemini-protocol"
 version = "0.1.7"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "log",
  "ring",
@@ -27011,7 +26967,7 @@ dependencies = [
 [[package]]
 name = "genet-clipboard"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "arboard",
 ]
@@ -27019,9 +26975,8 @@ dependencies = [
 [[package]]
 name = "genet-document-resources"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
- "cssparser",
  "genet-host-api",
  "genet-static-dom",
  "layout-dom-api",
@@ -27030,7 +26985,7 @@ dependencies = [
 [[package]]
 name = "genet-events"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-scripted-dom",
  "layout-dom-api",
@@ -27039,12 +26994,12 @@ dependencies = [
 [[package]]
 name = "genet-flow"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 
 [[package]]
 name = "genet-fontique"
 version = "0.11.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "hashbrown 0.17.2",
  "linebender_resource_handle",
@@ -27065,7 +27020,7 @@ dependencies = [
 [[package]]
 name = "genet-fonts"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "fontsan",
  "genet-parley",
@@ -27076,7 +27031,7 @@ dependencies = [
 [[package]]
 name = "genet-host-api"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "serde",
 ]
@@ -27084,7 +27039,7 @@ dependencies = [
 [[package]]
 name = "genet-livery"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "buckram",
  "cssparser",
@@ -27109,7 +27064,7 @@ dependencies = [
 [[package]]
 name = "genet-paint-types"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "app_units",
  "euclid",
@@ -27119,7 +27074,7 @@ dependencies = [
 [[package]]
 name = "genet-parley"
 version = "0.11.2"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-fontique",
  "harfrust",
@@ -27140,7 +27095,7 @@ dependencies = [
 [[package]]
 name = "genet-presenter"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "gloo-timers 0.3.0",
  "js-sys",
@@ -27155,7 +27110,7 @@ dependencies = [
 [[package]]
 name = "genet-render"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -27170,7 +27125,7 @@ dependencies = [
 [[package]]
 name = "genet-scripted-dom"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "encoding_rs",
  "engine-observables-api",
@@ -27188,7 +27143,7 @@ dependencies = [
 [[package]]
 name = "genet-static-dom"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "html5ever",
  "layout-dom-api",
@@ -27207,7 +27162,7 @@ dependencies = [
 [[package]]
 name = "genet-text"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "unicode-segmentation",
 ]
@@ -27215,7 +27170,7 @@ dependencies = [
 [[package]]
 name = "genet-winit"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -27413,7 +27368,7 @@ dependencies = [
 [[package]]
 name = "gopher-protocol"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "percent-encoding",
  "tokio",
@@ -27450,7 +27405,7 @@ dependencies = [
 [[package]]
 name = "graphshell-client"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "chirograph",
  "hest",
@@ -27464,7 +27419,7 @@ dependencies = [
 [[package]]
 name = "graphshell-door"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "async-trait",
  "castellan-client",
@@ -27484,7 +27439,7 @@ dependencies = [
 [[package]]
 name = "graphshell-endpoint"
 version = "0.0.4"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "chirograph",
  "tokio",
@@ -27493,7 +27448,7 @@ dependencies = [
 [[package]]
 name = "graphshell-host"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "accesskit",
  "base64 0.23.1",
@@ -27550,12 +27505,12 @@ dependencies = [
 [[package]]
 name = "guest-build"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 
 [[package]]
 name = "guest-sandbox"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "graphshell-endpoint",
  "guest-build",
@@ -27805,7 +27760,7 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 [[package]]
 name = "hest"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "serde",
 ]
@@ -27985,7 +27940,7 @@ dependencies = [
 [[package]]
 name = "hodograph"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "rkyv",
  "serde",
@@ -28073,7 +28028,7 @@ dependencies = [
 [[package]]
 name = "html5ever"
 version = "0.40.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "log",
  "markup5ever",
@@ -28465,7 +28420,7 @@ dependencies = [
 [[package]]
 name = "illume"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "jotdown",
  "logos",
@@ -28514,7 +28469,7 @@ checksum = "6e44b0a4eaa4c82f441d50a963f2d5f05a787240aeee097597033e72accfd22f"
 [[package]]
 name = "incipit"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "catchment",
  "chirograph",
@@ -28532,7 +28487,7 @@ dependencies = [
 [[package]]
 name = "incipit-graph"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "eidetic",
  "euclid",
@@ -28558,7 +28513,7 @@ dependencies = [
 [[package]]
 name = "incipit-session"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "async-trait",
  "blake3",
@@ -28605,7 +28560,7 @@ checksum = "a257582fdcde896fd96463bf2d40eefea0580021c0712a0e2b028b60b47a837a"
 [[package]]
 name = "inker"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -28649,7 +28604,7 @@ dependencies = [
 [[package]]
 name = "insigne"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "blake3",
  "bs58",
@@ -29299,7 +29254,7 @@ checksum = "d4345964bb142484797b161f473a503a434de77149dd8c7427788c6e13379388"
 [[package]]
 name = "layout-dom-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "markup5ever",
  "serde",
@@ -29512,7 +29467,7 @@ checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 [[package]]
 name = "livery"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "cadency",
  "cssparser",
@@ -29690,7 +29645,7 @@ checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 [[package]]
 name = "mandrake"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "apparatus-core",
  "cambium",
@@ -29835,7 +29790,7 @@ dependencies = [
 [[package]]
 name = "mere"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "eidetic",
  "getrandom 0.4.4",
@@ -29852,8 +29807,6 @@ dependencies = [
  "periplus",
  "petgraph 0.8.3",
  "quadstore",
- "quick-xml 0.42.0",
- "rayon",
  "rkyv",
  "rpds",
  "semver",
@@ -29868,7 +29821,7 @@ dependencies = [
 [[package]]
 name = "mere-cartography"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "armillary",
  "chirograph",
@@ -29907,7 +29860,7 @@ dependencies = [
 [[package]]
 name = "mere-checkout"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "blake3",
  "catchment",
@@ -29921,7 +29874,7 @@ dependencies = [
 [[package]]
 name = "mere-curation"
 version = "0.1.2"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "serde",
 ]
@@ -29929,7 +29882,7 @@ dependencies = [
 [[package]]
 name = "mere-facts"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "blake3",
  "dramatis",
@@ -29945,7 +29898,7 @@ dependencies = [
 [[package]]
 name = "mere-gather"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "eidetic",
  "eidetic-search",
@@ -29957,7 +29910,7 @@ dependencies = [
 [[package]]
 name = "mere-jsonld"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "getrandom 0.4.4",
  "oxiri",
@@ -29968,7 +29921,7 @@ dependencies = [
 [[package]]
 name = "mere-lanes"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "document-canvas",
  "document-session-api",
@@ -30009,7 +29962,7 @@ dependencies = [
 [[package]]
 name = "mere-overmap"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "catchment",
  "chirograph",
@@ -30026,7 +29979,7 @@ dependencies = [
 [[package]]
 name = "mere-pageload"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "document-session-api",
  "serde",
@@ -30036,7 +29989,7 @@ dependencies = [
 [[package]]
 name = "mere-projects"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "blake3",
  "catchment",
@@ -30050,7 +30003,7 @@ dependencies = [
 [[package]]
 name = "mere-proofs"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "blake3",
  "serde",
@@ -30061,7 +30014,7 @@ dependencies = [
 [[package]]
 name = "mere-rdfc"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "getrandom 0.4.4",
  "oxrdf",
@@ -30071,7 +30024,7 @@ dependencies = [
 [[package]]
 name = "mere-records"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "mere",
  "serde",
@@ -30081,7 +30034,7 @@ dependencies = [
 [[package]]
 name = "mere-registry"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "apparatus-core",
  "log",
@@ -30091,7 +30044,7 @@ dependencies = [
 [[package]]
 name = "mere-resident"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "apparatus-core",
  "armillary",
@@ -30109,7 +30062,6 @@ dependencies = [
  "dramatis",
  "dramatis-resident",
  "eidetic",
- "friend-reads",
  "futures-util",
  "gaz",
  "gemini-protocol",
@@ -30164,7 +30116,6 @@ dependencies = [
  "toml 1.2.3+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
- "url",
  "uuid",
  "windows",
  "zbus",
@@ -30198,7 +30149,7 @@ dependencies = [
 [[package]]
 name = "meristem"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "anymore",
  "tracing",
@@ -30381,7 +30332,7 @@ dependencies = [
 [[package]]
 name = "muniment"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "async-trait",
  "blake3",
@@ -30777,7 +30728,7 @@ dependencies = [
 [[package]]
 name = "netrender"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "foldhash 0.2.0",
  "log",
@@ -30842,7 +30793,7 @@ dependencies = [
 [[package]]
 name = "netrender_device"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "log",
  "pollster 1.0.3",
@@ -31014,7 +30965,7 @@ dependencies = [
 [[package]]
 name = "notochord"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "blake3",
  "insigne",
@@ -31694,7 +31645,7 @@ dependencies = [
 [[package]]
 name = "oxjsonld"
 version = "0.2.8"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "json-event-parser",
  "oxiri",
@@ -31706,7 +31657,7 @@ dependencies = [
 [[package]]
 name = "oxrdf"
 version = "0.3.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxilangtag",
  "oxiri",
@@ -31717,7 +31668,7 @@ dependencies = [
 [[package]]
 name = "oxrdfio"
 version = "0.2.8"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxjsonld",
  "oxrdf",
@@ -31729,7 +31680,7 @@ dependencies = [
 [[package]]
 name = "oxrdfxml"
 version = "0.2.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxilangtag",
  "oxiri",
@@ -31741,7 +31692,7 @@ dependencies = [
 [[package]]
 name = "oxsdatatypes"
 version = "0.2.5"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "js-sys",
  "thiserror 2.0.24",
@@ -31750,7 +31701,7 @@ dependencies = [
 [[package]]
 name = "oxttl"
 version = "0.2.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "memchr",
  "oxilangtag",
@@ -31879,7 +31830,7 @@ dependencies = [
 [[package]]
 name = "paint_list_api"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "euclid",
  "serde",
@@ -31888,7 +31839,7 @@ dependencies = [
 [[package]]
 name = "paint_list_render"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "log",
  "netrender",
@@ -31903,7 +31854,7 @@ dependencies = [
 [[package]]
 name = "pandect"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "async-trait",
  "blake3",
@@ -32074,7 +32025,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "periplus"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "muniment",
  "petgraph 0.8.3",
@@ -32087,7 +32038,7 @@ dependencies = [
 [[package]]
 name = "personae"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "bip39",
  "blake3",
@@ -32706,7 +32657,7 @@ dependencies = [
 [[package]]
 name = "projection-editor"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "backstep",
  "scenograph",
@@ -32865,10 +32816,7 @@ dependencies = [
 [[package]]
 name = "quadstore"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
-dependencies = [
- "rayon",
-]
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 
 [[package]]
 name = "quick-error"
@@ -33385,7 +33333,7 @@ dependencies = [
 [[package]]
 name = "release-gateway"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "bytes",
  "gemot-site",
@@ -33885,7 +33833,7 @@ dependencies = [
 [[package]]
 name = "sceno"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "serde",
  "serde_json",
@@ -33894,7 +33842,7 @@ dependencies = [
 [[package]]
 name = "sceno-backdrops"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "sceno",
  "serde",
@@ -33904,7 +33852,7 @@ dependencies = [
 [[package]]
 name = "scenograph"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "mere-curation",
  "sceno",
@@ -33915,7 +33863,7 @@ dependencies = [
 [[package]]
 name = "scenomise"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "libm",
  "sceno",
@@ -33928,7 +33876,7 @@ dependencies = [
 [[package]]
 name = "scenotime"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "sceno",
  "serde",
@@ -33956,7 +33904,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 [[package]]
 name = "scroll-protocol"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 
 [[package]]
 name = "sctk-adwaita"
@@ -34346,9 +34294,9 @@ dependencies = [
 
 [[package]]
 name = "siphasher"
-version = "1.0.6"
+version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cec46f711611ccc34f2e73b2c8a1ae785dc993c84467a374c7f9f70cc30acfb5"
+checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
 name = "skrifa"
@@ -34441,7 +34389,7 @@ dependencies = [
 [[package]]
 name = "smolweb-gateway"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "bytes",
  "gemini-protocol",
@@ -34493,12 +34441,12 @@ checksum = "8c63890bd112432d974bab5e562a256e2ea23c6b690c02f0e2210d774e6ead2b"
 [[package]]
 name = "source-splice"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 
 [[package]]
 name = "spartan-protocol"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "idna",
  "log",
@@ -34583,7 +34531,7 @@ checksum = "3a0219bd7d979d58245a4f41f695e1ac9f8befdffadd7f61f1bae9e39abc6620"
 [[package]]
 name = "sporran"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "async-trait",
  "blake3",
@@ -34607,7 +34555,7 @@ dependencies = [
 [[package]]
 name = "sprigging"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "netrender-vello",
@@ -34652,7 +34600,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 [[package]]
 name = "stickleback"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "blake3",
  "cbor-core",
@@ -34767,7 +34715,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "surface-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "workbench",
 ]
@@ -34975,7 +34923,7 @@ dependencies = [
 [[package]]
 name = "tabard"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "serde",
  "serde_json",
@@ -34985,7 +34933,7 @@ dependencies = [
 [[package]]
 name = "tabard-workshop"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "cambium",
  "cambium-desktop",
@@ -35014,7 +34962,7 @@ checksum = "55937e1799185b12863d447f42597ed69d9928686b8d88a1df17376a097d8369"
 [[package]]
 name = "taproot"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -35186,7 +35134,7 @@ dependencies = [
 [[package]]
 name = "tinct"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#e7316a77b931c5d6d3267126f6ca3848aaeb2107"
 dependencies = [
  "serde",
 ]
@@ -36039,7 +35987,7 @@ dependencies = [
 [[package]]
 name = "uxtree"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "inker",
@@ -36821,7 +36769,7 @@ dependencies = [
 [[package]]
 name = "webcue"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/wgpu-cue.git?branch=main#783d1f4a8c0a52e2ec51aff1fb68428b6286d9cd"
+source = "git+https://github.com/merely-made/wgpu-cue.git?branch=main#bcb6b815b3cd82f6f3d90ad7df3ad2c58a0df936"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -37815,7 +37763,7 @@ dependencies = [
 [[package]]
 name = "workbench"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "wrapcenum-derive"
@@ -38427,6 +38375,26 @@ dependencies = [
  "syn 3.0.10",
  "winnow 1.0.5",
 ]
+
+[[patch.unused]]
+name = "sparesults"
+version = "0.3.6"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+
+[[patch.unused]]
+name = "spareval"
+version = "0.2.10"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+
+[[patch.unused]]
+name = "spargebra"
+version = "0.4.9"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+
+[[patch.unused]]
+name = "sparopt"
+version = "0.3.10"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
 # ---- ports/redshank/Cargo.lock
 # This file is automatically @generated by Cargo.
 # It is not intended for manual editing.
@@ -38751,26 +38719,6 @@ name = "arbitrary"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
-
-[[package]]
-name = "arboard"
-version = "3.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aeb9553e62312c8756a5979254fc6d7da8bbeb5986a1e17037fab932f7037917"
-dependencies = [
- "clipboard-win",
- "image",
- "log",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "parking_lot",
- "percent-encoding",
- "windows-sys 0.61.2",
- "x11rb 0.13.2",
-]
 
 [[package]]
 name = "arc-swap"
@@ -39160,7 +39108,7 @@ dependencies = [
 [[package]]
 name = "authority-host"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "graphshell-endpoint",
  "guest-build",
@@ -39234,7 +39182,7 @@ dependencies = [
 [[package]]
 name = "backstep"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "bao-tree"
@@ -39695,7 +39643,7 @@ dependencies = [
 [[package]]
 name = "buckram"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-flow",
  "genet-taffy",
@@ -39790,7 +39738,7 @@ dependencies = [
 [[package]]
 name = "cadency"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "cssparser",
 ]
@@ -39822,7 +39770,7 @@ dependencies = [
 [[package]]
 name = "cambium"
 version = "0.7.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "backstep",
  "control-tokens",
@@ -39851,7 +39799,7 @@ dependencies = [
 [[package]]
 name = "cambium-a11y"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "cambium-rootstock",
@@ -39868,7 +39816,7 @@ dependencies = [
 [[package]]
 name = "cambium-desktop"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "cambium",
@@ -39876,7 +39824,6 @@ dependencies = [
  "cambium-dialog",
  "cambium-rootstock",
  "cambium-winit",
- "genet-clipboard",
  "genet-parley",
  "genet-presenter",
  "genet-scripted-dom",
@@ -39893,13 +39840,13 @@ dependencies = [
  "wgpu",
  "windows-sys 0.61.2",
  "winit",
- "x11rb 0.14.0",
+ "x11rb",
 ]
 
 [[package]]
 name = "cambium-dialog"
 version = "3.21.3"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "windows-sys 0.61.2",
 ]
@@ -39907,7 +39854,7 @@ dependencies = [
 [[package]]
 name = "cambium-rootstock"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "backstep",
@@ -39936,7 +39883,7 @@ dependencies = [
 [[package]]
 name = "cambium-web"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "cambium",
@@ -39959,7 +39906,7 @@ dependencies = [
 [[package]]
 name = "cambium-winit"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "cambium",
  "web-time",
@@ -39969,7 +39916,7 @@ dependencies = [
 [[package]]
 name = "castellan-client"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "base64 0.23.1",
  "dramatis",
@@ -39989,7 +39936,7 @@ dependencies = [
 [[package]]
 name = "catchment"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "async-trait",
  "dirs",
@@ -40104,7 +40051,7 @@ dependencies = [
 [[package]]
 name = "chirograph"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -40179,15 +40126,6 @@ dependencies = [
  "glob",
  "libc",
  "libloading 0.8.9",
-]
-
-[[package]]
-name = "clipboard-win"
-version = "5.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6972a9d60fcd316c19fb3fd476a164a844692b6941f705552e4787a66217f44c"
-dependencies = [
- "error-code",
 ]
 
 [[package]]
@@ -40314,7 +40252,7 @@ dependencies = [
 [[package]]
 name = "control-tokens"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "convert_case"
@@ -40801,7 +40739,7 @@ dependencies = [
 [[package]]
 name = "custody-wire"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -41124,7 +41062,7 @@ dependencies = [
 [[package]]
 name = "document-canvas"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "genet-parley",
  "inker",
@@ -41146,7 +41084,7 @@ dependencies = [
 [[package]]
 name = "document-session-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "serde",
@@ -41157,7 +41095,7 @@ dependencies = [
 [[package]]
 name = "domain-store"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "blake3",
  "catchment",
@@ -41167,7 +41105,6 @@ dependencies = [
  "mere-records",
  "mere-resident",
  "ostiary",
- "pandect",
  "personae",
  "serde_json",
  "tokio",
@@ -41194,7 +41131,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 [[package]]
 name = "dramatis"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "cbor-core",
  "gaz",
@@ -41207,7 +41144,7 @@ dependencies = [
 [[package]]
 name = "dramatis-resident"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -41289,7 +41226,7 @@ dependencies = [
 [[package]]
 name = "eidetic"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -41317,7 +41254,7 @@ dependencies = [
 [[package]]
 name = "eidetic-search"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "eidetic",
  "genet-text",
@@ -41403,7 +41340,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 [[package]]
 name = "engine-observables-api"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-paint-types",
  "serde",
@@ -41493,7 +41430,7 @@ dependencies = [
 [[package]]
 name = "errand"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "finger-protocol",
  "gemini-protocol",
@@ -41521,12 +41458,6 @@ dependencies = [
  "libc",
  "windows-sys 0.61.2",
 ]
-
-[[package]]
-name = "error-code"
-version = "3.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b5343afd4a8365a643ac588dab4cf234a190c7f6c88c9f6dd6ffe00837661b7"
 
 [[package]]
 name = "esp"
@@ -41620,12 +41551,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
-name = "fax"
-version = "0.2.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "caf1079563223d5d59d83c85886a56e586cfd5c1a26292e971a0fa266531ac5a"
-
-[[package]]
 name = "fdeflate"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -41653,7 +41578,7 @@ checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 [[package]]
 name = "fieldbook"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "serde",
  "uuid",
@@ -41668,7 +41593,7 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 [[package]]
 name = "finger-protocol"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "tokio",
  "url",
@@ -41842,7 +41767,7 @@ dependencies = [
 [[package]]
 name = "fleece"
 version = "0.5.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "layout-dom-api",
  "sha2 0.11.3",
@@ -41918,17 +41843,6 @@ checksum = "a04345776ae19baebbe9ecb2b4a64fb48bb1ec460f730e263e598c2c6795b0da"
 dependencies = [
  "num",
  "num-bigint",
-]
-
-[[package]]
-name = "friend-reads"
-version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
-dependencies = [
- "blake3",
- "insigne",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -42074,7 +41988,7 @@ dependencies = [
 [[package]]
 name = "gaz"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "insigne",
  "serde",
@@ -42084,7 +41998,7 @@ dependencies = [
 [[package]]
 name = "gemini-protocol"
 version = "0.1.7"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "log",
  "ring",
@@ -42194,19 +42108,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "genet-clipboard"
-version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
-dependencies = [
- "arboard",
-]
-
-[[package]]
 name = "genet-document-resources"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
- "cssparser",
  "genet-host-api",
  "genet-static-dom",
  "layout-dom-api",
@@ -42215,7 +42120,7 @@ dependencies = [
 [[package]]
 name = "genet-events"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-scripted-dom",
  "layout-dom-api",
@@ -42224,12 +42129,12 @@ dependencies = [
 [[package]]
 name = "genet-flow"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 
 [[package]]
 name = "genet-fontique"
 version = "0.11.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "hashbrown 0.17.2",
  "linebender_resource_handle",
@@ -42250,7 +42155,7 @@ dependencies = [
 [[package]]
 name = "genet-fonts"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "fontsan",
  "genet-parley",
@@ -42261,7 +42166,7 @@ dependencies = [
 [[package]]
 name = "genet-host-api"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "serde",
 ]
@@ -42269,7 +42174,7 @@ dependencies = [
 [[package]]
 name = "genet-livery"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "buckram",
  "cssparser",
@@ -42294,7 +42199,7 @@ dependencies = [
 [[package]]
 name = "genet-media-controller"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "serde",
 ]
@@ -42302,7 +42207,7 @@ dependencies = [
 [[package]]
 name = "genet-paint-types"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "app_units",
  "euclid",
@@ -42312,7 +42217,7 @@ dependencies = [
 [[package]]
 name = "genet-parley"
 version = "0.11.2"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-fontique",
  "harfrust",
@@ -42333,7 +42238,7 @@ dependencies = [
 [[package]]
 name = "genet-presenter"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "gloo-timers 0.3.0",
  "js-sys",
@@ -42348,7 +42253,7 @@ dependencies = [
 [[package]]
 name = "genet-render"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -42363,7 +42268,7 @@ dependencies = [
 [[package]]
 name = "genet-scripted-dom"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "encoding_rs",
  "engine-observables-api",
@@ -42381,7 +42286,7 @@ dependencies = [
 [[package]]
 name = "genet-sri"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "base64 0.22.1",
  "sha2 0.11.3",
@@ -42390,7 +42295,7 @@ dependencies = [
 [[package]]
 name = "genet-static-dom"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "html5ever",
  "layout-dom-api",
@@ -42409,7 +42314,7 @@ dependencies = [
 [[package]]
 name = "genet-text"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "unicode-segmentation",
 ]
@@ -42417,7 +42322,7 @@ dependencies = [
 [[package]]
 name = "genet-winit"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -42434,7 +42339,7 @@ dependencies = [
 [[package]]
 name = "genet-wire"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "bytes",
  "futures-util",
@@ -42628,7 +42533,7 @@ dependencies = [
 [[package]]
 name = "gopher-protocol"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "percent-encoding",
  "tokio",
@@ -42665,7 +42570,7 @@ dependencies = [
 [[package]]
 name = "graphshell-client"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "chirograph",
  "hest",
@@ -42679,7 +42584,7 @@ dependencies = [
 [[package]]
 name = "graphshell-door"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "async-trait",
  "castellan-client",
@@ -42699,7 +42604,7 @@ dependencies = [
 [[package]]
 name = "graphshell-endpoint"
 version = "0.0.4"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "chirograph",
  "tokio",
@@ -42708,7 +42613,7 @@ dependencies = [
 [[package]]
 name = "graphshell-host"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "accesskit",
  "base64 0.23.1",
@@ -42765,12 +42670,12 @@ dependencies = [
 [[package]]
 name = "guest-build"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 
 [[package]]
 name = "guest-sandbox"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "graphshell-endpoint",
  "guest-build",
@@ -42794,7 +42699,7 @@ dependencies = [
 [[package]]
 name = "guppy-protocol"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "log",
  "percent-encoding",
@@ -43046,7 +42951,7 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 [[package]]
 name = "hest"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "serde",
 ]
@@ -43108,7 +43013,7 @@ dependencies = [
 [[package]]
 name = "hodograph"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "rkyv",
  "serde",
@@ -43193,7 +43098,7 @@ checksum = "d45ed4d99334da2a2f221504e8ffc8ad09baf2a452b154465a976bfde697b004"
 [[package]]
 name = "html5ever"
 version = "0.40.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "log",
  "markup5ever",
@@ -43537,7 +43442,7 @@ dependencies = [
 [[package]]
 name = "illume"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "jotdown",
  "logos",
@@ -43560,7 +43465,6 @@ dependencies = [
  "png",
  "ravif",
  "rayon",
- "tiff",
  "zune-core",
  "zune-jpeg",
 ]
@@ -43584,7 +43488,7 @@ checksum = "6e44b0a4eaa4c82f441d50a963f2d5f05a787240aeee097597033e72accfd22f"
 [[package]]
 name = "incipit"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "catchment",
  "chirograph",
@@ -43602,7 +43506,7 @@ dependencies = [
 [[package]]
 name = "incipit-graph"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "eidetic",
  "euclid",
@@ -43628,7 +43532,7 @@ dependencies = [
 [[package]]
 name = "incipit-session"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "async-trait",
  "blake3",
@@ -43669,7 +43573,7 @@ dependencies = [
 [[package]]
 name = "inker"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -43704,7 +43608,7 @@ dependencies = [
 [[package]]
 name = "insigne"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "blake3",
  "bs58",
@@ -44359,7 +44263,7 @@ checksum = "d4345964bb142484797b161f473a503a434de77149dd8c7427788c6e13379388"
 [[package]]
 name = "layout-dom-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "markup5ever",
  "serde",
@@ -44541,7 +44445,7 @@ checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 [[package]]
 name = "livery"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "cadency",
  "cssparser",
@@ -44659,7 +44563,7 @@ checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 [[package]]
 name = "mandrake"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "apparatus-core",
  "cambium",
@@ -44784,7 +44688,7 @@ dependencies = [
 [[package]]
 name = "mere"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "eidetic",
  "getrandom 0.4.4",
@@ -44801,8 +44705,6 @@ dependencies = [
  "periplus",
  "petgraph 0.8.3",
  "quadstore",
- "quick-xml 0.42.0",
- "rayon",
  "rkyv",
  "rpds",
  "semver",
@@ -44817,7 +44719,7 @@ dependencies = [
 [[package]]
 name = "mere-cartography"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "armillary",
  "chirograph",
@@ -44856,7 +44758,7 @@ dependencies = [
 [[package]]
 name = "mere-checkout"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "blake3",
  "catchment",
@@ -44870,7 +44772,7 @@ dependencies = [
 [[package]]
 name = "mere-curation"
 version = "0.1.2"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "serde",
 ]
@@ -44878,7 +44780,7 @@ dependencies = [
 [[package]]
 name = "mere-facts"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "blake3",
  "dramatis",
@@ -44894,7 +44796,7 @@ dependencies = [
 [[package]]
 name = "mere-fetch"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "async-trait",
  "bytes",
@@ -44912,7 +44814,7 @@ dependencies = [
 [[package]]
 name = "mere-gather"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "eidetic",
  "eidetic-search",
@@ -44924,7 +44826,7 @@ dependencies = [
 [[package]]
 name = "mere-jsonld"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "getrandom 0.4.4",
  "oxiri",
@@ -44935,7 +44837,7 @@ dependencies = [
 [[package]]
 name = "mere-lanes"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "document-canvas",
  "document-session-api",
@@ -44976,7 +44878,7 @@ dependencies = [
 [[package]]
 name = "mere-ontology"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "eidetic",
  "mere",
@@ -44989,7 +44891,7 @@ dependencies = [
 [[package]]
 name = "mere-overmap"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "catchment",
  "chirograph",
@@ -45006,7 +44908,7 @@ dependencies = [
 [[package]]
 name = "mere-pageload"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "document-session-api",
  "serde",
@@ -45016,7 +44918,7 @@ dependencies = [
 [[package]]
 name = "mere-projects"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "blake3",
  "catchment",
@@ -45030,7 +44932,7 @@ dependencies = [
 [[package]]
 name = "mere-proofs"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "blake3",
  "serde",
@@ -45041,7 +44943,7 @@ dependencies = [
 [[package]]
 name = "mere-rdfc"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "getrandom 0.4.4",
  "oxrdf",
@@ -45051,7 +44953,7 @@ dependencies = [
 [[package]]
 name = "mere-records"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "mere",
  "serde",
@@ -45061,7 +44963,7 @@ dependencies = [
 [[package]]
 name = "mere-registry"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "apparatus-core",
  "log",
@@ -45071,7 +44973,7 @@ dependencies = [
 [[package]]
 name = "mere-resident"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "apparatus-core",
  "armillary",
@@ -45089,7 +44991,6 @@ dependencies = [
  "dramatis",
  "dramatis-resident",
  "eidetic",
- "friend-reads",
  "futures-util",
  "gaz",
  "gemini-protocol",
@@ -45144,7 +45045,6 @@ dependencies = [
  "toml 1.2.3+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
- "url",
  "uuid",
  "windows",
  "zbus",
@@ -45154,7 +45054,7 @@ dependencies = [
 [[package]]
 name = "mere-test-surface"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "mere",
  "oxrdf",
@@ -45191,7 +45091,7 @@ dependencies = [
 [[package]]
 name = "meristem"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "anymore",
  "tracing",
@@ -45259,7 +45159,7 @@ dependencies = [
 [[package]]
 name = "misfin"
 version = "0.0.4"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "log",
  "rcgen",
@@ -45365,7 +45265,7 @@ dependencies = [
 [[package]]
 name = "muniment"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "async-trait",
  "blake3",
@@ -45650,7 +45550,7 @@ dependencies = [
 [[package]]
 name = "netfetcher"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "async-compression",
  "base64 0.22.1",
@@ -45719,7 +45619,7 @@ dependencies = [
 [[package]]
 name = "netrender"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "foldhash 0.2.0",
  "log",
@@ -45784,7 +45684,7 @@ dependencies = [
 [[package]]
 name = "netrender_device"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "log",
  "pollster 1.0.3",
@@ -45839,7 +45739,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 [[package]]
 name = "nex-protocol"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "log",
  "percent-encoding",
@@ -45955,7 +45855,7 @@ dependencies = [
 [[package]]
 name = "notochord"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "blake3",
  "insigne",
@@ -46589,7 +46489,7 @@ dependencies = [
 [[package]]
 name = "oxjsonld"
 version = "0.2.8"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "json-event-parser",
  "oxiri",
@@ -46601,7 +46501,7 @@ dependencies = [
 [[package]]
 name = "oxrdf"
 version = "0.3.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxilangtag",
  "oxiri",
@@ -46612,7 +46512,7 @@ dependencies = [
 [[package]]
 name = "oxrdfio"
 version = "0.2.8"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxjsonld",
  "oxrdf",
@@ -46624,7 +46524,7 @@ dependencies = [
 [[package]]
 name = "oxrdfxml"
 version = "0.2.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxilangtag",
  "oxiri",
@@ -46646,7 +46546,7 @@ dependencies = [
 [[package]]
 name = "oxttl"
 version = "0.2.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "memchr",
  "oxilangtag",
@@ -46766,7 +46666,7 @@ dependencies = [
 [[package]]
 name = "paint_list_api"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "euclid",
  "serde",
@@ -46775,7 +46675,7 @@ dependencies = [
 [[package]]
 name = "paint_list_render"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "log",
  "netrender",
@@ -46790,7 +46690,7 @@ dependencies = [
 [[package]]
 name = "pandect"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "async-trait",
  "blake3",
@@ -46939,7 +46839,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "periplus"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "muniment",
  "petgraph 0.8.3",
@@ -46952,7 +46852,7 @@ dependencies = [
 [[package]]
 name = "personae"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "bip39",
  "blake3",
@@ -47478,7 +47378,7 @@ dependencies = [
 [[package]]
 name = "projection-editor"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "backstep",
  "scenograph",
@@ -47512,9 +47412,9 @@ dependencies = [
 
 [[package]]
 name = "psl"
-version = "2.1.284"
+version = "2.1.283"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1efa97a61df3b3d545f834703de3e5557f9f3669f7795e66c7bbac012a89afe"
+checksum = "2340eed5346825622847452b39d0ed75c708776208659031cae68884585eabff"
 dependencies = [
  "psl-types",
 ]
@@ -47605,10 +47505,7 @@ checksum = "ea015e6c901a4b227b5ac92585b059d1720fe90df351638af4557da4823a5aca"
 [[package]]
 name = "quadstore"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
-dependencies = [
- "rayon",
-]
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 
 [[package]]
 name = "quick-error"
@@ -48239,7 +48136,7 @@ dependencies = [
 [[package]]
 name = "release-gateway"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "bytes",
  "gemot-site",
@@ -48650,7 +48547,7 @@ dependencies = [
 [[package]]
 name = "sceno"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "serde",
  "serde_json",
@@ -48659,7 +48556,7 @@ dependencies = [
 [[package]]
 name = "sceno-backdrops"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "sceno",
  "serde",
@@ -48669,7 +48566,7 @@ dependencies = [
 [[package]]
 name = "scenograph"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "mere-curation",
  "sceno",
@@ -48680,7 +48577,7 @@ dependencies = [
 [[package]]
 name = "scenomise"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "libm",
  "sceno",
@@ -48693,7 +48590,7 @@ dependencies = [
 [[package]]
 name = "scenotime"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "sceno",
  "serde",
@@ -48721,7 +48618,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 [[package]]
 name = "scroll-protocol"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "gemini-protocol",
  "tokio",
@@ -49083,9 +48980,9 @@ dependencies = [
 
 [[package]]
 name = "siphasher"
-version = "1.0.6"
+version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cec46f711611ccc34f2e73b2c8a1ae785dc993c84467a374c7f9f70cc30acfb5"
+checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
 name = "skrifa"
@@ -49178,7 +49075,7 @@ dependencies = [
 [[package]]
 name = "smolweb-gateway"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "bytes",
  "gemini-protocol",
@@ -49224,12 +49121,12 @@ dependencies = [
 [[package]]
 name = "source-splice"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 
 [[package]]
 name = "spartan-protocol"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/errand.git?branch=main#be0ace147283eff8cad67cdfd8b860f3447eefb4"
+source = "git+https://github.com/merely-made/errand.git?branch=main#413027e79cdce9247c7f408653541ab02d9932be"
 dependencies = [
  "idna",
  "log",
@@ -49304,7 +49201,7 @@ checksum = "3a0219bd7d979d58245a4f41f695e1ac9f8befdffadd7f61f1bae9e39abc6620"
 [[package]]
 name = "sporran"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "async-trait",
  "blake3",
@@ -49328,7 +49225,7 @@ dependencies = [
 [[package]]
 name = "sprigging"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "netrender-vello",
@@ -49363,7 +49260,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 [[package]]
 name = "stickleback"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "blake3",
  "cbor-core",
@@ -49456,7 +49353,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "surface-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "workbench",
 ]
@@ -49702,7 +49599,7 @@ dependencies = [
 [[package]]
 name = "tabard"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "serde",
  "serde_json",
@@ -49712,7 +49609,7 @@ dependencies = [
 [[package]]
 name = "tabard-workshop"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "cambium",
  "cambium-desktop",
@@ -49735,7 +49632,7 @@ dependencies = [
 [[package]]
 name = "taproot"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -49843,20 +49740,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92e170f93360bf9ae6fe3c31116bbf27adb1d054cedd6bc3d7857e34f2d98d0b"
 
 [[package]]
-name = "tiff"
-version = "0.11.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b63feaf3343d35b6ca4d50483f94843803b0f51634937cc2ec519fc32232bc52"
-dependencies = [
- "fax",
- "flate2",
- "half",
- "quick-error",
- "weezl",
- "zune-jpeg",
-]
-
-[[package]]
 name = "time"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -49894,7 +49777,7 @@ version = "0.1.0"
 [[package]]
 name = "tinct"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "serde",
 ]
@@ -50472,7 +50355,7 @@ dependencies = [
 [[package]]
 name = "uxtree"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "inker",
@@ -51240,7 +51123,7 @@ dependencies = [
 [[package]]
 name = "webcue"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/wgpu-cue.git?branch=main#783d1f4a8c0a52e2ec51aff1fb68428b6286d9cd"
+source = "git+https://github.com/merely-made/wgpu-cue.git?branch=main#bcb6b815b3cd82f6f3d90ad7df3ad2c58a0df936"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -52081,7 +51964,7 @@ dependencies = [
  "winit-common",
  "winit-core",
  "x11-dl",
- "x11rb 0.14.0",
+ "x11rb",
  "xkbcommon-dl",
 ]
 
@@ -52195,7 +52078,7 @@ dependencies = [
 [[package]]
 name = "workbench"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "writeable"
@@ -52254,17 +52137,6 @@ dependencies = [
 
 [[package]]
 name = "x11rb"
-version = "0.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414"
-dependencies = [
- "gethostname",
- "rustix",
- "x11rb-protocol 0.13.2",
-]
-
-[[package]]
-name = "x11rb"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5a8885a854a8bfdf87a301e53e41b17c5f8f33639903131338b997b1eb614f44"
@@ -52275,15 +52147,9 @@ dependencies = [
  "libloading 0.9.1",
  "once_cell",
  "rustix",
- "x11rb-protocol 0.14.0",
+ "x11rb-protocol",
  "xcursor",
 ]
-
-[[package]]
-name = "x11rb-protocol"
-version = "0.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
 
 [[package]]
 name = "x11rb-protocol"
@@ -52953,26 +52819,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
-name = "arboard"
-version = "3.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aeb9553e62312c8756a5979254fc6d7da8bbeb5986a1e17037fab932f7037917"
-dependencies = [
- "clipboard-win",
- "image",
- "log",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "parking_lot",
- "percent-encoding",
- "windows-sys 0.61.2",
- "x11rb 0.13.2",
-]
-
-[[package]]
 name = "archery"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -53358,7 +53204,7 @@ dependencies = [
 [[package]]
 name = "backstep"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "bevy_ecs"
@@ -53745,7 +53591,7 @@ dependencies = [
 [[package]]
 name = "buckram"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-flow",
  "genet-taffy",
@@ -53828,7 +53674,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 [[package]]
 name = "cadency"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "cssparser",
 ]
@@ -53860,7 +53706,7 @@ dependencies = [
 [[package]]
 name = "cambium"
 version = "0.7.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "backstep",
  "control-tokens",
@@ -53887,7 +53733,7 @@ dependencies = [
 [[package]]
 name = "cambium-a11y"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "cambium-rootstock",
@@ -53904,7 +53750,7 @@ dependencies = [
 [[package]]
 name = "cambium-desktop"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "cambium",
@@ -53912,7 +53758,6 @@ dependencies = [
  "cambium-dialog",
  "cambium-rootstock",
  "cambium-winit",
- "genet-clipboard",
  "genet-parley",
  "genet-presenter",
  "genet-scripted-dom",
@@ -53929,13 +53774,13 @@ dependencies = [
  "wgpu",
  "windows-sys 0.61.2",
  "winit",
- "x11rb 0.14.0",
+ "x11rb",
 ]
 
 [[package]]
 name = "cambium-dialog"
 version = "3.21.3"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "windows-sys 0.61.2",
 ]
@@ -53943,7 +53788,7 @@ dependencies = [
 [[package]]
 name = "cambium-rootstock"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "backstep",
@@ -53972,7 +53817,7 @@ dependencies = [
 [[package]]
 name = "cambium-winit"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "cambium",
  "web-time",
@@ -54008,15 +53853,6 @@ name = "cfg_aliases"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
-
-[[package]]
-name = "clipboard-win"
-version = "5.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6972a9d60fcd316c19fb3fd476a164a844692b6941f705552e4787a66217f44c"
-dependencies = [
- "error-code",
-]
 
 [[package]]
 name = "cobs"
@@ -54091,7 +53927,7 @@ dependencies = [
 [[package]]
 name = "control-tokens"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "convert_case"
@@ -54567,7 +54403,7 @@ dependencies = [
 [[package]]
 name = "document-session-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "serde",
@@ -54650,7 +54486,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 [[package]]
 name = "engine-observables-api"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-paint-types",
  "serde",
@@ -54736,12 +54572,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "error-code"
-version = "3.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b5343afd4a8365a643ac588dab4cf234a190c7f6c88c9f6dd6ffe00837661b7"
-
-[[package]]
 name = "euclid"
 version = "0.22.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -54792,12 +54622,6 @@ name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
-
-[[package]]
-name = "fax"
-version = "0.2.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "caf1079563223d5d59d83c85886a56e586cfd5c1a26292e971a0fa266531ac5a"
 
 [[package]]
 name = "fdeflate"
@@ -55114,19 +54938,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "genet-clipboard"
-version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
-dependencies = [
- "arboard",
-]
-
-[[package]]
 name = "genet-document-resources"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
- "cssparser",
  "genet-host-api",
  "genet-static-dom",
  "layout-dom-api",
@@ -55135,7 +54950,7 @@ dependencies = [
 [[package]]
 name = "genet-events"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-scripted-dom",
  "layout-dom-api",
@@ -55144,12 +54959,12 @@ dependencies = [
 [[package]]
 name = "genet-flow"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 
 [[package]]
 name = "genet-fontique"
 version = "0.11.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "hashbrown 0.17.2",
  "linebender_resource_handle",
@@ -55170,7 +54985,7 @@ dependencies = [
 [[package]]
 name = "genet-fonts"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "fontsan",
  "genet-parley",
@@ -55181,7 +54996,7 @@ dependencies = [
 [[package]]
 name = "genet-host-api"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "serde",
 ]
@@ -55189,7 +55004,7 @@ dependencies = [
 [[package]]
 name = "genet-livery"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "buckram",
  "cssparser",
@@ -55214,7 +55029,7 @@ dependencies = [
 [[package]]
 name = "genet-paint-types"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "app_units",
  "euclid",
@@ -55224,7 +55039,7 @@ dependencies = [
 [[package]]
 name = "genet-parley"
 version = "0.11.2"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-fontique",
  "harfrust",
@@ -55241,7 +55056,7 @@ dependencies = [
 [[package]]
 name = "genet-presenter"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "gloo-timers",
  "js-sys",
@@ -55256,7 +55071,7 @@ dependencies = [
 [[package]]
 name = "genet-render"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -55271,7 +55086,7 @@ dependencies = [
 [[package]]
 name = "genet-scripted-dom"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "encoding_rs",
  "engine-observables-api",
@@ -55289,7 +55104,7 @@ dependencies = [
 [[package]]
 name = "genet-static-dom"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "html5ever",
  "layout-dom-api",
@@ -55308,7 +55123,7 @@ dependencies = [
 [[package]]
 name = "genet-text"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "unicode-segmentation",
 ]
@@ -55316,7 +55131,7 @@ dependencies = [
 [[package]]
 name = "genet-winit"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -55609,7 +55424,7 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 [[package]]
 name = "hest"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "serde",
 ]
@@ -55623,7 +55438,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 [[package]]
 name = "hodograph"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "rkyv",
  "serde",
@@ -55639,7 +55454,7 @@ checksum = "62adaabb884c94955b19907d60019f4e145d091c75345379e70d1ee696f7854f"
 [[package]]
 name = "html5ever"
 version = "0.40.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "log",
  "markup5ever",
@@ -55828,7 +55643,6 @@ dependencies = [
  "png",
  "ravif",
  "rayon",
- "tiff",
  "zune-core",
  "zune-jpeg",
 ]
@@ -55862,7 +55676,7 @@ dependencies = [
 [[package]]
 name = "inker"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -56077,7 +55891,7 @@ dependencies = [
 [[package]]
 name = "layout-dom-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "markup5ever",
  "serde",
@@ -56201,7 +56015,7 @@ checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 [[package]]
 name = "livery"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "cadency",
  "cssparser",
@@ -56295,7 +56109,7 @@ dependencies = [
 [[package]]
 name = "mere-curation"
 version = "0.1.2"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "serde",
 ]
@@ -56303,7 +56117,7 @@ dependencies = [
 [[package]]
 name = "meristem"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "anymore",
  "tracing",
@@ -56506,7 +56320,7 @@ dependencies = [
 [[package]]
 name = "netrender"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "foldhash 0.2.0",
  "log",
@@ -56568,7 +56382,7 @@ dependencies = [
 [[package]]
 name = "netrender_device"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "log",
  "pollster",
@@ -57100,7 +56914,7 @@ dependencies = [
 [[package]]
 name = "paint_list_api"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "euclid",
  "serde",
@@ -57109,7 +56923,7 @@ dependencies = [
 [[package]]
 name = "paint_list_render"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "log",
  "netrender",
@@ -57463,7 +57277,7 @@ dependencies = [
 [[package]]
 name = "projection-editor"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "backstep",
  "scenograph",
@@ -57981,7 +57795,7 @@ dependencies = [
 [[package]]
 name = "sceno"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "serde",
  "serde_json",
@@ -57990,7 +57804,7 @@ dependencies = [
 [[package]]
 name = "sceno-backdrops"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "sceno",
  "serde",
@@ -58000,7 +57814,7 @@ dependencies = [
 [[package]]
 name = "scenograph"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "mere-curation",
  "sceno",
@@ -58011,7 +57825,7 @@ dependencies = [
 [[package]]
 name = "scenomise"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "libm",
  "sceno",
@@ -58206,9 +58020,9 @@ checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 
 [[package]]
 name = "siphasher"
-version = "1.0.6"
+version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cec46f711611ccc34f2e73b2c8a1ae785dc993c84467a374c7f9f70cc30acfb5"
+checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
 name = "skrifa"
@@ -58305,7 +58119,7 @@ dependencies = [
 [[package]]
 name = "source-splice"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 
 [[package]]
 name = "spin"
@@ -58337,7 +58151,7 @@ dependencies = [
 [[package]]
 name = "sprigging"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "netrender-vello",
@@ -58429,7 +58243,7 @@ dependencies = [
 [[package]]
 name = "surface-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "workbench",
 ]
@@ -58487,7 +58301,7 @@ dependencies = [
 [[package]]
 name = "taproot"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -58587,20 +58401,6 @@ name = "thunderdome"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92e170f93360bf9ae6fe3c31116bbf27adb1d054cedd6bc3d7857e34f2d98d0b"
-
-[[package]]
-name = "tiff"
-version = "0.11.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b63feaf3343d35b6ca4d50483f94843803b0f51634937cc2ec519fc32232bc52"
-dependencies = [
- "fax",
- "flate2",
- "half",
- "quick-error",
- "weezl",
- "zune-jpeg",
-]
 
 [[package]]
 name = "tiny-skia"
@@ -58916,7 +58716,7 @@ dependencies = [
 [[package]]
 name = "uxtree"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "inker",
@@ -59220,7 +59020,7 @@ dependencies = [
 [[package]]
 name = "webcue"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/wgpu-cue.git?branch=main#783d1f4a8c0a52e2ec51aff1fb68428b6286d9cd"
+source = "git+https://github.com/merely-made/wgpu-cue.git?branch=main#bcb6b815b3cd82f6f3d90ad7df3ad2c58a0df936"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -59982,7 +59782,7 @@ dependencies = [
  "winit-common",
  "winit-core",
  "x11-dl",
- "x11rb 0.14.0",
+ "x11rb",
  "xkbcommon-dl",
 ]
 
@@ -60030,7 +59830,7 @@ dependencies = [
 [[package]]
 name = "workbench"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "writeable"
@@ -60070,17 +59870,6 @@ dependencies = [
 
 [[package]]
 name = "x11rb"
-version = "0.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414"
-dependencies = [
- "gethostname",
- "rustix",
- "x11rb-protocol 0.13.2",
-]
-
-[[package]]
-name = "x11rb"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5a8885a854a8bfdf87a301e53e41b17c5f8f33639903131338b997b1eb614f44"
@@ -60091,15 +59880,9 @@ dependencies = [
  "libloading 0.9.1",
  "once_cell",
  "rustix",
- "x11rb-protocol 0.14.0",
+ "x11rb-protocol",
  "xcursor",
 ]
-
-[[package]]
-name = "x11rb-protocol"
-version = "0.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
 
 [[package]]
 name = "x11rb-protocol"
@@ -60796,7 +60579,7 @@ dependencies = [
 [[package]]
 name = "backstep"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "base16ct"
@@ -60924,7 +60707,7 @@ dependencies = [
 [[package]]
 name = "buckram"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-flow",
  "genet-taffy",
@@ -61007,7 +60790,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 [[package]]
 name = "cadency"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "cssparser",
 ]
@@ -61039,7 +60822,7 @@ dependencies = [
 [[package]]
 name = "cambium"
 version = "0.7.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "backstep",
  "control-tokens",
@@ -61070,7 +60853,7 @@ dependencies = [
 [[package]]
 name = "cambium-rootstock"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "backstep",
@@ -61099,7 +60882,7 @@ dependencies = [
 [[package]]
 name = "cambium-winit"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "cambium",
  "web-time",
@@ -61109,7 +60892,7 @@ dependencies = [
 [[package]]
 name = "castellan-client"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "base64",
  "dramatis",
@@ -61129,7 +60912,7 @@ dependencies = [
 [[package]]
 name = "catchment"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "async-trait",
  "dirs",
@@ -61224,7 +61007,7 @@ dependencies = [
 [[package]]
 name = "chirograph"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "base64",
  "blake3",
@@ -61344,7 +61127,7 @@ dependencies = [
 [[package]]
 name = "control-tokens"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "core_detect"
@@ -61608,7 +61391,7 @@ dependencies = [
 [[package]]
 name = "document-canvas"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "genet-parley",
  "inker",
@@ -61630,7 +61413,7 @@ dependencies = [
 [[package]]
 name = "document-session-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "serde",
@@ -61659,7 +61442,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 [[package]]
 name = "dramatis"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "cbor-core",
  "gaz",
@@ -61713,7 +61496,7 @@ dependencies = [
 [[package]]
 name = "eidetic"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "async-trait",
  "base64",
@@ -61788,7 +61571,7 @@ dependencies = [
 [[package]]
 name = "engine-observables-api"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-paint-types",
  "serde",
@@ -61891,7 +61674,7 @@ checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 [[package]]
 name = "fieldbook"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "serde",
  "uuid",
@@ -61923,7 +61706,7 @@ dependencies = [
 [[package]]
 name = "fleece"
 version = "0.5.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "layout-dom-api",
  "sha2",
@@ -62027,7 +61810,7 @@ dependencies = [
 [[package]]
 name = "gaz"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "insigne",
  "serde",
@@ -62037,9 +61820,8 @@ dependencies = [
 [[package]]
 name = "genet-document-resources"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
- "cssparser",
  "genet-host-api",
  "genet-static-dom",
  "layout-dom-api",
@@ -62048,7 +61830,7 @@ dependencies = [
 [[package]]
 name = "genet-events"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-scripted-dom",
  "layout-dom-api",
@@ -62057,12 +61839,12 @@ dependencies = [
 [[package]]
 name = "genet-flow"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 
 [[package]]
 name = "genet-fontique"
 version = "0.11.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "hashbrown 0.17.2",
  "linebender_resource_handle",
@@ -62083,7 +61865,7 @@ dependencies = [
 [[package]]
 name = "genet-fonts"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "fontsan",
  "genet-parley",
@@ -62094,7 +61876,7 @@ dependencies = [
 [[package]]
 name = "genet-host-api"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "serde",
 ]
@@ -62102,7 +61884,7 @@ dependencies = [
 [[package]]
 name = "genet-livery"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "buckram",
  "cssparser",
@@ -62127,7 +61909,7 @@ dependencies = [
 [[package]]
 name = "genet-paint-types"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "app_units",
  "euclid",
@@ -62137,7 +61919,7 @@ dependencies = [
 [[package]]
 name = "genet-parley"
 version = "0.11.2"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "genet-fontique",
  "harfrust",
@@ -62158,7 +61940,7 @@ dependencies = [
 [[package]]
 name = "genet-presenter"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "gloo-timers",
  "js-sys",
@@ -62173,7 +61955,7 @@ dependencies = [
 [[package]]
 name = "genet-render"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -62188,7 +61970,7 @@ dependencies = [
 [[package]]
 name = "genet-scripted-dom"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "encoding_rs",
  "engine-observables-api",
@@ -62206,7 +61988,7 @@ dependencies = [
 [[package]]
 name = "genet-static-dom"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "html5ever",
  "layout-dom-api",
@@ -62225,7 +62007,7 @@ dependencies = [
 [[package]]
 name = "genet-text"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "unicode-segmentation",
 ]
@@ -62501,7 +62283,7 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 [[package]]
 name = "hest"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "serde",
 ]
@@ -62581,7 +62363,7 @@ dependencies = [
 [[package]]
 name = "hodograph"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "rkyv",
  "serde",
@@ -62616,7 +62398,7 @@ dependencies = [
 [[package]]
 name = "html5ever"
 version = "0.40.1"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "log",
  "markup5ever",
@@ -62787,7 +62569,7 @@ dependencies = [
 [[package]]
 name = "illume"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "jotdown",
  "logos",
@@ -62833,7 +62615,7 @@ checksum = "6e44b0a4eaa4c82f441d50a963f2d5f05a787240aeee097597033e72accfd22f"
 [[package]]
 name = "incipit"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "catchment",
  "chirograph",
@@ -62847,7 +62629,7 @@ dependencies = [
 [[package]]
 name = "incipit-graph"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "eidetic",
  "euclid",
@@ -62894,7 +62676,7 @@ dependencies = [
 [[package]]
 name = "inker"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -62920,7 +62702,7 @@ dependencies = [
 [[package]]
 name = "insigne"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "blake3",
  "bs58",
@@ -63100,7 +62882,7 @@ dependencies = [
 [[package]]
 name = "layout-dom-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "markup5ever",
  "serde",
@@ -63209,7 +62991,7 @@ checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 [[package]]
 name = "livery"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 dependencies = [
  "cadency",
  "cssparser",
@@ -63346,7 +63128,7 @@ dependencies = [
 [[package]]
 name = "mere"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "eidetic",
  "getrandom 0.4.4",
@@ -63363,7 +63145,6 @@ dependencies = [
  "periplus",
  "petgraph",
  "quadstore",
- "quick-xml 0.42.0",
  "rkyv",
  "rpds",
  "semver",
@@ -63378,7 +63159,7 @@ dependencies = [
 [[package]]
 name = "mere-cartography"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "armillary",
  "chirograph",
@@ -63416,7 +63197,7 @@ dependencies = [
 [[package]]
 name = "mere-curation"
 version = "0.1.2"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "serde",
 ]
@@ -63424,7 +63205,7 @@ dependencies = [
 [[package]]
 name = "mere-gather"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "fleece",
 ]
@@ -63432,7 +63213,7 @@ dependencies = [
 [[package]]
 name = "mere-jsonld"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "getrandom 0.4.4",
  "oxiri",
@@ -63443,7 +63224,7 @@ dependencies = [
 [[package]]
 name = "mere-lanes"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/inker.git?branch=main#399abae5f11bd2338761c6c7d241bdc058000379"
+source = "git+https://github.com/merely-made/inker.git?branch=main#354370ee9dff51b37dce20eddff901e504d7e203"
 dependencies = [
  "document-canvas",
  "document-session-api",
@@ -63461,7 +63242,7 @@ dependencies = [
 [[package]]
 name = "mere-ontology"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "eidetic",
  "mere",
@@ -63474,7 +63255,7 @@ dependencies = [
 [[package]]
 name = "mere-proofs"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "blake3",
  "serde",
@@ -63485,7 +63266,7 @@ dependencies = [
 [[package]]
 name = "mere-rdfc"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "getrandom 0.4.4",
  "oxrdf",
@@ -63495,7 +63276,7 @@ dependencies = [
 [[package]]
 name = "mere-records"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "mere",
  "serde",
@@ -63505,7 +63286,7 @@ dependencies = [
 [[package]]
 name = "meristem"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "anymore",
  "tracing",
@@ -63625,7 +63406,7 @@ dependencies = [
 [[package]]
 name = "muniment"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "async-trait",
  "blake3",
@@ -63763,7 +63544,7 @@ dependencies = [
 [[package]]
 name = "netrender"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "foldhash 0.2.0",
  "log",
@@ -63828,7 +63609,7 @@ dependencies = [
 [[package]]
 name = "netrender_device"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "log",
  "pollster 1.0.3",
@@ -63870,7 +63651,7 @@ checksum = "0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8"
 [[package]]
 name = "notochord"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "blake3",
  "insigne",
@@ -64216,7 +63997,7 @@ dependencies = [
 [[package]]
 name = "oxjsonld"
 version = "0.2.8"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "json-event-parser",
  "oxiri",
@@ -64228,7 +64009,7 @@ dependencies = [
 [[package]]
 name = "oxrdf"
 version = "0.3.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxilangtag",
  "oxiri",
@@ -64239,7 +64020,7 @@ dependencies = [
 [[package]]
 name = "oxrdfio"
 version = "0.2.8"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxjsonld",
  "oxrdf",
@@ -64251,7 +64032,7 @@ dependencies = [
 [[package]]
 name = "oxrdfxml"
 version = "0.2.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "oxilangtag",
  "oxiri",
@@ -64263,7 +64044,7 @@ dependencies = [
 [[package]]
 name = "oxsdatatypes"
 version = "0.2.5"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "js-sys",
  "thiserror 2.0.24",
@@ -64272,7 +64053,7 @@ dependencies = [
 [[package]]
 name = "oxttl"
 version = "0.2.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#409767997f9ff3df049f2213a26146c8fbf24819"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
 dependencies = [
  "memchr",
  "oxilangtag",
@@ -64284,7 +64065,7 @@ dependencies = [
 [[package]]
 name = "paint_list_api"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "euclid",
  "serde",
@@ -64293,7 +64074,7 @@ dependencies = [
 [[package]]
 name = "paint_list_render"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/netrender.git?branch=main#b3f5f961ab22aa603d85592dc9d39c524ba01637"
+source = "git+https://github.com/merely-made/netrender.git?branch=main#903d0baadc78292d1ecf660ab209b87afd3535a5"
 dependencies = [
  "log",
  "netrender",
@@ -64308,7 +64089,7 @@ dependencies = [
 [[package]]
 name = "pandect"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/mere.git?branch=main#94a37cf6079fd2d422ba1aaea7f0a9fd33a1e195"
+source = "git+https://github.com/merely-made/mere.git?branch=main#fc1080db4816673679c1678c76c47eaf73a74ab7"
 dependencies = [
  "async-trait",
  "blake3",
@@ -64429,7 +64210,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "periplus"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 dependencies = [
  "muniment",
  "petgraph",
@@ -64442,7 +64223,7 @@ dependencies = [
 [[package]]
 name = "personae"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "blake3",
  "chacha20poly1305",
@@ -64738,7 +64519,7 @@ dependencies = [
 [[package]]
 name = "projection-editor"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "backstep",
  "scenograph",
@@ -64809,7 +64590,7 @@ checksum = "ea015e6c901a4b227b5ac92585b059d1720fe90df351638af4557da4823a5aca"
 [[package]]
 name = "quadstore"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 
 [[package]]
 name = "quick-error"
@@ -65267,7 +65048,7 @@ checksum = "1f232fd0249f55adbe7f15bee58bbbd3d40708000b84e6482066d2ba599e08a9"
 [[package]]
 name = "sceno"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "serde",
  "serde_json",
@@ -65276,7 +65057,7 @@ dependencies = [
 [[package]]
 name = "sceno-backdrops"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "sceno",
  "serde",
@@ -65286,7 +65067,7 @@ dependencies = [
 [[package]]
 name = "scenograph"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "mere-curation",
  "sceno",
@@ -65297,7 +65078,7 @@ dependencies = [
 [[package]]
 name = "scenomise"
 version = "0.1.1"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "jotdown",
  "libm",
@@ -65311,7 +65092,7 @@ dependencies = [
 [[package]]
 name = "scenotime"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/scenograph.git?branch=main#2067c4f05e0f79e56328b33dd664c81cbb77cb94"
+source = "git+https://github.com/merely-made/scenograph.git?branch=main#6d29716aeb167d8f94237dd5fa1d239315cc7867"
 dependencies = [
  "sceno",
  "serde",
@@ -65545,9 +65326,9 @@ checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 
 [[package]]
 name = "siphasher"
-version = "1.0.6"
+version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cec46f711611ccc34f2e73b2c8a1ae785dc993c84467a374c7f9f70cc30acfb5"
+checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
 name = "skrifa"
@@ -65635,7 +65416,7 @@ dependencies = [
 [[package]]
 name = "source-splice"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/genet.git?branch=main#c2b6bc0e0896640f0443d9294c958022f10b8e18"
+source = "git+https://github.com/merely-made/genet.git?branch=main#3406dfe72d8c582bf8d5f95838cc7e8da326495e"
 
 [[package]]
 name = "spade"
@@ -65679,7 +65460,7 @@ dependencies = [
 [[package]]
 name = "sporran"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/dramatis.git?branch=main#d41eeaf0505428ab8274dcac8aebd4a1b7b6583f"
+source = "git+https://github.com/merely-made/dramatis.git?branch=main#b4b00c8b38d15b51098ac37cfa040b424928d542"
 dependencies = [
  "async-trait",
  "blake3",
@@ -65703,7 +65484,7 @@ dependencies = [
 [[package]]
 name = "sprigging"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "netrender-vello",
@@ -65774,7 +65555,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "surface-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "workbench",
 ]
@@ -65821,7 +65602,7 @@ dependencies = [
 [[package]]
 name = "tabard"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "serde",
  "serde_json",
@@ -65831,7 +65612,7 @@ dependencies = [
 [[package]]
 name = "tabard-workshop"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "cambium",
  "control-tokens",
@@ -65959,7 +65740,7 @@ dependencies = [
 [[package]]
 name = "tinct"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/graphshell.git?branch=main#57c450357b1bf547c0d619ccbd14ed16515c89d6"
+source = "git+https://github.com/merely-made/graphshell.git?branch=main#263c55c5cb8599797d53c21b9e2ab5587ddee1f3"
 dependencies = [
  "serde",
 ]
@@ -66223,7 +66004,7 @@ dependencies = [
 [[package]]
 name = "uxtree"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 dependencies = [
  "accesskit",
  "inker",
@@ -66530,7 +66311,7 @@ dependencies = [
 [[package]]
 name = "webcue"
 version = "0.3.1"
-source = "git+https://github.com/merely-made/wgpu-cue.git?branch=main#783d1f4a8c0a52e2ec51aff1fb68428b6286d9cd"
+source = "git+https://github.com/merely-made/wgpu-cue.git?branch=main#bcb6b815b3cd82f6f3d90ad7df3ad2c58a0df936"
 dependencies = [
  "accesskit",
  "document-session-api",
@@ -67310,7 +67091,7 @@ dependencies = [
 [[package]]
 name = "workbench"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#01afa0ab162f9eda98996fc4c30b599548a6d3b3"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ef962e15741328fdf05b544a2bf0883a63640c4f"
 
 [[package]]
 name = "writeable"
@@ -67586,9 +67367,29 @@ dependencies = [
 ]
 
 [[patch.unused]]
+name = "sparesults"
+version = "0.3.6"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
+
+[[patch.unused]]
+name = "spareval"
+version = "0.2.10"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
+
+[[patch.unused]]
+name = "spargebra"
+version = "0.4.9"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
+
+[[patch.unused]]
+name = "sparopt"
+version = "0.3.10"
+source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#eb1ffd098befbf2e5ffda1e3c058e7a886be1578"
+
+[[patch.unused]]
 name = "chartulary"
 version = "0.3.2"
-source = "git+https://github.com/merely-made/eidetic.git?branch=main#209d6a2380aa98a204336395134b9a083bfafd8c"
+source = "git+https://github.com/merely-made/eidetic.git?branch=main#efde8c01e8f64ba09d6ca1271597d0fba501a4fa"
 # ---- vendor/ble-peripheral-rust/Cargo.lock
 # This file is automatically @generated by Cargo.
 # It is not intended for manual editing.
