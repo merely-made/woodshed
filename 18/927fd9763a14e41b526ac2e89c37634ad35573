@@ -1139,7 +1139,7 @@ dependencies = [
 [[package]]
 name = "backstep"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "bao-tree"
@@ -2335,7 +2335,7 @@ dependencies = [
 [[package]]
 name = "cambium"
 version = "0.7.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "backstep",
  "control-tokens",
@@ -2367,7 +2367,7 @@ dependencies = [
 [[package]]
 name = "cambium-a11y"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "cambium-rootstock",
@@ -2384,7 +2384,7 @@ dependencies = [
 [[package]]
 name = "cambium-desktop"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "cambium",
@@ -2415,7 +2415,7 @@ dependencies = [
 [[package]]
 name = "cambium-dialog"
 version = "3.21.3"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "windows-sys 0.61.2",
 ]
@@ -2423,7 +2423,7 @@ dependencies = [
 [[package]]
 name = "cambium-rootstock"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "backstep",
@@ -2454,7 +2454,7 @@ dependencies = [
 [[package]]
 name = "cambium-web"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "cambium",
@@ -2478,7 +2478,7 @@ dependencies = [
 [[package]]
 name = "cambium-winit"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "block2 0.6.2",
  "cambium",
@@ -2962,7 +2962,7 @@ checksum = "136d3e02915a2cea4d74caa8681e2d44b1c3254bdbf17d11d41d587ff858832c"
 [[package]]
 name = "control-tokens"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "convert_case"
@@ -9356,7 +9356,7 @@ checksum = "fc04a4c58212d57930a24bf47d3fa87485264a3a054e9c10e042eb373573ad3c"
 [[package]]
 name = "mandrake"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "apparatus-core",
  "cambium",
@@ -9895,7 +9895,7 @@ dependencies = [
 [[package]]
 name = "meristem"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "anymore",
  "tracing",
@@ -12803,7 +12803,7 @@ dependencies = [
 [[package]]
 name = "projection-editor"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "backstep",
  "scenograph",
@@ -14950,7 +14950,7 @@ dependencies = [
 [[package]]
 name = "sprigging"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "netrender-vello",
@@ -15229,7 +15229,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "surface-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "workbench",
 ]
@@ -15487,7 +15487,7 @@ dependencies = [
 [[package]]
 name = "tabard"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "serde",
  "serde_json",
@@ -15497,7 +15497,7 @@ dependencies = [
 [[package]]
 name = "tabard-workshop"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "cambium",
  "control-tokens",
@@ -16696,7 +16696,7 @@ dependencies = [
 [[package]]
 name = "uxtree"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "inker",
@@ -18919,7 +18919,7 @@ dependencies = [
 [[package]]
 name = "workbench"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "wrapcenum-derive"
@@ -19632,26 +19632,6 @@ dependencies = [
  "syn 3.0.10",
  "winnow 1.0.5",
 ]
-
-[[patch.unused]]
-name = "sparesults"
-version = "0.3.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
-
-[[patch.unused]]
-name = "spareval"
-version = "0.2.10"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
-
-[[patch.unused]]
-name = "spargebra"
-version = "0.4.9"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
-
-[[patch.unused]]
-name = "sparopt"
-version = "0.3.10"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
 # ---- authority-guest/Cargo.lock
 # This file is automatically @generated by Cargo.
 # It is not intended for manual editing.
@@ -21778,26 +21758,6 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
-
-[[patch.unused]]
-name = "sparesults"
-version = "0.3.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
-
-[[patch.unused]]
-name = "spareval"
-version = "0.2.10"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
-
-[[patch.unused]]
-name = "spargebra"
-version = "0.4.9"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
-
-[[patch.unused]]
-name = "sparopt"
-version = "0.3.10"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
 # ---- crates/wavicle/fuzz/Cargo.lock
 # This file is automatically @generated by Cargo.
 # It is not intended for manual editing.
@@ -23207,7 +23167,7 @@ dependencies = [
 [[package]]
 name = "backstep"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "bao-tree"
@@ -24288,7 +24248,7 @@ dependencies = [
 [[package]]
 name = "cambium"
 version = "0.7.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "backstep",
  "control-tokens",
@@ -24318,7 +24278,7 @@ dependencies = [
 [[package]]
 name = "cambium-a11y"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "cambium-rootstock",
@@ -24335,7 +24295,7 @@ dependencies = [
 [[package]]
 name = "cambium-desktop"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "cambium",
@@ -24366,7 +24326,7 @@ dependencies = [
 [[package]]
 name = "cambium-dialog"
 version = "3.21.3"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "windows-sys 0.61.2",
 ]
@@ -24374,7 +24334,7 @@ dependencies = [
 [[package]]
 name = "cambium-rootstock"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "backstep",
@@ -24405,7 +24365,7 @@ dependencies = [
 [[package]]
 name = "cambium-winit"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "block2 0.6.2",
  "cambium",
@@ -24813,7 +24773,7 @@ checksum = "136d3e02915a2cea4d74caa8681e2d44b1c3254bdbf17d11d41d587ff858832c"
 [[package]]
 name = "control-tokens"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "convert_case"
@@ -30673,7 +30633,7 @@ checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 [[package]]
 name = "mandrake"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "apparatus-core",
  "cambium",
@@ -31188,7 +31148,7 @@ dependencies = [
 [[package]]
 name = "meristem"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "anymore",
  "tracing",
@@ -33712,7 +33672,7 @@ dependencies = [
 [[package]]
 name = "projection-editor"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "backstep",
  "scenograph",
@@ -35695,7 +35655,7 @@ dependencies = [
 [[package]]
 name = "sprigging"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "netrender-vello",
@@ -35910,7 +35870,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "surface-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "workbench",
 ]
@@ -36070,7 +36030,7 @@ dependencies = [
 [[package]]
 name = "tabard"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "serde",
  "serde_json",
@@ -36080,7 +36040,7 @@ dependencies = [
 [[package]]
 name = "tabard-workshop"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "cambium",
  "cambium-desktop",
@@ -37172,7 +37132,7 @@ dependencies = [
 [[package]]
 name = "uxtree"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "inker",
@@ -38985,7 +38945,7 @@ dependencies = [
 [[package]]
 name = "workbench"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "wrapcenum-derive"
@@ -39610,26 +39570,6 @@ dependencies = [
  "syn 3.0.10",
  "winnow 1.0.5",
 ]
-
-[[patch.unused]]
-name = "sparesults"
-version = "0.3.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
-
-[[patch.unused]]
-name = "spareval"
-version = "0.2.10"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
-
-[[patch.unused]]
-name = "spargebra"
-version = "0.4.9"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
-
-[[patch.unused]]
-name = "sparopt"
-version = "0.3.10"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
 # ---- ports/redshank/Cargo.lock
 # This file is automatically @generated by Cargo.
 # It is not intended for manual editing.
@@ -40509,7 +40449,7 @@ dependencies = [
 [[package]]
 name = "backstep"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "bao-tree"
@@ -41112,7 +41052,7 @@ dependencies = [
 [[package]]
 name = "cambium"
 version = "0.7.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "backstep",
  "control-tokens",
@@ -41142,7 +41082,7 @@ dependencies = [
 [[package]]
 name = "cambium-a11y"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "cambium-rootstock",
@@ -41159,7 +41099,7 @@ dependencies = [
 [[package]]
 name = "cambium-desktop"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "cambium",
@@ -41190,7 +41130,7 @@ dependencies = [
 [[package]]
 name = "cambium-dialog"
 version = "3.21.3"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "windows-sys 0.61.2",
 ]
@@ -41198,7 +41138,7 @@ dependencies = [
 [[package]]
 name = "cambium-rootstock"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "backstep",
@@ -41229,7 +41169,7 @@ dependencies = [
 [[package]]
 name = "cambium-web"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "cambium",
@@ -41253,7 +41193,7 @@ dependencies = [
 [[package]]
 name = "cambium-winit"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "block2 0.6.2",
  "cambium",
@@ -41654,7 +41594,7 @@ dependencies = [
 [[package]]
 name = "control-tokens"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "convert_case"
@@ -46173,7 +46113,7 @@ checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 [[package]]
 name = "mandrake"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "apparatus-core",
  "cambium",
@@ -46712,7 +46652,7 @@ dependencies = [
 [[package]]
 name = "meristem"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "anymore",
  "tracing",
@@ -49018,7 +48958,7 @@ dependencies = [
 [[package]]
 name = "projection-editor"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "backstep",
  "scenograph",
@@ -50961,7 +50901,7 @@ dependencies = [
 [[package]]
 name = "sprigging"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "netrender-vello",
@@ -51144,7 +51084,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "surface-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "workbench",
 ]
@@ -51390,7 +51330,7 @@ dependencies = [
 [[package]]
 name = "tabard"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "serde",
  "serde_json",
@@ -51400,7 +51340,7 @@ dependencies = [
 [[package]]
 name = "tabard-workshop"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "cambium",
  "cambium-desktop",
@@ -52198,7 +52138,7 @@ dependencies = [
 [[package]]
 name = "uxtree"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "inker",
@@ -53958,7 +53898,7 @@ dependencies = [
 [[package]]
 name = "workbench"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "writeable"
@@ -55134,7 +55074,7 @@ dependencies = [
 [[package]]
 name = "backstep"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "bevy_ecs"
@@ -55636,7 +55576,7 @@ dependencies = [
 [[package]]
 name = "cambium"
 version = "0.7.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "backstep",
  "control-tokens",
@@ -55664,7 +55604,7 @@ dependencies = [
 [[package]]
 name = "cambium-a11y"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "cambium-rootstock",
@@ -55681,7 +55621,7 @@ dependencies = [
 [[package]]
 name = "cambium-desktop"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "cambium",
@@ -55712,7 +55652,7 @@ dependencies = [
 [[package]]
 name = "cambium-dialog"
 version = "3.21.3"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "windows-sys 0.61.2",
 ]
@@ -55720,7 +55660,7 @@ dependencies = [
 [[package]]
 name = "cambium-rootstock"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "backstep",
@@ -55751,7 +55691,7 @@ dependencies = [
 [[package]]
 name = "cambium-winit"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "block2 0.6.2",
  "cambium",
@@ -55877,7 +55817,7 @@ dependencies = [
 [[package]]
 name = "control-tokens"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "convert_case"
@@ -58095,7 +58035,7 @@ dependencies = [
 [[package]]
 name = "meristem"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "anymore",
  "tracing",
@@ -59255,7 +59195,7 @@ dependencies = [
 [[package]]
 name = "projection-editor"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "backstep",
  "scenograph",
@@ -60151,7 +60091,7 @@ dependencies = [
 [[package]]
 name = "sprigging"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "netrender-vello",
@@ -60245,7 +60185,7 @@ dependencies = [
 [[package]]
 name = "surface-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "workbench",
 ]
@@ -60738,7 +60678,7 @@ dependencies = [
 [[package]]
 name = "uxtree"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "inker",
@@ -61852,7 +61792,7 @@ dependencies = [
 [[package]]
 name = "workbench"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "writeable"
@@ -62738,7 +62678,7 @@ dependencies = [
 [[package]]
 name = "backstep"
 version = "0.2.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "base16ct"
@@ -63000,7 +62940,7 @@ dependencies = [
 [[package]]
 name = "cambium"
 version = "0.7.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "backstep",
  "control-tokens",
@@ -63032,7 +62972,7 @@ dependencies = [
 [[package]]
 name = "cambium-rootstock"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "backstep",
@@ -63063,7 +63003,7 @@ dependencies = [
 [[package]]
 name = "cambium-winit"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "block2",
  "cambium",
@@ -63317,7 +63257,7 @@ dependencies = [
 [[package]]
 name = "control-tokens"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "core_detect"
@@ -65582,7 +65522,7 @@ dependencies = [
 [[package]]
 name = "meristem"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "anymore",
  "tracing",
@@ -66887,7 +66827,7 @@ dependencies = [
 [[package]]
 name = "projection-editor"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "backstep",
  "scenograph",
@@ -67898,7 +67838,7 @@ dependencies = [
 [[package]]
 name = "sprigging"
 version = "0.4.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "netrender-vello",
@@ -67971,7 +67911,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "surface-api"
 version = "0.3.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "workbench",
 ]
@@ -68018,7 +67958,7 @@ dependencies = [
 [[package]]
 name = "tabard"
 version = "0.0.2"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "serde",
  "serde_json",
@@ -68028,7 +67968,7 @@ dependencies = [
 [[package]]
 name = "tabard-workshop"
 version = "0.0.1"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "cambium",
  "control-tokens",
@@ -68432,7 +68372,7 @@ dependencies = [
 [[package]]
 name = "uxtree"
 version = "0.1.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 dependencies = [
  "accesskit",
  "inker",
@@ -69522,7 +69462,7 @@ dependencies = [
 [[package]]
 name = "workbench"
 version = "0.2.0"
-source = "git+https://github.com/merely-made/cambium.git?branch=main#cf1a8085d39be78a9dda4c23729219d3933d6cb9"
+source = "git+https://github.com/merely-made/cambium.git?branch=main#ce7d53af42ebf7e1ba189c8a124e1dadaaf75ee4"
 
 [[package]]
 name = "writeable"
@@ -69907,26 +69847,6 @@ dependencies = [
  "syn 3.0.10",
  "winnow",
 ]
-
-[[patch.unused]]
-name = "sparesults"
-version = "0.3.6"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
-
-[[patch.unused]]
-name = "spareval"
-version = "0.2.10"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
-
-[[patch.unused]]
-name = "spargebra"
-version = "0.4.9"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
-
-[[patch.unused]]
-name = "sparopt"
-version = "0.3.10"
-source = "git+https://github.com/mark-ik/oxigraph?branch=mark-ik%2F0.5#79284b73ede556c695e6eb0fdd1fb6e55baa9638"
 # ---- vendor/ble-peripheral-rust/Cargo.lock
 # This file is automatically @generated by Cargo.
 # It is not intended for manual editing.
