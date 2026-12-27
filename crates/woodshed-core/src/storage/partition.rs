@@ -129,7 +129,7 @@ partition!(AppSettings => AuthoredSettings, DeviceSettings {
 });
 partition!(AudioMidiSettings => AuthoredMidi, DeviceMidi {
     authored {}
-    device {}
+    device { #[serde(default)] hocket_keep_playing: bool }
     split {}
 });
 partition!(CatalogExplorationState => AuthoredExplorationState, DeviceExplorationState {

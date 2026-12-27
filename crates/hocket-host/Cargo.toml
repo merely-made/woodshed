@@ -1,0 +1,39 @@
+[package]
+name = "hocket-host"
+version = "0.1.0"
+description = "Native Hocket project worker, shared recordings and file dialogs."
+edition = "2024"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Each desktop selects its own rfd backend.
+native-dialogs = ["dep:rfd"]
+
+[dependencies]
+armillary.workspace = true
+audio-packs.workspace = true
+domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+graphshell-door = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["projection-door"] }
+mere-overmap = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false }
+tokio = { version = "1", features = ["rt"] }
+hocket-app.workspace = true
+hocket-model.workspace = true
+hocket-project.workspace = true
+muniment = { workspace = true, features = ["zip"] }
+music-records.workspace = true
+ostiary.workspace = true
+personae.workspace = true
+pollster = "1"
+rfd = { version = "0.17.2", default-features = false, optional = true }
+serde_json.workspace = true
+
+[dev-dependencies]
+domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["test-support"] }
+cambium.workspace = true
+
+[lints]
+workspace = true

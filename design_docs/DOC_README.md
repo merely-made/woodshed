@@ -38,7 +38,8 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
 - [Hocket as a panel in any host](2026-12-24_embedded_hocket_plan.md)
   covers saving with unavailable audio, shared playback and microphone
   input on Record. Two `hocket-app` instances run in one Cambium test
-  window. Standalone Hocket now hosts that app. The Woodshed panel is next.
+  window. Standalone Hocket and the Woodshed panel share the same app and
+  native project worker. A mountable Cambium session is next.
 - [Hocket owns Woodshed's Looper takes](2026-12-08_hosted_hocket_plan.md)
   as layers in a hosted session. Woodshed keeps Card links and timing.
   Migration and one-way `.hock` export work. Desktop crash atomicity and

@@ -1,7 +1,9 @@
+#[cfg(feature = "native-dialogs")]
 use rfd::FileDialog;
+#[cfg(feature = "native-dialogs")]
 use std::path::PathBuf;
 
-pub(crate) enum Dialog {
+pub enum Dialog {
     Open,
     Save(String),
     Mix(String),
@@ -11,7 +13,8 @@ pub(crate) enum Dialog {
     Receive,
 }
 
-pub(super) fn choose(dialog: Dialog) -> Option<PathBuf> {
+#[cfg(feature = "native-dialogs")]
+pub fn choose(dialog: Dialog) -> Option<PathBuf> {
     let picker = FileDialog::new();
     match dialog {
         Dialog::Open => picker.add_filter("Hocket project", &["hock"]).pick_file(),
@@ -44,6 +47,7 @@ pub(super) fn choose(dialog: Dialog) -> Option<PathBuf> {
     }
 }
 
+#[cfg(feature = "native-dialogs")]
 fn ensure_extension(mut path: PathBuf, extension: &str) -> PathBuf {
     if path.extension().is_none() {
         path.set_extension(extension);

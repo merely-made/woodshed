@@ -140,6 +140,14 @@ fn embedded_child() {
     practice.retained_sets.save_snapshot(&practice.set, "Kept");
     let checkpoint = practice.clone().into_local_checkpoint().unwrap();
     store.storage.try_save(&checkpoint).unwrap();
+    let refusal = store
+        .binding
+        .as_ref()
+        .unwrap()
+        .project_library(Arc::new(|| {}))
+        .err()
+        .expect("the plain store has no audio bodies");
+    assert!(refusal.contains("cannot store audio"), "{refusal}");
     let settings = AppSettings::default().into_local_checkpoint().unwrap();
     store.storage.try_save_settings(&settings).unwrap();
     drop(store);
@@ -151,6 +159,43 @@ fn embedded_child() {
     let synced = |path: &std::path::PathBuf| path.ends_with("causal.redb");
     assert!(meres.keys().any(synced), "the practice did not move over");
     let store = open(Some(&resident));
+    let mut recordings = store
+        .binding
+        .as_ref()
+        .unwrap()
+        .project_library(Arc::new(|| {}))
+        .unwrap();
+    assert!(recordings.list().unwrap().is_empty());
+    let mut recorder = hocket_recorder::Recorder::default();
+    recorder
+        .append_imported_audio(recorder.session.tracks[0].id, &[0.25; 64], 48_000, 1)
+        .unwrap();
+    let project = music_records::projects::Project {
+        title: music_records::projects::Title {
+            name: "First take".into(),
+            named_at_ms: 1,
+        },
+        bundle: recorder.project_bundle(),
+    };
+    let id = recorder.session.id;
+    recordings
+        .open(id, "First take")
+        .unwrap()
+        .keep(&Default::default(), &project, &recorder.store)
+        .unwrap();
+    drop(recordings);
+    let mut recordings = store
+        .binding
+        .as_ref()
+        .unwrap()
+        .project_library(Arc::new(|| {}))
+        .unwrap();
+    assert_eq!(recordings.list().unwrap()[0].id, id);
+    let (_, title, loaded) = recordings.open(id, "First take").unwrap().fetch().unwrap();
+    assert_eq!(title.name, "First take");
+    assert_eq!(loaded.bundle, project.bundle);
+    assert!(loaded.missing_media.is_empty());
+    drop(recordings);
     let text = store.storage.try_load().unwrap().unwrap();
     let plain = SessionStore::new(MemoryBackend::new());
     plain.try_save(&checkpoint).unwrap();

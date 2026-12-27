@@ -63,6 +63,7 @@ pub enum ProjectStatus {
     AudioCopied,
     AudioPasted,
     StemNotice(String),
+    FilesOnly(String),
     Error(String),
 }
 
@@ -102,6 +103,8 @@ impl ProjectStatus {
             ProjectStatus::AudioCopied => "loop audio copied".to_string(),
             ProjectStatus::StemNotice(notice) => notice.clone(),
             ProjectStatus::AudioPasted => "audio pasted as a layer".to_string(),
+            ProjectStatus::FilesOnly(_) if dirty => "unsaved changes · .hock files".into(),
+            ProjectStatus::FilesOnly(_) => "using .hock files".into(),
             ProjectStatus::Error(message) => format!("project error: {message}"),
             ProjectStatus::Idle => {
                 if dirty {

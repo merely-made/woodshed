@@ -557,3 +557,21 @@ fn a_failed_library_open_can_retry_without_accepting_an_earlier_listing() {
     assert!(a.apply(retry.reply(Update::Library(LibraryUpdate::Listed(vec![])))));
     assert!(a.can_save());
 }
+
+#[test]
+fn unavailable_library_names_the_file_fallback_without_masking_save_errors() {
+    let mut a = app(Services {
+        library: true,
+        ..Services::files()
+    });
+    let open = request(&mut a).ticket;
+    assert!(a.apply(open.reply(Update::Failed("offline".into()))));
+    assert_eq!(a.project_status_label(), "using .hock files");
+    edit(&mut a);
+    assert!(a.project_status_label().contains("unsaved changes"));
+    a.choose_project_to_save();
+    let save = request(&mut a);
+    assert!(matches!(save.command, Command::Save { path: None, .. }));
+    assert!(a.apply(save.ticket.reply(Update::Failed("disk full".into()))));
+    assert!(a.project_status_label().contains("disk full"));
+}

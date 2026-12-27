@@ -67,48 +67,72 @@ pub(super) fn desktop_root(ui: &UiState, commands: &WindowCommands, frame: Windo
         .attr("class", "practice-close-panel")
         .attr("role", "alert")
     });
-    let persona_decision = ui.pending_persona_switch.as_ref().map(|pending| {
-        use woodshed_views::persona::SwitchDecision;
-        el(
-            "section",
-            (
-                el(
-                    "h3",
-                    text_node("Keep outgoing practice before switching persona"),
+    let hocket_decision = ui
+        .hocket
+        .as_ref()
+        .filter(|app| {
+            app.preservation_pending()
+                && (!ui.hocket_visible() || ui.appearance.workshop_open || ui.persona.is_some())
+        })
+        .map(|app| {
+            fn mounted(ui: &mut UiState) -> &mut hocket_app::HocketApp {
+                ui.hocket.as_deref_mut().expect("Hocket prompt")
+            }
+            hocket_app::preservation_panel(
+                app.preservation_message(),
+                app.can_save()
+                    .then_some(|ui| mounted(ui).choose_project_to_save()),
+                |ui| mounted(ui).discard_for_preservation(),
+                |ui| mounted(ui).cancel_preservation(),
+                |ui| mounted(ui).retry_preservation(),
+            )
+        });
+    let persona_decision = ui
+        .pending_persona_switch
+        .as_ref()
+        .filter(|_| ui.hocket_exit.is_none())
+        .map(|pending| {
+            use woodshed_views::persona::SwitchDecision;
+            el(
+                "section",
+                (
+                    el(
+                        "h3",
+                        text_node("Keep outgoing practice before switching persona"),
+                    ),
+                    el("p", text_node(pending.notice.clone())),
+                    clickable(
+                        el("button", text_node("Retry save and switch"))
+                            .attr("class", "t-btn persona-save-retry"),
+                        |ui: &mut UiState, _| {
+                            if let Some(pending) = &mut ui.pending_persona_switch {
+                                pending.decision = Some(SwitchDecision::Retry);
+                            }
+                        },
+                    ),
+                    clickable(
+                        el("button", text_node("Discard unsaved changes and switch"))
+                            .attr("class", "t-btn persona-save-discard"),
+                        |ui: &mut UiState, _| {
+                            if let Some(pending) = &mut ui.pending_persona_switch {
+                                pending.decision = Some(SwitchDecision::Discard);
+                            }
+                        },
+                    ),
+                    clickable(
+                        el("button", text_node("Cancel switch"))
+                            .attr("class", "t-btn persona-save-cancel"),
+                        |ui: &mut UiState, _| {
+                            if let Some(pending) = &mut ui.pending_persona_switch {
+                                pending.decision = Some(SwitchDecision::Cancel);
+                            }
+                        },
+                    ),
                 ),
-                el("p", text_node(pending.notice.clone())),
-                clickable(
-                    el("button", text_node("Retry save and switch"))
-                        .attr("class", "t-btn persona-save-retry"),
-                    |ui: &mut UiState, _| {
-                        if let Some(pending) = &mut ui.pending_persona_switch {
-                            pending.decision = Some(SwitchDecision::Retry);
-                        }
-                    },
-                ),
-                clickable(
-                    el("button", text_node("Discard unsaved changes and switch"))
-                        .attr("class", "t-btn persona-save-discard"),
-                    |ui: &mut UiState, _| {
-                        if let Some(pending) = &mut ui.pending_persona_switch {
-                            pending.decision = Some(SwitchDecision::Discard);
-                        }
-                    },
-                ),
-                clickable(
-                    el("button", text_node("Cancel switch"))
-                        .attr("class", "t-btn persona-save-cancel"),
-                    |ui: &mut UiState, _| {
-                        if let Some(pending) = &mut ui.pending_persona_switch {
-                            pending.decision = Some(SwitchDecision::Cancel);
-                        }
-                    },
-                ),
-            ),
-        )
-        .attr("class", "practice-close-panel")
-        .attr("role", "alert")
-    });
+            )
+            .attr("class", "practice-close-panel")
+            .attr("role", "alert")
+        });
     let difference = crate::arrivals::notice(ui);
     let draft_close = commands.clone();
     let draft_decision = ui.arrangement_editor.close_pending.then(|| {
@@ -160,6 +184,7 @@ pub(super) fn desktop_root(ui: &UiState, commands: &WindowCommands, frame: Windo
                     "div",
                     (
                         decision,
+                        hocket_decision,
                         persona_decision,
                         difference,
                         draft_decision,

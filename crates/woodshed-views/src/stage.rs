@@ -52,6 +52,7 @@ mod context_card;
 mod context_tests;
 mod contextual_navigation;
 mod guitar;
+pub mod hocket;
 mod instances;
 mod looper;
 pub mod music_editor;
@@ -1052,6 +1053,8 @@ pub struct UiState {
     pub appearance_authoring_available: bool,
     pub appearance_close_app: bool,
     pub workspace: WoodshedWorkspace,
+    pub hocket: Option<Box<hocket_app::HocketApp>>,
+    pub hocket_exit: Option<hocket::Exit>,
     pub workspace_effects: Vec<WorkspaceEffect>,
     pub rehearsal_running: bool,
     pub rehearsal_pending: bool,
@@ -1249,6 +1252,8 @@ impl UiState {
             appearance_authoring_available: false,
             appearance_close_app: false,
             workspace: WoodshedWorkspace::new(),
+            hocket: None,
+            hocket_exit: None,
             workspace_effects: Vec::new(),
             rehearsal_running: false,
             rehearsal_pending: false,
@@ -1382,10 +1387,16 @@ impl UiState {
     }
 
     pub fn apply_workspace_event(&mut self, event: WorkspaceEvent) -> WorkspaceOutcome {
+        let previous = self.workspace.active_panel();
         let outcome = self.workspace.apply(event);
         match outcome {
             WorkspaceOutcome::Activated(panel) => self.show_workspace_panel(panel),
             WorkspaceOutcome::Effect(effect) => self.workspace_effects.push(effect),
+            WorkspaceOutcome::Changed if previous != self.workspace.active_panel() => {
+                if let Some(panel) = self.workspace.active_panel() {
+                    self.show_workspace_panel(panel);
+                }
+            },
             WorkspaceOutcome::Changed | WorkspaceOutcome::Unchanged => {},
         }
         outcome
@@ -1416,6 +1427,7 @@ impl UiState {
         match panel {
             WorkspacePanel::Overview => self.section = AppSection::Stage,
             WorkspacePanel::Practice => self.section = AppSection::Stage,
+            WorkspacePanel::Hocket => self.open_hocket(),
             WorkspacePanel::Set => self.section = AppSection::Rehearsal,
             WorkspacePanel::Related => {
                 self.section = AppSection::Stage;
@@ -2508,6 +2520,7 @@ fn workspace_strip(ui: &UiState) -> UiChild {
             WorkspacePanel::Set => "☷",
             WorkspacePanel::Related => "◇",
             WorkspacePanel::Arrangement => "▥",
+            WorkspacePanel::Hocket => "◉",
             WorkspacePanel::Settings => "⚙",
         };
         let selected = active == Some(panel);
@@ -3453,6 +3466,7 @@ fn rail_layout(ui: &UiState) -> bool {
 fn tab_content(ui: &UiState) -> UiChild {
     let content = match ui.section {
         AppSection::Stage => match ui.workspace.active_panel() {
+            Some(WorkspacePanel::Hocket) => hocket::screen(ui),
             _ if ui.overview_visible() => overview::screen(ui),
             Some(WorkspacePanel::Overview) => relationship::screen(ui),
             Some(WorkspacePanel::Arrangement) => music_editor::screen(ui),
@@ -3550,8 +3564,10 @@ pub fn stage_root(ui: &UiState) -> UiChild {
             pill(
                 section,
                 section == ui.section
-                    && !(ui.workspace.active_panel() == Some(WorkspacePanel::Overview)
-                        && ui.section == AppSection::Stage),
+                    && !(matches!(
+                        ui.workspace.active_panel(),
+                        Some(WorkspacePanel::Overview | WorkspacePanel::Hocket)
+                    ) && ui.section == AppSection::Stage),
             )
         })
         .collect();

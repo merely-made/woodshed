@@ -30,6 +30,7 @@ fn panels_use_stable_ids_and_open_content_lanes() {
             WorkspacePanel::Set.tile_id(),
             WorkspacePanel::Related.tile_id(),
             WorkspacePanel::Arrangement.tile_id(),
+            WorkspacePanel::Hocket.tile_id(),
             WorkspacePanel::Settings.tile_id(),
         ]
     );
@@ -209,4 +210,31 @@ fn legacy_four_panel_snapshot_restores_exactly_then_adds_overview_on_request() {
     let once = restored.snapshot();
     restored.ensure_panel(WorkspacePanel::Overview);
     assert_eq!(once, restored.snapshot());
+}
+
+#[test]
+fn a_layout_from_before_hocket_can_add_the_recorder_and_reopen_it() {
+    let original = WoodshedWorkspace::restore(WorkspaceSnapshot {
+        tree: TileTree::stack(
+            vec![
+                WorkspacePanel::Practice.tile(),
+                WorkspacePanel::Settings.tile(),
+            ],
+            1,
+        ),
+        active_panel: Some(WorkspacePanel::Settings),
+    });
+    let mut workspace =
+        WoodshedWorkspace::from_snapshot_json(&original.to_snapshot_json().unwrap()).unwrap();
+    assert_eq!(workspace.snapshot(), original.snapshot());
+    let panel = WorkspacePanel::ALL
+        .into_iter()
+        .find(|p| p.label() == "Hocket")
+        .expect("the panel picker can open Hocket on an old layout");
+    workspace.ensure_panel(panel);
+    workspace.apply(WorkspaceEvent::activate(panel));
+    let restored =
+        WoodshedWorkspace::from_snapshot_json(&workspace.to_snapshot_json().unwrap()).unwrap();
+    assert_eq!(restored.active_panel(), Some(panel));
+    assert_eq!(restored.tree().tiles().len(), 3);
 }

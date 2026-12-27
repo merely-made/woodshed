@@ -8,6 +8,8 @@ use sprigging::{LeafRegistry, Size};
 
 pub struct LeafSync {
     pub music_leaf_sig: Option<String>,
+    hocket_mounted: bool,
+    pub hocket_leaves: hocket_views::RecorderLeaves,
     pub recorder_leaves: hocket_views::RecorderLeaves,
     pub neighborhood_sig: u64,
     pub set_graph_sig: u64,
@@ -22,6 +24,8 @@ impl Default for LeafSync {
     fn default() -> Self {
         Self {
             music_leaf_sig: None,
+            hocket_mounted: false,
+            hocket_leaves: hocket_views::RecorderLeaves::new(crate::stage::hocket::MOUNT),
             recorder_leaves: hocket_views::RecorderLeaves::new(crate::stage::RECORDER_MOUNT),
             neighborhood_sig: 0,
             set_graph_sig: 0,
@@ -64,6 +68,12 @@ pub fn sync_all(cache: &mut LeafSync, ui: &UiState, leaves: &mut LeafRegistry<u6
     cache
         .recorder_leaves
         .reconcile_projection(leaves, &recorder);
+    if let Some(app) = ui.hocket.as_ref().filter(|_| ui.hocket_visible()) {
+        cache.hocket_leaves.reconcile(leaves, &app.recorder);
+        cache.hocket_mounted = true;
+    } else if std::mem::take(&mut cache.hocket_mounted) {
+        cache.hocket_leaves.unmount(leaves);
+    }
     sync_overview(cache, ui, leaves);
     let mut h = hasher();
     ui.relationship_open.hash(&mut h);

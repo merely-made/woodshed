@@ -126,6 +126,9 @@ impl HocketApp {
                 self.continue_after_save = false;
                 self.project_status = ProjectStatus::Idle;
             },
+            (Task::List, Update::Failed(reason)) if !self.shared.ready && self.services.files => {
+                self.project_status = ProjectStatus::FilesOnly(reason);
+            },
             (task, Update::Failed(message)) => {
                 if matches!(task, Task::LoadPack(_) | Task::RenderPack(..)) {
                     self.pack_notice = message.clone();

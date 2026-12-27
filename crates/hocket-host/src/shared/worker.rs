@@ -8,7 +8,7 @@ use hocket_project::media::InMemoryStore;
 use music_records::Records;
 use music_records::projects::Project;
 
-use super::{Fetched, KeptProject, Library, Listed, OpenProject, library};
+use super::{Fetched, KeptProject, Library, Listed, OpenProject};
 
 pub enum SharedCommand {
     Open,
@@ -48,14 +48,17 @@ impl SharedCommand {
     }
 }
 
+pub type OpenLibrary = Box<dyn Fn(Wake) -> Result<Box<dyn Library>, String> + Send>;
 pub struct SharedWorker {
+    open: OpenLibrary,
     library: Option<Box<dyn Library>>,
     wake: Wake,
 }
 
 impl SharedWorker {
-    pub fn new(wake: Wake) -> Self {
+    pub fn new(wake: Wake, open: OpenLibrary) -> Self {
         Self {
+            open,
             library: None,
             wake,
         }
@@ -63,7 +66,7 @@ impl SharedWorker {
 
     pub fn run(&mut self, command: SharedCommand) -> Result<SharedUpdate, String> {
         if matches!(command, SharedCommand::Open) && self.library.is_none() {
-            self.library = Some(library(self.wake.clone())?);
+            self.library = Some((self.open)(self.wake.clone())?);
         }
         let library = self
             .library
@@ -116,11 +119,6 @@ fn fetched(open: Arc<dyn OpenProject>) -> Result<Fetched, String> {
         basis,
         loaded,
     })
-}
-
-pub fn wanted() -> bool {
-    let files = std::env::var_os("HOCKET_PROJECTS").is_some_and(|kind| kind == "files");
-    !files && std::env::var_os("HOCKET_SCENARIO").is_none()
 }
 
 pub fn chosen_copy_name(label: &str) -> PathBuf {

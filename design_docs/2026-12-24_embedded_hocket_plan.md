@@ -1,8 +1,8 @@
 # Hocket as a panel in any host
 
 **Date:** 2026-12-24
-**Status (2026-12-26)** Steps 1 through 5 landed. Standalone Hocket runs
-the shared app. Step 6 mounts that app in a Woodshed panel.
+**Status (2026-12-27)** Steps 1 through 6 landed. Standalone Hocket and
+the Woodshed panel run the shared app. Step 7 adds a Cambium session.
 Mark ruled on [what the panel opens](#ruling) on 2026-12-24.
 **Parents:** [Hosted Hocket](2026-12-08_hosted_hocket_plan.md) (take ownership),
 [Hosted audio](2026-12-04_audio_host_mounts_plan.md) (one runtime, many mounts).
@@ -22,12 +22,12 @@ alone.
 | Model, project format, recorder transitions | Shared in root `crates/`, with no device or window code. |
 | Recorder view | Shared. `hocket_views::surface` takes any host state type, and `examples/two_mounts.rs` runs two recorders in one window on synthetic audio. |
 | Audio slot | Shared in `crates/hocket-engine`. The owner services the graph. Hocket can play on an output-only host and record from the host's microphone feed. |
-| Application | [`hocket-app`](../crates/hocket-app/) owns the portable state, views and host requests. The desktop runs that app and supplies its native services. |
+| Application | [`hocket-app`](../crates/hocket-app/) owns the portable state, views and host requests. Both desktops use [`hocket-host`](../crates/hocket-host/) for native project work. |
 | Embedding descriptor | None. Redshank has one (`ports/redshank/surfaces/src/surface_api.rs`). |
 | A host that takes such a surface | Turnstone does: `src/contributed_surface.rs` admits retained sessions, paints their leaves, and handles focus and accessibility. Redshank's dock is a live example. |
 
-What Woodshed's Looper shows today is Hocket's view over Woodshed's own Set and
-playback. It is not an embedded Hocket.
+Woodshed’s Looper uses Hocket’s recorder view over its own Set and playback.
+The separate Hocket panel opens recording projects.
 
 Woodshed opens its output graph with zero inputs. Hocket uses the graph
 reader when an input exists and skips it otherwise. Hocket's clock stays
@@ -70,6 +70,7 @@ projection mounting. This plan works either way.
 crates/hocket-model, -project, -recorder, -views    unchanged roles
 crates/hocket-engine     moved from ports/hocket; graph, plus the RecorderAudio adapter
 crates/hocket-app        new: whole-app state and views; no device, dialog, thread or window
+crates/hocket-host       native project worker, recordings library and dialogs
 ports/hocket/crates/hocket-genet    thin host: window, workers, dialogs, updater, themes, devices
 ```
 
@@ -94,7 +95,7 @@ is left out, so a host can start with a recorder and a project list.
 
 **Findings and progress, 2026-12-25.** The file worker used the strict
 `ProjectStore::save` even for projects that opened with silent layers.
-[ProjectCommand::Save](../ports/hocket/crates/hocket-genet/src/project_io.rs)
+[ProjectCommand::Save](../crates/hocket-host/src/project_io.rs)
 now carries the recorder's set of missing and unreadable recordings with the
 save request. [ProjectStore::save_with_unavailable](../crates/hocket-project/src/project_store.rs)
 passes it to `plan_save`. New copies report any audio omitted from the saved
@@ -229,6 +230,56 @@ fewer cases than before; the `.scn` scenarios run unchanged; `state.rs` holds
 only host concerns.
 
 ### 6. The Woodshed panel
+
+**Findings and progress, 2026-12-27.** The [panel](../crates/woodshed-views/src/stage/hocket.rs)
+opens a separate project on first use, including when restoring an active
+tab. Older layouts keep their tabs. Copying the practice tempo and Looper
+meter records edits in an empty project. The clocks run independently and
+Hocket’s click starts off.
+
+The [desktop](../crates/woodshed-genet/src/hocket.rs) drops the borrowed
+audio mount by default when the panel hides, keeping the project in memory.
+**Keep playing when hidden** is a device setting. Hiding cancels pending microphone
+permission, finishes free recording and lets a timed take reach its boundary.
+Window close and persona change wait for project work and unsaved edits.
+A practice reload from the same persona keeps the open recording.
+
+Both hosts use [the native project worker](../crates/hocket-host/).
+Woodshed supplies its practice connection’s endpoint and persona.
+Both hosts check whether the resident offers audio storage before enabling
+library saves. With a records-only store, a custom practice directory or
+an unsaved practice session, Save writes a `.hock` file. The status says
+“using .hock files” and Retry library stays available. The Looper continues
+to own Set takes.
+
+The [desktop tests](../crates/woodshed-genet/src/hocket/tests.rs) compare
+the Woodshed click sample by sample against a second offline output after
+closing Hocket. They also exchange projects through two workers. A separate
+[resident test](../crates/woodshed-genet/src/storage/attached/tests.rs)
+checks the records-only fallback and reopens a recording with its audio
+under the practice persona.
+
+The [offline panel scenario](../scenarios/hocket_panel_offline.scn) uses
+`WOODSHED_APPEARANCE_RECEIPT=1` with an isolated, unavailable Djinn endpoint.
+It checks opening, closing and reopening Hocket.
+
+Three fresh launches on isolated Linux X11 with software rendering, a warm
+graphics cache and audio devices disabled exercised the native file dialogs.
+Woodshed saved a Basic drums loop. Standalone Hocket opened it, added a
+fifth track and saved.
+Woodshed reopened all five tracks. The two eight-second stereo WAV exports
+matched byte for byte at 48 kHz. Physical playback, microphone input and
+sync between two real devices still need hands-on checks.
+
+With a cold Mesa cache, the same one-CPU X11 test on lavapipe showed a
+black window before opening Hocket. Genet `487ee771` rejected the first
+frame at its five-second deadline in `Qualification::check` with work
+still pending. Relaunching with a warm cache passed. That cold-start issue
+remains open. This run says nothing about startup on a hardware GPU.
+
+Five Woodshed desktop tests also failed at the preceding commit `6b27d7b6`.
+They cover font measurement, narrow settings navigation, graph scrolling,
+search focus and the wide Stage tray.
 
 - Add `WorkspacePanel::Hocket` and a `HocketApp` in `UiState`, created when the
   panel is first opened. `woodshed-views` stays free of audio drivers.

@@ -11,6 +11,7 @@ members = [
     "crates/audio-pattern",
     "crates/audio-packs",
     "crates/audio-pack-views",
+    "crates/hocket-host",
     "crates/hocket-app",
     "crates/hocket-engine",
     "crates/hocket-model",
@@ -71,6 +72,8 @@ esp = { git = "https://github.com/merely-made/distillery.git", branch = "main", 
 woodshed-suggest-model = { path = "crates/woodshed-suggest-model", version = "0.1.0" }
 woodshed-notation = { path = "crates/woodshed-notation", version = "0.1.0" }
 armillary = { version = "0.1.0", git = "https://github.com/merely-made/armillary.git", branch = "main" }
+hocket-app = { path = "crates/hocket-app", version = "0.1.0" }
+hocket-host = { path = "crates/hocket-host", version = "0.1.0" }
 hocket-engine = { path = "crates/hocket-engine", version = "0.1.0" }
 hocket-model = { path = "crates/hocket-model", version = "0.1.0" }
 music-domain = { path = "crates/music-domain", version = "0.1.0" }

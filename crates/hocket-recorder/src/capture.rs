@@ -112,6 +112,18 @@ impl Recorder {
         }
     }
 
+    /// A hidden panel must not start a new take from a late permission reply.
+    /// Finish a free take now and let a timed take reach its normal boundary.
+    pub fn finish_on_hide(&mut self, audio: &mut impl RecorderAudio) {
+        self.cancel_input_request();
+        if let Some(ticket) = &self.ticket
+            && ticket.mode == CaptureMode::Free
+            && let Err(reason) = audio.stop_free_capture(ticket.token)
+        {
+            self.status = reason;
+        }
+    }
+
     pub fn can_record(&self) -> bool {
         self.input_available() || (self.input_on_demand && self.availability.sample_rate != 0)
     }

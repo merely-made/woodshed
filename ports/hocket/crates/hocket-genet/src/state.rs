@@ -1,6 +1,4 @@
 mod bridge;
-mod dialogs;
-mod shared;
 mod stems;
 
 use std::path::PathBuf;
@@ -15,7 +13,7 @@ use hocket_engine::{AudioDeviceSelection, AudioDevices, EngineAudio, available_a
 
 use crate::identity::LocalIdentity;
 use crate::project_io::ProjectRequest;
-use crate::shared::worker::JoinedWorker;
+use hocket_host::{connections as shared, dialogs, shared::worker::JoinedWorker};
 
 #[derive(Clone, Debug)]
 pub struct PersonaSwitch {
@@ -79,7 +77,7 @@ impl AppState {
         .to_string();
         let services = Services {
             files: true,
-            library: !receipt && crate::shared::worker::wanted(),
+            library: !receipt && crate::project_io::wanted(),
             mix_export: true,
             clipboard: true,
             packs: true,

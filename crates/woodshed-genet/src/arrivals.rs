@@ -65,6 +65,7 @@ fn idle(shared: &Shared, ui: &UiState) -> bool {
         && !(ui.set_graph_drag_active || ui.arrangement_drafts_dirty())
         && !(ui.practice_close_pending || ui.practice_discard_close)
         && ui.persona.is_none()
+        && ui.hocket_exit.is_none()
         && ui.pending_persona_switch.is_none()
         && ui.card_rename_for.is_none()
         && typing.iter().all(|field| field.text().is_empty())
@@ -126,7 +127,11 @@ fn take(
     Ok(true)
 }
 
-fn replace(ui: &mut UiState, incoming: UiState) {
+fn replace(ui: &mut UiState, mut incoming: UiState) {
+    // Other-device practice updates do not replace this persona's open recording.
+    if ui.hocket.is_some() {
+        incoming.hocket = ui.hocket.take();
+    }
     let seal = ui.seal.take();
     let (width, height) = (ui.viewport_width, ui.viewport_h);
     let (stage_page, tool_page) = (ui.stage_page, ui.tool_page);

@@ -67,7 +67,8 @@ pub fn overview_snapshot(ui: &UiState) -> OverviewSnapshot {
                 WorkspacePanel::Related => SessionViewDomain::Catalog,
                 WorkspacePanel::Set => SessionViewDomain::Rehearsal,
                 WorkspacePanel::Arrangement => SessionViewDomain::Stage,
-                WorkspacePanel::Settings => SessionViewDomain::Tools,
+                // Recording projects have no links to the Looper's Set or song.
+                WorkspacePanel::Hocket | WorkspacePanel::Settings => SessionViewDomain::Tools,
             },
         })
         .collect();

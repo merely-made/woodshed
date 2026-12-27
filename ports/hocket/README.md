@@ -13,6 +13,11 @@ Cambium views in the root `crates/` directory. The shared
 stream or play loops on a host's stream and record from its microphone
 feed. The Looper keeps its own playback.
 
+The **Hocket** panel in Woodshed opens independent projects. Both desktops
+use [`hocket-host`](../../crates/hocket-host) for the project library, file
+copies, drum kits and mix export. Stems and hand-offs remain in standalone
+Hocket.
+
 [`hocket-app`](../../crates/hocket-app) supplies the project, library, recorder
 and sharing controls in the standalone window and in other hosts. The desktop
 connects it to the audio devices, dialogs, clipboard, identity and workers.
@@ -30,9 +35,9 @@ Desktop prototype; active plans and physical-device checks live in
   waveforms, meters, click, undo history, drum kit patterns, and WAV mix
   export, with looper-pedal (4-track layered) and Deeler (10-track single-layer)
   session profiles.
-- **Projects:** kept in the persona's `music` mere, through Djinn or on their
-  own when it isn't running, and combined with changes from paired devices. Set
-  `HOCKET_PROJECTS=files` to keep them in `.hock` files instead.
+- **Projects** live in the persona’s `music` mere when it offers audio storage.
+  Open and Save use `.hock` files when audio storage is unavailable. Set
+  `HOCKET_PROJECTS=files` to always use files in standalone Hocket.
 - **File copies and Woodshed export:** `.hock` files are ZIP archives containing
   `manifest.cbor` and lossless [`wavicle`](../../crates/wavicle/README.md)
   `media/<hash>.wv` audio. Woodshed's **Export to Hocket...** writes an

@@ -1,8 +1,8 @@
 use woodshed_core::audio::{AudioBackend, CalibrationStatus, TRANSPORT_MAX_BPM, TRANSPORT_MIN_BPM};
 use woodshed_core::midi::MidiBackend as _;
-use woodshed_playback::{AudioObservation, observe_audio};
+use woodshed_playback::{AudioObservation, observe_audio_with};
 #[cfg(test)]
-use woodshed_playback::{CardPreviewAdmission, service_audition_request};
+use woodshed_playback::{CardPreviewAdmission, observe_audio, service_audition_request};
 use woodshed_views::stage::UiState;
 
 use crate::shared::Shared;
@@ -15,8 +15,9 @@ pub fn wall_time_ms() -> Option<u64> {
 }
 
 pub fn requires_live_frame(shared: &Shared, ui: &UiState) -> bool {
-    (ui.guitar.snapshot.diagnostics.recording
-        && ui.section == woodshed_core::storage::AppSection::Guitar)
+    crate::hocket::live(ui)
+        || (ui.guitar.snapshot.diagnostics.recording
+            && ui.section == woodshed_core::storage::AppSection::Guitar)
         || ui.tuner.enabled
         || ui.song_playing
         || ui.rehearsal_running
@@ -35,7 +36,7 @@ pub fn requires_live_frame(shared: &Shared, ui: &UiState) -> bool {
 
 pub fn poll_audio(shared: &mut Shared) -> Option<AudioObservation> {
     let backend = shared.backend.as_mut()?;
-    let mut observation = observe_audio(backend);
+    let mut observation = observe_audio_with(backend, |health| shared.hocket.observe(health));
     observation.recorder = backend.recorder_observation(shared.last_song.as_ref());
     Some(observation)
 }
@@ -66,6 +67,8 @@ pub fn frame(shared: &mut Shared, ui: &mut UiState) -> bool {
     if let Some(observation) = poll_audio(shared) {
         observation.apply(ui);
     }
+    crate::hocket::service(shared, ui);
+    animating |= crate::hocket::live(ui);
     crate::capture_persistence::persist_if_changed(shared, ui);
     let midi_in_connected = shared.midi.connected_input().is_some();
     let midi_clock_bpm = shared.midi.clock_bpm();

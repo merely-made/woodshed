@@ -1,6 +1,6 @@
 use super::*;
 use domain_store::test_support::SyntheticMere;
-use hocket_model::{Edit, History, Layer, Phrase, Session};
+use hocket_model::{Edit, History, Layer, Phrase, ProjectBundle, Session};
 
 struct Device {
     library: Projects<SyntheticMere>,

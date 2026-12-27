@@ -564,3 +564,27 @@ fn quarantined_store_cannot_retry_into_a_switch_and_reset_retains_event_clock() 
 
 #[path = "persona_preservation_tests/admission.rs"]
 mod admission;
+
+#[test]
+fn discarding_practice_cannot_discard_a_hidden_project_or_switch_on_cancel() {
+    let (_shared, mut host, _, opened, _) = fixture();
+    host.update(|ui| {
+        crate::hocket::tests::dirty_hidden(ui);
+        pending(ui, SwitchDecision::Discard);
+    });
+    host.after_dispatch();
+    host.layout_at(1100., 900.);
+    let button = |key| taproot::Selector::role("button").with_attr("data-action", key);
+    assert_eq!(opened.get(), 0);
+    assert!(host.click_on(&button("preservation-cancel")));
+    assert!(host.state().pending_persona_switch.is_none());
+    assert!(host.state().hocket.as_ref().unwrap().is_dirty());
+    assert_eq!(opened.get(), 0);
+    host.update(|ui| pending(ui, SwitchDecision::Retry));
+    host.after_dispatch();
+    host.relayout();
+    assert!(host.click_on(&button("preservation-discard")));
+    assert_eq!(opened.get(), 1);
+    assert!(host.state().pending_persona_switch.is_none());
+    assert!(host.state().hocket.is_none());
+}

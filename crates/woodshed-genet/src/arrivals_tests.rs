@@ -81,12 +81,18 @@ fn an_arrival_replaces_the_practice_and_keeps_the_place() {
     };
     let _ = ui.set_viewport_width(733.0);
     ui.tool_page = ToolPage::Tuner;
+    crate::hocket::tests::dirty_hidden(&mut ui);
+    let project = ui.hocket.as_ref().unwrap().recorder.project_bundle();
     let shown = ui.audio_session.clone();
     let seal = ui.seal.clone();
 
     let taken = take(&mut shared.borrow_mut(), &mut ui, &others, None);
     assert_eq!(taken, Ok(true));
     assert_eq!(ui.working_sets.active_name, "From the other device");
+    assert_eq!(
+        ui.hocket.as_ref().unwrap().recorder.project_bundle(),
+        project
+    );
     assert_eq!((ui.viewport_width, ui.tool_page), (733.0, ToolPage::Tuner));
     assert_eq!(ui.seal, seal);
     assert!(ui.practice_saved);

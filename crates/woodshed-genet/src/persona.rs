@@ -31,6 +31,9 @@ pub fn roster_now() -> Result<Roster, String> {
 }
 
 pub fn after_dispatch(shared: &mut Shared, ctx: &mut Ctx<'_>) {
+    if ctx.runner.state().hocket_exit == Some(woodshed_views::stage::hocket::Exit::Window) {
+        return;
+    }
     if ctx.runner.state().pending_persona_switch.is_some() {
         resume_switch(shared, ctx);
         return;
@@ -167,8 +170,20 @@ fn preserve_pending_switch(
     let decision = pending.decision.take();
     let profile = pending.profile.clone();
     if decision == Some(SwitchDecision::Cancel) {
+        crate::hocket::cancel(ui);
         ui.pending_persona_switch = None;
         return None;
+    }
+    if ui.hocket_exit == Some(woodshed_views::stage::hocket::Exit::Persona) {
+        let app = ui.hocket.as_ref()?;
+        if app.preservation_pending() {
+            pending.decision = decision;
+            return None;
+        }
+        if !app.may_close() {
+            crate::hocket::cancel(ui);
+            return None;
+        }
     }
     let mut outcome = crate::capture_persistence::Preservation::Ready;
     if decision != Some(SwitchDecision::Discard) {
@@ -184,7 +199,15 @@ fn preserve_pending_switch(
             if let Some(pending) = &mut ui.pending_persona_switch {
                 pending.waiting = false;
             }
-            Some(profile)
+            if crate::hocket::admit(ui, woodshed_views::stage::hocket::Exit::Persona) {
+                Some(profile)
+            } else {
+                if let Some(pending) = &mut ui.pending_persona_switch {
+                    pending.waiting = true;
+                    pending.decision = decision;
+                }
+                None
+            }
         },
         crate::capture_persistence::Preservation::Preparing => {
             if let Some(pending) = &mut ui.pending_persona_switch {
@@ -194,6 +217,12 @@ fn preserve_pending_switch(
             None
         },
         crate::capture_persistence::Preservation::Blocked(reason) => {
+            // A failed practice save ends this attempt, including any discard approval.
+            if ui.hocket_exit.take().is_some() {
+                if let Some(app) = ui.hocket.as_mut() {
+                    app.cancel_preservation();
+                }
+            }
             if let Some(pending) = &mut ui.pending_persona_switch {
                 pending.waiting = false;
                 pending.notice = reason;
@@ -292,6 +321,7 @@ fn install_store(
         None
     };
     let mut candidate = candidate;
+    shared.hocket.retire();
     shared.wav_export.revoke_session();
     ctx.runner.update(|ui| {
         if let Some(incoming) = candidate.take() {

@@ -75,8 +75,14 @@ if [[ "$workspace" == hocket ]]; then
     echo "hocket-app depends on a desktop or audio host library" >&2
     exit 1
   fi
+  cargo "+$toolchain" tree --locked --manifest-path "$root/Cargo.toml" -p woodshed-views \
+    --edges normal --prefix none > "$validation_dir/woodshed-views.tree"
+  if grep -E '^(hocket-host|hocket-engine|cpal|firewheel([-_][^ ]+)?) ' "$validation_dir/woodshed-views.tree" >&2; then
+    echo "woodshed-views depends on the native recorder host or audio driver" >&2
+    exit 1
+  fi
   # Cargo needs each package's own workspace to run its tests with dev-dependencies.
   validate_manifest "$root/Cargo.toml" -p hocket-model -p hocket-project \
-    -p hocket-recorder -p hocket-views -p hocket-engine -p hocket-app
+    -p hocket-recorder -p hocket-views -p hocket-engine -p hocket-app -p hocket-host
 fi
 validate_manifest "$workspace_dir/Cargo.toml" "${packages[@]}"

@@ -3,7 +3,7 @@ use super::{AppState, dialogs::Dialog};
 use crate::identity::parse_contact_token;
 use crate::project_io::{ProjectCommand as Job, ProjectReply, ProjectRequest, ProjectUpdate};
 use genet_clipboard::ClipboardItem;
-use hocket_app::{Command, PackSource, Request, Ticket, Update};
+use hocket_app::{Command, Request, Ticket, Update};
 use hocket_project::handoff::HandoffSender;
 use personae::IdentityProvider;
 
@@ -43,59 +43,6 @@ impl AppState {
             };
         }
         let job = match command {
-            Command::Open => Job::Open {
-                path: choose!(Dialog::Open),
-            },
-            Command::Save {
-                path,
-                bundle,
-                media,
-                allowed_missing,
-                saved_head,
-            } => Job::Save {
-                path: match path {
-                    Some(path) => path,
-                    None => choose!(Dialog::Save(self.app.project_label())),
-                },
-                bundle,
-                media,
-                allowed_missing,
-                saved_head,
-            },
-            Command::ExportMix {
-                name,
-                session,
-                media,
-                solo,
-                length,
-            } => Job::ExportMix {
-                path: choose!(Dialog::Mix(name)),
-                session,
-                media,
-                solo,
-                length,
-            },
-            Command::Library(cmd) => Job::Shared(self.sources.command(cmd)?),
-            Command::LoadPack { source, .. } => Job::LoadPack {
-                path: match source {
-                    PackSource::Bundled => "bundled".into(),
-                    PackSource::ChooseFolder => choose!(Dialog::Kit),
-                },
-            },
-            Command::ExportMidi { selection } => Job::ExportMidi {
-                path: choose!(Dialog::Midi),
-                selection,
-            },
-            Command::RenderPack {
-                selection,
-                bpm,
-                bars,
-                ..
-            } => Job::RenderPack {
-                selection,
-                bpm,
-                bars,
-            },
             Command::WriteAudio { label, wav } => {
                 if let Some(clipboard) = self.clipboard.as_mut() {
                     clipboard
@@ -173,6 +120,13 @@ impl AppState {
                 self.start_stems(ticket, source, samples, sample_rate, cancel)?;
                 return Ok(None);
             },
+            other => match self
+                .sources
+                .job(other, self.app.project_label(), &mut self.choose)?
+            {
+                Some(job) => job,
+                None => return Ok(Some(Update::Cancelled)),
+            },
         };
         self.send(ticket, job)?;
         Ok(None)
@@ -216,24 +170,11 @@ impl AppState {
                 Update::HandoffWritten { path }
             },
             ProjectUpdate::HandoffReceived { received } => Update::HandoffReceived(received),
-            ProjectUpdate::Opened { path, loaded } => Update::Opened { path, loaded },
-            ProjectUpdate::Saved {
-                path,
-                incomplete,
-                saved_head,
-            } => Update::Saved {
-                path,
-                incomplete,
-                saved_head,
-            },
-            ProjectUpdate::Exported { path } => Update::Exported { path },
-            ProjectUpdate::PackLoaded(selection) => Update::PackLoaded(selection),
-            ProjectUpdate::PackRendered(samples) => Update::PackRendered(samples),
-            ProjectUpdate::Shared(result) => Update::Library(self.sources.reply(result)),
             ProjectUpdate::Failed { action, message } => {
                 self.fail_request(ticket, format!("{action}: {message}"));
                 return;
             },
+            other => self.sources.update(other),
         };
         self.app.apply(ticket.reply(result));
     }

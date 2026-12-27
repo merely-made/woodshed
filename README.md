@@ -36,10 +36,14 @@ Desktop alpha, tried from source builds. Active plans and open checks live in
   shared audio budget at 44.1 kHz) and can export one-way to standalone `.hock`
   projects. **Guitar** docks Ringdown's shared controls for MIDI/BLE-MIDI
   setups, host-targeted Looper pedals, and USB loop imports into Hocket.
+- **Hocket** opens independent recording projects from the desktop workspace
+  strip. Save to your persona’s library or a `.hock` file, load a drum kit
+  and export a WAV mix. An empty project can copy the practice tempo and
+  meter. Enable **Keep playing when hidden** to hear loops in other panels.
 
 ## Workspace
 
-The root workspace holds 31 crates under [`crates/`](crates/) (plus the
+The root workspace holds 32 crates under [`crates/`](crates/) (plus the
 standalone `authority-guest/` Wasm authority guest). Three independent product
 workspaces live under [`ports/`](ports/) and build from their own directories:
 
@@ -48,7 +52,7 @@ workspaces live under [`ports/`](ports/) and build from their own directories:
 | Theory, notation, and domain | `woodshedding`, `woodshed-notation`, `music-domain`, `music-records`, `woodshed-core`, `woodshed-graph`, `woodshed-suggest-model` |
 | Practice views and hosts | `woodshed-views`, `woodshed-genet`, `woodshed-web`, `woodshed-audio`, `woodshed-playback` |
 | Shared audio, DSP, and kits | `audio-runtime`, `audio-primitives`, `audio-pattern`, `audio-packs`, `audio-pack-views`, `audio-stems` |
-| [Hocket](ports/hocket/README.md) shared crates | `hocket-model`, `hocket-project`, `hocket-recorder`, `hocket-engine`, `hocket-views`, [`hocket-app`](crates/hocket-app/) |
+| [Hocket](ports/hocket/README.md) shared crates | `hocket-model`, `hocket-project`, `hocket-recorder`, `hocket-engine`, `hocket-views`, [`hocket-app`](crates/hocket-app/), [`hocket-host`](crates/hocket-host/) |
 | [Ringdown](ports/ringdown/README.md) shared crates | `woodshed-instrument`, `midi-runtime`, `ringdown-model`, `ringdown-session`, `ringdown-views` |
 | Codecs and captions | [`wavicle`](crates/wavicle/README.md) (WavPack v5), `timed-text` (WebVTT) |
 

@@ -17,6 +17,28 @@ where
     Logic: FnMut(&UiState) -> UiChild,
 {
     let node = runner.focus()?;
+    if runner.state().hocket_visible() {
+        let dom = runner.dom();
+        let dom = dom.borrow();
+        let ns = Namespace::from("");
+        if dom.attribute(node, &ns, &LocalName::from("role")) == Some("textbox")
+            && dom
+                .parent(node)
+                .and_then(|p| dom.attribute(p, &ns, &LocalName::from("class")))
+                == Some("hocket-projects-name")
+        {
+            return Some(FocusedTextSlot {
+                node,
+                get: Box::new(|ui| ui.hocket.as_ref().expect("mounted Hocket").project_name()),
+                get_mut: Box::new(|ui| {
+                    ui.hocket
+                        .as_mut()
+                        .expect("mounted Hocket")
+                        .project_name_mut()
+                }),
+            });
+        }
+    }
     {
         let key = {
             let dom = runner.dom();

@@ -8,7 +8,7 @@ use domain_store::{
     Attached, DomainUse, Fetches, Kept, OtherDevices, RecordDomain, RecordMere, Reload, Resident,
     Side, Watch,
 };
-use hocket_model::{MediaRef, ProjectBundle, SessionId};
+use hocket_model::{MediaRef, SessionId};
 use hocket_project::media::{InMemoryStore, MediaBuffer, MediaStore};
 use hocket_project::project_store::{LoadedProject, decode_media_buffer, encode_media_buffer};
 use music_records::projects::{self, Project, Recording, Title, VOCABULARY};
@@ -16,7 +16,11 @@ use music_records::recording::{media, media_name, put_media};
 use music_records::{Conflict, DOMAIN, Merging, Records};
 use serde_json::Value;
 
-use crate::identity::{CUSTODY_APP, app_declaration};
+use graphshell_door::projection::AppBrokerClient;
+use mere_overmap::wire::domain_media::MERE_MEDIA;
+use ostiary::app_admission::{AppId, AppRouteId};
+use ostiary::declaration::AppDeclaration;
+use personae::PersonaId;
 
 const LOOK_EVERY: Duration = Duration::from_secs(3);
 
@@ -60,17 +64,73 @@ pub trait Library: Send {
     fn remove(&mut self, id: SessionId) -> Result<(), String>;
 }
 
-pub fn library(wake: Wake) -> Result<Box<dyn Library>, String> {
+pub enum Connection {
+    Standalone,
+    Bound {
+        endpoint: String,
+        persona: PersonaId,
+    },
+}
+
+/// Run on the project worker. Only a standalone app may start its own resident.
+pub fn library(
+    wake: Wake,
+    app: &'static str,
+    declaration: AppDeclaration,
+    connection: Connection,
+) -> Result<Box<dyn Library>, String> {
     let used = DomainUse {
-        app: CUSTODY_APP,
-        declaration: app_declaration(),
+        app,
+        declaration,
         domain: DOMAIN,
         title: "Recordings",
         vocabulary: VOCABULARY,
         rules: Recording,
     };
-    let mere = Attached::join(&used, &Resident::configured(), None)?;
+    let (mere, endpoint) = match connection {
+        Connection::Standalone => {
+            let resident = Resident::configured();
+            (Attached::join(&used, &resident, None)?, resident.endpoint)
+        },
+        Connection::Bound { endpoint, persona } => (
+            Attached::open(&used, endpoint.clone(), Some(persona), None)?,
+            endpoint,
+        ),
+    };
+    // A plain music store accepts project metadata but cannot store audio bodies.
+    // Inspect the offered sessions before promising a library save. Never probe
+    // with a write or silently turn on device sync.
+    require_media(&endpoint, &used)?;
     Ok(Box::new(Projects::new(mere, wake)))
+}
+
+fn require_media(endpoint: &str, used: &DomainUse<Recording>) -> Result<(), String> {
+    let route = AppRouteId::new(format!("mere/{}", used.domain)).map_err(|e| e.to_string())?;
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?
+        .block_on(async {
+            let mut door = AppBrokerClient::open_declared_route_at(
+                endpoint,
+                AppId::new(used.app),
+                route,
+                used.declaration.clone(),
+            )
+            .await
+            .map_err(|e| e.to_string())?;
+            let opened = door.open_session().await.map_err(|e| e.to_string())?;
+            door.close().await.map_err(|e| e.to_string())?;
+            if !opened
+                .descriptor
+                .projections
+                .iter()
+                .any(|offer| offer.request.session.0 == MERE_MEDIA)
+            {
+                return Err("Use .hock files here. This library cannot store audio.".into());
+            }
+            Ok(())
+        })
 }
 
 pub struct Projects<M> {

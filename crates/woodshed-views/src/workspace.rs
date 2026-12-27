@@ -14,16 +14,18 @@ pub enum WorkspacePanel {
     Set,
     Related,
     Arrangement,
+    Hocket,
     Settings,
 }
 
 impl WorkspacePanel {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Overview,
         Self::Practice,
         Self::Set,
         Self::Related,
         Self::Arrangement,
+        Self::Hocket,
         Self::Settings,
     ];
 
@@ -34,6 +36,7 @@ impl WorkspacePanel {
             Self::Set => TileId(0x574f_5345),
             Self::Related => TileId(0x574f_5245),
             Self::Arrangement => TileId(0x574f_4152),
+            Self::Hocket => TileId(0x574f_484b),
             Self::Settings => TileId(0x574f_5347),
         }
     }
@@ -45,6 +48,7 @@ impl WorkspacePanel {
             Self::Set => "Set",
             Self::Related => "Related",
             Self::Arrangement => "Arrangement",
+            Self::Hocket => "Hocket",
             Self::Settings => "Settings",
         }
     }
@@ -56,6 +60,7 @@ impl WorkspacePanel {
             Self::Set => ("woodshed.set", "rehearsal"),
             Self::Related => ("woodshed.related", "stage"),
             Self::Arrangement => ("woodshed.arrangement", "stage"),
+            Self::Hocket => ("woodshed.hocket", "recorder"),
             Self::Settings => ("woodshed.settings", "settings"),
         }
     }

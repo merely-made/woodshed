@@ -197,6 +197,12 @@ pub fn preservation_panel<S: 'static>(
 }
 
 fn top(state: &HocketApp) -> Vec<Child> {
+    let mut status = el("span", text(state.project_status_label()))
+        .attr("class", "hocket-project-status hocket-mono")
+        .attr("aria-live", "polite");
+    if let crate::ProjectStatus::FilesOnly(reason) = &state.project_status {
+        status = status.attr("title", format!("Library unavailable. {reason}"));
+    }
     vec![
         Box::new(
             el(
@@ -212,11 +218,7 @@ fn top(state: &HocketApp) -> Vec<Child> {
             el("span", text(state.project_label()))
                 .attr("class", "hocket-session-name hocket-mono"),
         ),
-        Box::new(
-            el("span", text(state.project_status_label()))
-                .attr("class", "hocket-project-status hocket-mono")
-                .attr("aria-live", "polite"),
-        ),
+        Box::new(status),
     ]
 }
 

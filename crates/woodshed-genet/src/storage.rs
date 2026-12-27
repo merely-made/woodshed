@@ -43,6 +43,7 @@ pub struct StoreBinding {
     directory: PathBuf,
     owner: String,
     authority: BindingAuthority,
+    resident_endpoint: Option<String>,
     others: Option<Arc<dyn OtherDevices>>,
 }
 
@@ -62,6 +63,28 @@ impl StoreBinding {
             #[cfg(test)]
             BindingAuthority::Test { .. } => true,
         }
+    }
+
+    pub fn project_library(
+        &self,
+        wake: armillary::Wake,
+    ) -> Result<Box<dyn hocket_host::shared::Library>, String> {
+        let endpoint = self
+            .resident_endpoint
+            .clone()
+            .ok_or("This practice store uses file copies only.")?;
+        let persona = match &self.authority {
+            BindingAuthority::Custody(identity) if !identity.is_locked() => {
+                PersonaId::for_master(&identity.master_public_key().to_bytes())
+            },
+            _ => return Err("Unlock this persona to use Hocket projects.".into()),
+        };
+        hocket_host::shared::library(
+            wake,
+            CUSTODY_APP,
+            app_declaration(),
+            hocket_host::shared::Connection::Bound { endpoint, persona },
+        )
     }
 
     pub fn others(&self) -> Option<Arc<dyn OtherDevices>> {
@@ -145,6 +168,7 @@ impl StoreBinding {
             root,
             owner,
             authority: BindingAuthority::Test { profile },
+            resident_endpoint: None,
             others: None,
         }
     }
@@ -259,6 +283,7 @@ fn try_open_store(
         root,
         owner,
         authority: BindingAuthority::Custody(identity),
+        resident_endpoint: resident.map(|r| r.endpoint.clone()),
         others,
     };
     Ok(OpenedStore {

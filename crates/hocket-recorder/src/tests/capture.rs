@@ -196,3 +196,29 @@ fn a_late_input_reply_cannot_arm_another_track_project_or_mount() {
     assert!(a.accepted.is_none());
     assert!(r.input_request().is_none());
 }
+
+#[test]
+fn hiding_cancels_pending_input_and_finishes_an_open_ended_take() {
+    let mut r = Recorder::default();
+    let mut a = FakeAudio::default();
+    a.availability.input = false;
+    r.set_input_on_demand(true);
+    r.arm(0);
+    r.toggle_record();
+    service(&mut r, &mut a);
+    let request = r.input_request().unwrap();
+    r.finish_on_hide(&mut a);
+    a.availability.input = true;
+    r.resolve_input(request, &mut a, Ok(()));
+    assert!(a.accepted.is_none());
+
+    r.toggle_master_clock();
+    r.toggle_record();
+    service(&mut r, &mut a);
+    assert!(r.is_recording());
+    r.finish_on_hide(&mut a);
+    service(&mut r, &mut a);
+    assert!(!r.is_recording());
+    assert_eq!(r.store.len(), 1);
+    assert_eq!(r.session.tracks[0].layers.len(), 1);
+}

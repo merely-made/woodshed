@@ -31,6 +31,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/hocket-engine/src/recorder_audio.rs`
 - `crates/hocket-engine/src/recorder_audio/tests.rs`
 - `crates/hocket-engine/tests/capture_pipeline.rs`
+- `crates/hocket-host/src/project_io.rs`
 - `crates/hocket-model/src/history.rs`
 - `crates/hocket-model/src/history/edit.rs`
 - `crates/hocket-model/src/history/tests.rs`
@@ -109,7 +110,6 @@ SPDX-License-Identifier: MPL-2.0
 - `ports/hocket/crates/hocket-genet/src/identity.rs`
 - `ports/hocket/crates/hocket-genet/src/leaves.rs`
 - `ports/hocket/crates/hocket-genet/src/main.rs`
-- `ports/hocket/crates/hocket-genet/src/project_io.rs`
 - `ports/hocket/crates/hocket-genet/src/project_io/tests.rs`
 - `ports/hocket/crates/hocket-genet/src/scenario.rs`
 - `ports/hocket/crates/hocket-genet/src/state.rs`
@@ -143,6 +143,8 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/audio-pattern/src/render.rs`
 - `crates/audio-pattern/src/validation.rs`
 - `crates/audio-stems/Cargo.toml`
+- `crates/hocket-host/src/bridge.rs`
+- `crates/hocket-host/src/dialogs.rs`
 - `crates/midi-runtime/src/lib.rs`
 - `crates/ringdown-model/src/action.rs`
 - `crates/ringdown-model/src/binding.rs`
@@ -175,7 +177,6 @@ SPDX-License-Identifier: MPL-2.0
 - `examples/turnstone-practice/piano.html`
 - `examples/turnstone-transport/pane.html`
 - `ports/hocket/crates/hocket-genet/src/state/bridge.rs`
-- `ports/hocket/crates/hocket-genet/src/state/dialogs.rs`
 - `ports/ringdown/apps/probe/build.rs`
 - `ports/ringdown/apps/probe/src/main.rs`
 - `ports/ringdown/apps/probe/tests/standards_cli.rs`

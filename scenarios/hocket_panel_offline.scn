@@ -1,0 +1,22 @@
+log Hocket panel with an unavailable library and audio devices disabled
+settle 12
+assert snap appearance-device-free == true
+capture workspace
+click role:button @aria-label=Hocket
+wait 1400
+assert text using .hock files
+assert text Drum kit
+capture hocket
+captures-differ workspace hocket
+click role:button @data-action=hocket-keep-playing
+settle 4
+click role:button @data-action=hocket-close-panel
+settle 5
+capture closed
+captures-differ hocket closed
+click role:button @aria-label=Hocket
+settle 5
+assert text Drum kit
+click role:button @data-action=hocket-keep-playing
+settle 4
+capture reopened

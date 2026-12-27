@@ -20,6 +20,10 @@ audio-pack-views.workspace = true
 audio-pattern.workspace = true
 blake3.workspace = true
 serde.workspace = true
+armillary.workspace = true
+hocket-app.workspace = true
+hocket-engine.workspace = true
+hocket-host = { workspace = true, features = ["native-dialogs"] }
 hocket-views.workspace = true
 hocket-recorder.workspace = true
 hocket-model.workspace = true

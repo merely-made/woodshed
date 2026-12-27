@@ -479,7 +479,7 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
 "#
     );
     format!(
-        "{}\n{}\n{}\n{}\n{}\n{themed}\n{joinery}\n.woodshed-recorder-mount {{ width:100%; min-width:0; }}\n.woodshed-recorder-mount .hocket-recorder {{ --ground:{bg}; --surface:{surface}; --surface-2:{surface_2}; --raised:{surface_hover}; --line:{text_disabled}; --line-soft:{surface_2}; --text:{text}; --text-dim:{text_dim}; --text-faint:{text_disabled}; --voice-amber:{secondary}; --record:{danger}; }}\n.guitar-screen {{ width:100%; min-width:0; }}\n.guitar-screen .ringdown {{ --rd-ground:{bg}; --rd-surface:{surface}; --rd-raised:{surface_hover}; --rd-line:{text_disabled}; --rd-text:{text}; --rd-dim:{text_dim}; --rd-connecting:{secondary}; --rd-risk:{danger}; --rd-accent:{tertiary}; }}",
+        "{}\n{}\n{}\n{}\n{}\n{themed}\n{joinery}\n.woodshed-recorder-mount {{ width:100%; min-width:0; }}\n.woodshed-hocket {{ display:flex; flex-direction:column; height:100%; min-height:480px; min-width:0; }}\n.woodshed-hocket .hocket-app {{ flex:1 1 0; }}\n.woodshed-hocket-controls {{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:6px 12px; }}\n.woodshed-hocket-controls button[aria-pressed=true] {{ color:{secondary}; }}\n.woodshed-hocket .hocket-app, .woodshed-recorder-mount .hocket-recorder {{ --ground:{bg}; --surface:{surface}; --surface-2:{surface_2}; --raised:{surface_hover}; --line:{text_disabled}; --line-soft:{surface_2}; --text:{text}; --text-dim:{text_dim}; --text-faint:{text_disabled}; --voice-amber:{secondary}; --record:{danger}; }}\n.guitar-screen {{ width:100%; min-width:0; }}\n.guitar-screen .ringdown {{ --rd-ground:{bg}; --rd-surface:{surface}; --rd-raised:{surface_hover}; --rd-line:{text_disabled}; --rd-text:{text}; --rd-dim:{text_dim}; --rd-connecting:{secondary}; --rd-risk:{danger}; --rd-accent:{tertiary}; }}",
         [
             cambium::SHELL_CSS,
             cambium::SETTING_ROWS_CSS,
@@ -489,7 +489,7 @@ pub(super) fn stage_css_with_roles(p: &Palette, authored_roles: bool) -> String 
         .join(" "),
         cambium::GRAPH_CANVAS_SWATCH_CSS,
         cambium::RESIZE_HANDLE_CSS,
-        hocket_views::theme::sheet(),
+        hocket_app::theme::sheet(),
         ringdown_views::theme::sheet(),
     )
 }

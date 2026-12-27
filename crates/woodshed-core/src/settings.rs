@@ -331,7 +331,9 @@ pub struct LooperSettings {
 }
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct AudioMidiSettings {}
+pub struct AudioMidiSettings {
+    pub hocket_keep_playing: bool,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WindowSettings {
     pub x: f64,

@@ -9,6 +9,7 @@ mod fonts;
 mod guitar;
 mod guitar_loop;
 mod handoff;
+mod hocket;
 mod hocket_export;
 mod hosted_recorder;
 #[cfg(test)]
@@ -79,13 +80,38 @@ fn prepare_close(
     if pending {
         return CloseDisposition::KeepVisible;
     }
-    midi_diagnostics::close_request(shared, ctx)
+    let disposition = midi_diagnostics::close_request(shared, ctx)
         .or_else(|| pack_io::close_request(shared, ctx))
         .or_else(|| wav_export::close_request(shared, ctx))
-        .unwrap_or_else(|| appearance::close_request(ctx))
+        .unwrap_or_else(|| appearance::close_request(ctx));
+    if disposition == CloseDisposition::Exit && ctx.runner.state().hocket.is_some() {
+        let mut approved = false;
+        ctx.runner
+            .update(|ui| approved = hocket::admit(ui, woodshed_views::stage::hocket::Exit::Window));
+        if !approved {
+            return CloseDisposition::KeepVisible;
+        }
+    }
+    disposition
 }
 
 fn guard_requested_close(shared: &mut Shared, ctx: &mut Ctx<'_>) {
+    if hocket::resolved(
+        ctx.runner.state(),
+        woodshed_views::stage::hocket::Exit::Window,
+    ) {
+        if ctx
+            .runner
+            .state()
+            .hocket
+            .as_ref()
+            .is_some_and(|app| app.may_close())
+        {
+            *ctx.close = true;
+        } else {
+            ctx.runner.update(hocket::cancel);
+        }
+    }
     if *ctx.close {
         *ctx.close = false;
         *ctx.close = prepare_close(shared, ctx) == cambium_genet_winit_host::CloseDisposition::Exit;
@@ -113,6 +139,7 @@ fn boot_state(
     let mut ui = UiState::new();
     ui.enable_practice_clock();
     shared.wav_export.set_wake(wake.callback());
+    shared.hocket.wake = Some(wake.callback());
     shared.pack_io.set_wake(wake.callback());
     shared.suggest.set_wake(wake.callback());
     shared.midi_diagnostics.set_wake(wake.callback());
@@ -290,6 +317,7 @@ fn hooks(
         after_dispatch: Box::new(move |ctx: &mut Ctx<'_>| {
             let mut shared = dispatch_shared.borrow_mut();
             appearance::follow_preferences(&mut shared, ctx);
+            hocket::pump(&mut shared, ctx);
             if !ctx.runner.state().practice_discard_close {
                 sync::after_dispatch(&mut shared, ctx);
             } else {
@@ -371,6 +399,7 @@ fn hooks(
                     capture_persistence::persist_if_changed(&mut shared, ui);
                 });
             }
+            hocket::pump(&mut shared, ctx);
             persona::resume_switch(&mut shared, ctx);
             arrivals::settle(&mut shared, ctx);
             handoff.borrow_mut().poll(&mut shared, ctx);
@@ -379,8 +408,8 @@ fn hooks(
                 if bridge.poll(&mut shared, ctx) {
                     *mailbox = None;
                 }
-                guard_requested_close(&mut shared, ctx);
             }
+            guard_requested_close(&mut shared, ctx);
             if wake_close_requested.get()
                 && !shared.capture_persistence.preparation_busy()
                 && midi_diagnostics::close_request(&mut shared, ctx).is_none()

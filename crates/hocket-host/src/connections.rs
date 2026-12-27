@@ -16,7 +16,7 @@ struct Connection {
 }
 
 #[derive(Default)]
-pub(super) struct Connections {
+pub struct Connections {
     revision: u64,
     held: Vec<Connection>,
 }
@@ -43,7 +43,7 @@ impl Connections {
         source
     }
 
-    pub(super) fn command(&self, cmd: LibraryCommand) -> Result<SharedCommand, String> {
+    pub(crate) fn command(&self, cmd: LibraryCommand) -> Result<SharedCommand, String> {
         Ok(match cmd {
             LibraryCommand::Open => SharedCommand::Open,
             LibraryCommand::List => SharedCommand::List,
@@ -79,7 +79,7 @@ impl Connections {
         })
     }
 
-    pub(super) fn reply(&mut self, update: SharedUpdate) -> LibraryUpdate {
+    pub(crate) fn reply(&mut self, update: SharedUpdate) -> LibraryUpdate {
         match update {
             SharedUpdate::Listed(rows) => LibraryUpdate::Listed(listed(rows)),
             SharedUpdate::Removed(id, rows) => LibraryUpdate::Removed(id, listed(rows)),
@@ -96,7 +96,7 @@ impl Connections {
         }
     }
 
-    pub(super) fn poll(&mut self, app: &mut HocketApp) {
+    pub fn poll(&mut self, app: &mut HocketApp) {
         let current = app.open_source();
         let staged = app.staged_source();
         self.held

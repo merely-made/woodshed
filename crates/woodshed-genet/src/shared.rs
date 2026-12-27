@@ -214,6 +214,7 @@ fn micros(elapsed: std::time::Duration) -> u64 {
 pub struct Shared {
     pub(crate) arrivals: crate::arrivals::Arrivals,
     pub(crate) wav_practice: crate::practice_wav::Playback,
+    pub hocket: crate::hocket::Host,
     pub backend: Option<CpalBackend>,
     pub midi: MidiHost,
     pub guitar: ringdown_session::Session,
@@ -274,6 +275,7 @@ impl Shared {
         Rc::new(RefCell::new(Self {
             arrivals: Default::default(),
             wav_practice: Default::default(),
+            hocket: Default::default(),
             backend: None,
             midi,
             guitar,

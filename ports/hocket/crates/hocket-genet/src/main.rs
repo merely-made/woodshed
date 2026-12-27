@@ -8,7 +8,6 @@ mod identity;
 mod leaves;
 mod project_io;
 mod scenario;
-mod shared;
 
 mod state;
 mod stems_io;

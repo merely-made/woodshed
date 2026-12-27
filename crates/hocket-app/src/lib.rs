@@ -278,7 +278,7 @@ impl HocketApp {
         }
     }
 
-    fn capture_busy(&self) -> bool {
+    pub fn capture_busy(&self) -> bool {
         self.recorder.is_recording() || self.recorder.input_request().is_some()
     }
 
