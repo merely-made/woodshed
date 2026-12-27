@@ -62,7 +62,7 @@ holders = [
 crate = "jni"
 copies = ["0.19.0 from crates.io", "0.22.5 from crates.io"]
 holders = [
-  { holds = "0.19.0", holder = "btleplug 0.11.8", class = "drops it", newer = "0.13.6" },
+  { holds = "0.19.0", holder = "btleplug 0.11.8", class = "drops it", newer = "0.13.7" },
   { holds = "0.19.0", holder = "jni-utils 0.1.1", class = "latest" },
 ]
 
@@ -100,7 +100,7 @@ holders = [
   { holds = "0.5.3", holder = "accesskit_macos 0.27.3", class = "latest" },
   { holds = "0.5.3", holder = "ble-peripheral-rust 0.2.0", class = "family" },
   { holds = "0.5.3", holder = "block2 0.5.1", class = "goes with it" },
-  { holds = "0.5.3", holder = "btleplug 0.11.8", class = "drops it", newer = "0.13.6" },
+  { holds = "0.5.3", holder = "btleplug 0.11.8", class = "drops it", newer = "0.13.7" },
   { holds = "0.5.3", holder = "objc2-app-kit 0.2.2", class = "goes with it" },
   { holds = "0.5.3", holder = "objc2-core-bluetooth 0.2.2", class = "drops it", newer = "0.3.2" },
   { holds = "0.5.3", holder = "objc2-foundation 0.2.2", class = "goes with it" },
@@ -119,16 +119,9 @@ copies = ["0.2.2 from crates.io", "0.3.2 from crates.io"]
 holders = [
   { holds = "0.2.2", holder = "accesskit_macos 0.27.3", class = "latest" },
   { holds = "0.2.2", holder = "ble-peripheral-rust 0.2.0", class = "family" },
-  { holds = "0.2.2", holder = "btleplug 0.11.8", class = "drops it", newer = "0.13.6" },
+  { holds = "0.2.2", holder = "btleplug 0.11.8", class = "drops it", newer = "0.13.7" },
   { holds = "0.2.2", holder = "objc2-app-kit 0.2.2", class = "goes with it" },
   { holds = "0.2.2", holder = "objc2-core-bluetooth 0.2.2", class = "drops it", newer = "0.3.2" },
-]
-
-[[duplicate]]
-crate = "quick-xml"
-copies = ["0.41.0 from crates.io", "0.42.0 from crates.io"]
-holders = [
-  { holds = "0.41.0", holder = "wayland-scanner 0.31.11", class = "latest" },
 ]
 
 [[duplicate]]
@@ -186,7 +179,7 @@ holders = [
 
 [[duplicate]]
 crate = "thiserror"
-copies = ["1.0.69 from crates.io", "2.0.21 from crates.io"]
+copies = ["1.0.69 from crates.io", "2.0.24 from crates.io"]
 holders = [
   { holds = "1.0.69", holder = "jni 0.19.0", class = "goes with it" },
   { holds = "1.0.69", holder = "ndk 0.9.0", class = "latest" },
@@ -194,7 +187,7 @@ holders = [
 
 [[duplicate]]
 crate = "thiserror-impl"
-copies = ["1.0.69 from crates.io", "2.0.21 from crates.io"]
+copies = ["1.0.69 from crates.io", "2.0.24 from crates.io"]
 holders = [
   { holds = "1.0.69", holder = "thiserror 1.0.69", class = "goes with it" },
 ]
@@ -217,7 +210,7 @@ holders = [
 crate = "windows"
 copies = ["0.61.3 from crates.io", "0.62.2 from crates.io"]
 holders = [
-  { holds = "0.61.3", holder = "btleplug 0.11.8", class = "drops it", newer = "0.13.6" },
+  { holds = "0.61.3", holder = "btleplug 0.11.8", class = "drops it", newer = "0.13.7" },
 ]
 
 [[duplicate]]
@@ -241,7 +234,7 @@ holders = [
 crate = "windows-future"
 copies = ["0.2.1 from crates.io", "0.3.2 from crates.io"]
 holders = [
-  { holds = "0.2.1", holder = "btleplug 0.11.8", class = "drops it", newer = "0.13.6" },
+  { holds = "0.2.1", holder = "btleplug 0.11.8", class = "drops it", newer = "0.13.7" },
   { holds = "0.2.1", holder = "windows 0.61.3", class = "goes with it" },
 ]
 
@@ -296,21 +289,21 @@ crate = "windows-sys"
 copies = ["0.101.0 from crates.io", "0.52.0 from crates.io", "0.61.2 from crates.io"]
 holders = [
   { holds = "0.52.0", holder = "android-build 0.1.4", class = "latest" },
+  { holds = "0.61.2", holder = "arboard 3.7.0", class = "latest" },
   { holds = "0.61.2", holder = "cambium-desktop 0.1.0", class = "family" },
   { holds = "0.61.2", holder = "cambium-dialog 3.21.3", class = "family" },
+  { holds = "0.61.2", holder = "cambium-winit 0.4.0", class = "family" },
   { holds = "0.61.2", holder = "dbus 0.9.12", class = "latest" },
   { holds = "0.61.2", holder = "dlopen2 0.9.0", class = "latest" },
   { holds = "0.61.2", holder = "errno 0.3.15", class = "latest" },
   { holds = "0.61.2", holder = "mio 1.2.6", class = "latest" },
-  { holds = "0.61.2", holder = "rustix 1.1.6", class = "latest" },
   { holds = "0.61.2", holder = "socket2 0.6.7", class = "latest" },
   { holds = "0.61.2", holder = "stacker 0.1.25", class = "latest" },
   { holds = "0.61.2", holder = "tempfile 3.27.0", class = "latest" },
-  { holds = "0.61.2", holder = "tokio 1.54.2", class = "latest" },
   { holds = "0.61.2", holder = "uds_windows 1.2.1", class = "latest" },
   { holds = "0.61.2", holder = "winapi-util 0.1.11", class = "latest" },
   { holds = "0.61.2", holder = "winit-win32 0.31.0-beta.5", class = "latest" },
-  { holds = "0.61.2", holder = "zbus 5.19.0", class = "drops it", newer = "6.8.0" },
+  { holds = "0.61.2", holder = "zbus 5.19.0", class = "drops it", newer = "6.9.0" },
 ]
 
 [[duplicate]]
@@ -325,4 +318,18 @@ crate = "winnow"
 copies = ["0.7.15 from crates.io", "1.0.5 from crates.io"]
 holders = [
   { holds = "0.7.15", holder = "toml_edit 0.23.10+spec-1.0.0", class = "goes with it" },
+]
+
+[[duplicate]]
+crate = "x11rb"
+copies = ["0.13.2 from crates.io", "0.14.0 from crates.io"]
+holders = [
+  { holds = "0.13.2", holder = "arboard 3.7.0", class = "latest" },
+]
+
+[[duplicate]]
+crate = "x11rb-protocol"
+copies = ["0.13.2 from crates.io", "0.14.0 from crates.io"]
+holders = [
+  { holds = "0.13.2", holder = "x11rb 0.13.2", class = "goes with it" },
 ]
