@@ -35,12 +35,6 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
   — Setup links live in the Woodshed session by Set owner and Card ID.
   Flat and sealed sessions import former inline values; retained snapshots
   keep independent links. Set exports carry no links.
-- [Hocket as a panel in any host](2026-12-24_embedded_hocket_plan.md)
-  covers saving with unavailable audio, shared playback and microphone
-  input on Record. Two `hocket-app` instances run in one Cambium test
-  window. Standalone Hocket and the Woodshed panel share the same app and
-  native project worker. Cambium hosts can mount `hocket.recorder`.
-  Turnstone still needs to share one audio graph with Redshank.
 - [Hocket owns Woodshed's Looper takes](2026-12-08_hosted_hocket_plan.md)
   as layers in a hosted session. Woodshed keeps Card links and timing.
   Migration and one-way `.hock` export work. Desktop crash atomicity and
@@ -182,6 +176,11 @@ source keeps the original body, rulings and receipts.
 ### Historical qualification entries
 
 Entries below that link to `archive_docs/` refer to intact historical source sections and retain their original qualification.
+
+- [Embedded Hocket](archive_docs/2026-12-27/2026-12-24_embedded_hocket_plan.md)
+  completed on 2026-12-27. Standalone Hocket, the Woodshed panel and
+  Turnstone share one app. The [hands-on checks](2026-12-07_hands_on_checks.md#2-windows-and-linux-two-audible-surfaces-on-one-stream)
+  cover playback, capture and device loss.
 
 - [Canonical arrangement practice](archive_docs/2026-11-03/2026-07-11_stage_set_tools_plan.md#canonical-music-integration-and-arrangement-practice-2026-10-19) — Qualified from real Git suppliers: 732 Woodshed cases, 13 supplier cases, two native processes and ten captures. MusicXML drives sample-clock practice, next-bar edits, shared 1–400 BPM tempo, Set repeat and contextual fretboard views; exact XML reopens stopped. [Receipt](https://github.com/merely-made/woodshed/blob/445b7deca620f598b9ff3141d65c5549ba544d22/validation/native-music-practice_20261019/README.md).
 

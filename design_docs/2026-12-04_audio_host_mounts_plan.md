@@ -136,7 +136,7 @@ Add `host.rs` with the API above. Tests, all offline:
 
 ### 2. hocket-engine
 
-**Update, 2026-12-25.** [Embedded Hocket step 2](2026-12-24_embedded_hocket_plan.md#2-move-the-engine-and-split-servicing-from-ticking)
+**Update, 2026-12-25.** [Embedded Hocket step 2](archive_docs/2026-12-27/2026-12-24_embedded_hocket_plan.md#2-move-the-engine-and-split-servicing-from-ticking)
 supersedes the input requirement and desktop adapter below. Hocket now
 plays on output-only hosts. Only the owner services the host.
 

@@ -3,7 +3,7 @@
 Historical source: [Initial Plan](archive_docs/2026-11-03/2026-05-18_initial_plan.md).
 Related historical sources: [host refactor](archive_docs/2026-11-03/2026-07-08_genet_host_refactor_plan.md) and [waveforms and meter ballistics](archive_docs/2026-11-03/2026-07-11_real_waveforms_meter_ballistics_plan.md).
 
-**Status (2026-12-25)** standalone recording, file exchange and hosted
+**Status (2026-12-27)** standalone recording, file exchange and hosted
 Woodshed takes implemented. Two-peer collaboration, performance controls
 and physical audio qualification remain open.
 
@@ -13,14 +13,18 @@ and physical audio qualification remain open.
   owns Woodshed takes through `hocket-project`. Export writes a separate
   project. Verify standalone playback, cleared layers and the Card-less
   guitar track; project decoding alone is insufficient.
-- [Embedded Hocket](../../../design_docs/2026-12-24_embedded_hocket_plan.md)
+- [Embedded Hocket](../../../design_docs/archive_docs/2026-12-27/2026-12-24_embedded_hocket_plan.md)
   started with file saves on 2026-12-25. Hocket preserves references to
   missing and corrupt layers on reopen and refuses any new loss. The shared
   engine plays on Woodshed's audio host and records through its microphone
   permission path. Two projects now run side by side in a Cambium harness
   using `hocket-app`. Standalone Hocket runs the same app with native workers
   and dialogs. The Woodshed panel borrows its host’s audio and opens the
-  active persona’s projects through the shared native worker.
+  active persona’s projects through the shared native worker. Turnstone
+  mounts the same app for file projects and playback alongside Redshank.
+  Optional follow-ups include microphone input in Turnstone, stems and
+  signed hand-off in Woodshed, and following a host clock. The Looper
+  keeps Set takes. Exporting a take opens a separate editing path.
 - [Stem separation](../../../design_docs/2026-12-04_hocket_stems_plan.md)
   runs in the standalone worker. The source remains muted and the stems
   take over together at the source position. Tiny-checkpoint and offline

@@ -25,7 +25,7 @@ are migration inputs. `music-domain/src/capture.rs` owns `TakeLinks`.
   open until interruption at each boundary reopens a consistent old or
   new session with its corresponding media.
 - **Missing media (2026-12-25).** Hosted saves and standalone
-  [file saves](2026-12-24_embedded_hocket_plan.md#1-save-a-hock-project-that-has-unavailable-audio)
+  [file saves](archive_docs/2026-12-27/2026-12-24_embedded_hocket_plan.md#1-save-a-hock-project-that-has-unavailable-audio)
   preserve references to audio unavailable on open. Newly missing
   recordings still block the save.
 - **Export:** the software round trip exercises project loading. The

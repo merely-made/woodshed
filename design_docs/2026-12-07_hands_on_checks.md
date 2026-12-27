@@ -61,9 +61,27 @@ Copy its full text into the record.
 
 ## 2. Windows and Linux: two audible surfaces on one stream
 
-No app path puts two products on one native stream yet, so this check uses a
-small harness. Woodshed's practice graph plays a 100 BPM click and a second
-mount plays a quiet 220 Hz tone. Both run on one `AudioHost`.
+### Embedded Hocket
+
+- In Woodshed, leave **Keep playing when hidden** off. Start the practice
+  click and play a drum loop in Hocket. Close the panel. Listen for the
+  click to continue in time and the drum loop to stop.
+- Reopen the panel. Check that the microphone prompt waits for Record.
+  Try denying access, then permitting it. Record a take and play it back.
+- In Turnstone with `audio` enabled, start an episode and choose
+  **Open Hocket**. Open a `.hock` file through the system dialog or add a drum
+  loop to an armed track. Save and reopen it. Listen to both sources,
+  then close Hocket and check that the episode continues uninterrupted.
+  Check the system mixer for one output stream per running host.
+- For device loss, repeat with a removable output as in section 3. Verify
+  that the app reports the interruption and can play both sources again.
+- With live services, check that another device receives a saved project
+  with its audio. Check standalone update delivery against a live release.
+
+### Shared stream harness
+
+Woodshed's practice graph plays a 100 BPM click and a second mount plays
+a quiet 220 Hz tone. Both run on one `AudioHost`.
 
 ```sh
 cargo run -p woodshed-audio --example shared_host_native -- --no-unplug

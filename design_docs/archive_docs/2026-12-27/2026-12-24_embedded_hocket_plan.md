@@ -1,12 +1,13 @@
 # Hocket as a panel in any host
 
 **Date:** 2026-12-24
-**Status (2026-12-27)** Steps 1 through 7 landed. The shared app now exposes
-a retained Cambium session. Step 8 belongs in Turnstone.
+**Closed 2026-12-27.** All eight implementation steps landed. Standalone
+Hocket, the Woodshed panel and the Turnstone pane use the same app.
+[Hands-on checks](../../2026-12-07_hands_on_checks.md#2-windows-and-linux-two-audible-surfaces-on-one-stream)
+remain open for devices and live services.
 Mark ruled on [what the panel opens](#ruling) on 2026-12-24.
-**Parents:** [Hosted Hocket](2026-12-08_hosted_hocket_plan.md) (take ownership),
-[Hosted audio](2026-12-04_audio_host_mounts_plan.md) (one runtime, many mounts).
-**Implementer:** Codex. Claude reviews the result.
+**Parents:** [Hosted Hocket](../../2026-12-08_hosted_hocket_plan.md) (take ownership),
+[Hosted audio](../../2026-12-04_audio_host_mounts_plan.md) (one runtime, many mounts).
 
 ## Goal
 
@@ -22,8 +23,8 @@ alone.
 | Model, project format, recorder transitions | Shared in root `crates/`, with no device or window code. |
 | Recorder view | Shared. `hocket_views::surface` takes any host state type, and `examples/two_mounts.rs` runs two recorders in one window on synthetic audio. |
 | Audio slot | Shared in `crates/hocket-engine`. The owner services the graph. Hocket can play on an output-only host and record from the host's microphone feed. |
-| Application | [`hocket-app`](../crates/hocket-app/) owns the portable state, views and host requests. Both desktops use [`hocket-host`](../crates/hocket-host/) for native project work. |
-| Embedding descriptor | [`hocket.recorder`](../crates/hocket-app/src/surface_api.rs) opens without a source. Hosts lend audio and choose project services. |
+| Application | [`hocket-app`](../../../crates/hocket-app/) owns the portable state, views and host requests. Both desktops use [`hocket-host`](../../../crates/hocket-host/) for native project work. |
+| Embedding descriptor | [`hocket.recorder`](../../../crates/hocket-app/src/surface_api.rs) opens without a source. Hosts lend audio and choose project services. |
 | A host that takes such a surface | Turnstone does: `src/contributed_surface.rs` admits retained sessions, paints their leaves, and handles focus and accessibility. Redshank's dock is a live example. |
 
 Woodshed’s Looper uses Hocket’s recorder view over its own Set and playback.
@@ -95,13 +96,13 @@ is left out, so a host can start with a recorder and a project list.
 
 **Findings and progress, 2026-12-25.** The file worker used the strict
 `ProjectStore::save` even for projects that opened with silent layers.
-[ProjectCommand::Save](../crates/hocket-host/src/project_io.rs)
+[ProjectCommand::Save](../../../crates/hocket-host/src/project_io.rs)
 now carries the recorder's set of missing and unreadable recordings with the
-save request. [ProjectStore::save_with_unavailable](../crates/hocket-project/src/project_store.rs)
+save request. [ProjectStore::save_with_unavailable](../../../crates/hocket-project/src/project_store.rs)
 passes it to `plan_save`. New copies report any audio omitted from the saved
 project. Saving in place keeps corrupt media available for explicit repair.
 
-The [file round trip](../ports/hocket/crates/hocket-genet/src/project_correlation_tests.rs)
+The [file round trip](../../../ports/hocket/crates/hocket-genet/src/project_correlation_tests.rs)
 covers a new take alongside both kinds of unavailable audio, copying from a
 file or the library, and a refused write leaving the destination unchanged.
 
@@ -112,11 +113,11 @@ the save.
 ### 2. Move the engine and split servicing from ticking
 
 **Findings and progress, 2026-12-25.** The engine, its tests and
-[`EngineAudio`](../crates/hocket-engine/src/recorder_audio.rs) now live in the
+[`EngineAudio`](../../../crates/hocket-engine/src/recorder_audio.rs) now live in the
 root workspace. Standalone Hocket uses `owned(selection)`. Its poll calls
 `tick` inside the owner's `service_with`. A guest uses `borrowed(host)`.
 The Woodshed integration test borrows `CpalBackend::audio_host()` and calls
-[`observe_audio_with`](../crates/woodshed-playback/src/requests.rs) with
+[`observe_audio_with`](../../../crates/woodshed-playback/src/requests.rs) with
 `|health| audio.tick(health)`. This uses the same output service as a frame
 without guests. The two applications keep their own clocks and playback code.
 
@@ -128,7 +129,7 @@ A borrowed poll can fall between owner ticks, so Record and Stop drain
 queued microphone samples under the previous capture state.
 
 Playback on a zero-input graph moved forward from step 3 to exercise
-Woodshed's actual output configuration. The [offline comparison](../crates/woodshed-playback/src/tests/hocket.rs)
+Woodshed's actual output configuration. The [offline comparison](../../../crates/woodshed-playback/src/tests/hocket.rs)
 runs a second copy of the same backing to check timing, recovery and the
 samples left after Hocket unmounts. Native device checks remain open.
 
@@ -139,11 +140,11 @@ Woodshed's samples identical; after a simulated device loss both sound again.
 
 ### 3. Let the host feed the microphone
 
-**Findings and progress, 2026-12-25.** [EngineInput](../crates/hocket-engine/src/input.rs)
+**Findings and progress, 2026-12-25.** [EngineInput](../../../crates/hocket-engine/src/input.rs)
 selects the graph reader or a bounded mono feed. Both run the same count-in,
 capture and onset code. Standalone Hocket keeps the graph reader.
 
-[Woodshed's adapter](../crates/woodshed-playback/src/hocket_input.rs) mounts
+[Woodshed's adapter](../../../crates/woodshed-playback/src/hocket_input.rs) mounts
 playback with `CpalBackend::mount_hocket`. For each frame, tick the guest inside
 `observe_audio_with`, service the recorder, then call `service_hocket_input`.
 Only Record requests the microphone. The Looper and Hocket have separate
@@ -156,9 +157,9 @@ project and remounting cancel it. A later tuner grant cannot reverse an
 earlier denial. Rate mismatches report both rates. Overflow or a failed
 stream discards an unfinished take and leaves a message.
 
-[The engine comparison](../crates/hocket-engine/src/input_tests.rs) matches
+[The engine comparison](../../../crates/hocket-engine/src/input_tests.rs) matches
 9,600 samples across two bars after the same count-in.
-[The Woodshed tests](../crates/woodshed-playback/src/input_admission/tests/hocket.rs)
+[The Woodshed tests](../../../crates/woodshed-playback/src/input_admission/tests/hocket.rs)
 exercise the Record control, permission worker, real analyzers and queue
 with simulated input. The desktop panel comes in step 6. Physical microphone
 and OS permission checks remain open.
@@ -182,14 +183,14 @@ with a message; opening the panel requests no microphone.
 - Put the libraries' colors behind the existing CSS variables so a host can
   supply its own theme.
 
-**Progress, 2026-12-26.** [HocketApp](../crates/hocket-app/src/lib.rs)
-takes a host mount and service choices. The [request protocol](../crates/hocket-app/src/protocol.rs)
+**Progress, 2026-12-26.** [HocketApp](../../../crates/hocket-app/src/lib.rs)
+takes a host mount and service choices. The [request protocol](../../../crates/hocket-app/src/protocol.rs)
 ties replies to one app instance, mount, project generation, session and request.
 Reopening the same panel rejects old replies. Other-device notices follow
 the exact open library source. Close approval covers the project revision
 and its name, including edits during a save.
 
-The [two-app test](../ports/hocket/crates/hocket-genet/src/embedded_tests.rs)
+The [two-app test](../../../ports/hocket/crates/hocket-genet/src/embedded_tests.rs)
 mounts separate projects with the same track ID in one Cambium window harness.
 It clicks rendered Save controls, swaps a reply, unmounts one set of waveform
 leaves and checks the computed colors on each mount. The shared app supplies
@@ -202,20 +203,20 @@ styles.
 
 ### 5. Make the standalone app a thin host
 
-**Progress, 2026-12-26.** The [desktop](../ports/hocket/crates/hocket-genet/src/state.rs)
-hosts one `HocketApp`. Its [bridge](../ports/hocket/crates/hocket-genet/src/state/bridge.rs)
+**Progress, 2026-12-26.** The [desktop](../../../ports/hocket/crates/hocket-genet/src/state.rs)
+hosts one `HocketApp`. Its [bridge](../../../ports/hocket/crates/hocket-genet/src/state/bridge.rs)
 drains requests into dialogs, clipboard access and workers. Replies carry the
 original ticket. The host keeps library connections and their merge bases
 while a project is open or staged. The shared app handles project transitions
 and decides whether a pending close or replacement can proceed.
 
-For [hand-off](../crates/hocket-project/src/handoff.rs), a snapshot shares
+For [hand-off](../../../crates/hocket-project/src/handoff.rs), a snapshot shares
 immutable audio with the recorder. The worker checks hashes, copies referenced
 audio and encodes the v3 signing input. The UI asks the current identity to
 attest and sign. It accepts a preparation once for the live request. The
 worker encodes and writes the signed file. The identity stays with the host.
 
-The nine unchanged [scenarios](../ports/hocket/scenarios/) ran on an isolated
+The nine unchanged [scenarios](../../../ports/hocket/scenarios/) ran on an isolated
 X11 display with software rendering and audio devices disabled. The appearance
 runs passed at 1180×980 and 1180×700. Keep the pointer outside the window
 during the smaller run. Hovering over the tracks can change the scrollbar
@@ -231,20 +232,20 @@ only host concerns.
 
 ### 6. The Woodshed panel
 
-**Findings and progress, 2026-12-27.** The [panel](../crates/woodshed-views/src/stage/hocket.rs)
+**Findings and progress, 2026-12-27.** The [panel](../../../crates/woodshed-views/src/stage/hocket.rs)
 opens a separate project on first use, including when restoring an active
 tab. Older layouts keep their tabs. Copying the practice tempo and Looper
 meter records edits in an empty project. The clocks run independently and
 Hocket’s click starts off.
 
-The [desktop](../crates/woodshed-genet/src/hocket.rs) drops the borrowed
+The [desktop](../../../crates/woodshed-genet/src/hocket.rs) drops the borrowed
 audio mount by default when the panel hides, keeping the project in memory.
 **Keep playing when hidden** is a device setting. Hiding cancels pending microphone
 permission, finishes free recording and lets a timed take reach its boundary.
 Window close and persona change wait for project work and unsaved edits.
 A practice reload from the same persona keeps the open recording.
 
-Both hosts use [the native project worker](../crates/hocket-host/).
+Both hosts use [the native project worker](../../../crates/hocket-host/).
 Woodshed supplies its practice connection’s endpoint and persona.
 Both hosts check whether the resident offers audio storage before enabling
 library saves. With a records-only store, a custom practice directory or
@@ -252,14 +253,14 @@ an unsaved practice session, Save writes a `.hock` file. The status says
 “using .hock files” and Retry library stays available. The Looper continues
 to own Set takes.
 
-The [desktop tests](../crates/woodshed-genet/src/hocket/tests.rs) compare
+The [desktop tests](../../../crates/woodshed-genet/src/hocket/tests.rs) compare
 the Woodshed click sample by sample against a second offline output after
 closing Hocket. They also exchange projects through two workers. A separate
-[resident test](../crates/woodshed-genet/src/storage/attached/tests.rs)
+[resident test](../../../crates/woodshed-genet/src/storage/attached/tests.rs)
 checks the records-only fallback and reopens a recording with its audio
 under the practice persona.
 
-The [offline panel scenario](../scenarios/hocket_panel_offline.scn) uses
+The [offline panel scenario](../../../scenarios/hocket_panel_offline.scn) uses
 `WOODSHED_APPEARANCE_RECEIPT=1` with an isolated, unavailable Djinn endpoint.
 It checks opening, closing and reopening Hocket.
 
@@ -274,8 +275,9 @@ sync between two real devices still need hands-on checks.
 With a cold Mesa cache, the same one-CPU X11 test on lavapipe showed a
 black window before opening Hocket. Genet `487ee771` rejected the first
 frame at its five-second deadline in `Qualification::check` with work
-still pending. Relaunching with a warm cache passed. That cold-start issue
-remains open. This run says nothing about startup on a hardware GPU.
+still pending. Relaunching with a warm cache passed. The subsequent
+[desktop startup fix](../../2026-11-03_tabard_adoption_plan.md#first-frame-on-linux-x11)
+addresses this path. Hardware GPU startup remains unverified.
 
 Five Woodshed desktop tests also failed at the preceding commit `6b27d7b6`.
 They cover font measurement, narrow settings navigation, graph scrolling,
@@ -302,7 +304,7 @@ unsaved loops waits; old workspace layouts still open.
 
 ### 7. The surface any Cambium host can mount
 
-**Findings and progress, 2026-12-27.** [`session(dom, handle)`](../crates/hocket-app/src/surface_api.rs)
+**Findings and progress, 2026-12-27.** [`session(dom, handle)`](../../../crates/hocket-app/src/surface_api.rs)
 mounts the existing app in Cambium's `RunnerSurfaceSession`. The stylesheet
 is scoped to `.hocket-surface`. Tab and Shift+Tab return focus at the edges.
 A missing output makes the surface unavailable. An output without a microphone
@@ -313,8 +315,8 @@ adapter. The host keeps a weak handle to tick the recorder, drain requests,
 apply replies and ask to close. Every tick runs immediately. Polling combines
 pending redraws. A late reply cannot reopen a dropped mount.
 
-The [session tests](../crates/hocket-app/tests/surface.rs) check the recorded
-samples in the save request. The [offline host test](../ports/hocket/crates/hocket-genet/src/embedded_tests.rs)
+The [session tests](../../../crates/hocket-app/tests/surface.rs) check the recorded
+samples in the save request. The [offline host test](../../../ports/hocket/crates/hocket-genet/src/embedded_tests.rs)
 drops a recording session using `EngineAudio` and a synthetic microphone feed.
 The feed is released immediately and the other player stays audible on the
 same graph. Physical microphone and output checks remain open.
@@ -325,10 +327,16 @@ mid-capture releases the capture.
 
 ### 8. Turnstone, as the second host
 
-This happens in Turnstone's repository and needs its own short plan. Turnstone
-has no shared `AudioHost`: `RedshankHost` starts playback with its own stream.
-Hocket and Redshank together would open two. Turnstone should own one host, move
-Redshank to `PlaybackRuntime::mount`, then register Hocket's surface.
+**Findings and progress, 2026-12-27.** [Turnstone 4ac0e348](https://github.com/merely-made/turnstone/commit/4ac0e348b6062b64c6c7d11f76ec3a41336a6070)
+registers the retained Hocket pane under **Open Hocket** with the desktop
+`audio` feature. Turnstone opens one output on demand. Redshank uses
+`PlaybackRuntime::mount` and the recorder borrows the same host.
+The pane opens and saves `.hock` files. Turnstone supplies playback only.
+
+The offline test in `turnstone/src/audio/tests.rs` identified a left-only
+episode and a centered drum loop in the same samples. Closing the recorder
+left the episode playing on the original stream. The receiving plan is
+`turnstone/design_docs/archive_docs/2026-12-27/2026-12-27_hocket_audio_plan.md`.
 
 **Done when:** Turnstone plays an episode and a loop on one stream.
 
@@ -349,10 +357,12 @@ a track's active layer, tempo or meter does to the Card's timing.
 - The appearance code shared by Hocket and Redshank. It stays in the hosts, so
   it can be merged separately.
 
-## Checks still owed from earlier work
+## Follow-up
 
-- A `.hock` exported from Woodshed opens and plays on the Mac
-  ([section 6](2026-12-07_hands_on_checks.md)).
-- Desktop saves of Set takes are ordered but not all-or-nothing.
-- Two audible products on one physical stream, and unplugging it. Step 6 makes
-  the first real app that can show this.
+- [Hands-on checks](../../2026-12-07_hands_on_checks.md) cover physical audio,
+  unplugging, Mac playback, file dialogs and live services.
+- [Hosted takes](../../2026-12-08_hosted_hocket_plan.md) tracks crash consistency.
+- [Hocket's frontier](../../../ports/hocket/design_docs/2026-11-03_hocket_frontier_plan.md)
+  keeps optional host features separate from the shared app.
+- [Desktop presentation](../../2026-11-03_tabard_adoption_plan.md) tracks cold
+  startup and the outstanding desktop test failures from step 6.

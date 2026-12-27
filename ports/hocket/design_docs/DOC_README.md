@@ -12,8 +12,8 @@ before any other doc in this directory.
 ## Active Plans
 
 - [Hocket current frontier](2026-11-03_hocket_frontier_plan.md) — Standalone loops, hosted Woodshed takes, stem separation and signed file exchange; remaining collaboration and device checks.
-- [Embedded Hocket](../../../design_docs/2026-12-24_embedded_hocket_plan.md)
-  tracks the shared engine, app and panel for Woodshed and Turnstone.
+- [Embedded Hocket](../../../design_docs/archive_docs/2026-12-27/2026-12-24_embedded_hocket_plan.md)
+  records the completed shared engine, app and panels in Woodshed and Turnstone.
 
 
 - [Shared data-defined audio packs](../../../design_docs/archive_docs/2026-11-03/2026-09-09_audio_ports_rehome_plan.md#shared-data-defined-audio-packs-2026-10-19)
