@@ -1,8 +1,8 @@
 # Hocket as a panel in any host
 
 **Date:** 2026-12-24
-**Status (2026-12-27)** Steps 1 through 6 landed. Standalone Hocket and
-the Woodshed panel run the shared app. Step 7 adds a Cambium session.
+**Status (2026-12-27)** Steps 1 through 7 landed. The shared app now exposes
+a retained Cambium session. Step 8 belongs in Turnstone.
 Mark ruled on [what the panel opens](#ruling) on 2026-12-24.
 **Parents:** [Hosted Hocket](2026-12-08_hosted_hocket_plan.md) (take ownership),
 [Hosted audio](2026-12-04_audio_host_mounts_plan.md) (one runtime, many mounts).
@@ -23,7 +23,7 @@ alone.
 | Recorder view | Shared. `hocket_views::surface` takes any host state type, and `examples/two_mounts.rs` runs two recorders in one window on synthetic audio. |
 | Audio slot | Shared in `crates/hocket-engine`. The owner services the graph. Hocket can play on an output-only host and record from the host's microphone feed. |
 | Application | [`hocket-app`](../crates/hocket-app/) owns the portable state, views and host requests. Both desktops use [`hocket-host`](../crates/hocket-host/) for native project work. |
-| Embedding descriptor | None. Redshank has one (`ports/redshank/surfaces/src/surface_api.rs`). |
+| Embedding descriptor | [`hocket.recorder`](../crates/hocket-app/src/surface_api.rs) opens without a source. Hosts lend audio and choose project services. |
 | A host that takes such a surface | Turnstone does: `src/contributed_surface.rs` admits retained sessions, paints their leaves, and handles focus and accessibility. Redshank's dock is a live example. |
 
 Woodshed’s Looper uses Hocket’s recorder view over its own Set and playback.
@@ -302,12 +302,22 @@ unsaved loops waits; old workspace layouts still open.
 
 ### 7. The surface any Cambium host can mount
 
-- In `hocket-app`, add `surface_api.rs` in the form Redshank uses: descriptor
-  `hocket.recorder`, a scoped stylesheet, and `session(dom, handle)` built on
-  Cambium's `RunnerSurfaceSession` with leaves and `poll`.
-- The handle carries requests out and replies in, and the host calls the tick.
-  Report `Unavailable` when audio is gone. Pass focus out at the ends with
-  `set_focus_exits`.
+**Findings and progress, 2026-12-27.** [`session(dom, handle)`](../crates/hocket-app/src/surface_api.rs)
+mounts the existing app in Cambium's `RunnerSurfaceSession`. The stylesheet
+is scoped to `.hocket-surface`. Tab and Shift+Tab return focus at the edges.
+A missing output makes the surface unavailable. An output without a microphone
+still supports playback.
+
+The session owns the app, its meter and waveform leaves and a borrowed audio
+adapter. The host keeps a weak handle to tick the recorder, drain requests,
+apply replies and ask to close. Every tick runs immediately. Polling combines
+pending redraws. A late reply cannot reopen a dropped mount.
+
+The [session tests](../crates/hocket-app/tests/surface.rs) check the recorded
+samples in the save request. The [offline host test](../ports/hocket/crates/hocket-genet/src/embedded_tests.rs)
+drops a recording session using `EngineAudio` and a synthetic microphone feed.
+The feed is released immediately and the other player stays audible on the
+same graph. Physical microphone and output checks remain open.
 
 **Done when:** a test drives arm, record, mute and save through the session
 alone with synthetic audio; the session has no path to a device; dropping it

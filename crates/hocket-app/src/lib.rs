@@ -1,6 +1,7 @@
 //! Portable Hocket state. The host owns devices, storage, signing and windows.
 //!
-//! Give each live app a distinct [RecorderMount] and its own [RecorderLeaves].
+//! For a retained Cambium panel use [surface_api]. To embed the views directly,
+//! give each live app a distinct [RecorderMount] and its own [RecorderLeaves].
 //! Render [surface] with a mutable lens into the host and include [theme::sheet]
 //! once. Call [HocketApp::tick] with the recorder's audio adapter and drain
 //! [HocketApp::drain_requests] even when playback is idle. Return each result
@@ -16,6 +17,7 @@ mod protocol;
 mod requests;
 mod shared_view;
 mod stems;
+pub mod surface_api;
 pub mod theme;
 mod view;
 

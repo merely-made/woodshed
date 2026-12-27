@@ -18,7 +18,14 @@ hocket-model.workspace = true
 hocket-project.workspace = true
 hocket-recorder.workspace = true
 hocket-views.workspace = true
+meristem.workspace = true
 personae.workspace = true
+sprigging.workspace = true
+surface-api.workspace = true
+
+[dev-dependencies]
+genet-scripted-dom.workspace = true
+layout-dom-api.workspace = true
 
 [lints]
 workspace = true

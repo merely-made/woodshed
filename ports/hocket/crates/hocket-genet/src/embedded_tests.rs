@@ -161,3 +161,114 @@ fn two_apps_in_one_window_route_actions_replies_waveforms_and_colors_by_mount() 
     assert_eq!(host.state().left.project_label(), "left");
     assert_eq!(host.state().right.project_label(), "right");
 }
+
+#[test]
+fn dropping_a_retained_session_releases_its_input_and_keeps_the_other_mount_audible() {
+    use std::{
+        cell::{Cell, RefCell},
+        rc::Rc,
+    };
+
+    use cambium::{PointerClick, ResolvedSurfaceEvent};
+    use genet_scripted_dom::ScriptedDom;
+    use hocket_app::surface_api::{Handle, session};
+    use hocket_engine::{AudioHost, Engine, EngineAudio, InputFeed, LayerKey};
+    use layout_dom_api::{LayoutDom, LocalName, Namespace};
+
+    struct Feed(Rc<Cell<bool>>);
+
+    impl InputFeed for Feed {
+        fn sample_rate(&self) -> u32 {
+            48_000
+        }
+        fn failure(&self) -> Option<String> {
+            None
+        }
+        fn overflow_count(&self) -> u64 {
+            0
+        }
+        fn drain_into(&mut self, samples: &mut Vec<f32>) {
+            samples.extend([0.25; 256]);
+        }
+    }
+
+    impl Drop for Feed {
+        fn drop(&mut self) {
+            self.0.set(true);
+        }
+    }
+
+    let graph = AudioHost::offline(
+        Engine::runtime_config(&Default::default()).graph,
+        48_000,
+        0,
+        2,
+    )
+    .unwrap();
+    let generation = graph.generation();
+    let mut peer = Engine::mount(&graph).unwrap();
+    peer.set_click_enabled(false).unwrap();
+    peer.play_layer(
+        LayerKey::new(hocket_model::TrackId::new(), 0),
+        vec![0.125; 32_768],
+        1.,
+        false,
+    )
+    .unwrap();
+
+    let mut app = HocketApp::new(RecorderMount::new(86), Services::files());
+    app.recorder.set_input_on_demand(true);
+    app.recorder.click = false;
+    let handle = Handle::new(app, EngineAudio::borrowed(&graph));
+    let host = handle.host();
+    let dom = Rc::new(RefCell::new(ScriptedDom::new()));
+    let mut panel = session(dom.clone(), handle);
+
+    let render = || {
+        graph
+            .service_with(|health| {
+                host.service_audio(|audio, _| audio.tick(health));
+            })
+            .unwrap();
+        let mut out = [0.; 512];
+        graph.render(&[], &mut out).unwrap();
+        out
+    };
+    for (time, label) in [(100, "Arm track 1"), (116, "Record")] {
+        render();
+        assert!(host.tick(time, 0.016));
+        panel.poll();
+        let mut nodes = vec![panel.root()];
+        let target = loop {
+            let node = nodes.pop().expect(label);
+            let dom = dom.borrow();
+            if dom.attribute(node, &Namespace::from(""), &LocalName::from("aria-label"))
+                == Some(label)
+            {
+                break node;
+            }
+            nodes.extend(dom.dom_children(node));
+        };
+        panel.dispatch(ResolvedSurfaceEvent::Click {
+            target,
+            event: PointerClick::at((1., 1.)),
+        });
+    }
+    host.tick(132, 0.016);
+    let released = Rc::new(Cell::new(false));
+    assert!(host.service_audio(|audio, recorder| {
+        let token = recorder.input_request().unwrap();
+        audio.resolve_input(recorder, token, Ok(Box::new(Feed(released.clone()))));
+        assert_eq!(recorder.active_capture_token(), Some(token));
+    }));
+    assert!(render().iter().any(|x| x.abs() > 0.01));
+    assert_eq!(graph.mount_labels().len(), 2);
+    assert!(!released.get());
+
+    drop(panel);
+    assert!(released.get());
+    assert!(!host.tick(148, 0.016));
+    assert_eq!(graph.mount_labels().len(), 1);
+    assert_eq!(graph.generation(), generation);
+    assert!(render().iter().any(|x| x.abs() > 0.01));
+}

@@ -25,6 +25,37 @@ A worker prepares and writes hand-offs. The desktop asks Djinn to sign them.
 Custom styles should target `.hocket-app`, `.hocket-top`,
 `.hocket-rail` and the other prefixed classes.
 
+## Mounting Hocket in Cambium
+
+Register the [recorder descriptor](../../crates/hocket-app/src/surface_api.rs)
+and install `surface_api::stylesheet()` once. Give each panel its own
+`RecorderMount` and borrow the host's audio graph.
+
+```rust
+use hocket_app::surface_api::{self, Handle};
+use hocket_engine::EngineAudio;
+
+let handle = Handle::new(app, EngineAudio::borrowed(&graph));
+let host = handle.host();
+let mut panel = surface_api::session(dom, handle);
+```
+
+Inside `graph.service_with`, call `host.service_audio(|audio, _| audio.tick(health))`.
+Call `host.tick(now_ms, delta_seconds)` on the UI thread even when the graph
+is down, then poll the panel. Dispatch each request from `host.drain_requests()`
+and return its reply through `host.apply(reply)`. Poll again after replies.
+
+For a host that opens the microphone on Record, set
+`app.recorder.set_input_on_demand(true)` before mounting. Use
+`host.service_audio` to read `recorder.input_request()` and later call
+`audio.resolve_input(recorder, token, result)` with that request's token.
+The [offline test](crates/hocket-genet/src/embedded_tests.rs) shows the full
+sequence with a synthetic input.
+
+Use `host.request_close()` before removing the panel. If it returns false,
+keep the panel open for the prompt and check `host.may_close()` after each
+action or reply.
+
 ## Status
 
 Desktop prototype; active plans and physical-device checks live in

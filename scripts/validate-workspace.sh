@@ -71,7 +71,7 @@ if [[ "$workspace" == hocket ]]; then
   # Check the portable app by itself. The desktop port supplies these services.
   cargo "+$toolchain" tree --locked --manifest-path "$root/Cargo.toml" -p hocket-app \
     --target all --edges normal,build,dev --prefix none > "$validation_dir/hocket-app.tree"
-  if grep -E '^(firewheel([-_][^ ]+)?|rfd|genet-clipboard|cambium-desktop|tabard-workshop) ' "$validation_dir/hocket-app.tree" >&2; then
+  if grep -E '^(hocket-host|hocket-engine|audio-runtime|cpal|firewheel([-_][^ ]+)?|rfd|genet-clipboard|cambium-desktop|tabard-workshop) ' "$validation_dir/hocket-app.tree" >&2; then
     echo "hocket-app depends on a desktop or audio host library" >&2
     exit 1
   fi
