@@ -353,22 +353,26 @@ fn swatch_from(
     let width = (bounds.size.w + 64.0).max(280.0) as u32;
     let canvas_width = width.min((viewport_width.min(1100.0) - 64.0).max(280.0) as u32);
     let height = 220;
-    let normalize = |x: f32, y: f32| {
-        (
-            (x - bounds.origin.x + 32.0) / width as f32,
-            (y - bounds.origin.y + 96.0) / height as f32,
-        )
+    let frame = scenery::unit::UnitFrame::new(
+        sceno::Rect::new(
+            sceno::Vec2::new(bounds.origin.x - 32.0, bounds.origin.y - 96.0),
+            sceno::Size2::new(width as f32, height as f32),
+        ),
+        0.0,
+    );
+    let position = |instance| {
+        let point = frame.project(scenery::unit::world_centre(scene, instance)?);
+        Some((point.x, point.y))
     };
     let nodes = compiled
         .projection
         .instance_by_occurrence
         .iter()
-        .map(|(id, instance)| {
-            let item = &scene.items[instance.0 as usize];
-            GraphCanvasNode {
+        .filter_map(|(id, instance)| {
+            Some(GraphCanvasNode {
                 id: id.clone(),
                 kind: "occurrence",
-                position: normalize(item.transform.translate.x, item.transform.translate.y),
+                position: position(*instance)?,
                 label: compiled
                     .projection
                     .labels
@@ -376,7 +380,7 @@ fn swatch_from(
                     .cloned()
                     .unwrap_or_else(|| id.clone()),
                 key: Some(id.clone()),
-            }
+            })
         })
         .collect();
     let relations = relationship_link_keys(reading)
@@ -388,8 +392,6 @@ fn swatch_from(
                 .projection
                 .instance_by_occurrence
                 .get(&key.second)?;
-            let from = &scene.items[from_instance.0 as usize];
-            let to = &scene.items[to_instance.0 as usize];
             Some(GraphCanvasRelation {
                 id: key.stable_id(),
                 link_key: Some(key.clone()),
@@ -402,10 +404,7 @@ fn swatch_from(
                     "{} held assertions · {} legacy members",
                     summary.held_assertions, summary.legacy_members
                 ),
-                route: vec![
-                    normalize(from.transform.translate.x, from.transform.translate.y),
-                    normalize(to.transform.translate.x, to.transform.translate.y),
-                ],
+                route: vec![position(*from_instance)?, position(*to_instance)?],
                 visible: true,
                 emphasized: selected_link == Some(&key),
             })

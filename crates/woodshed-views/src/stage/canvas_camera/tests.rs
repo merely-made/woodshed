@@ -238,3 +238,66 @@ fn a_wheel_notch_toward_the_top_zooms_in_about_the_pointer() {
         assert!(faces.offset_max < 1e-3);
     }
 }
+
+#[test]
+fn clamped_wheel_keeps_an_off_centre_target_at_both_limits() {
+    let mut viewport = GraphViewport {
+        zoom: 1.75,
+        pan: (0.1, -0.05),
+    };
+    let point = (0.31, 0.58);
+    let at = project(viewport, point);
+    let anchor = GraphViewport::default().unproject(
+        at,
+        Size {
+            width: LEAF.size.0,
+            height: LEAF.size.1,
+        },
+        LEAF.inset,
+    );
+    for (factor, limit) in [
+        (100., ZOOM_RANGE.1),
+        (2., ZOOM_RANGE.1),
+        (0.001, ZOOM_RANGE.0),
+    ] {
+        zoom_at(&mut viewport, factor, anchor);
+        assert_eq!(viewport.zoom, limit);
+        assert!(close(project(viewport, point), at));
+    }
+}
+
+#[test]
+fn sparse_items_use_the_scaled_footprint_in_the_parent_space() {
+    use sceno::{
+        Footprint, ProjectedItem, Rect, Representation, Scene, Size2, SourceRef, Transform2, Vec2,
+    };
+    let frame =
+        scenery::unit::UnitFrame::new(Rect::new(Vec2::new(5., 10.), Size2::new(200., 100.)), 0.);
+    let mut scene = Scene::new();
+    let space = Transform2 {
+        scale: 2.,
+        ..Transform2::translation(105., 20.)
+    };
+    let mut item = ProjectedItem {
+        space: scene.push_space(Scene::WORLD, space, None),
+        source: scene.intern_source(SourceRef::new("test", "item")),
+        transform: Transform2 {
+            scale: 3.,
+            ..Transform2::translation(10., 20.)
+        },
+        footprint: Footprint::Polygon {
+            points: vec![Vec2::ZERO, Vec2::new(4., 0.), Vec2::new(0., 2.)],
+        },
+        representation: Representation::Card,
+        layer: 0,
+        visible: true,
+        hit: None,
+        channels: vec![],
+    };
+    assert!(close(
+        unit_centre(frame, space, &item).unwrap(),
+        (0.66, 0.56)
+    ));
+    item.transform.scale = 0.;
+    assert!(unit_centre(frame, space, &item).is_none());
+}

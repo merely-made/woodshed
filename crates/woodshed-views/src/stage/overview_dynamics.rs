@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use cartography::canvas::{
-    AdvertisedAction, BoardItem, PhysicsBoard, PhysicsChoice, PhysicsLaw, Role,
+    AdvertisedAction, BoardItem, CardMotion, PhysicsChoice, PhysicsLaw, Role,
 };
 use woodshed_core::session_overview::OverviewNodeId;
 
@@ -9,7 +9,7 @@ const WORLD_SIZE: f32 = 1000.0;
 pub type DynamicsItem = (OverviewNodeId, (f32, f32), String);
 
 pub struct OverviewDynamics {
-    board: PhysicsBoard,
+    board: CardMotion,
     items: Vec<DynamicsItem>,
     roles: BTreeMap<String, String>,
     law: PhysicsLaw,
@@ -32,7 +32,7 @@ impl std::fmt::Debug for OverviewDynamics {
 impl Default for OverviewDynamics {
     fn default() -> Self {
         Self {
-            board: PhysicsBoard::new(),
+            board: CardMotion::new(),
             items: Vec::new(),
             roles: BTreeMap::new(),
             law: PhysicsLaw::Still,
@@ -67,7 +67,7 @@ impl OverviewDynamics {
             return;
         }
         if self.items != items {
-            self.board = PhysicsBoard::new();
+            self.board = CardMotion::new();
             self.dragging = None;
             self.held_position = None;
             self.move_origin = None;
@@ -214,7 +214,7 @@ impl OverviewDynamics {
                     }
                 }
             }
-            self.board = PhysicsBoard::new();
+            self.board = CardMotion::new();
             self.board
                 .set_stage(
                     &PhysicsChoice {

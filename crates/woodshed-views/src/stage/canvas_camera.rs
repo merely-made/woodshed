@@ -43,15 +43,36 @@ impl LeafGeometry {
     }
 }
 
+fn scene_leaf(leaf: LeafGeometry) -> scenery::unit::Leaf {
+    let (width, height) = leaf.inner();
+    scenery::unit::Leaf {
+        inner: sceno::Size2::new(width, height),
+        inset: leaf.inset,
+    }
+}
+
+/// Sparse snapshots use a table lookup for the parent chain, unlike a dense Scene.
+pub(super) fn unit_centre(
+    frame: scenery::unit::UnitFrame,
+    space: sceno::Transform2,
+    item: &sceno::ProjectedItem,
+) -> Option<(f32, f32)> {
+    let map = scenery::geometry::placed_in_world(&space, &item.transform);
+    if !map.is_usable() {
+        return None;
+    }
+    let centre = item.footprint.bounds()
+        .map_or(sceno::Vec2::ZERO, scenery::geometry::centre_of);
+    let unit = frame.project(map.apply(centre));
+    Some((unit.x, unit.y))
+}
+
 pub fn camera_of(viewport: GraphViewport, leaf: LeafGeometry) -> CameraView {
-    let zoom = viewport.zoom.max(0.01);
-    let inner = leaf.inner();
+    let pan = sceno::Vec2::new(viewport.pan.0, viewport.pan.1);
+    let camera = scene_leaf(leaf).camera(pan, viewport.zoom.max(0.01));
     CameraView {
-        offset: (
-            leaf.inset + (0.5 - 0.5 * zoom + viewport.pan.0) * inner.0,
-            leaf.inset + (0.5 - 0.5 * zoom + viewport.pan.1) * inner.1,
-        ),
-        zoom,
+        offset: (camera.offset.x, camera.offset.y),
+        zoom: camera.zoom,
     }
 }
 
@@ -61,34 +82,39 @@ pub fn viewport_of(camera: CameraView, leaf: LeafGeometry) -> GraphViewport {
     } else {
         1.0
     };
-    let inner = leaf.inner();
+    let pan = scene_leaf(leaf).pan_of(scenery::Camera::flat(
+        sceno::Vec2::new(camera.offset.0, camera.offset.1),
+        zoom,
+    ));
     GraphViewport {
-        pan: (
-            (camera.offset.0 - leaf.inset) / inner.0 - 0.5 + 0.5 * zoom,
-            (camera.offset.1 - leaf.inset) / inner.1 - 0.5 + 0.5 * zoom,
-        ),
+        pan: (pan.x, pan.y),
         zoom,
     }
 }
 
 pub fn fit_viewport(positions: impl IntoIterator<Item = (f32, f32)>) -> GraphViewport {
-    let mut min = (f32::INFINITY, f32::INFINITY);
-    let mut max = (f32::NEG_INFINITY, f32::NEG_INFINITY);
-    for (x, y) in positions {
-        min = (min.0.min(x), min.1.min(y));
-        max = (max.0.max(x), max.1.max(y));
+    let settings = scenery::FitSettings {
+        insets: scenery::Insets::all(0.09),
+        scale: (Some(ZOOM_RANGE.0), Some(ZOOM_RANGE.1)),
+        least_span: sceno::Size2::new(0.1, 0.1),
+        ..Default::default()
+    };
+    let size = sceno::Size2::new(1., 1.);
+    let camera = scenery::fit_points(
+        &scenery::Camera::default(),
+        size,
+        positions.into_iter().map(|(x, y)| sceno::Vec2::new(x, y)),
+        &settings,
+    )
+    .unwrap_or_default();
+    let pan = scenery::unit::Leaf {
+        inner: size,
+        inset: 0.,
     }
-    if !min.0.is_finite() {
-        return GraphViewport::default();
-    }
-    let zoom =
-        (0.82 / (max.0 - min.0).max(max.1 - min.1).max(0.1)).clamp(ZOOM_RANGE.0, ZOOM_RANGE.1);
+    .pan_of(camera);
     GraphViewport {
-        pan: (
-            (0.5 - (min.0 + max.0) * 0.5) * zoom,
-            (0.5 - (min.1 + max.1) * 0.5) * zoom,
-        ),
-        zoom,
+        pan: (pan.x, pan.y),
+        zoom: camera.zoom,
     }
 }
 
@@ -217,6 +243,11 @@ pub fn apply_canvas_command(ui: &mut UiState, surface: CanvasSurface, command: C
     let mut camera = SurfaceCamera::new(ui, surface);
     let viewport = camera.leaf().viewport_px();
     command.apply(&mut camera, viewport);
+}
+
+pub fn zoom_at(view: &mut GraphViewport, factor: f32, anchor: (f32, f32)) {
+    let accepted = (view.zoom * factor).clamp(ZOOM_RANGE.0, ZOOM_RANGE.1);
+    view.zoom_about(anchor, accepted);
 }
 
 pub fn zoom_by(ui: &UiState, surface: CanvasSurface, factor: f32) -> CanvasCommand {

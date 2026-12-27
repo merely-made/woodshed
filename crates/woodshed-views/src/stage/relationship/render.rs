@@ -174,17 +174,8 @@ pub(in super::super) fn screen(ui: &UiState) -> UiChild {
                                         ui.relationship_viewport.pan.1 += delta.1;
                                         return;
                                     },
-                                    GraphCanvasEvent::Zoom { factor } => {
-                                        let command = super::super::canvas_camera::zoom_by(
-                                            ui,
-                                            super::super::canvas_camera::CanvasSurface::Relationship,
-                                            factor,
-                                        );
-                                        super::super::canvas_camera::apply_canvas_command(
-                                            ui,
-                                            super::super::canvas_camera::CanvasSurface::Relationship,
-                                            command,
-                                        );
+                                    GraphCanvasEvent::Zoom { factor, anchor } => {
+                                        super::super::canvas_camera::zoom_at(&mut ui.relationship_viewport, factor, anchor);
                                         return;
                                     },
                                     _ => return,

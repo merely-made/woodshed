@@ -234,7 +234,7 @@ fn overview_arrangement_swatch(ui: &UiState) -> GraphCanvasSwatch<OverviewNodeId
     let snapshot = overview_snapshot(ui);
     let mut projection = ui.overview_projection.borrow_mut();
     let scene = projection.project(&snapshot);
-    let bounds = scene.tables.bounds;
+    let frame = scenery::unit::UnitFrame::new(scene.tables.bounds, 0.0);
     let narrow = ui.viewport == super::ViewportClass::Narrow;
     let width = if ui.viewport_width > 0.0 {
         (ui.viewport_width - 48.0).clamp(280.0, 1000.0) as u32
@@ -252,33 +252,29 @@ fn overview_arrangement_swatch(ui: &UiState) -> GraphCanvasSwatch<OverviewNodeId
         .nodes
         .iter()
         .zip(scene.active_items_in_order())
-        .map(|(node, (_, item))| GraphCanvasNode {
-            id: node.id.clone(),
-            kind: if ui.overview_background.contains(&node.id) {
-                "background"
-            } else {
-                match node.id {
-                    OverviewNodeId::Artifact(_) => "artifact",
-                    OverviewNodeId::View(_) => "view",
-                    OverviewNodeId::Process(_) => "process",
-                    OverviewNodeId::Catalog(_) => "catalog",
-                }
-            },
-            position: ui
-                .overview_positions
-                .get(&node.id)
-                .copied()
-                .or_else(|| narrow_layout.get(&node.id).copied())
-                .unwrap_or((
-                    (item.transform.translate.x
-                        - bounds.origin.x)
-                        / bounds.size.w,
-                    (item.transform.translate.y
-                        - bounds.origin.y)
-                        / bounds.size.h,
-                )),
-            label: canvas_label(&node.label, ui.viewport == super::ViewportClass::Narrow),
-            key: Some(node.id.wire_key()),
+        .filter_map(|(node, (_, item))| {
+            let base = super::canvas_camera::unit_centre(frame, scene.tables.space_to_world(item.space)?, item)?;
+            Some(GraphCanvasNode {
+                id: node.id.clone(),
+                kind: if ui.overview_background.contains(&node.id) {
+                    "background"
+                } else {
+                    match node.id {
+                        OverviewNodeId::Artifact(_) => "artifact",
+                        OverviewNodeId::View(_) => "view",
+                        OverviewNodeId::Process(_) => "process",
+                        OverviewNodeId::Catalog(_) => "catalog",
+                    }
+                },
+                position: ui
+                    .overview_positions
+                    .get(&node.id)
+                    .copied()
+                    .or_else(|| narrow_layout.get(&node.id).copied())
+                    .unwrap_or(base),
+                label: canvas_label(&node.label, ui.viewport == super::ViewportClass::Narrow),
+                key: Some(node.id.wire_key()),
+            })
         })
         .collect();
     if !narrow {
@@ -633,9 +629,8 @@ pub(super) fn screen(ui: &UiState) -> UiChild {
                     ui.overview_viewport.pan.0 += delta.0;
                     ui.overview_viewport.pan.1 += delta.1;
                 },
-                GraphCanvasEvent::Zoom { factor } => {
-                    let command = zoom_by(ui, CanvasSurface::Overview, factor);
-                    apply_canvas_command(ui, CanvasSurface::Overview, command);
+                GraphCanvasEvent::Zoom { factor, anchor } => {
+                    super::canvas_camera::zoom_at(&mut ui.overview_viewport, factor, anchor);
                 },
                 _ => {},
             },

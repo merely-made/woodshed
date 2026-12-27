@@ -451,18 +451,9 @@ pub fn set_graph_relation_choices(
 }
 
 fn scene_position(snapshot: &StageGraphSnapshot, x: f32, y: f32) -> (f32, f32) {
-    let bounds = snapshot.snapshot.tables.bounds;
-    let x = if bounds.size.w > 0.0 {
-        (x - bounds.origin.x) / bounds.size.w
-    } else {
-        0.5
-    };
-    let y = if bounds.size.h > 0.0 {
-        (y - bounds.origin.y) / bounds.size.h
-    } else {
-        0.5
-    };
-    (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))
+    let frame = scenery::unit::UnitFrame::new(snapshot.snapshot.tables.bounds, 0.0);
+    let at = frame.project(sceno::Vec2::new(x, y));
+    (at.x.clamp(0.0, 1.0), at.y.clamp(0.0, 1.0))
 }
 
 fn stage_node_kind(kind: StageNodeKind, foreground: bool) -> &'static str {
@@ -527,29 +518,24 @@ pub fn set_graph_swatch_from_snapshot(
         .into_iter()
         .filter_map(|(reference, item)| {
             let node = snapshot.node_of(reference.instance)?;
+            let tables = &snapshot.snapshot.tables;
+            let (x, y) = canvas_camera::unit_centre(
+                scenery::unit::UnitFrame::new(tables.bounds, 0.0),
+                tables.space_to_world(item.space)?,
+                item,
+            )?;
+            let base = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
             let position = match &node.id {
                 StageNodeId::Card(card_id) => ui
                     .set_graph_positions
                     .get(card_id)
                     .copied()
-                    .unwrap_or_else(|| {
-                        scene_position(
-                            snapshot,
-                            item.transform.translate.x,
-                            item.transform.translate.y,
-                        )
-                    }),
+                    .unwrap_or(base),
                 StageNodeId::Catalog(keyed) => ui
                     .context_positions
                     .get(&keyed.wire_key())
                     .copied()
-                    .unwrap_or_else(|| {
-                        scene_position(
-                            snapshot,
-                            item.transform.translate.x,
-                            item.transform.translate.y,
-                        )
-                    }),
+                    .unwrap_or(base),
             };
             Some(GraphCanvasNode {
                 id: reference,
@@ -1588,9 +1574,8 @@ impl UiState {
                 self.set_graph_viewport.pan.0 += delta.0;
                 self.set_graph_viewport.pan.1 += delta.1;
             },
-            GraphCanvasEvent::Zoom { factor } => {
-                self.set_graph_viewport.zoom =
-                    (self.set_graph_viewport.zoom * factor).clamp(0.25, 8.0);
+            GraphCanvasEvent::Zoom { factor, anchor } => {
+                canvas_camera::zoom_at(&mut self.set_graph_viewport, factor, anchor);
             },
             GraphCanvasEvent::Expand => self.set_tray_expanded = true,
         }
@@ -4196,8 +4181,9 @@ mod evidence_tests {
                 delta: (0.12, -0.08),
             },
         );
-        ui.handle_set_graph_event(&snapshot, GraphCanvasEvent::Zoom { factor: 2.0 });
-        assert_eq!(ui.set_graph_viewport.pan, (0.12, -0.08));
+        ui.handle_set_graph_event(&snapshot, GraphCanvasEvent::Zoom { anchor: (0.62, 0.42), factor: 2.0 });
+        assert!((ui.set_graph_viewport.pan.0 - 0.12).abs() < 1e-6);
+        assert!((ui.set_graph_viewport.pan.1 + 0.08).abs() < 1e-6);
         assert_eq!(ui.set_graph_viewport.zoom, 2.0);
         assert_eq!(
             ui.set.cards.iter().map(|card| card.id).collect::<Vec<_>>(),
@@ -4205,9 +4191,9 @@ mod evidence_tests {
             "camera gestures cannot reorder Set truth"
         );
 
-        ui.handle_set_graph_event(&snapshot, GraphCanvasEvent::Zoom { factor: 100.0 });
+        ui.handle_set_graph_event(&snapshot, GraphCanvasEvent::Zoom { anchor: (0.62, 0.42), factor: 100.0 });
         assert_eq!(ui.set_graph_viewport.zoom, 8.0);
-        ui.handle_set_graph_event(&snapshot, GraphCanvasEvent::Zoom { factor: 0.001 });
+        ui.handle_set_graph_event(&snapshot, GraphCanvasEvent::Zoom { anchor: (0.62, 0.42), factor: 0.001 });
         assert_eq!(ui.set_graph_viewport.zoom, 0.25);
     }
 
