@@ -368,6 +368,8 @@ adds no native, device or cross-platform acceptance.
 
 ## Working Principles for AI Assistants
 
+- **Notation component (2026-12-29):** Under `graphshell:stack-components D14` and `D15`, `woodshed-notation/block-guest` selects `graphshell-endpoint/value-convert` for the scene and sheet and `value-cross` for guest types. The notation guest does not need service RPC. Check the component with `block_conformance` against the same Graphshell release as the host. The shared plan is `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-29_stack_components_plan.md`.
+
 - **Preserve fixture literal bytes**: extracting an inline module may change code indentation while raw/multiline JSON stays byte-identical. Compare literal tokens against the original source; the rehearsal migration fixture demonstrates why successful decoding alone is insufficient. Pair body comparisons with signature, type-layout and facade-export review when moving public items.
 
 - **Bind execution to the checkout**: baseline/control checkouts need separate build artifacts, or explicit local-package freshness verification before reusing a build directory. Stable source hashes alone do not prove that Cargo executed the intended binary; check compilation paths and the expected test inventory. Keep stale-artifact probes out of qualification.

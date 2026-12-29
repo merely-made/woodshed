@@ -13,14 +13,17 @@ fn component() -> &'static Vec<u8> {
     static BYTES: OnceLock<Vec<u8>> = OnceLock::new();
     BYTES.get_or_init(|| {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let target = root.join("target/conformance-wasm");
+        // Honor the checkout's Cargo target for the component as well as its host.
+        let target = root.join(std::env::var_os("CARGO_TARGET_DIR").unwrap_or_else(|| "target".into()));
         let mut cmd = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
         cmd.current_dir(&root).args([
             "build", "-p", "woodshed-notation", "--target", "wasm32-wasip2",
             "--profile", "block-guest", "--features", "block-guest", "--target-dir",
         ]).arg(&target);
         for (key, _) in std::env::vars() {
-            if key.starts_with("CARGO_") && key != "CARGO_HOME" && key != "CARGO_BUILD_JOBS" {
+            if key.starts_with("CARGO_")
+                && !matches!(key.as_str(), "CARGO_HOME" | "CARGO_BUILD_JOBS" | "CARGO_BUILD_BUILD_DIR")
+            {
                 cmd.env_remove(key);
             }
         }

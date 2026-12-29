@@ -17,7 +17,8 @@ accessibility = ["dep:accesskit"]
 block-guest = [
     "woodshedding/blocks",
     "dep:graphshell-endpoint",
-    "graphshell-endpoint/values",
+    "graphshell-endpoint/value-convert",
+    "graphshell-endpoint/value-cross",
     "dep:wit-bindgen",
     "dep:vector-sheet",
     "dep:sceno",
