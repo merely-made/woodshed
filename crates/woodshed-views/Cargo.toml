@@ -9,6 +9,7 @@ repository.workspace = true
 description = "Woodshed's Cambium view layer: view fns + CSS sheets for the Genet host (desktop and web). Genet-host plan S0+."
 
 [dependencies]
+mere-edit = { version = "0.1.0", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 scenery = { git = "https://github.com/merely-made/scenograph.git", branch = "main", default-features = false }
 mere-ontology = { git = "https://github.com/merely-made/mere.git", branch = "main" }
 audio-packs.workspace = true

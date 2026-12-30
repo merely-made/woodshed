@@ -1375,6 +1375,9 @@ impl UiState {
     pub fn apply_workspace_event(&mut self, event: WorkspaceEvent) -> WorkspaceOutcome {
         let previous = self.workspace.active_panel();
         let outcome = self.workspace.apply(event);
+        if previous == Some(WorkspacePanel::Arrangement) && previous != self.workspace.active_panel() {
+            self.arrangement_editor.timing.revoke();
+        }
         match outcome {
             WorkspaceOutcome::Activated(panel) => self.show_workspace_panel(panel),
             WorkspaceOutcome::Effect(effect) => self.workspace_effects.push(effect),

@@ -18,6 +18,7 @@ use woodshed_core::{
 use woodshedding::rehearsal::{CardId, Set, arrangement::*};
 
 mod observation;
+pub mod timing;
 #[cfg(test)]
 mod observation_tests;
 use observation::{ArrangementObservation, DraftSnapshot, PreviewSnapshot};
@@ -497,6 +498,7 @@ impl Draft {
 }
 #[derive(Default)]
 pub struct ArrangementEditor {
+    pub timing: timing::Timing,
     pub drafts: BTreeMap<WorkingSetId, Draft>,
     pub surfaces: Rc<RefCell<ArrangementSurfaces>>,
     preview: Option<(PreviewSnapshot, Option<GroupingPreview>, String)>,
@@ -606,6 +608,7 @@ impl UiState {
         self.sync_arrangement_scene();
     }
     pub fn reload_arrangement(&mut self) {
+        self.arrangement_editor.timing.revoke();
         self.arrangement_editor.gesture = None;
         let owner = self.working_sets.active_id;
         self.arrangement_editor.drafts.remove(&owner);
@@ -754,6 +757,7 @@ impl UiState {
         })();
         match result {
             Ok(saved) => {
+                self.arrangement_editor.timing.revoke();
                 self.set.progression_arrangement = saved.clone();
                 if let Some(draft) = self
                     .arrangement_editor
@@ -777,6 +781,7 @@ impl UiState {
     }
     pub fn sync_arrangement_scene(&mut self) {
         if self.workspace.active_panel() != Some(WorkspacePanel::Arrangement) {
+            self.arrangement_editor.timing.revoke();
             self.arrangement_editor.gesture = None;
             return;
         }
@@ -795,6 +800,7 @@ impl UiState {
             d.history_snapshot = d.history_snapshot();
         }
         let observation = self.arrangement_observation();
+        self.expire_timing_grant(&observation);
         if self
             .arrangement_editor
             .gesture
@@ -1164,6 +1170,7 @@ impl UiState {
         event.stop_propagation();
     }
     pub fn arrangement_select(&mut self, event: BackdropSceneEvent) {
+        self.arrangement_editor.timing.revoke();
         self.cancel_arrangement_gesture();
         self.arrangement_editor.surfaces.borrow_mut().select(event);
     }
@@ -1738,6 +1745,8 @@ pub fn screen(ui: &UiState) -> UiChild {
                     el("div", controls).attr("class", "arrangement-span-controls"),
                     UiState::arrangement_key,
                 )));
+                #[cfg(not(target_arch = "wasm32"))]
+                preview.push(timing::controls(ui, key));
             }
         }
         preview.push(Box::new(el("p", text("Drag a span to move it; drag its edges to resize. Snap: 1 beat. Focus the scene: ← / → move; Shift changes the end; Alt changes the start. Escape cancels a drag."))));

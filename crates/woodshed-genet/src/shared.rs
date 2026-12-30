@@ -235,6 +235,7 @@ pub struct Shared {
     pub capture_persistence: crate::capture_persistence::CapturePersistence,
     pub wav_export: crate::wav_export::WavExport,
     pub pack_io: crate::pack_io::PackIo,
+    pub arrangement_tool: crate::arrangement_tool::ToolHost,
     pub suggest: crate::suggest::SuggestHost,
     pub midi_diagnostics: crate::midi_diagnostics::DiagnosticExport,
 
@@ -294,6 +295,7 @@ impl Shared {
             capture_persistence: Default::default(),
             wav_export: Default::default(),
             pack_io: Default::default(),
+            arrangement_tool: Default::default(),
             suggest: Default::default(),
             midi_diagnostics: Default::default(),
             events: Vec::new(),

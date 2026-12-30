@@ -1,0 +1,36 @@
+settle 50
+ui-zoom 1
+act arrangement-bar-example
+settle 6
+click .music-legacy
+settle 4
+click .arrangement-field @data-arrangement-field=card-1-length
+input-text 12
+click .arrangement-save
+settle 4
+assert snap arrangement-dirty == false
+click .arrangement-inspect Inspect Card 2
+settle 4
+assert text card-2 · start 16 / length 8 ticks
+assert text Share only card-2's timing. Allowed window: ticks 0 to 64.
+click .arrangement-tool-open
+settle 160
+assert text card-2: start 16 → 15, length 8 → 8 ticks
+assert snap arrangement-dirty == false
+capture 01_timing_review
+click .arrangement-tool-apply
+settle 4
+assert text card-2 · start 15 / length 8 ticks
+assert snap arrangement-dirty == true
+click .arrangement-undo
+settle 4
+assert text card-2 · start 16 / length 8 ticks
+assert snap arrangement-dirty == false
+click .arrangement-redo
+settle 4
+assert text card-2 · start 15 / length 8 ticks
+assert snap arrangement-dirty == true
+click .arrangement-save
+settle 4
+assert snap arrangement-dirty == false
+capture 02_timing_saved

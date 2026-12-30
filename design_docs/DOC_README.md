@@ -304,6 +304,10 @@ Entries below that link to `archive_docs/` refer to intact historical source sec
 
 ## Completed Implementation Records
 
+- [Arrangement authoring](archive_docs/2026-12-30/2026-12-30_arrangement_authoring_plan.md)
+  — Review bounded timing proposals from portable tools against the current
+  Card alignment and apply a validated batch as one draft edit.
+
 - [2026-09-29_redshank_persistence_diagnostics_receipt.md](https://github.com/merely-made/woodshed/blob/445b7deca620f598b9ff3141d65c5549ba544d22/design_docs/2026-09-29_redshank_persistence_diagnostics_receipt.md)
   — **September 29 pilot and September 30 capture continuation published.** Bounded,
   redacted Apparatus observations follow real save dispatch, execution and

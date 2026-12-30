@@ -12,6 +12,7 @@ description = "Woodshed's desktop application over the shared Cambium desktop ho
 model-suggestions = ["dep:woodshed-suggest-model", "woodshed-suggest-model/gpu"]
 
 [dependencies]
+authoring-host = { version = ">=0.0.1", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 woodshed-suggest-model = { workspace = true, optional = true }
 hound.workspace = true
 symphonia = { version = "0.6", default-features = false, features = ["wav", "pcm", "adpcm", "mp3"] }

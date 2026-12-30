@@ -1,5 +1,6 @@
 mod appearance;
 mod arrangement;
+mod arrangement_tool;
 mod arrivals;
 mod capture_persistence;
 mod desktop;
@@ -141,6 +142,7 @@ fn boot_state(
     shared.wav_export.set_wake(wake.callback());
     shared.hocket.wake = Some(wake.callback());
     shared.pack_io.set_wake(wake.callback());
+    shared.arrangement_tool.set_wake(wake.callback());
     shared.suggest.set_wake(wake.callback());
     shared.midi_diagnostics.set_wake(wake.callback());
     shared.capture_persistence.set_wake(wake.callback());
@@ -357,6 +359,7 @@ fn hooks(
             let mut shared = wake_shared.borrow_mut();
             wav_export::poll(&mut shared, ctx);
             pack_io::poll(&mut shared, ctx);
+            arrangement_tool::poll(&mut shared, ctx);
             suggest::poll(&mut shared, ctx);
             midi_diagnostics::poll(&mut shared, ctx);
             if *ctx.close {

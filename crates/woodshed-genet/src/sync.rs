@@ -25,6 +25,7 @@ pub fn after_dispatch(shared: &mut Shared, ctx: &mut Ctx<'_>) {
     push_backend(shared, ctx);
     crate::wav_export::after_dispatch(shared, ctx);
     crate::music_export::after_dispatch(shared, ctx);
+    crate::arrangement_tool::after_dispatch(shared, ctx);
     crate::hocket_export::after_dispatch(shared, ctx);
     crate::practice_clip::after_dispatch(ctx);
     crate::practice_wav::after_dispatch(shared, ctx);
