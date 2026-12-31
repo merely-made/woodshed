@@ -1,10 +1,11 @@
 # Woodshed's practice data in a Woodshed mere
 
-**Status (2026-12-23):** W1–W5 are implemented. The desktop opens the
+**Status (2026-12-30):** W1–W5 are implemented. The desktop opens the
 persona's `music` mere, attached to the resident or embedding it, and starts
 empty. W6 is implemented and tested against synthetic devices; its check on two
-real paired devices is open. So are the headed check and a way for the owner to
-approve the validator outside tests.
+real paired devices is open. Native restart with an isolated local profile
+and resident-backed storage restart were verified separately. A packaged
+desktop with an approved release validator remains to be checked.
 
 **For:** Mark's re-ruling of ruling 6 in the
 [survey brief](2026-10-14_dsp_graphshell_hocket_survey_brief.md#rulings-mark-2026-10-14):
@@ -17,16 +18,16 @@ whatnot that I'm working with, the progression I'm working with."
 adoption plan; [the last section](#hocket-and-redshank-2026-12-23) says what
 landed here); Ringdown's per-machine settings; the mobile shell, which follows the web host.
 
-## Today
+## Local profiles and device state
 
-The desktop keeps two sealed muniment slots under
+An isolated desktop profile keeps two sealed muniment slots under
 `<root>/personas/v1/<owner>/` (`crates/woodshed-genet/src/storage.rs`):
 `session` and `settings` each hold a local checkpoint with distinct authored and device records.
 [Hosted Hocket](2026-12-08_hosted_hocket_plan.md) stores takes under
 `hocket/<session>/` as a manifest and content-addressed WavPack media.
 Woodshed holds placement, timing and active selections in `TakeLinks`.
 Older PCM companions are migration inputs. The budget is 16,777,216
-unique frames across the hosted media, not per recording. The key comes from custody. Export is explicit; the store does not yet replicate.
+unique frames across the hosted media, not per recording. The key comes from custody. Export is explicit; this isolated store does not replicate.
 Window geometry (`desktop.json`) and authored themes (`themes.json`) are
 outside the persona store.
 
@@ -50,12 +51,34 @@ Links: area persistence · draws on Ringdown GUI G5 · governs Woodshed W6 · su
 **woodshed_mere D2 (2026-12-13, new):** “Carry the reference, require explicit local matching on a new machine.” A Card carries a reference, not a setup definition. A matching text ID alone is insufficient. This applies to paired-device sync; ordinary Set exports still omit the link.
 Links: area persistence · draws on card_setup_link D1 and D2 · governs Woodshed W6 · summary Match synced setup references explicitly on each new machine
 
-## Findings and progress, 2026-12-13
+## Findings and progress
+
+### 2026-12-13
 
 `woodshed-core/src/storage/partition.rs` keeps `guitar_links` and
 `recorder_links` in authored session state. `ringdown-session/src/file.rs`
 owns the machine settings. The current local table maps Set owner and
 Card ID to an ID string. It does not implement remote matching.
+
+### 2026-12-30. Arrangement persistence
+
+- In the [native scenario](../scenarios/native_arrangement_authoring.scn),
+  Save kept the entire Set after the timing edit, undo and redo. A fresh
+  desktop process and a restarted Djinn both reopened the saved arrangement.
+  A second persona saw an empty Set. An isolated application root exercises
+  sealed files, as [storage selection](../crates/woodshed-genet/src/storage.rs)
+  only attaches the standard root to the music store.
+- Separately, an isolated client using that module's `try_open_store`
+  with a resident and an approved [music validator](../authority-guest/src/lib.rs)
+  recovered the full Set and working Set UUID after restarting both processes
+  and again with an empty device directory. A separate persona remained
+  empty. This tests the stored arrangement, not two-device reconciliation.
+- [Fixture numbering](../crates/woodshed-genet/src/scenario.rs) assigns
+  working Set 1. That legacy number survives local storage but
+  [ranked records](../crates/music-records/src/practice.rs) require a string
+  ID. The resident check used a normal new working Set from
+  [WorkingSets::default](../crates/music-domain/src/working_sets.rs)
+  with the saved Cards and alignment intact. This is not a legacy import.
 
 ## Phases
 
@@ -142,8 +165,10 @@ Built 2026-12-22:
   what another window wrote. Two edits to the same record are refused and
   reported.
 - `authority-guest/` is the validator, a signed component the resident runs
-  once the owner approves it. Without an approved one the resident serves
-  `music` generically, as it does every unregistered domain.
+  once the owner approves it. A fresh Djinn reserves `music`: without a
+  registration, opening it returns `domain-not-registered` rather than
+  generic access. See `graphshell/host/ports/mere-resident/src/domain_registry.rs`
+  (`mere_defaults`) and `resident_mere.rs` (`serve`).
 - Only the standard application directory uses the mere. `WOODSHED_DATA_DIR`
   and explicit roots keep the sealed local store, so scenarios and tests
   never reach a person's mere.
