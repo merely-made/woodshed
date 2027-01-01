@@ -175,7 +175,7 @@ impl Processor {
                     ((self.program_tick_phase_q32 >> 32) as u64) / ticks_per_step
                 };
                 if self.program_click_last_step != Some(step) {
-                    let index = (step % click.steps.len() as u64) as usize;
+                    let index = click.index(self.program_rhythm_bars, step);
                     if let Some(pcm) = &click.steps[index] {
                         trigger(&mut self.click_voices, pcm.clone());
                     }

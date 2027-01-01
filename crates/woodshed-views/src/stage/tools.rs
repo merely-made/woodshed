@@ -36,7 +36,11 @@ fn metronome(ui: &UiState) -> UiChild {
                     &ui.pack_notice,
                     ui.pack_busy,
                     false,
-                    |ui: &mut UiState, action| ui.pack_actions.push(action),
+                    ui.pack_bar,
+                    |ui: &mut UiState, action| match action {
+                        audio_pack_views::PackAction::ShowBar(bar) => ui.pack_bar = bar,
+                        action => ui.pack_actions.push(action),
+                    },
                 ),
                 el(
                     "div",

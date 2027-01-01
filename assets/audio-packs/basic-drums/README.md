@@ -13,8 +13,10 @@ Use one `audio-pack.json` **or** `audio-pack.toml`, never both. TOML and JSON
 decode the same definition; they retain their original bytes and format.
 
 The `patterns` object contains the existing `SequencerPattern` representation.
-Each track has one bar of `Empty` or `Active { accent }` steps and references a
-declared sample voice. A subdivision counts divisions of each notated beat;
+Each track has `Empty` or `Active { accent }` steps, the same whole number of
+bars in every track, and references a declared sample voice. A kit with a
+pattern longer than one bar requires `step.bars.v1` in place of
+`step.one_bar.v1`. A subdivision counts divisions of each notated beat;
 BPM counts quarter notes. MIDI channels are numbered 1–16. Note assignments
 are General MIDI percussion choices; HyVibe's drum loop spec lists all three
 (36, 38, 42) among the sounds the H2 plays.

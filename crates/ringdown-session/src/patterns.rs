@@ -336,6 +336,7 @@ impl Inner {
             }),
             bpm: kit.map(|kit| kit.pattern().bpm),
             export,
+            pattern_bars: kit.map_or(0, |kit| kit.pattern().bars()),
             bars: file.map(|file| file.bars),
             untested_on_guitar: file.is_some_and(|file| file.untested_on_guitar),
             refusal: file.and_then(|file| file.refusal.clone()),

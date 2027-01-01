@@ -1,0 +1,59 @@
+package mere:music@0.1.0;
+
+/// A step pattern, as plain values. Every track holds the same whole number
+/// of bars; the length is read from the steps.
+interface patterns {
+    enum step { rest, hit, accent }
+
+    record meter { beats: u8, unit: u8 }
+
+    /// Where a track sounds on a MIDI instrument. `channel` counts from 1.
+    record voice {
+        channel: u8,
+        note: u8,
+        velocity: u8,
+        accent-velocity: u8,
+        /// How much of a step a note is held, 1 to 100.
+        gate-percent: u8,
+    }
+
+    record track {
+        name: string,
+        steps: list<step>,
+        muted: bool,
+        /// None when the kit gives this track no MIDI note.
+        voice: option<voice>,
+    }
+
+    record pattern {
+        /// Quarter notes per minute.
+        tempo: f32,
+        meter: meter,
+        steps-per-beat: u8,
+        tracks: list<track>,
+    }
+}
+
+/// One file format a pattern can be written as.
+interface pattern-export {
+    use patterns.{pattern};
+
+    record format {
+        /// What a menu calls it.
+        label: string,
+        /// Without the dot.
+        extension: string,
+        media-type: string,
+    }
+
+    describe: func() -> format;
+
+    /// The whole file, or why this pattern can't be written, in words a
+    /// player can read.
+    write: func(source: pattern) -> result<list<u8>, string>;
+}
+
+/// The mod imports no host function: it gets one pattern and returns one file.
+world pattern-exporter {
+    export pattern-export;
+}

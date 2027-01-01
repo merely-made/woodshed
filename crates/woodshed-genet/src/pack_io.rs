@@ -157,6 +157,7 @@ impl PackIo {
                 );
                 ui.pack_notice = "Rhythm updated; Play and MIDI export use this pattern.".into();
             },
+            PackAction::ShowBar(bar) => ui.pack_bar = bar,
             PackAction::AddLoop => {
                 return Err("Use the recorder's material import for a drum layer.".into());
             },

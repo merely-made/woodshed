@@ -1,0 +1,22 @@
+[package]
+name = "pattern-export"
+version = "0.1.0"
+description = "Loads a mere:music pattern-exporter component and writes step patterns through it."
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version = "1.97.1"
+publish = false
+
+[dependencies]
+audio-pattern.workspace = true
+guest-sandbox = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+wasmtime = "51"
+
+[dev-dependencies]
+audio-packs.workspace = true
+midly.workspace = true
+
+[lints]
+workspace = true

@@ -2,7 +2,7 @@ use audio_packs::PackSelection;
 use audio_pattern::midi::MidiVoice;
 use audio_pattern::{SequencerPattern, Step};
 use midly::{Format, Header, MetaMessage, MidiMessage, Smf, Timing, TrackEvent, TrackEventKind};
-use ringdown_model::{GuitarExport, Intro};
+use ringdown_model::{GUITAR_BODY_BARS, GuitarExport, Intro};
 
 /// The notes the H2's soundfont plays, from HyVibe's drum loop spec (2026-12-14).
 pub const KIT: [u8; 10] = [36, 37, 38, 42, 44, 46, 49, 51, 52, 78];
@@ -29,7 +29,7 @@ fn lead_in(
     mappings: &[Option<MidiVoice>],
     intro: Intro,
 ) -> SequencerPattern {
-    let mut lead = body.clone();
+    let mut lead = body.bar(0);
     match intro {
         Intro::FirstBar => {},
         Intro::Silent => {
@@ -63,13 +63,14 @@ fn lead_in(
     lead
 }
 
-fn bar_events(bytes: &[u8]) -> Result<Vec<(u32, TrackEventKind<'_>)>, String> {
-    let smf = Smf::parse(bytes).map_err(|error| format!("Bar export did not parse: {error}"))?;
+fn midi_events(bytes: &[u8]) -> Result<Vec<(u32, TrackEventKind<'_>)>, String> {
+    let smf =
+        Smf::parse(bytes).map_err(|error| format!("Pattern export did not parse: {error}"))?;
     let track = smf
         .tracks
         .into_iter()
         .next()
-        .ok_or("Bar export has no track")?;
+        .ok_or("Pattern export has no track")?;
     let mut tick = 0u32;
     Ok(track
         .into_iter()
@@ -81,11 +82,18 @@ fn bar_events(bytes: &[u8]) -> Result<Vec<(u32, TrackEventKind<'_>)>, String> {
         .collect())
 }
 
+const LONGEST_BODY: u8 = GUITAR_BODY_BARS[GUITAR_BODY_BARS.len() - 1];
+
 fn refusal(numerator: u8, denominator: u8, body_bars: u8) -> Option<String> {
     if denominator != 4 || !(2..=7).contains(&numerator) {
         return Some(format!(
             "The guitar plays 2/4 to 7/4 only, not {numerator}/{denominator}; write 6/8 or 12/8 \
              as 2/4 or 4/4 with triplets"
+        ));
+    }
+    if body_bars > LONGEST_BODY {
+        return Some(format!(
+            "The guitar repeats at most {LONGEST_BODY} bars, and this pattern needs {body_bars}"
         ));
     }
     (body_bars % 2 == 1).then(|| {
@@ -143,16 +151,17 @@ pub fn build(selection: &PackSelection, export: GuitarExport) -> Result<GuitarFi
     let mappings = selection
         .midi_mappings()
         .map_err(|error| error.to_string())?;
-    let export_bar = |pattern: &SequencerPattern| {
+    let body_bars = export.body_for(body.bars());
+    let export_bars = |pattern: &SequencerPattern| {
         audio_pattern::midi::export_midi(pattern, &mappings).map_err(|error| error.0)
     };
-    let lead = export_bar(&lead_in(body, &mappings, export.intro))?;
-    let bar = export_bar(body)?;
-    let bar_ticks = bar.length_ticks;
-    let mut events = bar_events(&lead.bytes)?;
-    let body_events = bar_events(&bar.bytes)?;
-    for index in 1..=u32::from(export.body_bars) {
-        let offset = bar_ticks * index;
+    let lead = export_bars(&lead_in(body, &mappings, export.intro))?;
+    let whole = export_bars(body)?;
+    let bar_ticks = lead.length_ticks;
+    let mut events = midi_events(&lead.bytes)?;
+    let body_events = midi_events(&whole.bytes)?;
+    for index in 0..u32::from(body_bars) / body.bars() as u32 {
+        let offset = bar_ticks + whole.length_ticks * index;
         events.extend(
             body_events
                 .iter()
@@ -160,9 +169,9 @@ pub fn build(selection: &PackSelection, export: GuitarExport) -> Result<GuitarFi
                 .map(|(tick, kind)| (tick + offset, *kind)),
         );
     }
-    let bars = 1 + u32::from(export.body_bars);
+    let bars = 1 + u32::from(body_bars);
     let end = bar_ticks * bars;
-    ring_closed_hat(&mut events, u32::from(bar.ticks_per_quarter) / 3, end);
+    ring_closed_hat(&mut events, u32::from(whole.ticks_per_quarter) / 3, end);
     // The guitar loops between the first event of bar 2 and the last event of the
     // file, so both need one. Channel 1 carries no drums.
     let marker = TrackEventKind::Midi {
@@ -196,7 +205,7 @@ pub fn build(selection: &PackSelection, export: GuitarExport) -> Result<GuitarFi
     let smf = Smf {
         header: Header::new(
             Format::SingleTrack,
-            Timing::Metrical(bar.ticks_per_quarter.into()),
+            Timing::Metrical(whole.ticks_per_quarter.into()),
         ),
         tracks: vec![track],
     };
@@ -217,10 +226,10 @@ pub fn build(selection: &PackSelection, export: GuitarExport) -> Result<GuitarFi
     Ok(GuitarFile {
         bytes,
         bars,
-        ticks_per_quarter: bar.ticks_per_quarter,
+        ticks_per_quarter: whole.ticks_per_quarter,
         bar_ticks,
-        untested_on_guitar: (meter.numerator, meter.denominator) != (4, 4) || export.body_bars != 4,
-        refusal: refusal(meter.numerator, meter.denominator, export.body_bars),
+        untested_on_guitar: (meter.numerator, meter.denominator) != (4, 4) || body_bars != 4,
+        refusal: refusal(meter.numerator, meter.denominator, body_bars),
         silent,
     })
 }

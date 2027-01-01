@@ -51,7 +51,7 @@ fn pack(state: &mut AppState, action: PackAction) {
         PackAction::Pattern { revision, id } => session.select_pattern(&revision, &id),
         PackAction::Edit { revision, edit } => session.edit_pattern(&revision, edit),
         PackAction::ExportMidi => choose_export(state),
-        PackAction::AddLoop => {},
+        PackAction::ShowBar(_) | PackAction::AddLoop => {},
     }
 }
 
@@ -59,7 +59,8 @@ fn audition(state: &mut AppState) {
     let Some(kit) = state.session.kit() else {
         return;
     };
-    let bars = 1 + state.snapshot.patterns.export.body_bars;
+    let patterns = &state.snapshot.patterns;
+    let bars = patterns.export.body_for(patterns.pattern_bars);
     state.view.patterns.audition_notice = state.audition.play(&kit, bars).err();
 }
 

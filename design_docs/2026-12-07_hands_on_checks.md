@@ -168,13 +168,20 @@ R4 to R7. Build from `ports/ringdown`: `cargo build --release -p ringdown-deskto
   independent receiver records `B0 43 7F` then `B0 43 00`, and nothing at
   startup or on choosing the port.
 - **Audition:** Patterns, Basic drums, Audition. **Done when:** the pattern
-  plays once on the default output, five bars long.
+  plays once on the default output, four bars long.
 - **Pattern on the guitar:** mount the guitar's USB disk, Patterns, Send to
   guitar. **Done when:** the new `NN-backbeat.mid` is listed as written by
   Ringdown, the factory files are unchanged and locked, and the pattern plays
   from the guitar's Beats menu (first bar once, then four repeating). The
   Patterns screen asks you to eject the volume before unplugging; eject it
   from the system afterwards.
+- **A fill on the guitar:** in Patterns choose Repeat to 4, show bar 4, add
+  snare hits near its end, then Send. **Done when:** the kit panel shows one
+  bar at a time and fits the window, and the guitar plays the fill in every
+  fourth bar only, looping without a gap.
+- **The MIDI mod in a DAW:** write a file with `pattern-export`'s
+  `export_pattern` example and open it. **Done when:** the DAW shows the right
+  tempo, meter and bar count, and the drums land on their General MIDI notes.
 - **Hidden files on the volume:** after a Send, list `/Drums` with hidden
   files shown (`ls -la`, or Explorer with hidden items on). Look for `._*`
   files (macOS writes them on FAT volumes) and `.ringdown-*.tmp` files (left

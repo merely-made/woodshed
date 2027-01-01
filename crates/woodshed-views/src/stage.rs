@@ -504,8 +504,14 @@ fn context_relation_visible(
             from.keyed.as_ref() == Some(focus) || to.keyed.as_ref() == Some(focus)
         })
         || (relation.kind.as_deref() == Some("woodshed:circle-of-fifths")
-            && from.keyed.as_ref().is_some_and(|keyed| keyed.formula_id == "chord:Major")
-            && to.keyed.as_ref().is_some_and(|keyed| keyed.formula_id == "chord:Major"))
+            && from
+                .keyed
+                .as_ref()
+                .is_some_and(|keyed| keyed.formula_id == "chord:Major")
+            && to
+                .keyed
+                .as_ref()
+                .is_some_and(|keyed| keyed.formula_id == "chord:Major"))
 }
 
 pub fn set_graph_swatch_from_snapshot(
@@ -984,6 +990,7 @@ pub struct UiState {
     pub pack_busy: bool,
     pub suggestions: suggestions::SuggestionTray,
     pub pack_notice: String,
+    pub pack_bar: usize,
     pub recorder_observation: looper::RecorderObservation,
     pub stage: StageState,
     pub set: Set,
@@ -1267,6 +1274,7 @@ impl UiState {
             pack_busy: false,
             suggestions: Default::default(),
             pack_notice: String::new(),
+            pack_bar: 0,
             looper: LooperConfig::default(),
             recorder_observation: Default::default(),
             loop_captures: Default::default(),
@@ -1375,7 +1383,9 @@ impl UiState {
     pub fn apply_workspace_event(&mut self, event: WorkspaceEvent) -> WorkspaceOutcome {
         let previous = self.workspace.active_panel();
         let outcome = self.workspace.apply(event);
-        if previous == Some(WorkspacePanel::Arrangement) && previous != self.workspace.active_panel() {
+        if previous == Some(WorkspacePanel::Arrangement)
+            && previous != self.workspace.active_panel()
+        {
             self.arrangement_editor.timing.revoke();
         }
         match outcome {
@@ -2501,47 +2511,81 @@ fn workspace_strip(ui: &UiState) -> UiChild {
         (((ui.viewport_width - 280.) / 34.).floor() as usize).min(panels.len())
     };
     let (shown, hidden) = panels.split_at(count);
-    let buttons: Vec<UiChild> = shown.iter().copied().map(|panel| {
-        let mark = match panel {
-            WorkspacePanel::Overview => "⊞",
-            WorkspacePanel::Practice => "♫",
-            WorkspacePanel::Set => "☷",
-            WorkspacePanel::Related => "◇",
-            WorkspacePanel::Arrangement => "▥",
-            WorkspacePanel::Hocket => "◉",
-            WorkspacePanel::Settings => "⚙",
-        };
-        let selected = active == Some(panel);
-        Box::new(cambium::icon_button(mark, panel.label(), move |ui: &mut UiState, _| {
-            ui.activate_workspace_panel(panel);
-        }).attr("class", if selected { "workspace-panel workspace-panel-active" } else { "workspace-panel" })
-            .attr("aria-pressed", selected.to_string())) as UiChild
-    }).collect();
-    let overflow = (!hidden.is_empty()).then(|| cambium::popover_with_icon(
-        cambium::Popover::new("Workspace panels", &ui.panel_overflow)
-            .with_placement(cambium::PopoverPlacement::BelowEnd)
-            .with_trigger_attr("class", "workspace-overflow"),
-        Some("⋯"),
-        |ui: &mut UiState, event| ui.panel_overflow.apply(event),
-        || {
-            let choices = hidden.iter().copied().map(|panel| {
-                cambium::button(panel.label(), move |ui: &mut UiState, _| {
-                    ui.panel_overflow.close();
+    let buttons: Vec<UiChild> = shown
+        .iter()
+        .copied()
+        .map(|panel| {
+            let mark = match panel {
+                WorkspacePanel::Overview => "⊞",
+                WorkspacePanel::Practice => "♫",
+                WorkspacePanel::Set => "☷",
+                WorkspacePanel::Related => "◇",
+                WorkspacePanel::Arrangement => "▥",
+                WorkspacePanel::Hocket => "◉",
+                WorkspacePanel::Settings => "⚙",
+            };
+            let selected = active == Some(panel);
+            Box::new(
+                cambium::icon_button(mark, panel.label(), move |ui: &mut UiState, _| {
                     ui.activate_workspace_panel(panel);
-                }).attr("aria-pressed", (active == Some(panel)).to_string())
-            }).collect::<Vec<_>>();
-            Some(Box::new(el("div", choices).attr("class", "workspace-choices")))
-        },
-    ));
-    Box::new(el("div", (
-        el("div", (ui.scope_navigation_widget(), ui.scope_trail_widget(), buttons, overflow))
+                })
+                .attr(
+                    "class",
+                    if selected {
+                        "workspace-panel workspace-panel-active"
+                    } else {
+                        "workspace-panel"
+                    },
+                )
+                .attr("aria-pressed", selected.to_string()),
+            ) as UiChild
+        })
+        .collect();
+    let overflow = (!hidden.is_empty()).then(|| {
+        cambium::popover_with_icon(
+            cambium::Popover::new("Workspace panels", &ui.panel_overflow)
+                .with_placement(cambium::PopoverPlacement::BelowEnd)
+                .with_trigger_attr("class", "workspace-overflow"),
+            Some("⋯"),
+            |ui: &mut UiState, event| ui.panel_overflow.apply(event),
+            || {
+                let choices = hidden
+                    .iter()
+                    .copied()
+                    .map(|panel| {
+                        cambium::button(panel.label(), move |ui: &mut UiState, _| {
+                            ui.panel_overflow.close();
+                            ui.activate_workspace_panel(panel);
+                        })
+                        .attr("aria-pressed", (active == Some(panel)).to_string())
+                    })
+                    .collect::<Vec<_>>();
+                Some(Box::new(
+                    el("div", choices).attr("class", "workspace-choices"),
+                ))
+            },
+        )
+    });
+    Box::new(el(
+        "div",
+        (
+            el(
+                "div",
+                (
+                    ui.scope_navigation_widget(),
+                    ui.scope_trail_widget(),
+                    buttons,
+                    overflow,
+                ),
+            )
             .attr("class", "workspace-strip"),
-        ui.scope_navigation_notice.as_ref().map(|notice| {
-            el("span", text(notice.clone()))
-                .attr("class", "scope-navigation-notice")
-                .attr("role", "alert")
-        }),
-    )))
+            ui.scope_navigation_notice.as_ref().map(|notice| {
+                el("span", text(notice.clone()))
+                    .attr("class", "scope-navigation-notice")
+                    .attr("role", "alert")
+            }),
+        ),
+    ))
 }
 
 fn header(ui: &UiState) -> UiChild {
@@ -3147,11 +3191,14 @@ pub(super) fn board(ui: &UiState) -> UiChild {
             }
             Box::new(clickable(
                 el("div", text(label_text))
-                    .attr("class", if d.is_root {
-                        format!("{class} fret-root")
-                    } else {
-                        class.to_owned()
-                    })
+                    .attr(
+                        "class",
+                        if d.is_root {
+                            format!("{class} fret-root")
+                        } else {
+                            class.to_owned()
+                        },
+                    )
                     .attr("role", "button")
                     .attr("aria-label", a11y)
                     .attr(
@@ -4184,7 +4231,13 @@ mod evidence_tests {
                 delta: (0.12, -0.08),
             },
         );
-        ui.handle_set_graph_event(&snapshot, GraphCanvasEvent::Zoom { anchor: (0.62, 0.42), factor: 2.0 });
+        ui.handle_set_graph_event(
+            &snapshot,
+            GraphCanvasEvent::Zoom {
+                anchor: (0.62, 0.42),
+                factor: 2.0,
+            },
+        );
         assert!((ui.set_graph_viewport.pan.0 - 0.12).abs() < 1e-6);
         assert!((ui.set_graph_viewport.pan.1 + 0.08).abs() < 1e-6);
         assert_eq!(ui.set_graph_viewport.zoom, 2.0);
@@ -4194,9 +4247,21 @@ mod evidence_tests {
             "camera gestures cannot reorder Set truth"
         );
 
-        ui.handle_set_graph_event(&snapshot, GraphCanvasEvent::Zoom { anchor: (0.62, 0.42), factor: 100.0 });
+        ui.handle_set_graph_event(
+            &snapshot,
+            GraphCanvasEvent::Zoom {
+                anchor: (0.62, 0.42),
+                factor: 100.0,
+            },
+        );
         assert_eq!(ui.set_graph_viewport.zoom, 8.0);
-        ui.handle_set_graph_event(&snapshot, GraphCanvasEvent::Zoom { anchor: (0.62, 0.42), factor: 0.001 });
+        ui.handle_set_graph_event(
+            &snapshot,
+            GraphCanvasEvent::Zoom {
+                anchor: (0.62, 0.42),
+                factor: 0.001,
+            },
+        );
         assert_eq!(ui.set_graph_viewport.zoom, 0.25);
     }
 

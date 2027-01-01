@@ -215,6 +215,13 @@ impl Processor {
         };
         match next {
             Some(index) if index < program.cards.len() => {
+                // Playing on carries the rhythm into its next bar; a jump restarts it.
+                self.program_rhythm_bars = match (&self.click, requested) {
+                    (Some(click), None) => {
+                        self.program_rhythm_bars + click.bars_through(self.program_click_last_step)
+                    },
+                    _ => 0,
+                };
                 self.program_card_index = index;
                 self.program_event_index = 0;
                 self.program_tick_phase_q32 = 0;

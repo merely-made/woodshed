@@ -1,11 +1,17 @@
-use crate::{SequencerPattern, Step, Sound};
+use crate::{SequencerPattern, Sound, Step};
 
 pub fn frames_for_bar(pattern: &SequencerPattern, rate: u32) -> Result<usize, crate::PatternError> {
     pattern.validate()?;
-    let frames = audio_primitives::frames_per_bar(rate, pattern.bpm,
-        pattern.time_signature.numerator, pattern.time_signature.denominator);
+    let frames = audio_primitives::frames_per_bar(
+        rate,
+        pattern.bpm,
+        pattern.time_signature.numerator,
+        pattern.time_signature.denominator,
+    );
     if frames > 4_194_304 || frames == 0 {
-        return Err(crate::PatternError("Drum bar exceeds render resource bound".into()));
+        return Err(crate::PatternError(
+            "Drum bar exceeds render resource bound".into(),
+        ));
     }
     Ok(frames)
 }
@@ -22,7 +28,12 @@ pub fn render_pattern(
     render_frames(pattern, sample_rate_hz, total_frames, channels)
 }
 
-pub fn render_frames(pattern: SequencerPattern, sample_rate_hz: f32, total_frames: usize, channels: u16) -> Vec<f32> {
+pub fn render_frames(
+    pattern: SequencerPattern,
+    sample_rate_hz: f32,
+    total_frames: usize,
+    channels: u16,
+) -> Vec<f32> {
     let chs = channels.max(1) as usize;
     let mut state = PatternRenderState::new(pattern, sample_rate_hz);
     state.playing = true;
@@ -60,7 +71,12 @@ struct PatternRenderState {
 
 impl PatternRenderState {
     pub(crate) fn new(pattern: SequencerPattern, sample_rate: f32) -> Self {
-        let beat_frames = audio_primitives::frames_per_beat(sample_rate as u32, pattern.bpm, pattern.time_signature.denominator).max(1);
+        let beat_frames = audio_primitives::frames_per_beat(
+            sample_rate as u32,
+            pattern.bpm,
+            pattern.time_signature.denominator,
+        )
+        .max(1);
         Self {
             pattern,
             sample_rate,
@@ -88,13 +104,16 @@ fn process_buffer(state: &mut PatternRenderState, output: &mut [f32], channels: 
     let bpm = state.pattern.bpm;
     let dpb = state.pattern.subdivision.divisions_per_beat as f32;
     let beat_frames = audio_primitives::frames_per_beat(
-        state.sample_rate as u32, bpm, state.pattern.time_signature.denominator,
-    ).max(1);
+        state.sample_rate as u32,
+        bpm,
+        state.pattern.time_signature.denominator,
+    )
+    .max(1);
     if beat_frames != state.beat_frames {
         state.step_position = state.step_position / state.beat_frames as f64 * beat_frames as f64;
         state.beat_frames = beat_frames;
     }
-    let steps_per_bar = state.pattern.steps_per_bar();
+    let step_count = state.pattern.step_count();
     let sample_rate = state.sample_rate;
 
     for frame in 0..frames {
@@ -103,13 +122,13 @@ fn process_buffer(state: &mut PatternRenderState, output: &mut [f32], channels: 
         let step_idx = step_pos as i64;
 
         if step_idx > state.last_step {
-            let step_in_bar = step_idx as usize % steps_per_bar;
+            let step = step_idx as usize % step_count;
             let triggers: Vec<(Sound, bool)> = state
                 .pattern
                 .tracks
                 .iter()
                 .filter(|t| !t.muted)
-                .filter_map(|t| match t.steps.get(step_in_bar)? {
+                .filter_map(|t| match t.steps.get(step)? {
                     Step::Empty => None,
                     Step::Active { accent } => Some((t.sound.clone(), *accent)),
                 })

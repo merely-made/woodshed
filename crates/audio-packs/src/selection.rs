@@ -1,6 +1,6 @@
 use crate::{LoadedPack, PackError, PackSnapshot};
 use audio_pattern::{
-    SequencerPattern, Sound, Step,
+    MAX_BARS, SequencerPattern, Sound, Step,
     midi::{MidiExport, MidiVoice},
 };
 use serde::{Deserialize, Serialize};
@@ -48,6 +48,12 @@ pub enum PackEdit {
         from: usize,
         to: usize,
     },
+    /// Repeat the whole pattern until it is this many bars long.
+    ExtendTo(usize),
+    /// Put a copy of this bar right after it.
+    DuplicateBar(usize),
+    ClearBar(usize),
+    RemoveBar(usize),
 }
 
 impl PackSelection {
@@ -141,7 +147,46 @@ impl PackSelection {
             return Err(PackError("Rhythm changed; retry the edit.".into()));
         }
         let mut next = self.clone();
+        let (bars, length) = (next.pattern.bars(), next.pattern.steps_per_bar());
+        let steps_of = |bar: usize| {
+            (bar < bars)
+                .then(|| bar * length..(bar + 1) * length)
+                .ok_or_else(|| PackError("Bar is unavailable".into()))
+        };
         match edit {
+            PackEdit::ExtendTo(target) => {
+                if target <= bars || target > MAX_BARS {
+                    return Err(PackError(format!(
+                        "A {bars}-bar pattern can be extended to at most {MAX_BARS} bars"
+                    )));
+                }
+                for track in &mut next.pattern.tracks {
+                    let steps = track.steps.iter().copied().cycle();
+                    track.steps = steps.take(target * length).collect();
+                }
+            },
+            PackEdit::DuplicateBar(bar) => {
+                let steps = steps_of(bar)?;
+                for track in &mut next.pattern.tracks {
+                    let copy = track.steps[steps.clone()].to_vec();
+                    track.steps.splice(steps.end..steps.end, copy);
+                }
+            },
+            PackEdit::ClearBar(bar) => {
+                let steps = steps_of(bar)?;
+                for track in &mut next.pattern.tracks {
+                    track.steps[steps.clone()].fill(Step::Empty);
+                }
+            },
+            PackEdit::RemoveBar(bar) => {
+                let steps = steps_of(bar)?;
+                if bars == 1 {
+                    return Err(PackError("A pattern keeps at least one bar".into()));
+                }
+                for track in &mut next.pattern.tracks {
+                    track.steps.drain(steps.clone());
+                }
+            },
             PackEdit::CycleStep { track, step } => {
                 let value = next
                     .pattern

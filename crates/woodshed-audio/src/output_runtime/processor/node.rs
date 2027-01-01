@@ -47,6 +47,7 @@ impl AudioNode for OutputNode {
             click_position: 0.0,
             last_click: None,
             song_last_beat: None,
+            song_rhythm_bars: 0,
             song_last_measure: None,
             click_voices: std::array::from_fn(|_| None),
             song_voices: std::array::from_fn(|_| None),
@@ -85,6 +86,7 @@ impl AudioNode for OutputNode {
             current_frame: 0,
             program_tail_started: false,
             program_click_last_step: None,
+            program_rhythm_bars: 0,
             program_tick_step_q32: 0,
             program_event_due_frame: None,
             program_event_group_base: None,
@@ -143,6 +145,7 @@ impl AudioNodeProcessor for Processor {
                         self.replace = self.backing.as_ref().is_some_and(|b| b.replace);
                         if *reset {
                             self.cursor = Default::default();
+                            self.song_rhythm_bars = 0;
                             self.start_playing(*playing);
                         }
                     },
@@ -211,6 +214,7 @@ impl AudioNodeProcessor for Processor {
                         }
                         self.transport_revision += 1;
                         self.cursor = Default::default();
+                        self.song_rhythm_bars = 0;
                         self.count_in = 0;
                         self.clear_voices();
                         self.song_last_beat = None;
@@ -238,6 +242,7 @@ impl AudioNodeProcessor for Processor {
                                 bar_idx: target,
                                 sample_in_bar: 0,
                             };
+                            self.song_rhythm_bars = 0;
                             self.count_in = 0;
                             self.clear_voices();
                             self.song_last_beat = None;
@@ -325,6 +330,7 @@ impl AudioNodeProcessor for Processor {
                             self.program_event_token = None;
                             self.program_tail_started = false;
                             self.program_click_last_step = None;
+                            self.program_rhythm_bars = 0;
                             self.program_event_due_frame = None;
                             self.program_click_last_beat = None;
                         }
@@ -496,7 +502,7 @@ impl AudioNodeProcessor for Processor {
                             / u64::from(click.divisions.max(1)))
                         .max(1)
                 };
-                (step % click.steps.len().max(1) as u64) as usize
+                click.index(self.program_rhythm_bars, step)
             })
         } else {
             self.click.as_ref().map_or(0, |c| {

@@ -8,4 +8,4 @@ mod validation;
 
 pub use sequencer::{SequencerPattern, Step, Subdivision, TimeSignature, Track};
 pub use sound::{SampleBuffer, Sound};
-pub use validation::PatternError;
+pub use validation::{MAX_BARS, PatternError};

@@ -26,6 +26,10 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
 
 ## Active Plans
 
+- [Longer patterns and export mods](2027-01-01_patterns_and_export_mods_plan.md)
+  — **In progress.** Patterns of up to 64 bars, and a WebAssembly mod that
+  writes them as MIDI files. Open: an app that loads the mod, and hands-on
+  checks.
 - [Practice comparisons and playable transitions](2026-12-13_practice_transitions_plan.md)
   — **Implementation in progress.** Catalog-led neck, degree grid, playable
   positions and authored changes between exact Card occurrences. Fit or

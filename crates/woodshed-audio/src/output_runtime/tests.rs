@@ -489,10 +489,13 @@ fn unsupported_rates_and_aggregate_resources_are_rejected_before_publication() {
     click.tracks[0].sound = Sound::Click {
         frequency_hz: 800.0,
         accent_frequency_hz: 1200.0,
-        duration_seconds: 1000.0,
+        duration_seconds: 10_000.0,
         amplitude: 0.4,
     };
-    assert!(r.set_click_pattern(click).is_err());
+    assert!(
+        r.set_click_pattern(click).is_err(),
+        "the accent and the plain click are two buffers of ten million frames"
+    );
 }
 
 #[test]
@@ -555,6 +558,9 @@ mod selected_capture_tests;
 
 #[path = "tests/program.rs"]
 mod program;
+
+#[path = "tests/rhythm.rs"]
+mod rhythm;
 
 #[path = "tests/tones.rs"]
 mod tones;

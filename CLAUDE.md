@@ -61,6 +61,8 @@ crates/
                      host WAV loading, no device/runtime or product authority.
   audio-pack-views/  Shared Cambium controls over product-owned kit selections;
                      source-qualified musical edits, no I/O or transport.
+  pattern-export/    The `mere:music` WIT world for exporter mods and the
+                     sandboxed loader any app can use; no UI.
   woodshed-instrument/ Standard MIDI ports/messages/clock and optional BLE
                      peripheral output on the same writer; no private protocol
                      dependencies. Consumed by woodshed-audio and Ringdown.
@@ -105,6 +107,8 @@ crates/
   woodshed-web/      The same views and audio backend in a browser, live at
                      mer3ly.net/woodshed. No microphone, MIDI or saving yet.
   woodshed-graph/    Theory catalog projected into the chartulary graph.
+midi-export-guest/   The first exporter mod: audio-pattern's MIDI writer as a
+                     WebAssembly component, in its own nested workspace.
 ports/
   hocket/            Independently released loop recorder workspace.
   redshank/          Independently released listening and annotation workspace.

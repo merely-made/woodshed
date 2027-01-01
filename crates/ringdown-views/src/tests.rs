@@ -568,3 +568,6 @@ fn keyboard_highlight_distinguishes_the_pending_message_type() {
     assert_ne!(background(1), background(2));
     assert!(host.state().commands.is_empty());
 }
+
+#[path = "pattern_bars_tests.rs"]
+mod pattern_bars;

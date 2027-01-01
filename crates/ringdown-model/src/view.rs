@@ -56,6 +56,8 @@ pub struct PatternsView {
     pub meter: Option<(u8, u8)>,
     pub bpm: Option<f32>,
     pub export: GuitarExport,
+    /// Bars in the pattern itself; 0 with no kit.
+    pub pattern_bars: usize,
     pub bars: Option<u32>,
     pub untested_on_guitar: bool,
     pub refusal: Option<String>,

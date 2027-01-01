@@ -3,7 +3,7 @@
 Ringdown is an experimental desktop and CLI controller for a HyVibe smart
 guitar, hosted as an independent Cargo workspace under Woodshed's
 `ports/ringdown`. Trigger actions from a screen pad, keyboard key, or MIDI
-controller, prepare setups, and write five-bar drum patterns (`1` lead-in + `4`
+controller, prepare setups, and write drum patterns (one lead-in bar, then 2 to 16
 looping bars) to the mounted `HYVIBE` USB volume.
 
 A *ringdown* is how a resonating body decays once it stops being driven, such

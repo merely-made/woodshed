@@ -156,6 +156,21 @@ pub struct GuitarExport {
     pub intro: Intro,
     pub body_bars: u8,
 }
+impl GuitarExport {
+    /// The bars the guitar repeats for a pattern this long: the chosen count when
+    /// the pattern fits it a whole number of times, else the shortest count the
+    /// pattern does fill. `refusal` in the export judges the result.
+    pub fn body_for(self, pattern_bars: usize) -> u8 {
+        let pattern = pattern_bars.max(1);
+        let fits = |bars: &u8| usize::from(*bars).is_multiple_of(pattern);
+        if fits(&self.body_bars) {
+            return self.body_bars;
+        }
+        let even = pattern * (1 + pattern % 2);
+        let offered = GUITAR_BODY_BARS.into_iter().find(fits);
+        offered.unwrap_or_else(|| u8::try_from(even).unwrap_or(u8::MAX))
+    }
+}
 impl Default for GuitarExport {
     fn default() -> Self {
         Self {

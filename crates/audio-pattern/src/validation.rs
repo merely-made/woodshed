@@ -1,5 +1,8 @@
 use crate::{SequencerPattern, Sound};
 
+pub const MAX_BARS: usize = 64;
+const MAX_STEPS: usize = 4096;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PatternError(pub String);
 
@@ -31,13 +34,15 @@ impl SequencerPattern {
                 "Pattern meter, subdivisions or track count exceed supported bounds",
             ));
         }
+        let length = self.step_count();
+        if self.bars() > MAX_BARS || length > MAX_STEPS {
+            return Err(invalid("Pattern is longer than 64 bars or 4096 steps"));
+        }
         for track in &self.tracks {
-            if track.name.trim().is_empty()
-                || track.name.len() > 128
-                || track.steps.len() != self.steps_per_bar()
+            if track.name.trim().is_empty() || track.name.len() > 128 || track.steps.len() != length
             {
                 return Err(invalid(
-                    "Every track needs a name and exactly one bar of steps",
+                    "Every track needs a name and the same whole number of bars of steps",
                 ));
             }
             match &track.sound {

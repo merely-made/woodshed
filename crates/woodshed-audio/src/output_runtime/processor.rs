@@ -86,6 +86,7 @@ pub(super) struct PreparedBacking {
 
 pub(super) struct PreparedClick {
     steps: Vec<Option<ArcGc<SampleBuffer>>>,
+    steps_per_bar: u64,
     divisions: u32,
     beat_unit: u8,
 }
@@ -264,6 +265,7 @@ struct Processor {
     click_position: f64,
     last_click: Option<u64>,
     song_last_beat: Option<u64>,
+    song_rhythm_bars: u64,
     song_last_measure: Option<u64>,
     click_voices: [Option<Voice>; 8],
     song_voices: [Option<Voice>; 8],
@@ -302,6 +304,7 @@ struct Processor {
     current_frame: u64,
     program_tail_started: bool,
     program_click_last_step: Option<u64>,
+    program_rhythm_bars: u64,
     program_tick_step_q32: u64,
     program_event_due_frame: Option<(usize, u64)>,
     program_event_group_base: Option<(ProgramPosition, u64)>,

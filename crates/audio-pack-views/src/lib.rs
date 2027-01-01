@@ -12,8 +12,16 @@ pub enum PackAction {
     Clear,
     ExportMidi,
     AddLoop,
-    Pattern { revision: String, id: String },
-    Edit { revision: String, edit: PackEdit },
+    Pattern {
+        revision: String,
+        id: String,
+    },
+    Edit {
+        revision: String,
+        edit: PackEdit,
+    },
+    /// Show this bar's steps. The host keeps it as view state.
+    ShowBar(usize),
 }
 
 #[derive(Clone, Copy)]
@@ -28,11 +36,22 @@ pub fn panel<S: 'static>(
     notice: &str,
     busy: bool,
     add_loop: bool,
+    bar: usize,
     act: fn(&mut S, PackAction),
 ) -> Child<S> {
-    panel_with_classes(selection, notice, busy, add_loop, act, PanelClasses {
-        panel: "audio-pack-panel", button: "t-btn", row: "transport",
-    })
+    panel_with_classes(
+        selection,
+        notice,
+        busy,
+        add_loop,
+        bar,
+        act,
+        PanelClasses {
+            panel: "audio-pack-panel",
+            button: "t-btn",
+            row: "transport",
+        },
+    )
 }
 
 pub fn panel_with_classes<S: 'static>(
@@ -40,6 +59,7 @@ pub fn panel_with_classes<S: 'static>(
     notice: &str,
     busy: bool,
     add_loop: bool,
+    bar: usize,
     act: fn(&mut S, PackAction),
     classes: PanelClasses,
 ) -> Child<S> {
@@ -52,7 +72,12 @@ pub fn panel_with_classes<S: 'static>(
         ),
     ];
     if busy {
-        return Box::new(el("section", children).attr("aria-label", "Drum kit").attr("class", classes.panel).attr("style", "display:flex;flex-direction:column"));
+        return Box::new(
+            el("section", children)
+                .attr("aria-label", "Drum kit")
+                .attr("class", classes.panel)
+                .attr("style", "display:flex;flex-direction:column"),
+        );
     }
     let controls: Vec<Child<S>> = [
         ("Basic drums", PackAction::Bundled, "pack-bundled"),
@@ -104,6 +129,15 @@ pub fn panel_with_classes<S: 'static>(
             })
             .collect();
         children.push(Box::new(el("div", choices).attr("class", classes.row)));
+        let bars = p.bars();
+        let bar = bar.min(bars - 1);
+        children.push(bar_row(bar, bars, &revision, act, classes));
+        let shown = bar * p.steps_per_bar();
+        let place = if bars > 1 {
+            format!(" bar {}", bar + 1)
+        } else {
+            String::new()
+        };
         for (track, t) in p.tracks.iter().enumerate() {
             let mut row: Vec<Child<S>> = vec![Box::new(el("span", text(&t.name)))];
             for (label, edit) in [
@@ -134,7 +168,10 @@ pub fn panel_with_classes<S: 'static>(
                 .steps
                 .iter()
                 .enumerate()
+                .skip(shown)
+                .take(p.steps_per_bar())
                 .map(|(step, value)| {
+                    let number = step - shown + 1;
                     let label = match value {
                         Step::Empty => "·",
                         Step::Active { accent: false } => "●",
@@ -146,12 +183,12 @@ pub fn panel_with_classes<S: 'static>(
                     };
                     let mut cell: Vec<Child<S>> = vec![Box::new(
                         button(
-                            format!("{} {label}", step + 1),
+                            format!("{number} {label}"),
                             move |s: &mut S, _: cambium::PointerClick| act(s, action.clone()),
                         )
                         .attr(
                             "aria-label",
-                            format!("{} step {} {label}", t.name, step + 1),
+                            format!("{}{place} step {number} {label}", t.name),
                         )
                         .attr("data-action", format!("pack-step-{track}-{step}"))
                         .attr("class", classes.button),
@@ -184,15 +221,17 @@ pub fn panel_with_classes<S: 'static>(
                                     })
                                     .attr(
                                         "aria-label",
-                                        format!("Move {} step {} {label}", t.name, step + 1),
+                                        format!("Move {}{place} step {number} {label}", t.name),
                                     )
                                     .attr("class", classes.button),
                                 ));
                             }
                         }
                     }
-                    Box::new(el("div", cell).attr("style", "display:flex;gap:2px;align-items:center;flex-shrink:0"))
-                        as Child<S>
+                    Box::new(el("div", cell).attr(
+                        "style",
+                        "display:flex;gap:2px;align-items:center;flex-shrink:0",
+                    )) as Child<S>
                 })
                 .collect();
             children.push(Box::new(el("div", steps).attr(
@@ -224,4 +263,83 @@ pub fn panel_with_classes<S: 'static>(
             .attr("class", classes.panel)
             .attr("style", "display:flex;flex-direction:column"),
     )
+}
+
+const LENGTHS: [usize; 5] = [2, 4, 8, 12, 16];
+
+fn bar_row<S: 'static>(
+    bar: usize,
+    bars: usize,
+    revision: &str,
+    act: fn(&mut S, PackAction),
+    classes: PanelClasses,
+) -> Child<S> {
+    let control = |label: String, name: String, action: PackAction| {
+        button(label, move |s: &mut S, _: cambium::PointerClick| {
+            act(s, action.clone())
+        })
+        .attr("aria-label", name)
+        .attr("class", classes.button)
+    };
+    let edit = |label: &str, name: String, edit: PackEdit| {
+        let revision = revision.to_string();
+        Box::new(control(
+            label.into(),
+            name,
+            PackAction::Edit { revision, edit },
+        )) as Child<S>
+    };
+    let mut row: Vec<Child<S>> = vec![Box::new(el(
+        "span",
+        text(format!("Bar {} of {bars}", bar + 1)),
+    ))];
+    if bars > 1 {
+        row.extend((0..bars).map(|index| {
+            let number = index + 1;
+            let label = if index == bar {
+                format!("[{number}]")
+            } else {
+                number.to_string()
+            };
+            Box::new(
+                control(
+                    label,
+                    format!("Show bar {number}"),
+                    PackAction::ShowBar(index),
+                )
+                .attr("aria-pressed", (index == bar).to_string()),
+            ) as Child<S>
+        }));
+    }
+    let number = bar + 1;
+    row.push(edit(
+        "Duplicate bar",
+        format!("Duplicate bar {number}"),
+        PackEdit::DuplicateBar(bar),
+    ));
+    row.push(edit(
+        "Clear bar",
+        format!("Clear bar {number}"),
+        PackEdit::ClearBar(bar),
+    ));
+    if bars > 1 {
+        row.push(edit(
+            "Remove bar",
+            format!("Remove bar {number}"),
+            PackEdit::RemoveBar(bar),
+        ));
+    }
+    row.extend(
+        LENGTHS
+            .into_iter()
+            .filter(|length| *length > bars)
+            .map(|length| {
+                edit(
+                    &format!("Repeat to {length}"),
+                    format!("Repeat the pattern to {length} bars"),
+                    PackEdit::ExtendTo(length),
+                )
+            }),
+    );
+    Box::new(el("div", row).attr("class", classes.row))
 }

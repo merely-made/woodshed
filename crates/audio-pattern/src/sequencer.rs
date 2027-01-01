@@ -65,6 +65,8 @@ pub struct Track {
     pub muted: bool,
 }
 
+/// Every track holds the same whole number of bars; the length is read from
+/// the steps, never stored beside them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SequencerPattern {
     pub bpm: f32,
@@ -78,8 +80,34 @@ impl SequencerPattern {
         self.time_signature.numerator as usize * self.subdivision.divisions_per_beat as usize
     }
 
+    pub fn bars(&self) -> usize {
+        let steps = self.tracks.first().map_or(0, |track| track.steps.len());
+        (steps / self.steps_per_bar().max(1)).max(1)
+    }
+
+    pub fn step_count(&self) -> usize {
+        self.bars() * self.steps_per_bar()
+    }
+
+    /// One bar on its own, with the same tracks. A bar past the end is silent.
+    pub fn bar(&self, index: usize) -> Self {
+        let length = self.steps_per_bar();
+        let mut bar = self.clone();
+        for track in &mut bar.tracks {
+            let steps = track.steps.iter().copied().skip(index * length);
+            track.steps = steps
+                .chain(std::iter::repeat(Step::Empty))
+                .take(length)
+                .collect();
+        }
+        bar
+    }
+
     pub fn step_duration(&self) -> Duration {
-        let secs = 60.0 * 4.0 / (self.bpm * self.time_signature.denominator.max(1) as f32 * self.subdivision.divisions_per_beat.max(1) as f32);
+        let secs = 60.0 * 4.0
+            / (self.bpm
+                * self.time_signature.denominator.max(1) as f32
+                * self.subdivision.divisions_per_beat.max(1) as f32);
         Duration::from_secs_f32(secs)
     }
 
@@ -232,6 +260,19 @@ mod tests {
         assert_eq!(restored.tracks[0].name, original.tracks[0].name);
         assert_eq!(restored.tracks[0].steps, original.tracks[0].steps);
         assert_eq!(restored.tracks[0].muted, original.tracks[0].muted);
+    }
+
+    #[test]
+    fn bars_are_read_from_the_steps() {
+        let mut p =
+            SequencerPattern::metronome(120.0, TimeSignature::new(3, 4), Subdivision::EIGHTH);
+        assert_eq!((p.bars(), p.step_count()), (1, 6));
+        p.tracks[0].steps.extend([Step::Empty; 6]);
+        p.tracks[0].steps[11] = Step::Active { accent: true };
+        assert_eq!((p.bars(), p.step_count()), (2, 12));
+        assert_eq!(p.bar(1).tracks[0].steps[5], Step::Active { accent: true });
+        assert_eq!(p.bar(0).tracks[0].steps, p.tracks[0].steps[..6]);
+        assert_eq!(p.bar(2).tracks[0].steps, [Step::Empty; 6]);
     }
 
     #[test]

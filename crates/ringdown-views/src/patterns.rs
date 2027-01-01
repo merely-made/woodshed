@@ -13,7 +13,10 @@ pub enum PatternRequest {
 }
 
 fn queue(view: &mut ViewState, action: PackAction) {
-    view.pattern_requests.push(PatternRequest::Pack(action));
+    match action {
+        PackAction::ShowBar(bar) => view.pattern_bar = bar,
+        action => view.pattern_requests.push(PatternRequest::Pack(action)),
+    }
 }
 
 fn request<S: 'static, F>(
@@ -129,19 +132,21 @@ where
         )
         .attr("class", "rd-row"),
     ));
+    let body_bars = p.export.body_for(p.pattern_bars);
     let lengths: Vec<Child<S>> = GUITAR_BODY_BARS
         .into_iter()
-        .map(|body_bars| {
-            let on = p.export.body_bars == body_bars;
+        .filter(|bars| usize::from(*bars).is_multiple_of(p.pattern_bars.max(1)))
+        .map(|offered| {
+            let on = body_bars == offered;
             let dispatch = ctx.dispatch.clone();
             let export = GuitarExport {
-                body_bars,
+                body_bars: offered,
                 ..p.export
             };
             Box::new(clickable(
                 button(
-                    &body_bars.to_string(),
-                    &format!("Repeat {body_bars} bars"),
+                    &offered.to_string(),
+                    &format!("Repeat {offered} bars"),
                     if on { "rd-btn rd-on" } else { "rd-btn" },
                     true,
                 )
@@ -159,8 +164,7 @@ where
     ));
     let shape = match p.bars {
         Some(bars) => format!(
-            "One lead-in bar, then {} bars the guitar repeats ({bars} bars in the file).",
-            p.export.body_bars
+            "One lead-in bar, then {body_bars} bars the guitar repeats ({bars} bars in the file)."
         ),
         None => p
             .problem
@@ -258,7 +262,14 @@ where
         .clone()
         .unwrap_or_else(|| "Load a kit to start.".into());
     let panel = cambium::map_state(
-        audio_pack_views::panel::<ViewState>(host.kit.as_ref(), &notice, false, false, queue),
+        audio_pack_views::panel::<ViewState>(
+            host.kit.as_ref(),
+            &notice,
+            false,
+            false,
+            view.pattern_bar,
+            queue,
+        ),
         move |s: &mut S| lens(s),
     );
     let tempo = snapshot.patterns.bpm;

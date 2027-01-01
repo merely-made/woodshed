@@ -173,18 +173,45 @@ impl PreparedBacking {
     }
 }
 impl PreparedClick {
+    /// The step to strike `step` steps into a Card, after `bars` of this rhythm.
+    pub fn index(&self, bars: u64, step: u64) -> usize {
+        let position = bars.wrapping_mul(self.steps_per_bar).wrapping_add(step);
+        (position % self.steps.len().max(1) as u64) as usize
+    }
+    /// Bars begun by the time a Card ends on `last` step.
+    pub fn bars_through(&self, last: Option<u64>) -> u64 {
+        last.map_or(0, |step| step / self.steps_per_bar.max(1) + 1)
+    }
     pub fn prepare(pattern: &SequencerPattern, rate: u32) -> Result<Self, OutputError> {
         if !pattern.bpm.is_finite()
             || pattern.bpm <= 0.0
             || pattern.steps_per_bar() == 0
             || pattern.steps_per_bar() > 1024
+            || pattern.bars() > audio_pattern::MAX_BARS
             || pattern.tracks.len() > 64
         {
             return Err(err("click pattern exceeds supported bounds"));
         }
-        let mut lengths = Vec::with_capacity(pattern.steps_per_bar());
+        // Steps that strike the same voices share one buffer, so a repeated bar
+        // costs no more memory than the first.
+        let struck = |idx: usize| -> Vec<Option<bool>> {
+            let hit = |track: &crate::Track| match track.steps.get(idx) {
+                Some(crate::Step::Active { accent }) if !track.muted => Some(*accent),
+                _ => None,
+            };
+            pattern.tracks.iter().map(hit).collect()
+        };
+        let mut shared = std::collections::BTreeMap::new();
+        let source: Vec<usize> = (0..pattern.step_count())
+            .map(|idx| *shared.entry(struck(idx)).or_insert(idx))
+            .collect();
+        let mut lengths = Vec::with_capacity(pattern.step_count());
         let mut total = 0usize;
-        for idx in 0..pattern.steps_per_bar() {
+        for (idx, &first) in source.iter().enumerate() {
+            if first != idx {
+                lengths.push(0);
+                continue;
+            }
             let mut longest = 0usize;
             for track in &pattern.tracks {
                 if track.muted || !matches!(track.steps.get(idx), Some(crate::Step::Active { .. }))
@@ -226,8 +253,12 @@ impl PreparedClick {
             }
             lengths.push(longest);
         }
-        let mut steps = Vec::with_capacity(pattern.steps_per_bar());
+        let mut steps: Vec<Option<ArcGc<SampleBuffer>>> = Vec::with_capacity(source.len());
         for (idx, &length) in lengths.iter().enumerate() {
+            if source[idx] != idx {
+                steps.push(steps[source[idx]].clone());
+                continue;
+            }
             let mut data: Vec<f32> = vec![0.0; length];
             for track in &pattern.tracks {
                 if track.muted {
@@ -278,6 +309,7 @@ impl PreparedClick {
         }
         Ok(Self {
             steps,
+            steps_per_bar: pattern.steps_per_bar() as u64,
             divisions: pattern.subdivision.divisions_per_beat.max(1) as u32,
             beat_unit: pattern.time_signature.denominator,
         })

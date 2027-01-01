@@ -3,7 +3,11 @@ use audio_pattern::{SequencerPattern, Sound, midi::MidiVoice};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const CAPABILITIES: [&str; 3] = ["sample.mono.v1", "step.one_bar.v1", "midi.smf0.v1"];
+/// A pack names the first two and one of the step capabilities. A pattern longer
+/// than one bar needs `step.bars.v1`, so an older reader refuses it by name.
+pub const CAPABILITIES: [&str; 4] = ["sample.mono.v1", "midi.smf0.v1", ONE_BAR, BARS];
+const ONE_BAR: &str = "step.one_bar.v1";
+const BARS: &str = "step.bars.v1";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -53,7 +57,11 @@ impl PackDefinition {
             ));
         }
         let required: BTreeSet<_> = self.requires.iter().map(String::as_str).collect();
-        if required.len() != self.requires.len() || required != BTreeSet::from(CAPABILITIES) {
+        let [sample, midi, ..] = CAPABILITIES;
+        let complete = [ONE_BAR, BARS]
+            .iter()
+            .any(|steps| required == BTreeSet::from([sample, midi, *steps]));
+        if required.len() != self.requires.len() || !complete {
             return Err(PackError(format!(
                 "Pack requires unsupported or incomplete capabilities; supported: {}",
                 CAPABILITIES.join(", ")
@@ -150,6 +158,18 @@ impl PackDefinition {
                 }
             }
             audio_pattern::midi::export_midi(pattern, &self.mappings(pattern))?;
+        }
+        Ok(())
+    }
+
+    /// Holds for what a pack ships, not for a player's longer edit of it.
+    pub(crate) fn validate_authored(&self) -> Result<(), PackError> {
+        self.validate()?;
+        let long = self.patterns.values().any(|pattern| pattern.bars() > 1);
+        if long && !self.requires.iter().any(|name| name == BARS) {
+            return Err(PackError(format!(
+                "A pattern longer than one bar needs the {BARS} capability"
+            )));
         }
         Ok(())
     }

@@ -2,6 +2,10 @@ use super::*;
 
 impl HocketApp {
     pub fn pack_action(&mut self, action: audio_pack_views::PackAction) {
+        if let audio_pack_views::PackAction::ShowBar(bar) = action {
+            self.pack_bar = bar;
+            return;
+        }
         if !self.services.packs {
             return;
         }
@@ -69,6 +73,7 @@ impl HocketApp {
                     .map_err(|e| e.to_string())?;
                 self.submit(Command::ExportMidi { selection });
             },
+            PackAction::ShowBar(_) => {},
             PackAction::AddLoop => {
                 let selection = self
                     .recorder
@@ -84,6 +89,16 @@ impl HocketApp {
                         "Choose a kit pattern with the project's meter before adding a loop."
                             .into(),
                     );
+                }
+                let (held, loop_bars) = (
+                    selection.pattern().bars(),
+                    self.recorder.session.bars_per_phrase,
+                );
+                if !usize::from(loop_bars).is_multiple_of(held) {
+                    return Err(format!(
+                        "This pattern is {held} bars long and the project's loops are \
+                         {loop_bars}; the pattern has to fit the loop a whole number of times."
+                    ));
                 }
                 let index = self
                     .recorder

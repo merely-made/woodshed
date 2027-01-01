@@ -1,0 +1,24 @@
+[workspace]
+
+[package]
+rust-version = "1.97.1"
+name = "midi-export-guest"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+description = "Writes a step pattern as a standard MIDI file, as a mere:music pattern-exporter component"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+audio-pattern = { path = "../crates/audio-pattern" }
+wit-bindgen = { version = "0.58", default-features = false, features = ["macros", "realloc"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

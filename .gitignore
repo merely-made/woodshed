@@ -3,6 +3,7 @@
 /validation/*/target
 /authority-guest/target/
 /authority-guest/wit/
+/midi-export-guest/target/
 /dist
 /.cargo/config.toml
 .idea/

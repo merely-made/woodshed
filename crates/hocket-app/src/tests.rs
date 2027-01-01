@@ -434,7 +434,13 @@ fn rendered_kit_requires_the_original_clock_and_handoff_leaves_the_kit_local() {
     let id = kit.definition().patterns.keys().next().unwrap().clone();
     let selection = audio_packs::PackSelection::new(kit, &id).unwrap();
     let load = request(&mut a).ticket;
-    assert!(a.apply(load.reply(Update::PackLoaded(selection))));
+    assert!(a.apply(load.reply(Update::PackLoaded(selection.clone()))));
+    let edit = audio_packs::PackEdit::ExtendTo(3);
+    let revision = selection.revision();
+    a.pack_action(PackAction::Edit { revision, edit });
+    a.pack_action(PackAction::AddLoop);
+    assert!(a.pack_notice.contains("3 bars long"), "{}", a.pack_notice);
+    a.recorder.audio_pack = Some(selection);
     a.pack_action(PackAction::AddLoop);
     let render = request(&mut a).ticket;
     a.recorder.session.bpm += 1.0;

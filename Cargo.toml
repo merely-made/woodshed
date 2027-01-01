@@ -11,6 +11,7 @@ members = [
     "crates/audio-pattern",
     "crates/audio-packs",
     "crates/audio-pack-views",
+    "crates/pattern-export",
     "crates/hocket-host",
     "crates/hocket-app",
     "crates/hocket-engine",
@@ -45,6 +46,7 @@ default-members = [
 exclude = [
     "vendor/ble-peripheral-rust",
     "vendor/ble-peripheral-rust/vendor/bluer",
+    "midi-export-guest",
     "ports/hocket",
     "ports/redshank",
     "ports/ringdown",

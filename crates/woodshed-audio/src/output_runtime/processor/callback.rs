@@ -134,6 +134,7 @@ impl Processor {
                                 bar_idx,
                                 sample_in_bar: 0,
                             };
+                            self.song_rhythm_bars = 0;
                         }
                     },
                     Boundary::Change(PendingChange::StopRecording) => {
@@ -166,6 +167,7 @@ impl Processor {
                                 bar_idx: bar,
                                 sample_in_bar: 0,
                             };
+                            self.song_rhythm_bars = 0;
                         }
                         if self.cursor.bar_idx == bar && self.completed.is_none() {
                             if let Some(feed) = self.feed.as_mut() {
@@ -248,7 +250,9 @@ impl Processor {
                             * u128::from(rhythm.beat_unit)
                             / unit) as u64;
                         if self.song_last_beat != Some(step) {
-                            if let Some(pcm) = &rhythm.steps[step as usize % rhythm.steps.len()] {
+                            if let Some(pcm) =
+                                &rhythm.steps[rhythm.index(self.song_rhythm_bars, step)]
+                            {
                                 trigger(&mut self.song_voices, pcm.clone());
                             }
                             self.song_last_beat = Some(step);
@@ -316,12 +320,18 @@ impl Processor {
                 let backing = self.backing.as_ref().unwrap();
                 if self.cursor.sample_in_bar >= backing.bars[self.cursor.bar_idx].duration {
                     self.cursor.sample_in_bar = 0;
+                    if self.backing_rhythm {
+                        if let Some(rhythm) = &self.click {
+                            self.song_rhythm_bars += rhythm.bars_through(self.song_last_beat);
+                        }
+                    }
                     if let Some(target) = self.selected_capture_bar() {
                         self.cursor.bar_idx = target;
                     } else if self.cursor.bar_idx + 1 == backing.bars.len() {
                         if backing.one_shot {
                             self.transport_revision += 1;
                             self.playing = false;
+                            self.song_rhythm_bars = 0;
                             self.clear_voices();
                             self.invalid |= self.pending[..self.pending_len]
                                 .iter()

@@ -80,6 +80,7 @@ pub fn surface_with<S: 'static>(
             &state.pack_notice,
             state.is_project_io_active(),
             true,
+            state.pack_bar,
             HocketApp::pack_action,
             PACK_CLASSES,
         )));

@@ -58,7 +58,7 @@ pub fn export_midi(
         ));
     }
     let step_ticks = ppq * 4 / divisor;
-    let length_ticks = step_ticks * pattern.steps_per_bar() as u32;
+    let length_ticks = step_ticks * pattern.step_count() as u32;
     let tempo = (60_000_000.0 / f64::from(pattern.bpm)).round() as u32;
     if tempo == 0 || tempo > 0xff_ffff {
         return Err(PatternError(

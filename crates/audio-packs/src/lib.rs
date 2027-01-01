@@ -1,16 +1,16 @@
 #![forbid(unsafe_code)]
 
 mod definition;
-mod selection;
 #[cfg(feature = "filesystem")]
 pub mod files;
 pub mod samples;
+mod selection;
 mod snapshot;
 
 pub use audio_pattern::{sequencer, sound};
-pub use selection::{PackEdit, PackSelection};
 pub use definition::{CAPABILITIES, PackDefinition, ParameterMetadata, SampleVoice};
 pub use samples::{SampleBank, SampleError};
+pub use selection::{PackEdit, PackSelection};
 pub use snapshot::{ManifestFormat, PackIdentity, PackSnapshot};
 
 use audio_pattern::{SequencerPattern, midi::MidiExport};
@@ -87,7 +87,7 @@ impl LoadedPack {
     pub fn from_snapshot(snapshot: PackSnapshot) -> Result<Self, PackError> {
         snapshot.validate_bounds()?;
         let definition = snapshot.parse_definition()?;
-        definition.validate()?;
+        definition.validate_authored()?;
         if snapshot.identity != snapshot.computed_identity(&definition) {
             return Err(PackError(
                 "Pack snapshot content does not match its retained identity".into(),
