@@ -239,6 +239,9 @@ impl Inner {
             name
         })?;
         let file = guitar_export::build(kit, self.settings.guitar_export)?;
+        if let Some(refusal) = file.refusal {
+            return Err(format!("{refusal}. Nothing was written"));
+        }
         self.scan_usb();
         if self.patterns.route.phase != Phase::Ready {
             return Err(format!(
@@ -317,6 +320,7 @@ impl Inner {
         let kit = p.kit.as_ref();
         let export = self.settings.guitar_export;
         let built = kit.map(|kit| guitar_export::build(kit, export));
+        let file = built.as_ref().and_then(|file| file.as_ref().ok());
         PatternsView {
             kit: kit.map(|kit| {
                 format!(
@@ -332,14 +336,10 @@ impl Inner {
             }),
             bpm: kit.map(|kit| kit.pattern().bpm),
             export,
-            bars: built
-                .as_ref()
-                .and_then(|file| file.as_ref().ok())
-                .map(|file| file.bars),
-            untested_on_guitar: built
-                .as_ref()
-                .and_then(|file| file.as_ref().ok())
-                .is_some_and(|file| file.untested_on_guitar),
+            bars: file.map(|file| file.bars),
+            untested_on_guitar: file.is_some_and(|file| file.untested_on_guitar),
+            refusal: file.and_then(|file| file.refusal.clone()),
+            silent: file.map(|file| file.silent.clone()).unwrap_or_default(),
             problem: built.and_then(Result::err),
             volume: p.volume.as_ref().map(|path| path.display().to_string()),
             volume_override: self.settings.usb_volume_override.is_some(),

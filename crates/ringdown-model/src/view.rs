@@ -58,6 +58,8 @@ pub struct PatternsView {
     pub export: GuitarExport,
     pub bars: Option<u32>,
     pub untested_on_guitar: bool,
+    pub refusal: Option<String>,
+    pub silent: Vec<String>,
     pub problem: Option<String>,
     pub volume: Option<String>,
     pub volume_override: bool,

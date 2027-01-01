@@ -141,11 +141,14 @@ pub enum Pairing {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Intro {
-    #[default]
     FirstBar,
+    #[default]
     CountIn,
     Silent,
 }
+
+/// Repeating bar counts to offer: the phrase lengths HyVibe's spec names.
+pub const GUITAR_BODY_BARS: [u8; 5] = [2, 4, 8, 12, 16];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -156,7 +159,7 @@ pub struct GuitarExport {
 impl Default for GuitarExport {
     fn default() -> Self {
         Self {
-            intro: Intro::FirstBar,
+            intro: Intro::default(),
             body_bars: 4,
         }
     }

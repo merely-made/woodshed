@@ -23,8 +23,8 @@ pub use input::{
     Mapping, MappingTarget, Shortcut, Target,
 };
 pub use settings::{
-    Capabilities, Evidence, FirmwareKey, GuitarExport, Intro, LinkPolicy, Pairing, Settings, Setup,
-    SetupId, WrittenFile,
+    Capabilities, Evidence, FirmwareKey, GUITAR_BODY_BARS, GuitarExport, Intro, LinkPolicy,
+    Pairing, Settings, Setup, SetupId, WrittenFile,
 };
 pub use tone::{
     EffectCatalog, EffectKindInfo, EffectParamInfo, TONE_SLOTS, ToneChange, ToneEffect, ToneParam,

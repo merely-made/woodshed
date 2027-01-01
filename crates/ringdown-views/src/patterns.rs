@@ -1,7 +1,7 @@
 use crate::{Child, Ctx, ViewState, button, line, live};
 use audio_pack_views::PackAction;
 use cambium::{clickable, el};
-use ringdown_model::{Command, GuitarExport, Intro, Phase, Route, Snapshot};
+use ringdown_model::{Command, GUITAR_BODY_BARS, GuitarExport, Intro, Phase, Route, Snapshot};
 
 #[derive(Clone, Debug)]
 pub enum PatternRequest {
@@ -129,6 +129,34 @@ where
         )
         .attr("class", "rd-row"),
     ));
+    let lengths: Vec<Child<S>> = GUITAR_BODY_BARS
+        .into_iter()
+        .map(|body_bars| {
+            let on = p.export.body_bars == body_bars;
+            let dispatch = ctx.dispatch.clone();
+            let export = GuitarExport {
+                body_bars,
+                ..p.export
+            };
+            Box::new(clickable(
+                button(
+                    &body_bars.to_string(),
+                    &format!("Repeat {body_bars} bars"),
+                    if on { "rd-btn rd-on" } else { "rd-btn" },
+                    true,
+                )
+                .attr("aria-pressed", on.to_string()),
+                move |s: &mut S, _| dispatch(s, Command::SetGuitarExport(export)),
+            )) as Child<S>
+        })
+        .collect();
+    children.push(Box::new(
+        el(
+            "div",
+            (line("Bars".into(), "rd-row-label"), el("div", lengths)),
+        )
+        .attr("class", "rd-row"),
+    ));
     let shape = match p.bars {
         Some(bars) => format!(
             "One lead-in bar, then {} bars the guitar repeats ({bars} bars in the file).",
@@ -140,9 +168,18 @@ where
             .unwrap_or_else(|| "Load a kit to build a file.".into()),
     };
     children.push(live(shape));
-    if p.untested_on_guitar {
+    if !p.silent.is_empty() {
         children.push(line(
-            "Untested on the guitar: only five-bar 4/4 files have been observed to play.".into(),
+            format!("The guitar has no sound for: {}.", p.silent.join(", ")),
+            "rd-line rd-warn",
+        ));
+    }
+    if let Some(refusal) = &p.refusal {
+        children.push(line(format!("{refusal}."), "rd-line rd-warn"));
+    } else if p.untested_on_guitar {
+        children.push(line(
+            "HyVibe documents this shape, but only five-bar 4/4 files have been observed to play."
+                .into(),
             "rd-line rd-warn",
         ));
     }
@@ -155,7 +192,7 @@ where
                 ctx.send(
                     "Send to guitar",
                     "Send to guitar",
-                    has_kit && ready && p.replace.is_none(),
+                    has_kit && ready && p.replace.is_none() && p.refusal.is_none(),
                     Command::SendPattern { name },
                 ),
                 request(

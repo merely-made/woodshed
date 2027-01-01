@@ -473,6 +473,7 @@ fn patterns_show_the_kit_the_guitar_files_and_send() {
     );
     assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Send to guitar")));
     assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Lead-in Count-in")));
+    assert!(host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Repeat 12 bars")));
     assert_eq!(
         host.state().commands,
         [
@@ -482,6 +483,10 @@ fn patterns_show_the_kit_the_guitar_files_and_send() {
             Command::SetGuitarExport(ringdown_model::GuitarExport {
                 intro: ringdown_model::Intro::CountIn,
                 body_bars: 4,
+            }),
+            Command::SetGuitarExport(ringdown_model::GuitarExport {
+                intro: ringdown_model::Intro::CountIn,
+                body_bars: 12,
             }),
         ]
     );
@@ -516,6 +521,22 @@ fn patterns_show_the_kit_the_guitar_files_and_send() {
     assert_eq!(count(&host, &eject), 0);
     host.update(|h| h.snapshot.patterns.eject = true);
     assert_eq!(count(&host, &eject), 1);
+    host.update(|h| {
+        h.snapshot.patterns.replace = None;
+        h.snapshot.patterns.silent = vec!["Tom".into()];
+        h.snapshot.patterns.refusal = Some("The guitar cannot play this".into());
+    });
+    for warning in ["no sound for: Tom", "cannot play this"] {
+        let line = Selector::class("rd-warn").containing(warning);
+        assert_eq!(count(&host, &line), 1, "{warning}");
+    }
+    let sent = host.state().commands.len();
+    host.click_on(&Selector::class("rd-btn").with_attr("aria-label", "Send to guitar"));
+    assert_eq!(
+        host.state().commands.len(),
+        sent,
+        "a refused file cannot be sent"
+    );
 }
 
 #[test]

@@ -16,7 +16,8 @@ The `patterns` object contains the existing `SequencerPattern` representation.
 Each track has one bar of `Empty` or `Active { accent }` steps and references a
 declared sample voice. A subdivision counts divisions of each notated beat;
 BPM counts quarter notes. MIDI channels are numbered 1–16. Note assignments
-are General MIDI percussion choices; they are not a qualified HYVIBE map.
+are General MIDI percussion choices; HyVibe's drum loop spec lists all three
+(36, 38, 42) among the sounds the H2 plays.
 
 `parameters` describes the supported sample level, accent level and tuning
 controls. Each track's sound holds their current values. Format 1 uses a

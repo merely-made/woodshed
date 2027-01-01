@@ -350,9 +350,9 @@ fn export_is_five_bars_of_four_four_at_any_tempo() {
         assert_eq!(end, 5 * file.bar_ticks);
         let tempo = (60_000_000.0 / bpm).round() as u32;
         assert!(
-            events[0].1.contains(&format!("Tempo(u24({tempo}))")),
+            events[1].1.contains(&format!("Tempo(u24({tempo}))")),
             "{:?}",
-            events[0]
+            events[1]
         );
         let tempos = events.iter().filter(|(_, e)| e.contains("Tempo")).count();
         assert_eq!(tempos, 1, "tempo is stated once");
@@ -398,3 +398,6 @@ fn lead_in_variants_differ_only_in_the_first_bar() {
         "first bar, one hit per beat, silence"
     );
 }
+
+#[path = "guitar_spec_tests.rs"]
+mod guitar_spec;

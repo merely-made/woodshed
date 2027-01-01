@@ -6,6 +6,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const LABEL: &str = "HYVIBE";
 pub const DRUMS: &str = "Drums";
+/// The guitar cannot open a file whose whole name is longer.
+const MAX_FILE_NAME: usize = 25;
+/// What is left beside `NN-` and `.mid`.
+const MAX_NAME: usize = MAX_FILE_NAME - 7;
 
 pub(crate) trait Disk {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
@@ -33,7 +37,11 @@ impl Disk for StdDisk {
         std::fs::rename(from, to)
     }
     fn sync(&self, path: &Path) -> io::Result<()> {
-        std::fs::File::open(path)?.sync_all()
+        // Windows flushes only through a handle that may write.
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(path)?
+            .sync_all()
     }
     #[cfg(unix)]
     fn sync_dir(&self, dir: &Path) -> io::Result<()> {
@@ -125,7 +133,7 @@ pub(crate) fn clean_name(name: &str) -> Result<String, String> {
             c if c.is_ascii_alphanumeric() || c == '_' || c == '-' => Some(c),
             _ => None,
         })
-        .take(40)
+        .take(MAX_NAME)
         .collect();
     if cleaned.is_empty() {
         return Err("Name the pattern with letters or digits".into());
@@ -157,6 +165,11 @@ pub(crate) fn target(files: &[DrumFile], name: &str) -> Result<Target, String> {
         })?,
     };
     let new = format!("{next:02}-{name}.mid");
+    if new.len() > MAX_FILE_NAME {
+        return Err(format!(
+            "{new} is over the guitar's {MAX_FILE_NAME} characters; choose a shorter name"
+        ));
+    }
     if let Some(file) = files
         .iter()
         .find(|file| file.name.eq_ignore_ascii_case(&new))
