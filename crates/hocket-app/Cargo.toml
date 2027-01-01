@@ -10,6 +10,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+mere-places = { version = "0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 armillary.workspace = true
 audio-pack-views.workspace = true
 audio-packs.workspace = true

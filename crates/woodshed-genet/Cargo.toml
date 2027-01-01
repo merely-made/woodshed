@@ -62,11 +62,12 @@ dramatis = { workspace = true }
 ostiary = { workspace = true }
 castellan-client = { workspace = true }
 music-records.workspace = true
-domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["places"] }
 
 rfd = { version = "0.17.2", default-features = false }
 
 [dev-dependencies]
+postcard = { version = "1", features = ["alloc"] }
 catchment = { git = "https://github.com/merely-made/mere.git", branch = "main" }
 tokio = { version = "1", features = ["rt-multi-thread"] }
 domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["test-support"] }

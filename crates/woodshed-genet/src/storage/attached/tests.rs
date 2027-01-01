@@ -90,12 +90,32 @@ fn turn_sync_on() {
 }
 
 #[test]
+fn music_scope_preserves_personal_device_files_and_separates_other_homes() {
+    use domain_store::choices::Location;
+    let persona = owner().persona_id();
+    let personal = Location::personal(persona);
+    let mut another = personal;
+    another.home.0 = "c8010912-50c6-47ef-b95e-75e52fff55de".parse().unwrap();
+    let root = Path::new("test");
+    let legacy = super::workspace_directory(root, "owner", personal);
+    let scoped = super::workspace_directory(root, "owner", another);
+    assert_eq!(legacy, super::super::device_directory(root, "owner"));
+    assert!(!scoped.starts_with(&legacy));
+    assert_ne!(scoped, super::workspace_directory(root, "other", another));
+    assert_ne!(
+        another.route(DOMAIN).unwrap(),
+        personal.route(DOMAIN).unwrap()
+    );
+}
+
+#[test]
 fn a_practice_lives_in_the_music_mere_and_the_old_store_is_untouched() {
     let root = tempfile::tempdir().unwrap();
     let output = Command::new(std::env::current_exe().unwrap())
         .args(["--ignored", "--exact", "--nocapture"])
         .arg("storage::attached::tests::embedded_child")
         .env(ROOT, root.path())
+        .env("MERE_ROOT", root.path().join("settings"))
         .env("LOCALAPPDATA", root.path().join("settings"))
         .env("XDG_DATA_HOME", root.path().join("settings"))
         .output()
@@ -206,6 +226,66 @@ fn embedded_child() {
     assert_eq!(opened.retained_sets.entries[0].name, "Kept");
     assert_eq!(files(&old), before);
 
+    crate::arrangement_tool::live::tests::over_resident(&resident.endpoint);
+    let active = store.binding.as_ref().unwrap();
+    let personal = domain_store::choices::Location::personal(persona);
+    assert_eq!(active.workspace().unwrap(), Some(personal));
+    active.remember().unwrap();
+    let mut missing = personal;
+    missing.home.0 = "c8010912-50c6-47ef-b95e-75e52fff55de".parse().unwrap();
+    assert!(active.reopen(missing).is_err());
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let home = rt.block_on(async {
+        let mut client = domain_store::client::Client::connect(
+            &resident.endpoint,
+            AppId::new(CUSTODY_APP),
+            app_declaration(),
+        )
+        .await
+        .unwrap();
+        let home = client
+            .create_local("Another practice".into())
+            .await
+            .unwrap();
+        client.close().await.unwrap();
+        home
+    });
+    let location = domain_store::choices::Location { persona, home };
+    mounted_library(
+        &resident.endpoint,
+        personal,
+        practice.working_sets.active_id,
+    );
+    let next = active.reopen(location).unwrap();
+    let incoming = next.binding.as_ref().unwrap();
+    assert_ne!(incoming.directory(), active.directory());
+    assert!(next.storage.try_load().unwrap().is_none());
+    assert_eq!(
+        open(Some(&resident))
+            .binding
+            .as_ref()
+            .unwrap()
+            .workspace()
+            .unwrap(),
+        Some(personal)
+    );
+    incoming.remember().unwrap();
+    assert_eq!(
+        open(Some(&resident))
+            .binding
+            .as_ref()
+            .unwrap()
+            .workspace()
+            .unwrap(),
+        Some(location)
+    );
+    active.remember().unwrap();
+    assert_eq!(store.storage.try_load().unwrap().unwrap(), text);
+    drop(next);
+
     guest::a_broken_practice_is_refused(&resident);
     let stranger = PersonaId::for_master(&[9; 32]);
     let refused = Attached::open(&music(), resident.endpoint.clone(), Some(stranger), None).err();
@@ -213,4 +293,46 @@ fn embedded_child() {
     drop(store);
     drop(second);
     assert!(Attached::open(&music(), resident.endpoint.clone(), Some(persona), None).is_err());
+}
+
+fn mounted_library(endpoint: &str, active: Location, id: woodshedding::identity::WorkingSetId) {
+    use std::time::{Duration, Instant};
+    use taproot::Selector;
+    let mut panel = domain_store::places::Panel::default();
+    let focus = music_records::practice::working_node(id).expect("a durable working Set");
+    panel.open(
+        CUSTODY_APP,
+        app_declaration(),
+        endpoint.to_owned(),
+        WORKSPACE,
+        Some(active),
+        Some(focus),
+    );
+    let until = Instant::now() + Duration::from_secs(20);
+    while !panel.poll() {
+        assert!(Instant::now() < until);
+        std::thread::sleep(Duration::from_millis(15));
+    }
+    assert!(panel.model().choices.len() >= 2, "{:?}", panel.model());
+    let memory = Box::new(MemoryBackend::default()) as crate::storage::HostBackend;
+    let (_, mut h) = crate::tests::save_close_harness(SessionStore::new(memory));
+    h.update(|ui| {
+        ui.places.enabled = true;
+        ui.places.panel = panel.model().clone();
+    });
+    h.layout_at(1300.0, 900.0);
+    h.with_dom(|dom| {
+        assert_eq!(
+            taproot::matching_classes(dom, &Selector::class("mere-places")).len(),
+            1
+        )
+    });
+    if let Some(dir) = std::env::var_os("MUSIC_PLACES_CAPTURES") {
+        let capture = h.capture_portable().unwrap();
+        std::fs::write(
+            Path::new(&dir).join("woodshed.postcard"),
+            postcard::to_allocvec(&capture).unwrap(),
+        )
+        .unwrap();
+    }
 }

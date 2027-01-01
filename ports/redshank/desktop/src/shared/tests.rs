@@ -1,4 +1,20 @@
 use domain_store::test_support::SyntheticMere;
+
+#[test]
+fn grants_only_listening_and_its_partition_routes() {
+    let declaration = super::declaration();
+    declaration.validate().unwrap();
+    for (route, allowed) in [
+        ("mere/listening", true),
+        ("mere/listening/partition", true),
+        ("mere/music", false),
+        ("mere/music/partition", false),
+        ("mere/listening-other/partition", false),
+    ] {
+        let id = ostiary::app_admission::AppRouteId::new(route).unwrap();
+        assert_eq!(declaration.declares_route(&id), allowed, "{route}");
+    }
+}
 use redshank_model::{
     Annotation, AnnotationId, CaptureAnchor, ItemId, LibraryItem, MediaSource, NoteBody,
     NotePrivacy, Progress, RepresentationReceipt,

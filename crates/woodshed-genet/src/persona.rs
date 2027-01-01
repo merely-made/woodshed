@@ -1,7 +1,7 @@
+use cambium::persona_picker::PickerEvent;
 use castellan_client::custody_client::BlockingCustodyClient;
 use dramatis::roster::Roster;
 use ostiary::app_admission::AppId;
-use cambium::persona_picker::PickerEvent;
 use woodshed_views::persona::{PendingSwitch, PersonaPick, PickPurpose, SwitchDecision};
 
 use crate::shared::Shared;
@@ -23,8 +23,8 @@ pub fn roster_now() -> Result<Roster, String> {
             AppId::new(CUSTODY_APP),
             crate::storage::app_declaration(),
         )
-            .and_then(|mut client| client.roster())
-            .map_err(|error| error.to_string())
+        .and_then(|mut client| client.roster())
+        .map_err(|error| error.to_string())
     })
     .join()
     .unwrap_or_else(|_| Err("the roster request panicked".into()))
@@ -126,6 +126,14 @@ pub(crate) fn resume_switch(shared: &mut Shared, ctx: &mut Ctx<'_>) {
         return;
     }
     let root = shared.data_root.clone();
+    if let Some(location) = shared.places.pending {
+        let binding = shared.store_binding.clone();
+        resume_switch_with(shared, ctx, |_| {
+            crate::places::open(binding.as_ref(), root.as_deref(), location)
+                .unwrap_or_else(crate::storage::pending_store)
+        });
+        return;
+    }
     resume_switch_with(shared, ctx, |profile| match &root {
         Some(root) => open_store_at(root, Some(profile)),
         None => open_store_as(Some(profile)),
@@ -170,6 +178,7 @@ fn preserve_pending_switch(
     let decision = pending.decision.take();
     let profile = pending.profile.clone();
     if decision == Some(SwitchDecision::Cancel) {
+        shared.places.pending = None;
         crate::hocket::cancel(ui);
         ui.pending_persona_switch = None;
         return None;
@@ -298,7 +307,12 @@ fn install_store(
                     _ => None,
                 })
                 .ok_or("The persona switch is no longer pending.")?;
-            binding.choose_profile(&profile)?;
+            if let Some(location) = shared.places.pending {
+                binding.confirm(&profile, location)?;
+            } else {
+                binding.choose_profile(&profile)?;
+            }
+            binding.remember()?;
             Ok(candidate)
         })();
         match admitted {
@@ -342,6 +356,7 @@ fn install_store(
     shared.seal = Some(seal);
     shared.storage = Some(storage);
     shared.store_binding = binding;
+    crate::places::installed(shared, ctx);
     crate::guitar::import_legacy(shared);
 }
 

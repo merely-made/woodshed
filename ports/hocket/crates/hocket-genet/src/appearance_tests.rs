@@ -57,6 +57,45 @@ fn click(host: &mut Host, action: &str) {
 }
 
 #[test]
+fn mounted_recorder_shows_the_original_project_destination_and_library_action() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut host = mounted(&dir);
+    host.update(|s| {
+        s.app.project_places(
+            &Default::default(),
+            Some("Practice · Library: Rehearsal".into()),
+            true,
+        )
+    });
+    host.layout_at(1500.0, 850.0);
+    host.with_dom(|dom| {
+        assert_eq!(
+            taproot::matching_classes(
+                dom,
+                &Selector::class("hocket-chip").containing("Saves in Practice")
+            )
+            .len(),
+            1
+        );
+    });
+    if let Some(dir) = std::env::var_os("MUSIC_PLACES_CAPTURES") {
+        let capture = host.capture_portable().unwrap();
+        std::fs::write(
+            std::path::Path::new(&dir).join("hocket.postcard"),
+            postcard::to_allocvec(&capture).unwrap(),
+        )
+        .unwrap();
+    }
+    assert!(host.click_on(&Selector::class("hocket-project-command").containing("Meres")));
+    host.update(|s| {
+        assert!(matches!(
+            s.app.place_request(),
+            Some(hocket_app::PlaceRequest::Show)
+        ))
+    });
+}
+
+#[test]
 fn shared_workshop_text_dispatch_preserves_recorder_and_applies_only_on_request() {
     let dir = tempfile::tempdir().unwrap();
     let mut host = mounted(&dir);

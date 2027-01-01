@@ -6,7 +6,7 @@ use std::time::Duration;
 use armillary::Wake;
 use domain_store::{
     Attached, DomainUse, Fetches, Kept, OtherDevices, RecordDomain, RecordMere, Reload, Resident,
-    Side, Watch,
+    Side, Watch, choices::Location,
 };
 use hocket_model::{MediaRef, SessionId};
 use hocket_project::media::{InMemoryStore, MediaBuffer, MediaStore};
@@ -18,11 +18,12 @@ use serde_json::Value;
 
 use graphshell_door::projection::AppBrokerClient;
 use mere_overmap::wire::domain_media::MERE_MEDIA;
-use ostiary::app_admission::{AppId, AppRouteId};
+use ostiary::app_admission::AppId;
 use ostiary::declaration::AppDeclaration;
 use personae::PersonaId;
 
 const LOOK_EVERY: Duration = Duration::from_secs(3);
+pub(crate) const WORKSPACE: &str = "recordings";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Listed {
@@ -46,6 +47,9 @@ pub struct KeptProject {
 }
 
 pub trait OpenProject: OtherDevices {
+    fn location(&self) -> Option<Location> {
+        None
+    }
     fn id(&self) -> SessionId;
     fn fetch(&self) -> Result<(Records, Title, LoadedProject), String>;
     fn keep(
@@ -59,6 +63,9 @@ pub trait OpenProject: OtherDevices {
 }
 
 pub trait Library: Send {
+    fn standalone(&self) -> Option<&Attached> {
+        None
+    }
     fn list(&self) -> Result<Vec<Listed>, String>;
     fn open(&mut self, id: SessionId, title: &str) -> Result<Arc<dyn OpenProject>, String>;
     fn remove(&mut self, id: SessionId) -> Result<(), String>;
@@ -66,6 +73,14 @@ pub trait Library: Send {
 
 pub enum Connection {
     Standalone,
+    Workspace {
+        endpoint: String,
+        attachment: Attached,
+    },
+    Selected {
+        location: Location,
+        previous: Option<Attached>,
+    },
     Bound {
         endpoint: String,
         persona: PersonaId,
@@ -87,11 +102,43 @@ pub fn library(
         vocabulary: VOCABULARY,
         rules: Recording,
     };
+    let standalone = matches!(
+        connection,
+        Connection::Standalone | Connection::Selected { .. }
+    );
     let (mere, endpoint) = match connection {
-        Connection::Standalone => {
+        Connection::Standalone | Connection::Selected { .. } => {
             let resident = Resident::configured();
-            (Attached::join(&used, &resident, None)?, resident.endpoint)
+            let mere = match connection {
+                Connection::Selected {
+                    location,
+                    previous: Some(before),
+                } => before.reopen_workspace(
+                    &used,
+                    resident.endpoint.clone(),
+                    WORKSPACE,
+                    location,
+                )?,
+                Connection::Selected {
+                    location,
+                    previous: None,
+                } => Attached::join_workspace(&used, &resident, None, WORKSPACE, Some(location))?,
+                _ => Attached::join_workspace(&used, &resident, None, WORKSPACE, None)?,
+            };
+            (mere, resident.endpoint)
         },
+        Connection::Workspace {
+            endpoint,
+            attachment,
+        } => (
+            attachment.reopen_workspace(
+                &used,
+                endpoint.clone(),
+                WORKSPACE,
+                attachment.location()?,
+            )?,
+            endpoint,
+        ),
         Connection::Bound { endpoint, persona } => (
             Attached::open(&used, endpoint.clone(), Some(persona), None)?,
             endpoint,
@@ -100,12 +147,20 @@ pub fn library(
     // A plain music store accepts project metadata but cannot store audio bodies.
     // Inspect the offered sessions before promising a library save. Never probe
     // with a write or silently turn on device sync.
-    require_media(&endpoint, &used)?;
-    Ok(Box::new(Projects::new(mere, wake)))
+    let location = mere.location()?;
+    require_media(&endpoint, &used, location)?;
+    let mut projects = Projects::new(mere.clone(), wake);
+    projects.standalone = standalone.then_some(mere);
+    projects.location = Some(location);
+    Ok(Box::new(projects))
 }
 
-fn require_media(endpoint: &str, used: &DomainUse<Recording>) -> Result<(), String> {
-    let route = AppRouteId::new(format!("mere/{}", used.domain)).map_err(|e| e.to_string())?;
+fn require_media(
+    endpoint: &str,
+    used: &DomainUse<Recording>,
+    location: Location,
+) -> Result<(), String> {
+    let route = location.route(used.domain)?;
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -136,7 +191,8 @@ fn require_media(endpoint: &str, used: &DomainUse<Recording>) -> Result<(), Stri
 pub struct Projects<M> {
     mere: M,
     wake: Wake,
-    watch: Option<Watch>,
+    standalone: Option<Attached>,
+    location: Option<Location>,
 }
 
 impl<M: RecordDomain> Projects<M> {
@@ -144,7 +200,8 @@ impl<M: RecordDomain> Projects<M> {
         Self {
             mere,
             wake,
-            watch: None,
+            standalone: None,
+            location: None,
         }
     }
 
@@ -155,6 +212,9 @@ impl<M: RecordDomain> Projects<M> {
 }
 
 impl<M: RecordDomain + 'static> Library for Projects<M> {
+    fn standalone(&self) -> Option<&Attached> {
+        self.standalone.as_ref()
+    }
     fn list(&self) -> Result<Vec<Listed>, String> {
         let mut listed = BTreeMap::<SessionId, Listed>::new();
         for line in self.mere.only("", Arc::new(|_| true)).lines()? {
@@ -192,12 +252,65 @@ impl<M: RecordDomain + 'static> Library for Projects<M> {
             fetches: Mutex::default(),
         });
         let wake = self.wake.clone();
-        self.watch = Some(Watch::start(open.clone(), wake, LOOK_EVERY)?);
-        Ok(open)
+        let watch = Watch::start(open.clone(), wake, LOOK_EVERY)?;
+        Ok(Arc::new(Watched {
+            open,
+            _watch: watch,
+            location: self.location,
+        }))
     }
 
     fn remove(&mut self, id: SessionId) -> Result<(), String> {
         self.only(id, "").discard()
+    }
+}
+
+// Watch the retained project rather than the most recently listed library.
+// The worker holds the inner connection, never its own stop handle.
+struct Watched {
+    open: Arc<dyn OpenProject>,
+    _watch: Watch,
+    location: Option<Location>,
+}
+
+impl OpenProject for Watched {
+    fn location(&self) -> Option<Location> {
+        self.location
+    }
+    fn id(&self) -> SessionId {
+        self.open.id()
+    }
+    fn fetch(&self) -> Result<(Records, Title, LoadedProject), String> {
+        self.open.fetch()
+    }
+    fn keep(
+        &self,
+        basis: &Records,
+        project: &Project,
+        store: &InMemoryStore,
+    ) -> Result<(Records, bool), String> {
+        self.open.keep(basis, project, store)
+    }
+    fn arrived(&self) -> bool {
+        self.open.arrived()
+    }
+    fn late_audio(&self) -> Vec<MediaBuffer> {
+        self.open.late_audio()
+    }
+}
+
+impl OtherDevices for Watched {
+    fn difference(&self) -> Option<String> {
+        self.open.difference()
+    }
+    fn waiting(&self) -> Result<bool, String> {
+        self.open.waiting()
+    }
+    fn admit(&self, reload: Reload<'_>) -> Result<(), String> {
+        self.open.admit(reload)
+    }
+    fn choose(&self, side: Side, reload: Reload<'_>) -> Result<(), String> {
+        self.open.choose(side, reload)
     }
 }
 

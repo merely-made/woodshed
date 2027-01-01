@@ -9,6 +9,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub const LINKS: &str = "practice/recorder_links";
 const RECORDING: &str = "recording";
+
+/// The recorder header, not the session's display name or a media object.
+pub fn project_node(id: SessionId) -> String {
+    let iri = format!("{}{RECORDING}/{id}", crate::projects::VOCABULARY.prefix);
+    mere::model::ResourceNode::for_term(&iri).id().to_string()
+}
 const EDIT: &str = "recording-edit";
 const MEDIA: &str = "recording-media";
 pub(crate) const KINDS: [&str; 3] = [RECORDING, EDIT, MEDIA];

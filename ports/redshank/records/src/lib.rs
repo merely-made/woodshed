@@ -350,6 +350,12 @@ fn key(kind: &str, id: &str) -> String {
     format!("{kind}/{}", encoded(id))
 }
 
+/// Focus by the exact subject used for the admitted library item.
+pub fn item_node(id: &ItemId) -> String {
+    let iri = format!("{}{}", VOCABULARY.prefix, key("item", &id.0));
+    mere::model::ResourceNode::for_term(&iri).id().to_string()
+}
+
 fn encoded(id: &str) -> String {
     id.bytes().fold(String::new(), |mut text, byte| {
         if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {

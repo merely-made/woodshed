@@ -14,6 +14,13 @@ const SETTINGS: &str = "settings";
 const PRACTICE: &str = "practice";
 const WORKING: &str = "working-set";
 const SAVED: &str = "saved-set";
+
+/// The keyed record actually used by put_ranked, not a title or a local index.
+pub fn working_node(id: WorkingSetId) -> Option<String> {
+    let value = serde_json::to_value(id).ok()?;
+    let iri = format!("{}{WORKING}/{}", crate::VOCABULARY.prefix, value.as_str()?);
+    Some(mere::model::ResourceNode::for_term(&iri).id().to_string())
+}
 const LISTS: [(&str, &str, &str); 3] = [
     ("practice_history", "events", "practice-event"),
     ("practice_history", "passages", "passage"),

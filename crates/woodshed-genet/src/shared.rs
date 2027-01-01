@@ -222,6 +222,7 @@ pub struct Shared {
     pub data_root: Option<std::path::PathBuf>,
     pub theme_library: Option<std::path::PathBuf>,
     pub store_binding: Option<StoreBinding>,
+    pub places: crate::places::Places,
     pub seal: Option<woodshed_views::persona::PracticeSeal>,
     pub pending_roster: Option<Roster>,
 
@@ -284,6 +285,7 @@ impl Shared {
             data_root,
             theme_library,
             store_binding: None,
+            places: Default::default(),
             seal,
             pending_roster,
             theme: ThemeMode::default(),

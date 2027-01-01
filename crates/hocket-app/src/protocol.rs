@@ -85,6 +85,7 @@ pub enum Side {
 }
 
 pub enum LibraryCommand {
+    Choose,
     Open,
     List,
     Fetch(SessionId),
@@ -99,6 +100,11 @@ pub enum LibraryCommand {
         side: Option<Side>,
     },
     Remove(SessionId),
+}
+
+pub enum PlaceRequest {
+    Show,
+    Act(mere_places::Action),
 }
 
 pub enum LibraryUpdate {

@@ -102,6 +102,28 @@ impl Device {
 }
 
 #[test]
+fn listing_another_library_preserves_the_open_projects_watch_and_write_address() {
+    let first = SyntheticMere::default();
+    let second = SyntheticMere::default();
+    let personal = Location::personal(PersonaId::for_master(&[7; 32]));
+    let mut here = Device::new(&first, "Original");
+    here.library.location = Some(personal);
+    here.record(0.25, 1);
+    here.save();
+    let mut there = Device::new(&second, "Other");
+    there.project.bundle.session.id = here.id();
+    there.record(0.50, 1);
+    there.save();
+    here.library = library(&second);
+    assert_eq!(here.library.list().unwrap()[0].title.name, "Other");
+    assert_eq!(here.open.as_ref().unwrap().location(), Some(personal));
+    here.record(0.75, 2);
+    here.save();
+    assert_eq!(Device::opened(&first, here.id()).sounds(), [0.25, 0.75]);
+    assert_eq!(Device::opened(&second, here.id()).sounds(), [0.50]);
+}
+
+#[test]
 fn projects_are_listed_opened_and_removed_apart() {
     let mere = SyntheticMere::default();
     let mut first = Device::new(&mere, "First");

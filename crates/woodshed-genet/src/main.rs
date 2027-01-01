@@ -24,6 +24,7 @@ mod pedal_inputs;
 mod persona;
 #[cfg(test)]
 mod persona_store_receipt;
+mod places;
 mod practice_clip;
 mod practice_wav;
 mod scenario;
@@ -143,6 +144,7 @@ fn boot_state(
     shared.hocket.wake = Some(wake.callback());
     shared.pack_io.set_wake(wake.callback());
     shared.arrangement_tool.set_wake(wake.callback());
+    shared.places.panel.set_wake(wake.callback());
     shared.suggest.set_wake(wake.callback());
     shared.midi_diagnostics.set_wake(wake.callback());
     shared.capture_persistence.set_wake(wake.callback());
@@ -166,6 +168,7 @@ fn boot_state(
         Some(storage) => session::restore(storage, &mut ui),
         None => persona::seed(&mut shared, &mut ui),
     }
+    places::boot(&shared, &mut ui);
     guitar::import_legacy(&shared);
     ui.guitar.snapshot = shared.guitar.snapshot();
     ui.seal = shared.seal.clone();
@@ -360,6 +363,7 @@ fn hooks(
             wav_export::poll(&mut shared, ctx);
             pack_io::poll(&mut shared, ctx);
             arrangement_tool::poll(&mut shared, ctx);
+            places::poll(&mut shared, ctx);
             suggest::poll(&mut shared, ctx);
             midi_diagnostics::poll(&mut shared, ctx);
             if *ctx.close {

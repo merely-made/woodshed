@@ -64,6 +64,7 @@ pub mod overview_atmosphere;
 pub mod overview_dynamics;
 pub mod overview_folds;
 mod overview_presentation;
+pub mod places;
 mod timing;
 pub use overview_presentation::OverviewPresentation;
 mod practice_clock;
@@ -1166,6 +1167,7 @@ pub struct UiState {
     pub practice_discard_close: bool,
     pub persona: Option<crate::persona::PersonaPick>,
     pub persona_switch_requested: bool,
+    pub places: places::Places,
     pub pending_persona_switch: Option<crate::persona::PendingSwitch>,
     pub seal: Option<crate::persona::PracticeSeal>,
     pub practice_difference: crate::persona::PracticeDifference,
@@ -1372,6 +1374,7 @@ impl UiState {
             practice_discard_close: false,
             persona: None,
             persona_switch_requested: false,
+            places: Default::default(),
             pending_persona_switch: None,
             seal: None,
             practice_difference: Default::default(),
@@ -2576,6 +2579,7 @@ fn workspace_strip(ui: &UiState) -> UiChild {
                     ui.scope_trail_widget(),
                     buttons,
                     overflow,
+                    places::button(ui),
                 ),
             )
             .attr("class", "workspace-strip"),
@@ -3614,6 +3618,7 @@ pub fn stage_root(ui: &UiState) -> UiChild {
             "div",
             (
                 workspace_strip(ui),
+                places::view(ui),
                 (!music_context).then(|| el("div", nav).attr("class", "pills")),
                 ui.practice_save_notice
                     .as_ref()

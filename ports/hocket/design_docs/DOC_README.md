@@ -11,6 +11,9 @@ before any other doc in this directory.
 
 ## Active Plans
 
+- [Project library location](2027-01-01_library_location_plan.md) — Select
+  a music Mere and keep open recordings attached to their source.
+
 - [Hocket current frontier](2026-11-03_hocket_frontier_plan.md) — Standalone loops, hosted Woodshed takes, stem separation and signed file exchange; remaining collaboration and device checks.
 - [Embedded Hocket](../../../design_docs/archive_docs/2026-12-27/2026-12-24_embedded_hocket_plan.md)
   records the completed shared engine, app and panels in Woodshed and Turnstone.

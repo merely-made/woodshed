@@ -8,6 +8,7 @@ pub fn app_declaration() -> AppDeclaration {
             NamePattern::exact("custody"),
             NamePattern::exact("reservoir"),
             NamePattern::exact("mere/music"),
+            NamePattern::prefix("mere/music/"),
         ],
         custody: CustodyUse {
             operations: [
@@ -56,6 +57,9 @@ mod tests {
         for (route, declared) in [
             ("reservoir", true),
             ("mere/music", true),
+            ("mere/music/partition", true),
+            ("mere/music-other/partition", false),
+            ("mere/listening/partition", false),
             ("mere", false),
             ("ambient/mere/music", false),
         ] {

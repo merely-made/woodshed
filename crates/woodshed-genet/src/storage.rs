@@ -25,8 +25,9 @@ mod declaration;
 pub use declaration::app_declaration;
 mod attached;
 mod practice;
-use attached::music;
-use domain_store::{Attached, Embedded, OtherDevices, Resident};
+use attached::open_requested;
+pub(crate) use attached::{WORKSPACE, recover};
+use domain_store::{Attached, OtherDevices, Resident};
 use practice::PracticeBackend;
 
 pub struct OpenedStore {
@@ -43,7 +44,7 @@ pub struct StoreBinding {
     directory: PathBuf,
     owner: String,
     authority: BindingAuthority,
-    resident_endpoint: Option<String>,
+    resident: Option<(String, Attached)>,
     others: Option<Arc<dyn OtherDevices>>,
 }
 
@@ -69,9 +70,9 @@ impl StoreBinding {
         &self,
         wake: armillary::Wake,
     ) -> Result<Box<dyn hocket_host::shared::Library>, String> {
-        let endpoint = self
-            .resident_endpoint
-            .clone()
+        let (endpoint, attachment) = self
+            .resident
+            .as_ref()
             .ok_or("This practice store uses file copies only.")?;
         let persona = match &self.authority {
             BindingAuthority::Custody(identity) if !identity.is_locked() => {
@@ -79,11 +80,17 @@ impl StoreBinding {
             },
             _ => return Err("Unlock this persona to use Hocket projects.".into()),
         };
+        if attachment.location()?.persona != persona {
+            return Err("The active music store belongs to another persona.".into());
+        }
         hocket_host::shared::library(
             wake,
             CUSTODY_APP,
             app_declaration(),
-            hocket_host::shared::Connection::Bound { endpoint, persona },
+            hocket_host::shared::Connection::Workspace {
+                endpoint: endpoint.clone(),
+                attachment: attachment.clone(),
+            },
         )
     }
 
@@ -168,7 +175,7 @@ impl StoreBinding {
             root,
             owner,
             authority: BindingAuthority::Test { profile },
-            resident_endpoint: None,
+            resident: None,
             others: None,
         }
     }
@@ -201,7 +208,7 @@ fn default_root() -> Option<PathBuf> {
     ProjectDirs::from("dev", "Woodshed", "Woodshed").map(|dirs| dirs.config_dir().to_path_buf())
 }
 
-fn follows_the_persona(root: &Path) -> bool {
+pub(crate) fn follows_the_persona(root: &Path) -> bool {
     default_root()
         .and_then(|standard| absolute_root(&standard).ok())
         .is_some_and(|standard| standard == root)
@@ -237,20 +244,25 @@ fn try_open_store(
     profile: Option<&ProfileId>,
     resident: Option<&Resident>,
 ) -> Result<OpenedStore, String> {
-    let root = absolute_root(root)?;
-    let mut embedded = None;
-    let identity = match (connect(profile, resident), resident) {
-        (Err(CustodyClientError::Absent(_)), Some(resident)) => {
-            embedded = Some(Embedded::start(&music(), resident, profile)?);
-            connect(profile, Some(resident))
-        },
-        (connected, _) => connected,
-    };
-    let identity = Arc::new(identity.map_err(pending)?);
+    open_requested(root, profile, resident, None)
+}
+
+fn open_admitted(
+    root: PathBuf,
+    profile: Option<&ProfileId>,
+    identity: Arc<CustodyIdentity>,
+    resident: Option<(String, Attached)>,
+) -> Result<OpenedStore, String> {
     let persona = validate_profile(&identity, profile)?;
     let owner = owner_for_provider(identity.as_ref());
-    let directory = match resident {
-        Some(_) => device_directory(&root, &owner),
+    let directory = match &resident {
+        Some((_, mere)) => {
+            let location = mere.location()?;
+            if location.persona != PersonaId::for_master(&identity.master_public_key().to_bytes()) {
+                return Err("This music workspace belongs to another persona.".into());
+            }
+            attached::workspace_directory(&root, &owner, location)
+        },
         None => persona_directory(&root, &owner),
     };
     let sealed = SealedBackend::for_provider(FsBackend::at(&directory), identity.as_ref())
@@ -262,17 +274,10 @@ fn try_open_store(
     initialize_owner(&backend, &directory, &owner)?;
     let protection = identity.protection();
     let mut others: Option<Arc<dyn OtherDevices>> = None;
-    let backend: HostBackend = match resident {
+    let backend: HostBackend = match &resident {
         None => Box::new(backend),
-        Some(resident) => {
-            let persona = PersonaId::for_master(&identity.master_public_key().to_bytes());
-            let mere = Attached::open(
-                &music(),
-                resident.endpoint.clone(),
-                Some(persona),
-                embedded,
-            )?;
-            let kept = PracticeBackend::open(backend, mere)?;
+        Some((_, mere)) => {
+            let kept = PracticeBackend::open(backend, mere.clone())?;
             others = Some(kept.practice());
             Box::new(kept)
         },
@@ -283,7 +288,7 @@ fn try_open_store(
         root,
         owner,
         authority: BindingAuthority::Custody(identity),
-        resident_endpoint: resident.map(|r| r.endpoint.clone()),
+        resident,
         others,
     };
     Ok(OpenedStore {
@@ -296,7 +301,7 @@ fn try_open_store(
     })
 }
 
-fn pending_store(reason: String) -> OpenedStore {
+pub(crate) fn pending_store(reason: String) -> OpenedStore {
     OpenedStore {
         storage: SessionStore::new(Box::new(PendingBackend::new()) as HostBackend),
         seal: PracticeSeal::Pending { reason },

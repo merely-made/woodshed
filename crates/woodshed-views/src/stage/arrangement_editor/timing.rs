@@ -56,6 +56,8 @@ struct Grant {
 
 #[derive(Default)]
 pub struct Timing {
+    #[cfg(not(target_arch = "wasm32"))]
+    live: Option<live::Prompt>,
     picker: bool,
     grant: Option<Grant>,
     review: Option<Proposal>,
@@ -409,6 +411,8 @@ fn window(draft: &Draft) -> Result<Range<u32>, String> {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod controls;
+#[cfg(not(target_arch = "wasm32"))]
+mod live;
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) use controls::controls;
 #[cfg(test)]

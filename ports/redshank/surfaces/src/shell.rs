@@ -224,6 +224,24 @@ fn rail_slot() -> FullView {
     )
 }
 
+fn places(state: &RedshankSurfaceState) -> Option<FullView> {
+    use crate::PlaceRequest;
+    let panel = state.places.as_ref()?;
+    if panel.visible() {
+        Some(mere_places::view(
+            panel,
+            |s: &mut RedshankSurfaceState, a| s.place_request = Some(PlaceRequest::Act(a)),
+        ))
+    } else {
+        Some(Box::new(
+            cambium::button("Meres", |s: &mut RedshankSurfaceState, _| {
+                s.place_request = Some(PlaceRequest::Show)
+            })
+            .attr("aria-label", "View or change listening library"),
+        ))
+    }
+}
+
 pub fn surface(state: &RedshankSurfaceState) -> FullView {
     let layout_class = match state.layout {
         Layout::Dock => "rs-dock-layout",
@@ -233,6 +251,7 @@ pub fn surface(state: &RedshankSurfaceState) -> FullView {
     match state.layout {
         Layout::Dock => {
             children.push(header(state));
+            children.extend(places(state));
             children.extend(recovery(state));
             children.extend(difference(state));
             children.extend(notice(state));
@@ -253,6 +272,7 @@ pub fn surface(state: &RedshankSurfaceState) -> FullView {
                 "rs-tab",
                 "Destinations",
             )];
+            column.extend(places(state));
             column.extend(recovery(state));
             column.extend(difference(state));
             column.extend(notice(state));

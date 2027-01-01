@@ -51,7 +51,7 @@ impl HocketApp {
                 Status::Saving,
             ),
             Command::Library(library) => match library {
-                LibraryCommand::Open => (Task::List, Status::Loading),
+                LibraryCommand::Open | LibraryCommand::Choose => (Task::List, Status::Loading),
                 LibraryCommand::List => (
                     Task::List,
                     std::mem::replace(&mut self.project_status, Status::Idle),

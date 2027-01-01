@@ -3,15 +3,22 @@ use std::sync::Arc;
 
 use armillary::{ActorHandle, Wake};
 use domain_store::Side;
+use domain_store::choices::Location;
 use hocket_model::SessionId;
 use hocket_project::media::InMemoryStore;
 use music_records::Records;
 use music_records::projects::Project;
+use ostiary::declaration::AppDeclaration;
 
 use super::{Fetched, KeptProject, Library, Listed, OpenProject};
 
 pub enum SharedCommand {
     Open,
+    Select {
+        location: Location,
+        app: &'static str,
+        declaration: Box<AppDeclaration>,
+    },
     List,
     Fetch(SessionId),
     Keep {
@@ -28,6 +35,7 @@ pub enum SharedCommand {
 }
 
 pub enum SharedUpdate {
+    Opened(Location, Vec<Listed>),
     Listed(Vec<Listed>),
     Fetched(Fetched),
     Kept(KeptProject),
@@ -38,7 +46,7 @@ pub enum SharedUpdate {
 impl SharedCommand {
     pub fn name(&self) -> &'static str {
         match self {
-            Self::Open => "open your projects",
+            Self::Open | Self::Select { .. } => "open your projects",
             Self::List => "list your projects",
             Self::Fetch(_) => "open",
             Self::Keep { .. } => "save",
@@ -64,15 +72,51 @@ impl SharedWorker {
         }
     }
 
+    fn install(&mut self, next: Box<dyn Library>) -> Result<SharedUpdate, String> {
+        let rows = next.list()?;
+        let update = if let Some(store) = next.standalone() {
+            let location = store.location()?;
+            store.remember_workspace(super::WORKSPACE)?;
+            SharedUpdate::Opened(location, rows)
+        } else {
+            SharedUpdate::Listed(rows)
+        };
+        self.library = Some(next);
+        Ok(update)
+    }
+
     pub fn run(&mut self, command: SharedCommand) -> Result<SharedUpdate, String> {
         if matches!(command, SharedCommand::Open) && self.library.is_none() {
-            self.library = Some((self.open)(self.wake.clone())?);
+            return self.install((self.open)(self.wake.clone())?);
+        }
+        if let SharedCommand::Select {
+            location,
+            app,
+            declaration,
+        } = command
+        {
+            let previous = self
+                .library
+                .as_ref()
+                .and_then(|lib| lib.standalone())
+                .cloned();
+            if previous.is_none() && self.library.is_some() {
+                return Err("Change the recording library in the host workspace".into());
+            }
+            let next = super::library(
+                self.wake.clone(),
+                app,
+                *declaration,
+                super::Connection::Selected { location, previous },
+            )?;
+            return self.install(next);
         }
         let library = self
             .library
             .as_mut()
             .ok_or("your projects are not open yet")?;
         match command {
+            SharedCommand::Select { .. } => unreachable!(),
             SharedCommand::Open | SharedCommand::List => library.list().map(SharedUpdate::Listed),
             SharedCommand::Fetch(id) => {
                 fetched(library.open(id, "Recordings")?).map(SharedUpdate::Fetched)

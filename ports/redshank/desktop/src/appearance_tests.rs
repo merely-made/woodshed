@@ -29,7 +29,7 @@ fn saved_theme(library: &std::path::Path, authored: bool) -> Theme {
     theme
 }
 
-fn launch(selection: &std::path::Path, library: &std::path::Path) -> Host {
+pub(super) fn launch(selection: &std::path::Path, library: &std::path::Path) -> Host {
     let mut state = DesktopState {
         window_commands: Default::default(),
         surface: Default::default(),
@@ -425,10 +425,11 @@ fn narrow_editor_keeps_parent_actions_visible_and_saves_through_shared_controls(
         &mut host,
         Selector::role("button").with_attr("data-action", "edit-appearance"),
     );
-    let bar = host.with_dom(|dom| {
-        taproot::matching_classes(dom, &Selector::class("cambium-title-bar"))[0]
-    });
-    let before = host.visible_rect(bar).expect("visible application title bar");
+    let bar = host
+        .with_dom(|dom| taproot::matching_classes(dom, &Selector::class("cambium-title-bar"))[0]);
+    let before = host
+        .visible_rect(bar)
+        .expect("visible application title bar");
     host.move_to(300.0, 250.0);
     host.wheel(0.0, 4000.0);
     assert_eq!(host.visible_rect(bar), Some(before));

@@ -95,6 +95,9 @@ fn boot_state(
     state.appearance = appearance::load();
     state.window_commands = commands.clone();
     state.protect_appearance_exports();
+    if project_io::wanted() {
+        state.enable_places(host_wake.callback());
+    }
     state.dispatch_requests();
     let sheet = state.appearance.take_stylesheet_change().unwrap();
     Init {

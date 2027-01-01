@@ -2,6 +2,7 @@
 //! Only bounded, relative intervals enter Wasmtime. The editor retains all
 //! Set, draft, occurrence and history information on the UI thread.
 use crate::{shared::Shared, sync::Ctx};
+pub(crate) mod live;
 use authoring_host::{
     Budget, Host, Rejection, Request, arrangement::exports::mere::authoring::arrangement as wit,
 };
@@ -22,6 +23,7 @@ struct Job {
 
 #[derive(Default)]
 pub struct ToolHost {
+    live: Option<live::Handoff>,
     job: Option<Job>,
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
 }
@@ -156,6 +158,7 @@ impl ToolHost {
 }
 
 pub fn poll(shared: &mut Shared, ctx: &mut Ctx<'_>) {
+    live::poll(shared, ctx);
     if shared.arrangement_tool.job.is_some() {
         ctx.runner.update(|ui| shared.arrangement_tool.poll(ui));
     }

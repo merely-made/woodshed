@@ -8,6 +8,7 @@ rust-version = "1.97.1"
 publish = false
 
 [dependencies]
+mere-places = { version = "0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 timed-text.workspace = true
 cambium.workspace = true
 genet-scripted-dom.workspace = true

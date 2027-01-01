@@ -12,6 +12,7 @@ mod diagnostics;
 #[cfg(test)]
 mod diagnostics_worker_tests;
 mod headed_receipt;
+mod places;
 mod recovery;
 mod scenario;
 mod selected_clip;
@@ -426,6 +427,7 @@ struct PendingNoteOpen {
 }
 
 struct Desktop {
+    places: places::Places,
     fetch: Arc<dyn Fetch>,
     last_size: Option<(f32, f32)>,
     session: Session,
@@ -2106,6 +2108,7 @@ impl Desktop {
             self.persistence.failed = true;
             self.closing = false;
         }
+        self.poll_places(state);
     }
 
     fn close(&mut self, state: &mut RedshankSurfaceState) -> Result<(), String> {
@@ -2383,6 +2386,7 @@ fn hooks(
             }
             if desktop.last_projection.elapsed() >= Duration::from_millis(100)
                 || desktop.closing
+                || desktop.places.pending.is_some()
                 || scenario_running
             {
                 desktop.last_projection = Instant::now();
@@ -2418,6 +2422,7 @@ fn hooks(
             appearance_host::refresh_stylesheet(ctx);
             let snap = desktop.runtime.snapshot();
             desktop.closing
+                || desktop.places.pending.is_some()
                 || desktop.dialog_pending
                 || desktop.recovery.copying
                 || desktop.alignment_pending.is_some()
@@ -2453,7 +2458,14 @@ fn hooks(
                         _ => None,
                     })
                     .collect();
-                (desktop.data_root.clone(), media)
+                (
+                    desktop
+                        .places
+                        .base
+                        .clone()
+                        .unwrap_or_else(|| desktop.data_root.clone()),
+                    media,
+                )
             };
             ctx.runner.update(|state| {
                 state
@@ -2518,12 +2530,20 @@ fn plex_fonts() -> Vec<HostFont> {
         .collect()
 }
 
-fn restore_shared(data_root: &std::path::Path) -> (RedshankModel, Persistence, shared::Others) {
-    match shared::open(data_root) {
+fn restore_shared(
+    places: &mut places::Places,
+    data_root: &mut PathBuf,
+) -> (RedshankModel, Persistence, shared::Others) {
+    places.base = Some(data_root.clone());
+    match shared::open(data_root, None, None).and_then(|opened| {
+        opened.connection.remember_workspace(shared::WORKSPACE)?;
+        Ok(opened)
+    }) {
         Ok(store) => {
-            let store = Arc::new(store);
-            let (model, persistence) = Persistence::restore(store.clone());
-            (model, persistence, shared::Others::of(store))
+            places.connection = Some(store.connection);
+            *data_root = store.directory;
+            let persistence = Persistence::start(store.store.clone());
+            (store.model, persistence, shared::Others::of(store.store))
         },
         Err(reason) => {
             let error = redshank_storage::StoreError::Io(std::io::Error::other(reason));
@@ -2535,15 +2555,17 @@ fn restore_shared(data_root: &std::path::Path) -> (RedshankModel, Persistence, s
 
 fn main() {
     let receipt = HeadedReceipt::from_environment().expect("configure headed receipt");
-    let data_root = data_directory();
+    let mut data_root = data_directory();
+    let mut places = places::Places::default();
     let (model, persistence, others) = if std::env::var_os("REDSHANK_DATA_DIR").is_some() {
         let (model, persistence) = Persistence::restore(JsonDirectoryStore::new(&data_root));
         (model, persistence, shared::Others::default())
     } else {
-        restore_shared(&data_root)
+        restore_shared(&mut places, &mut data_root)
     };
     let fetch = own_fetch();
     let mut desktop = Desktop {
+        places,
         fetch: fetch.clone(),
         session: Session::new(model),
         runtime: PlaybackRuntime::start_with(fetch),
@@ -2585,6 +2607,7 @@ fn main() {
         projected_item: None,
     };
     let mut state = RedshankSurfaceState::default();
+    state.places = desktop.places.base.as_ref().map(|_| Default::default());
     desktop.project_recovery(&mut state);
     state.compact.voice_capture_available = LocalVoiceCapture::is_available();
     let initial = std::env::args_os().nth(1);
@@ -2634,7 +2657,13 @@ fn main() {
         surface: state,
         appearance: Default::default(),
     };
-    appearance_host::load(&mut state, &desktop.borrow().data_root);
+    {
+        let desktop = desktop.borrow();
+        appearance_host::load(
+            &mut state,
+            desktop.places.base.as_ref().unwrap_or(&desktop.data_root),
+        );
+    }
     let initial_sheet = state
         .appearance
         .take_stylesheet_change(&state.surface)
@@ -2650,6 +2679,7 @@ fn main() {
         move |_, commands, wake| {
             state.window_commands = commands.clone();
             wake_runtime.set_wake(wake.callback());
+            watched.borrow_mut().places.set_wake(wake.callback());
             let watching = watched.borrow_mut().others.watch(wake.callback());
             if let Err(error) = watching {
                 eprintln!("Changes from other devices will wait for a restart: {error}");
@@ -3261,6 +3291,7 @@ mod tests {
             .unwrap();
         let fetch = own_fetch();
         Desktop {
+            places: Default::default(),
             fetch: fetch.clone(),
             session: Session::new(model),
             runtime: PlaybackRuntime::start_with(fetch),

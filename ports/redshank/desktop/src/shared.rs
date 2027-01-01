@@ -19,7 +19,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::voice;
 
-const APP: &str = "redshank";
+pub(crate) const APP: &str = "redshank";
+pub(crate) const WORKSPACE: &str = "listening";
+use domain_store::choices::Location;
+mod media;
 const DEVICE_FILE: &str = "device.json";
 const PLACE_EVERY: Duration = Duration::from_secs(60);
 const LOOK_EVERY: Duration = Duration::from_secs(3);
@@ -27,6 +30,8 @@ const LOOK_EVERY: Duration = Duration::from_secs(3);
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct DeviceFile {
+    #[serde(default)]
+    scoped_media: bool,
     mark: String,
     device: Device,
 }
@@ -50,12 +55,24 @@ pub fn declaration() -> AppDeclaration {
         routes: vec![
             NamePattern::exact("reservoir"),
             NamePattern::exact("mere/listening"),
+            NamePattern::prefix("mere/listening/"),
         ],
         ..AppDeclaration::default()
     }
 }
 
-pub fn open(data_root: &Path) -> Result<Shared<Attached>, String> {
+pub(crate) struct Opened {
+    pub connection: Attached,
+    pub directory: PathBuf,
+    pub store: Arc<Shared<Attached>>,
+    pub model: RedshankModel,
+}
+
+pub fn open(
+    data_root: &Path,
+    previous: Option<&Attached>,
+    selected: Option<Location>,
+) -> Result<Opened, String> {
     let used = DomainUse {
         app: APP,
         declaration: declaration(),
@@ -64,9 +81,31 @@ pub fn open(data_root: &Path) -> Result<Shared<Attached>, String> {
         vocabulary: VOCABULARY,
         rules: Listening,
     };
-    let mere = Attached::join(&used, &Resident::configured(), None)?;
-    let directory = data_root.join("personas").join(mere.persona());
-    Shared::open(mere, data_root, &directory)
+    let resident = Resident::configured();
+    let mere = match (previous, selected) {
+        (Some(old), Some(here)) => {
+            old.reopen_workspace(&used, resident.endpoint, WORKSPACE, here)?
+        },
+        (Some(_), None) => return Err("Choose a listening library first".into()),
+        (None, selection) => {
+            Attached::join_workspace(&used, &resident, None, WORKSPACE, selection)?
+        },
+    };
+    let location = mere.location()?;
+    if selected.is_some_and(|target| target != location) {
+        return Err("The selected listening library changed".into());
+    }
+    let directory = location.local_path(data_root.join("personas").join(mere.persona()));
+    let store = Arc::new(Shared::open(mere.clone(), &directory, &directory)?);
+    store.model()?;
+    store.scope_media(location.is_personal().then_some(data_root))?;
+    let model = store.model()?;
+    Ok(Opened {
+        connection: mere,
+        directory,
+        store,
+        model,
+    })
 }
 
 impl<M: RecordMere> Shared<M> {
@@ -212,10 +251,14 @@ impl<M: RecordMere> Drop for Shared<M> {
 }
 
 pub trait Library: OtherDevices {
+    fn flush(&self) -> Result<(), String>;
     fn library(&self) -> Result<RedshankModel, String>;
 }
 
 impl<M: RecordMere> Library for Shared<M> {
+    fn flush(&self) -> Result<(), String> {
+        self.share_held(Duration::ZERO)
+    }
     fn library(&self) -> Result<RedshankModel, String> {
         self.model()
     }
@@ -249,6 +292,11 @@ pub struct Others {
 }
 
 impl Others {
+    pub fn flush(&self) -> Result<(), String> {
+        self.library
+            .as_ref()
+            .map_or(Ok(()), |library| library.flush())
+    }
     pub fn of(library: Arc<dyn Library>) -> Self {
         Self {
             library: Some(library),

@@ -58,6 +58,7 @@ pollster = "0.4"
 rfd = "0.17.2"
 
 [dev-dependencies]
+postcard = { version = "1", features = ["alloc"] }
 tempfile = "3"
 
 [lints]

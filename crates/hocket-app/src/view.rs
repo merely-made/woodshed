@@ -52,6 +52,14 @@ pub fn surface_with<S: 'static>(
     }
     header.extend(commands(state).into_iter().map(lift));
     children.push(Box::new(el("div", header).attr("class", "hocket-top")));
+    if let Some(model) = state.shared.places.as_ref().filter(|m| m.visible()) {
+        children.push(lift(mere_places::view(
+            model,
+            |s: &mut HocketApp, action| {
+                s.shared.place_request = Some(crate::PlaceRequest::Act(action));
+            },
+        )));
+    }
 
     let mut body = vec![];
     if state.services.handoff {
@@ -243,6 +251,18 @@ fn commands(state: &HocketApp) -> Vec<Child> {
         stems,
         ..
     } = state.services;
+    if state.shared.places.is_some() {
+        items.push(command(
+            "Meres",
+            "Choose library or inspect the project",
+            |s| s.shared.place_request = Some(crate::PlaceRequest::Show),
+        ));
+        if let Some(label) = &state.shared.saves_in {
+            items.push(Box::new(
+                el("span", text(format!("Saves in {label}"))).attr("class", "hocket-chip"),
+            ));
+        }
+    }
     if state.services.library && !state.shared.ready && !state.is_project_io_active() {
         items.push(command(
             "Retry library",

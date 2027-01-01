@@ -7,6 +7,14 @@ use personae::InMemoryProvider;
 const NAME: &str = "woodshed-music-authority";
 
 fn component(domain: &str) -> Vec<u8> {
+    let supplied = match domain {
+        DOMAIN => "WOODSHED_MUSIC_AUTHORITY_WASM",
+        "listening" => "WOODSHED_LISTENING_AUTHORITY_WASM",
+        _ => panic!("Unexpected authority domain"),
+    };
+    if let Some(path) = std::env::var_os(supplied) {
+        return std::fs::read(path).expect("read the supplied authority component");
+    }
     let guest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../authority-guest");
     let mut cargo = Command::new("cargo");
     cargo
@@ -25,8 +33,21 @@ fn component(domain: &str) -> Vec<u8> {
             cargo.env_remove(key);
         }
     }
-    let target = guest.join("target").join(domain);
+    let target = std::env::var_os("CARGO_TARGET_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| guest.join("target"));
+    std::fs::create_dir_all(&target).unwrap();
+    let lease = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(target.join(".woodshed-authority.lock"))
+        .unwrap();
+    lease.lock().unwrap();
     cargo.env("CARGO_TARGET_DIR", &target);
+    if let Some(build) = std::env::var_os("CARGO_BUILD_BUILD_DIR") {
+        cargo.env("CARGO_BUILD_BUILD_DIR", build);
+    }
     assert!(cargo.status().unwrap().success(), "the guest did not build");
     std::fs::read(target.join("wasm32-wasip2/release/woodshed_authority_guest.wasm")).unwrap()
 }

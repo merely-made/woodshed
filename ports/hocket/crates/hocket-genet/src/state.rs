@@ -306,6 +306,15 @@ impl AppState {
         audio_device_options(&self.audio_devices.outputs)
     }
 
+    pub fn enable_places(&mut self, wake: armillary::Wake) {
+        self.sources.enable_places(
+            crate::identity::CUSTODY_APP,
+            crate::identity::app_declaration(),
+            wake,
+        );
+        self.sources.poll(&mut self.app);
+    }
+
     pub fn tick(&mut self) {
         let now = Instant::now();
         let delta = now

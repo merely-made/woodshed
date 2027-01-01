@@ -545,8 +545,16 @@ pub struct RecoveryState {
     pub copy_notice: Option<String>,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PlaceRequest {
+    Show,
+    Act(mere_places::Action),
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Default)]
 pub struct RedshankSurfaceState {
+    pub places: Option<mere_places::Model>,
+    pub place_request: Option<PlaceRequest>,
     pub note_row_actions: NoteRowActions,
     pub note_clip_export_available: bool,
     pub transcript: Option<(

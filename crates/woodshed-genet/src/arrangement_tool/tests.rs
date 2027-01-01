@@ -3,7 +3,7 @@ use authoring_host::Outcome;
 use cambium::{BackdropSceneEvent, TextInput};
 use std::time::{Duration, Instant};
 
-fn fixture() -> UiState {
+pub(super) fn fixture() -> UiState {
     let mut ui = UiState::new();
     crate::arrangement::seed_bar_example(&mut ui);
     ui.music_editor.legacy = true;
@@ -18,7 +18,7 @@ fn fixture() -> UiState {
     ui
 }
 
-fn second_start(ui: &UiState) -> &str {
+pub(super) fn second_start(ui: &UiState) -> &str {
     ui.arrangement_editor
         .field(ui.working_sets.active_id, "card-2-start")
         .unwrap()

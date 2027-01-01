@@ -3,6 +3,10 @@ use cambium::TextInput;
 
 #[derive(Default)]
 pub(super) struct Projects {
+    pub places: Option<mere_places::Model>,
+    pub place_request: Option<super::PlaceRequest>,
+    pub saves_in: Option<String>,
+    saving_elsewhere: bool,
     pub ready: bool,
     pub panel: bool,
     pub listed: Vec<Listed>,
@@ -17,7 +21,7 @@ pub(super) struct Projects {
 
 impl Projects {
     pub fn is_open(&self, id: SessionId) -> bool {
-        self.open.is_some_and(|(_, source)| source.id == id)
+        !self.saving_elsewhere && self.open.is_some_and(|(_, source)| source.id == id)
     }
 
     pub(super) fn renamed(&self) -> bool {
@@ -45,6 +49,8 @@ impl Projects {
     }
 
     fn stand_on(&mut self, open: Option<(Ticket, LibrarySource)>, title: Title) {
+        self.saving_elsewhere = false;
+        self.saves_in = None;
         self.open = open;
         self.changed = false;
         self.difference = None;
@@ -54,6 +60,32 @@ impl Projects {
 }
 
 impl HocketApp {
+    pub fn project_places(
+        &mut self,
+        model: &mere_places::Model,
+        saves_in: Option<String>,
+        elsewhere: bool,
+    ) {
+        self.shared.places = Some(model.clone());
+        self.shared.saves_in = saves_in;
+        self.shared.saving_elsewhere = elsewhere;
+    }
+
+    pub fn place_request(&mut self) -> Option<PlaceRequest> {
+        self.shared.place_request.take()
+    }
+
+    pub fn choose_library(&mut self) -> bool {
+        if !self.services.library
+            || self.shared.places.is_none()
+            || self.is_project_io_active()
+            || self.preservation.is_some()
+        {
+            return false;
+        }
+        self.submit(Command::Library(LibraryCommand::Choose))
+    }
+
     pub fn project_name(&self) -> &TextInput {
         &self.shared.name
     }

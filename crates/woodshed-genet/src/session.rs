@@ -60,6 +60,14 @@ pub fn restore(storage: &SessionStore<HostBackend>, ui: &mut UiState) {
 pub fn admit(storage: &SessionStore<HostBackend>) -> Result<UiState, String> {
     let mut ui = UiState::new();
     restore(storage, &mut ui);
+    check_restored(storage, &ui)?;
+    Ok(ui)
+}
+
+pub(crate) fn check_restored(
+    storage: &SessionStore<HostBackend>,
+    ui: &UiState,
+) -> Result<(), String> {
     if let Some(reason) = storage.write_refusal().or_else(|| storage.save_problem()) {
         return Err(reason);
     }
@@ -108,7 +116,7 @@ pub fn admit(storage: &SessionStore<HostBackend>) -> Result<UiState, String> {
             ));
         }
     }
-    Ok(ui)
+    Ok(())
 }
 
 pub fn refresh_save_status(storage: &SessionStore<HostBackend>, ui: &mut UiState) {
