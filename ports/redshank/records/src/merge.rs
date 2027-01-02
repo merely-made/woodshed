@@ -23,7 +23,7 @@ impl Merging for Listening {
         let removed = sides.ours.is_none() || sides.theirs.is_none();
         match key.split('/').next()? {
             "item" | "subscription" if removed => Some(None),
-            "item" | "subscription" | "alignment" | "voice" | "selected" => {
+            "item" | "subscription" | "alignment" | "voice" | "audio" | "selected" => {
                 Some(sides.latest(|_| None))
             },
             "progress" => Some(sides.latest(|body| body["value"]["updated_at_ms"].as_u64())),
@@ -49,7 +49,7 @@ impl Merging for Listening {
                 .is_some_and(|id| items.contains(encoded(id).as_str()))
         };
         merged.0.retain(|key, body| match key.split_once('/') {
-            Some(("progress" | "pin" | "transcript", id)) => items.contains(id),
+            Some(("progress" | "pin" | "transcript" | "audio", id)) => items.contains(id),
             Some(("alignment", id)) => notes.contains(id),
             Some(("voice", _)) => voices.contains(key),
             None if key == "selected" => listed(body),

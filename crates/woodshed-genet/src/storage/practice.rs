@@ -115,6 +115,23 @@ impl<D: Backend + Send + Sync, M: RecordMere> Backend for PracticeBackend<D, M> 
         let device = self.0.device.get(key).await?;
         let Some(slot) = Slot::from_key(key) else {
             let shown = self.0.kept.shown();
+            if let Some(hash) = key
+                .strip_prefix("practice-wav/")
+                .filter(|_| device.is_none())
+            {
+                if let Some((_, reference)) = shown
+                    .of(music_records::practice::MEDIA)
+                    .find(|(name, _)| name.rsplit('/').next() == Some(hash))
+                {
+                    return self
+                        .0
+                        .kept
+                        .mere()
+                        .body(reference.clone())
+                        .map(Some)
+                        .map_err(failed);
+                }
+            }
             let kept = match TakeKey::parse(key) {
                 Some(TakeKey::Manifest(session)) => {
                     takes::manifest(&shown, session).map_err(failed)?

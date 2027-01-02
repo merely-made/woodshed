@@ -29,6 +29,9 @@ Foundation source adoption (2026-10-19): canonical promoted-family revisions and
 - [Opening music and listening libraries](2027-01-01_personal_meres_plan.md)
   — Scoped workspace selection, graph viewing and owner-confirmed handoff.
 
+- [Copying practice and listening items between libraries](2027-01-01_music_imports_plan.md)
+  — Reviewed Set, recording and annotation transfers through their owners.
+
 - [Longer patterns and export mods](2027-01-01_patterns_and_export_mods_plan.md)
   — **In progress.** Patterns of up to 64 bars, and a WebAssembly mod that
   writes them as MIDI files. Open: an app that loads the mod, and hands-on

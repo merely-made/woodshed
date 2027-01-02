@@ -32,6 +32,19 @@ impl ByRecord for Listening {
         if kind == "note" {
             unused_voice(at, was, is, look)?;
         }
+        if matches!(kind, "item" | "audio") {
+            let key = format!("item/{id}");
+            let item = look
+                .one(&key)?
+                .map(|body| take::<redshank_model::LibraryItem>(&key, body))
+                .transpose()?;
+            let stored = item.is_some_and(|(_, item)|
+                matches!(item.source(), redshank_model::MediaSource::HostBlob { id } if id.starts_with(crate::STORED_AUDIO))
+            );
+            if stored != look.one(&format!("audio/{id}"))?.is_some() {
+                return Err("Keep the portable recording and its verified audio together".into());
+            }
+        }
         let Some(body) = is else {
             return match kind {
                 "item" => still_named(id, look),

@@ -62,6 +62,7 @@ dramatis = { workspace = true }
 ostiary = { workspace = true }
 castellan-client = { workspace = true }
 music-records.workspace = true
+music-imports = { path = "../music-imports" }
 domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["places"] }
 
 rfd = { version = "0.17.2", default-features = false }

@@ -241,7 +241,7 @@ pub(super) fn http_url(location: &str) -> Result<Url, String> {
         .ok_or_else(|| "Listening phrases require HTTP(S) source and recording URLs".into())
 }
 
-fn validate_listening(phrase: &ListeningPhrase) -> Result<(), String> {
+pub(crate) fn validate_listening(phrase: &ListeningPhrase) -> Result<(), String> {
     if phrase.title.trim().is_empty()
         || phrase.title.len() > 160
         || phrase.title.chars().any(char::is_control)
@@ -368,7 +368,7 @@ pub(super) fn require_sealed_store(
         .ok_or_else(|| "Open a sealed Woodshed practice session first".into())
 }
 
-fn parse_score(source: &MusicSourceSelection) -> Result<Score, String> {
+pub(crate) fn parse_score(source: &MusicSourceSelection) -> Result<Score, String> {
     if source.title.trim().is_empty()
         || source.title.len() > 160
         || source.title.chars().any(char::is_control)

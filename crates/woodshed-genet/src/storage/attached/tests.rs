@@ -287,6 +287,138 @@ fn embedded_child() {
     assert_eq!(store.storage.try_load().unwrap().unwrap(), text);
     drop(next);
 
+    // A second source is intentionally device-only. Its older recorder
+    // stores the take and marked WAV outside its music journal. Unlike
+    // the complete practice above, its history must stay on this device.
+    let legacy = rt.block_on(async {
+        let mut client = domain_store::client::Client::connect(
+            &resident.endpoint,
+            AppId::new(CUSTODY_APP),
+            app_declaration(),
+        )
+        .await
+        .unwrap();
+        let home = client.create_local("On this device".into()).await.unwrap();
+        client.close().await.unwrap();
+        Location { persona, home }
+    });
+    let device = active.reopen(legacy).unwrap();
+    let namespace = format!("{:032x}", 1);
+    let (digest, frames) = device
+        .storage
+        .try_write_capture(&namespace, 8_000, &vec![0.125; 16_000])
+        .unwrap();
+    use woodshed_core::loop_capture::{
+        CAPTURE_VERSION, LoopCaptureCodec, LoopCaptureRef, PER_BEAT_CLOCK,
+    };
+    let mut old_session = PersistedSession::default();
+    let (arrangement, wav) = crate::storage::imports::tests::recording();
+    let original_hash = device.storage.try_write_practice_wav(&wav).unwrap();
+    assert_eq!(
+        original_hash,
+        arrangement.wav_phrase.as_ref().unwrap().wav_blake3
+    );
+    old_session
+        .retained_sets
+        .save_snapshot(&arrangement, "Kept");
+    let original_saved = old_session.retained_sets.entries[0].id;
+    old_session
+        .set
+        .copy_instructions_from(&crate::storage::imports::tests::score())
+        .unwrap();
+    old_session.loop_captures.version = CAPTURE_VERSION;
+    old_session.loop_captures.namespace = Some(namespace);
+    old_session.loop_captures.takes.push(LoopCaptureRef {
+        id: woodshed_core::loop_plan::LoopSegmentId {
+            set: old_session.working_sets.active_id,
+            card: old_session.set.cards[0].id,
+        },
+        bpm: 120.0,
+        beats: 4,
+        bars: 1,
+        sample_rate: 8_000,
+        frames,
+        digest,
+        codec: LoopCaptureCodec::RawF32V1,
+        clock: Some(PER_BEAT_CLOCK.into()),
+        seconds: None,
+    });
+    let original = old_session.loop_captures.takes[0].id;
+    device
+        .storage
+        .try_save(&old_session.into_local_checkpoint().unwrap())
+        .unwrap();
+    let original_bytes = device.storage.try_load().unwrap().unwrap();
+    crate::storage::imports::tests::over_resident(&data, &resident, legacy, location);
+    assert_eq!(device.storage.try_load().unwrap().unwrap(), original_bytes);
+    drop(device);
+    let pair = domain_store::imports::Pair {
+        source: personal,
+        destination: location,
+        widening: false,
+    };
+    let mut owner = hocket_host::shared::imports::owner(
+        resident.endpoint.clone(),
+        CUSTODY_APP,
+        app_declaration(),
+    );
+    use domain_store::imports::Owner as _;
+    let catalog = owner.catalog(pair).unwrap();
+    assert_eq!(catalog.len(), 1);
+    assert_eq!(catalog[0].key, id.to_string());
+    let preview = owner.plan(pair, &catalog[0].key, &[]).unwrap();
+    let confirmed = owner.install(pair, &preview, Arc::new(|| Ok(()))).unwrap();
+    assert_ne!(confirmed.node, preview.source_node);
+    let reopened = active.reopen(location).unwrap();
+    let mut projects = reopened
+        .binding
+        .as_ref()
+        .unwrap()
+        .project_library(Arc::new(|| {}))
+        .unwrap();
+    let catalog = projects.list().unwrap();
+    assert_eq!(catalog.len(), 1);
+    let imported = catalog[0].id;
+    assert_eq!(confirmed.key, imported.to_string());
+    let (_, title, loaded) = projects
+        .open(imported, "First take")
+        .unwrap()
+        .fetch()
+        .unwrap();
+    assert_eq!(title.name, "First take");
+    assert_ne!(loaded.bundle.session.id, id);
+    assert_eq!(loaded.bundle.history.nodes.len(), 1);
+    assert!(loaded.missing_media.is_empty());
+    assert_eq!(loaded.bundle.session.phrases.len(), 1);
+    drop(projects);
+    let copied = decode_session(&reopened.storage.try_load().unwrap().unwrap())
+        .unwrap()
+        .session;
+    assert_eq!(copied.retained_sets.entries.len(), 1);
+    assert!(copied.loop_captures.takes.is_empty());
+    assert_eq!(copied.working_sets.inactive.len(), 1);
+    let inactive = &copied.working_sets.inactive[0];
+    assert_ne!(inactive.id, original.set);
+    assert_ne!(inactive.set.cards[0].id, original.card);
+    assert!(copied.recorder_links.active.is_empty());
+    assert_eq!(copied.recorder_links.links.len(), 1);
+    let link = &copied.recorder_links.links[0];
+    assert_eq!(link.id.set, inactive.id);
+    assert_eq!(link.id.card, inactive.set.cards[0].id);
+    let kept = &copied.retained_sets.entries[0];
+    assert_ne!(kept.id, original_saved);
+    let phrase = kept.set.wav_phrase.as_ref().unwrap();
+    assert!(phrase.region_only);
+    assert_ne!(phrase.wav_blake3, original_hash);
+    let marked = reopened
+        .storage
+        .try_read_wav_region(&phrase.wav_blake3, phrase.wav_bytes)
+        .unwrap();
+    assert_eq!(hound::WavReader::new(&marked[..]).unwrap().duration(), 240);
+    woodshed_core::saved_arrangements::saved_arrangement_stage(&kept.set).unwrap();
+    assert_eq!(store.storage.try_load().unwrap().unwrap(), text);
+    drop(reopened);
+
     guest::a_broken_practice_is_refused(&resident);
     let stranger = PersonaId::for_master(&[9; 32]);
     let refused = Attached::open(&music(), resident.endpoint.clone(), Some(stranger), None).err();

@@ -11,6 +11,9 @@ before any other doc in this directory.
 
 ## Active Plans
 
+- [Importing a saved project](2027-01-01_project_import_plan.md) — Review
+  an editable copy in Mere and write it through Hocket's music owner.
+
 - [Project library location](2027-01-01_library_location_plan.md) — Select
   a music Mere and keep open recordings attached to their source.
 

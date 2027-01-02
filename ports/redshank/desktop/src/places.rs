@@ -11,6 +11,7 @@ type Wake = Arc<dyn Fn() + Send + Sync>;
 pub(super) struct Places {
     pub base: Option<PathBuf>,
     pub connection: Option<Attached>,
+    pub imports: Option<domain_store::imports::Service>,
     panel: Panel,
     wake: Option<Wake>,
     pub pending: Option<Location>,
@@ -171,7 +172,10 @@ impl Desktop {
         self.places.panel.act(Action::Close);
         self.data_root = opened.directory;
         self.voice_capture = LocalVoiceCapture::new(&self.data_root);
-        self.runtime = PlaybackRuntime::start_with(self.fetch.clone());
+        self.runtime = PlaybackRuntime::start_with_blobs(
+            self.fetch.clone(),
+            self.places.connection.clone().map(shared::imports::reader),
+        );
         if let Some(wake) = self.places.wake.clone() {
             self.runtime.set_wake(wake);
         }

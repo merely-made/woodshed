@@ -18,6 +18,7 @@ use woodshed_views::{
 pub(crate) struct Places {
     pub panel: Panel,
     pub pending: Option<Location>,
+    pub imports: Option<domain_store::imports::Service>,
 }
 
 fn enabled(shared: &Shared) -> bool {
@@ -27,8 +28,14 @@ fn enabled(shared: &Shared) -> bool {
         .is_some_and(storage::follows_the_persona)
 }
 
-pub(crate) fn boot(shared: &Shared, ui: &mut UiState) {
+pub(crate) fn boot(shared: &mut Shared, ui: &mut UiState, receipt: bool) {
     ui.places.enabled = enabled(shared);
+    if ui.places.enabled && !receipt && shared.places.imports.is_none() {
+        match storage::imports::serve() {
+            Ok(owner) => shared.places.imports = Some(owner),
+            Err(reason) => eprintln!("Practice imports unavailable: {reason}"),
+        }
+    }
     let (Some(storage), Some(binding)) = (&shared.storage, &shared.store_binding) else {
         return;
     };

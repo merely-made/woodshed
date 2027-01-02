@@ -87,6 +87,17 @@ pub enum Connection {
     },
 }
 
+fn recordings(app: &'static str, declaration: AppDeclaration) -> DomainUse<Recording> {
+    DomainUse {
+        app,
+        declaration,
+        domain: DOMAIN,
+        title: "Recordings",
+        vocabulary: VOCABULARY,
+        rules: Recording,
+    }
+}
+
 /// Run on the project worker. Only a standalone app may start its own resident.
 pub fn library(
     wake: Wake,
@@ -94,14 +105,7 @@ pub fn library(
     declaration: AppDeclaration,
     connection: Connection,
 ) -> Result<Box<dyn Library>, String> {
-    let used = DomainUse {
-        app,
-        declaration,
-        domain: DOMAIN,
-        title: "Recordings",
-        vocabulary: VOCABULARY,
-        rules: Recording,
-    };
+    let used = recordings(app, declaration);
     let standalone = matches!(
         connection,
         Connection::Standalone | Connection::Selected { .. }
@@ -494,6 +498,7 @@ fn held<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
     of.lock().unwrap_or_else(|error| error.into_inner())
 }
 
+pub mod imports;
 pub mod worker;
 
 #[cfg(test)]

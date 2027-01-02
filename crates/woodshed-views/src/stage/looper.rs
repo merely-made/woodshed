@@ -457,7 +457,7 @@ fn take_controls(ui: &UiState) -> UiChild {
             el(
                 "div",
                 text(format!(
-                    "Purge drops {} cleared or replaced take(s) and the take undo history. Each Card's current take stays.",
+                    "Purge drops {} inactive take(s), including imported versions, and their undo history. Each Card’s current take stays.",
                     ui.loop_purgeable
                 )),
             )
@@ -493,7 +493,7 @@ fn take_controls(ui: &UiState) -> UiChild {
             .attr("data-action", "purge-takes")
             .attr(
                 "title",
-                "Drops cleared and replaced takes to free space. Asks first.",
+                "Drops inactive takes, including imported versions. Asks first.",
             ),
             |ui: &mut UiState, _| ui.loop_purge_confirm = true,
         )));
@@ -507,7 +507,7 @@ fn take_controls(ui: &UiState) -> UiChild {
                 .attr("aria-disabled", ui.loop_hocket_export.to_string())
                 .attr(
                     "title",
-                    "Writes a copy of the takes as a .hock file. Hocket plays every Card's take at once; edits there do not come back.",
+                    "Includes active and inactive takes in a .hock file. Changes in Hocket stay in that file.",
                 ),
             |ui: &mut UiState, _| ui.loop_hocket_export = true,
         )));

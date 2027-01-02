@@ -22,6 +22,7 @@ use crate::voice;
 pub(crate) const APP: &str = "redshank";
 pub(crate) const WORKSPACE: &str = "listening";
 use domain_store::choices::Location;
+pub(crate) mod imports;
 mod media;
 const DEVICE_FILE: &str = "device.json";
 const PLACE_EVERY: Duration = Duration::from_secs(60);
@@ -68,19 +69,23 @@ pub(crate) struct Opened {
     pub model: RedshankModel,
 }
 
-pub fn open(
-    data_root: &Path,
-    previous: Option<&Attached>,
-    selected: Option<Location>,
-) -> Result<Opened, String> {
-    let used = DomainUse {
+fn domain() -> DomainUse<Listening> {
+    DomainUse {
         app: APP,
         declaration: declaration(),
         domain: DOMAIN,
         title: "Listening",
         vocabulary: VOCABULARY,
         rules: Listening,
-    };
+    }
+}
+
+pub fn open(
+    data_root: &Path,
+    previous: Option<&Attached>,
+    selected: Option<Location>,
+) -> Result<Opened, String> {
+    let used = domain();
     let resident = Resident::configured();
     let mere = match (previous, selected) {
         (Some(old), Some(here)) => {

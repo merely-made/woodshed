@@ -32,6 +32,7 @@ pub struct AppState {
     stems_path: PathBuf,
     project_worker: JoinedWorker<ProjectRequest>,
     sources: shared::Connections,
+    _imports: Option<hocket_host::shared::imports::Service>,
     signing: Option<(Ticket, PathBuf)>,
     choose: Box<dyn FnMut(dialogs::Dialog) -> Option<PathBuf>>,
     restart: bool,
@@ -85,6 +86,18 @@ impl AppState {
             handoff: true,
         };
         let mut app = HocketApp::new(crate::leaves::STANDALONE_MOUNT, services);
+        let imports = if services.library {
+            hocket_host::shared::imports::serve(
+                crate::identity::CUSTODY_APP,
+                crate::identity::app_declaration(),
+            )
+            .map_err(|reason| {
+                app.report_host_error(format!("Project imports unavailable: {reason}"))
+            })
+            .ok()
+        } else {
+            None
+        };
         app.recorder
             .set_meter_ballistics(MeterBallistics::default());
         Self {
@@ -97,6 +110,7 @@ impl AppState {
             stems_path: crate::stems_io::settings_path(),
             project_worker: JoinedWorker::new(project_worker),
             sources: shared::Connections::default(),
+            _imports: imports,
             signing: None,
             choose: Box::new(dialogs::choose),
             restart: false,

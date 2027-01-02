@@ -16,6 +16,7 @@ native-dialogs = ["dep:rfd"]
 [dependencies]
 armillary.workspace = true
 audio-packs.workspace = true
+blake3.workspace = true
 domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["places"] }
 graphshell-door = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["projection-door"] }
 mere-overmap = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false }

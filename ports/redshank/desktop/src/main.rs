@@ -2561,14 +2561,21 @@ fn main() {
         let (model, persistence) = Persistence::restore(JsonDirectoryStore::new(&data_root));
         (model, persistence, shared::Others::default())
     } else {
+        if receipt.is_none() {
+            match shared::imports::serve() {
+                Ok(owner) => places.imports = Some(owner),
+                Err(reason) => eprintln!("Listening imports unavailable: {reason}"),
+            }
+        }
         restore_shared(&mut places, &mut data_root)
     };
     let fetch = own_fetch();
+    let blobs = places.connection.clone().map(shared::imports::reader);
     let mut desktop = Desktop {
         places,
         fetch: fetch.clone(),
         session: Session::new(model),
-        runtime: PlaybackRuntime::start_with(fetch),
+        runtime: PlaybackRuntime::start_with_blobs(fetch, blobs),
         persistence,
         dialog_pending: false,
         cache_pending: None,

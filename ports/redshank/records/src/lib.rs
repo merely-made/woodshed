@@ -101,6 +101,12 @@ pub fn split(model: &RedshankModel, held: &Records) -> Result<(Records, Device),
             other => other,
         };
         item.replace_source(source);
+        if matches!(item.source(), MediaSource::HostBlob { .. }) {
+            let key = key("audio", &id.0);
+            if let Some(reference) = held.0.get(&key) {
+                records.0.insert(key, reference.clone());
+            }
+        }
         put(&mut records, "item", &id.0, &item)?;
     }
     for (url, subscription) in &model.subscriptions {
@@ -234,7 +240,7 @@ pub fn join(records: &Records, device: &Device) -> Result<RedshankModel, String>
                 }
                 model.listening_sessions.push(session);
             },
-            "voice" => {
+            "voice" | "audio" => {
                 take::<Value>(key, body)?;
             },
             "settings" => {
@@ -292,6 +298,23 @@ pub fn unshared_progress(
     Ok(unshared)
 }
 
+/// Body-backed imports have a durable, content-verified source. Other
+/// host blob identifiers may still belong to an external host.
+pub const STORED_AUDIO: &str = "kept-audio:";
+
+/// Look up the body in this library, independently of the device path.
+///
+/// # Errors
+/// Requires a well-formed portable reference for this item.
+pub fn audio(records: &Records, item: &ItemId) -> Result<Value, String> {
+    let key = key("audio", &item.0);
+    let body = records
+        .0
+        .get(&key)
+        .ok_or("The host has not supplied portable audio.")?;
+    Ok(take::<Value>(&key, body)?.1)
+}
+
 pub fn put_voice(records: &mut Records, blob_id: &str, reference: Value) -> Result<(), String> {
     put(records, "voice", blob_id, &reference)
 }
@@ -310,6 +333,55 @@ pub fn voices(records: &Records) -> Result<Vec<(String, Option<Value>)>, String>
 
 pub fn validate(records: &Records) -> Result<(), String> {
     check_all(&Listening, records)
+}
+
+/// Insert one independent recording and only its reviewed attachments.
+/// Do not round-trip the existing library through device defaults.
+///
+/// # Errors
+/// Rejects invalid attachments and collisions with existing records.
+pub fn append_copy(
+    records: &mut Records,
+    item: &LibraryItem,
+    audio: Option<Value>,
+    transcript: Option<&SavedTranscript>,
+    notes: &[(Annotation, Option<DerivedPosition>)],
+) -> Result<(), String> {
+    let mut model = join(records, &Device::default())?;
+    let mut add = Records::default();
+    let id = item.id();
+    model
+        .add_item(item.clone())
+        .map_err(|error| format!("{error:?}"))?;
+    put(&mut add, "item", &id.0, item)?;
+    if let Some(body) = audio {
+        put(&mut add, "audio", &id.0, &body)?;
+    }
+    if let Some(text) = transcript {
+        put(&mut add, "transcript", &id.0, text)?;
+    }
+    for (note, position) in notes {
+        if &note.target.item_id != id {
+            return Err("A note belongs to a different recording.".into());
+        }
+        model
+            .add_annotation(note.clone())
+            .map_err(|error| format!("{error:?}"))?;
+        put(&mut add, "note", &note.id.0, note)?;
+        if let Some(position) = position {
+            model
+                .validate_derived_position(&note.id, position)
+                .map_err(|error| format!("{error:?}"))?;
+            put(&mut add, "alignment", &note.id.0, position)?;
+        }
+    }
+    let mut candidate = records.clone();
+    for (key, body) in add.0 {
+        candidate.put(key, body)?;
+    }
+    validate(&candidate)?;
+    *records = candidate;
+    Ok(())
 }
 
 pub fn read<G: SessionGraph>(graph: &G) -> Result<Records, String> {

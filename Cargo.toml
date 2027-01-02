@@ -18,6 +18,7 @@ members = [
     "crates/hocket-model",
     "crates/music-domain",
     "crates/music-records",
+    "crates/music-imports",
     "crates/hocket-project",
     "crates/hocket-recorder",
     "crates/hocket-views",

@@ -1,4 +1,4 @@
-mod page;
+pub(crate) mod page;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -203,7 +203,7 @@ fn activate_phrase(
     confirmed(shared, ctx).map(|_| ())
 }
 
-fn validate_marks(source: &WavPhraseSource) -> Result<(), String> {
+pub(crate) fn validate_marks(source: &WavPhraseSource) -> Result<(), String> {
     if source.title.trim().is_empty()
         || source.title.len() > 160
         || source.title.chars().any(char::is_control)

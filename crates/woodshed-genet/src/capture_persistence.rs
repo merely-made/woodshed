@@ -60,7 +60,7 @@ fn timing_of(take: &CaptureSnapshot) -> TakeTiming {
     }
 }
 
-fn clock_frames(
+pub(crate) fn clock_frames(
     legacy_clock: bool,
     bpm: f32,
     beats: u8,

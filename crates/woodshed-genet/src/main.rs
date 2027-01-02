@@ -168,7 +168,7 @@ fn boot_state(
         Some(storage) => session::restore(storage, &mut ui),
         None => persona::seed(&mut shared, &mut ui),
     }
-    places::boot(&shared, &mut ui);
+    places::boot(&mut shared, &mut ui, device_free_receipt);
     guitar::import_legacy(&shared);
     ui.guitar.snapshot = shared.guitar.snapshot();
     ui.seal = shared.seal.clone();

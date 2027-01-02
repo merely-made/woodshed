@@ -46,6 +46,33 @@ use backend::{Decoded, RateStage, consume_frames, decode_packet, drained, open_h
 
 pub type HostBlobReader = Arc<dyn Fn(&str) -> std::result::Result<Vec<u8>, String> + Send + Sync>;
 pub const MAX_HOST_BLOB_BYTES: usize = 16 * 1024 * 1024;
+
+#[cfg(feature = "native")]
+/// Exercise the playback decoder to the end without opening an audio device.
+///
+/// # Errors
+/// Rejects oversized, empty or undecodable recordings.
+pub fn check_host_audio(bytes: &[u8]) -> std::result::Result<(), String> {
+    if bytes.len() > MAX_HOST_BLOB_BYTES {
+        return Err("This recording exceeds the 16 MiB host playback limit.".into());
+    }
+    let (mut decoder, _) = backend::open_memory(bytes.to_vec()).map_err(|e| e.to_string())?;
+    let mut heard = false;
+    loop {
+        match backend::decode_packet(&mut decoder)? {
+            backend::Decoded::Frames(samples) => {
+                if !samples.iter().all(|v| v.is_finite()) {
+                    return Err("This recording contains invalid audio samples.".into());
+                }
+                heard |= !samples.is_empty();
+            },
+            backend::Decoded::EndOfFile if heard => return Ok(()),
+            backend::Decoded::EndOfFile => return Err("No playable audio was found.".into()),
+            backend::Decoded::Skipped => {},
+        }
+    }
+}
+
 pub const NATIVE_AUDIO_AVAILABLE: bool = cfg!(feature = "native");
 
 #[derive(Clone, Debug, Eq, PartialEq)]

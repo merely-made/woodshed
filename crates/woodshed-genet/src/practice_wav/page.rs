@@ -13,7 +13,7 @@ pub(super) fn read_phrase(path: &Path, source: &WavPhraseSource) -> Result<Vec<u
         .map_err(|error| format!("Invalid captured phrase: {error}"))
 }
 
-fn audio_between_marks(
+pub(crate) fn audio_between_marks(
     bytes: &[u8],
     start_ms: u64,
     end_ms: u64,

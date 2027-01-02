@@ -22,6 +22,7 @@ pub const CUSTODY_APP: &str = "woodshed";
 mod declaration;
 pub use declaration::app_declaration;
 mod attached;
+pub(crate) mod imports;
 mod practice;
 use attached::open_requested;
 pub(crate) use attached::{WORKSPACE, recover};

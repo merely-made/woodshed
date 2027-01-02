@@ -8,16 +8,22 @@ use symphonia::core::{
 };
 
 pub(crate) fn extract(path: &Path, start_ms: u64, end_ms: u64) -> Result<Vec<u8>, String> {
-    extract_region(path, start_ms, end_ms).map_err(|e| format!("Could not read WAV phrase: {e}"))
+    let file = File::open(path).map_err(|e| format!("Could not read WAV phrase: {e}"))?;
+    extract_region(Box::new(file), start_ms, end_ms)
+        .map_err(|e| format!("Could not read WAV phrase: {e}"))
+}
+
+pub(crate) fn extract_bytes(bytes: Vec<u8>, start_ms: u64, end_ms: u64) -> Result<Vec<u8>, String> {
+    extract_region(Box::new(Cursor::new(bytes)), start_ms, end_ms)
+        .map_err(|e| format!("Could not read WAV phrase: {e}"))
 }
 
 fn extract_region(
-    path: &Path,
+    audio: Box<dyn symphonia::core::io::MediaSource>,
     start_ms: u64,
     end_ms: u64,
 ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
-    let file = File::open(path)?;
-    let stream = MediaSourceStream::new(Box::new(file), Default::default());
+    let stream = MediaSourceStream::new(audio, Default::default());
     let mut hint = Hint::new();
     hint.with_extension("wav");
     let mut format = symphonia::default::get_probe().probe(

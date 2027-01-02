@@ -27,7 +27,11 @@ pub(super) fn button(ui: &UiState) -> Option<UiChild> {
 
 pub(super) fn view(ui: &UiState) -> Option<UiChild> {
     ui.places.panel.visible().then(|| {
-        mere_places::view(&ui.places.panel, |s: &mut UiState, a| {
+        let mut panel = ui.places.panel.clone();
+        if panel.current.is_some() && !panel.invited && !panel.temporary && panel.together.is_empty() {
+            panel.coverage.push("Recordings on this device? Open in Mere viewer → Import copies… to review portable passages and individual takes. Originals stay here.".into());
+        }
+        mere_places::view(&panel, |s: &mut UiState, a| {
             s.places.request = Some(Request::Act(a))
         })
     })

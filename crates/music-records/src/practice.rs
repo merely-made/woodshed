@@ -14,6 +14,9 @@ const SETTINGS: &str = "settings";
 const PRACTICE: &str = "practice";
 const WORKING: &str = "working-set";
 const SAVED: &str = "saved-set";
+pub const MEDIA: &str = "practice-media";
+
+pub mod copies;
 
 /// The keyed record actually used by put_ranked, not a title or a local index.
 pub fn working_node(id: WorkingSetId) -> Option<String> {
@@ -89,11 +92,30 @@ pub fn split(practice: Practice, held: &Records) -> Result<Records, String> {
         SAVED,
         std::mem::take(array(entries, "entries")?),
     )?;
+    for root in phrase_hashes(&records) {
+        for (name, body) in held.of(MEDIA) {
+            if name.split('/').next() == Some(&root) {
+                records.put(format!("{MEDIA}/{name}"), body.clone())?;
+            }
+        }
+    }
     records.put(ACTIVE.into(), json!({ "working_set": active }))?;
     for (name, body) in session {
         records.put(format!("{PRACTICE}/{name}"), body)?;
     }
     Ok(records)
+}
+
+fn phrase_hashes(records: &Records) -> std::collections::BTreeSet<String> {
+    [SAVED, WORKING]
+        .into_iter()
+        .flat_map(|kind| records.of(kind))
+        .filter_map(|(_, v)| {
+            v["entry"]["set"]["wav_phrase"]["wav_blake3"]
+                .as_str()
+                .map(str::to_owned)
+        })
+        .collect()
 }
 
 pub fn join(records: &Records) -> Result<Option<Practice>, String> {
@@ -104,6 +126,7 @@ pub fn join(records: &Records) -> Result<Option<Practice>, String> {
     for (key, body) in &records.0 {
         match key.split_once('/') {
             _ if recording::of_recording(key) => {},
+            Some((MEDIA, _)) => {},
             Some((PRACTICE, _)) if key == ACTIVE => {},
             Some((PRACTICE, name)) => drop(practice.session.insert(name.into(), body.clone())),
             Some((SETTINGS, name)) => drop(practice.settings.insert(name.into(), body.clone())),
@@ -148,7 +171,7 @@ pub fn join(records: &Records) -> Result<Option<Practice>, String> {
 }
 
 fn known() -> impl Iterator<Item = &'static str> {
-    let own = [SETTINGS, PRACTICE, WORKING, SAVED];
+    let own = [SETTINGS, PRACTICE, WORKING, SAVED, MEDIA];
     own.into_iter().chain(recording::KINDS)
 }
 
@@ -206,6 +229,22 @@ pub fn validate(records: &Records) -> Result<(), String> {
 
 fn whole(records: &Records) -> Result<(), String> {
     recording::validate(records)?;
+    let roots = phrase_hashes(records);
+    for (name, _) in records.of(MEDIA) {
+        let (root, part) = name.split_once('/').unwrap_or((name, name));
+        let hash = |s: &str| {
+            s.len() == 64
+                && s.bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        };
+        if !hash(root)
+            || !hash(part)
+            || !roots.contains(root)
+            || !records.0.contains_key(&format!("{MEDIA}/{root}"))
+        {
+            return Err("An audio part does not belong to a practice recording.".into());
+        }
+    }
     let session = join(records)?.unwrap_or_default().session;
     if session.is_empty() {
         return Ok(());
