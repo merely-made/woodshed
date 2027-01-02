@@ -6,7 +6,7 @@ members = ["cache", "desktop", "feed", "model", "records", "storage", "surfaces"
 edition = "2024"
 license = "MPL-2.0"
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 
 [workspace.dependencies]
 apparatus-core = { version = ">=0.1.0", git = "https://github.com/merely-made/armillary.git", branch = "main", default-features = false, features = ["serde"] }
@@ -48,11 +48,6 @@ errand = { version = "0.4.0", git = "https://github.com/merely-made/errand.git",
 url = "2.5"
 
 [patch.crates-io]
-oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdfio = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdfxml = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxttl = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 document-session-api = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 fieldbook = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 hodograph = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }

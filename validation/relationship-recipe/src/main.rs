@@ -19,12 +19,8 @@ mod export;
 
 #[allow(dead_code)]
 #[rustfmt::skip]
-#[path = "../../../crates/woodshed-genet/src/storage.rs"]
-mod host_storage;
-
-#[allow(dead_code)]
-#[path = "../../../crates/woodshed-genet/src/paths.rs"]
-mod paths;
+#[path = "../../../crates/woodshed-genet/src/storage/filesystem.rs"]
+mod filesystem;
 
 fn compile_relationship_snapshot(
     snapshot: &RelationshipSnapshot,
@@ -102,10 +98,11 @@ fn seed(path: &Path) {
     ui.relationship_reading_json =
         Some(serde_json::json!({"snapshot": reading, "dataset": data}).to_string());
     assert_eq!(before, serde_json::to_value(&ui.set).unwrap());
-    let store = SessionStore::new(host_storage::FsBackend::at(path));
+    let store = SessionStore::new(filesystem::FsBackend::at(path));
     let persisted = ui.to_persisted().into_local_checkpoint().unwrap();
     store.try_save(&persisted).unwrap();
-    let reopened: PersistedSession = serde_json::from_str(&store.try_load().unwrap().unwrap()).unwrap();
+    let reopened: PersistedSession =
+        serde_json::from_str(&store.try_load().unwrap().unwrap()).unwrap();
     assert_eq!(
         serde_json::to_value(reopened).unwrap(),
         serde_json::to_value(ui.to_persisted()).unwrap()
@@ -120,8 +117,9 @@ fn reopen(path: &Path) {
         path.is_dir() && path.join("session").is_file(),
         "reopening requires an existing isolated session"
     );
-    let store = SessionStore::new(host_storage::FsBackend::at(path));
-    let session: PersistedSession = serde_json::from_str(&store.try_load().unwrap().unwrap()).unwrap();
+    let store = SessionStore::new(filesystem::FsBackend::at(path));
+    let session: PersistedSession =
+        serde_json::from_str(&store.try_load().unwrap().unwrap()).unwrap();
     let mut ui = UiState::new();
     assert!(
         ui.apply_persisted(&session, AppSettings::default())

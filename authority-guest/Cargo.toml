@@ -1,7 +1,7 @@
 [workspace]
 
 [package]
-rust-version = "1.97.1"
+rust-version = "1.101"
 name = "woodshed-authority-guest"
 version = "0.1.0"
 edition = "2024"
@@ -33,10 +33,4 @@ panic = "abort"
 
 [patch.crates-io]
 # house patches --from https://github.com/merely-made/mere.git
-oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdfio = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdfxml = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxsdatatypes = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxttl = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 # end house patches

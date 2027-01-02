@@ -6,7 +6,7 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 description = "Ringdown's one session per process: ordered dispatch over the MIDI owner's pedal handle, arming and learning, route state, the per-machine settings file, and the AppLink seam."
 publish = false
 

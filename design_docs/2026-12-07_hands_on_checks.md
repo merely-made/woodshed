@@ -9,7 +9,7 @@ under its check with the date, machine and commit (`git rev-parse --short HEAD`)
 
 ## Before any check
 
-- `git pull` on `main`. The pinned toolchain is 1.97.1 or newer.
+- `git pull` on `main`. The pinned toolchain is 1.101 or newer.
 - Linux needs the ALSA, D-Bus and udev headers to build audio
   (`libasound2-dev libdbus-1-dev libudev-dev` on Debian and Ubuntu).
 

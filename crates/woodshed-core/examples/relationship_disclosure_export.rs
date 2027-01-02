@@ -2,10 +2,10 @@ use woodshed_core::comparison_disclosure::{disclose, projection_json};
 use woodshed_core::harmony::KeyedCatalogRef;
 use woodshed_core::working_sets::WorkingSetId;
 use woodshedding::pitch::PitchClass;
-use woodshedding::rehearsal::{LoopMode, Set};
+use woodshedding::rehearsal::{CardId, LoopMode, Set};
 
 pub fn fixture_set() -> Set {
-    Set::from_cards(
+    let mut set = Set::from_cards(
         [
             ("C Major", "Major", 0),
             ("C Major again", "Major", 0),
@@ -22,7 +22,12 @@ pub fn fixture_set() -> Set {
             card
         }),
         LoopMode::Off,
-    )
+    );
+    // Set::push assigns fresh identities. This checked-in disclosure names cards 1–3.
+    for (card, id) in set.cards.iter_mut().zip([1, 2, 3]) {
+        card.id = CardId(id);
+    }
+    set
 }
 
 pub fn fixture_json() -> serde_json::Value {

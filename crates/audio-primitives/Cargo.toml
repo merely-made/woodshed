@@ -7,7 +7,7 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 publish = false
 keywords = ["audio", "dsp", "waveform", "meter", "tempo"]
 categories = ["multimedia::audio"]

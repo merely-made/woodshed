@@ -108,11 +108,37 @@ pub fn a_broken_practice_is_refused(resident: &Resident) {
             music_records::PREFIX,
             music_records::practice::ACTIVE
         );
+        // A new client can start on an empty session. Target the saved
+        // practice explicitly so the deletion cannot succeed as a no-op.
+        let lines = client.lines().await.unwrap();
+        let mut practices = lines
+            .iter()
+            .filter(|line| !line.retired)
+            .flat_map(|line| &line.heads)
+            .filter(|head| {
+                music_records::read(&head.graph)
+                    .unwrap()
+                    .0
+                    .contains_key(music_records::practice::ACTIVE)
+            });
+        let practice = practices.next().expect("a saved practice");
+        assert!(practices.next().is_none());
         let refused = client
-            .edit(TITLE, |graph| {
+            .edit_head(practice, |graph| {
+                music_records::validate(graph).expect("valid practice before the edit");
                 let id = mere::model::ResourceNode::for_term(&active).id();
                 let author = mere::model::Author::user();
-                mere::session::SessionGraph::write_resource_record(graph, &author, id, None)
+                mere::session::SessionGraph::write_resource_record(graph, &author, id, None)?;
+                assert!(
+                    !music_records::read(graph)?
+                        .0
+                        .contains_key(music_records::practice::ACTIVE)
+                );
+                assert!(
+                    music_records::validate(graph).is_err(),
+                    "the candidate must be invalid"
+                );
+                Ok(())
             })
             .await;
         assert!(refused.unwrap_err().contains("the resident refused"));

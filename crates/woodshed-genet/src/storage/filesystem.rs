@@ -1,9 +1,24 @@
-use super::practice::MARK;
-use super::*;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use async_trait::async_trait;
+use muniment::backend::WriteOp;
+use muniment::{Backend, StoreError};
+use woodshed_core::loop_capture::{MAX_PCM_BYTES, pcm_key, validate_namespace};
 use woodshed_core::storage::{
     MAX_PRACTICE_WAV_BYTES, MAX_SUGGESTION_REPLAY_BYTES, practice_wav_key, suggestion_replay_key,
 };
 
+pub struct FsBackend {
+    directory: PathBuf,
+}
+
+pub(super) const MAX_CAPTURE_FILE_BYTES: usize = MAX_PCM_BYTES + 40;
+static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+pub(super) const MARK: &str = "practice-version";
+const MAX_OWNER_FILE_BYTES: usize = 4096;
 const PRACTICE_WAV_PREFIX: &str = "practice-wav/";
 const SUGGESTION_REPLAY_PREFIX: &str = "suggestion-replay/";
 const MAX_PRACTICE_WAV_FILE_BYTES: usize = MAX_PRACTICE_WAV_BYTES + 40;

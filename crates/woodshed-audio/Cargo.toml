@@ -7,7 +7,7 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 readme = "../../README.md"
 keywords = ["audio", "tuner", "metronome", "pitch-detection", "guitar"]
 categories = ["multimedia::audio"]

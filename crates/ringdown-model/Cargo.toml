@@ -6,7 +6,7 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 description = "Ringdown's portable data: actions, bindings, mappings, profiles, setups, capability evidence and screen projections. No I/O."
 publish = false
 

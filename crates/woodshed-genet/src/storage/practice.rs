@@ -11,7 +11,7 @@ use woodshed_core::storage::records::{Slot, load, save};
 mod takes;
 use takes::{Recordings, TakeKey};
 
-pub(super) const MARK: &str = "practice-version";
+use super::filesystem::MARK;
 
 pub struct Practice<D, M> {
     device: D,

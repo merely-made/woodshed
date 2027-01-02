@@ -1,5 +1,8 @@
+use super::filesystem::{MAX_CAPTURE_FILE_BYTES, atomic_write};
 use super::*;
-use woodshed_core::loop_capture::{LoopCaptureCodec, LoopCaptureRef, encode_pcm, pcm_digest};
+use woodshed_core::loop_capture::{
+    LoopCaptureCodec, LoopCaptureRef, encode_pcm, pcm_digest, pcm_key,
+};
 use woodshed_core::storage::PersistedSession;
 const NAMESPACE: &str = "0123456789abcdef0123456789abcdef";
 const OTHER_NAMESPACE: &str = "fedcba9876543210fedcba9876543210";

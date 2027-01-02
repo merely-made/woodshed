@@ -5,7 +5,7 @@ description = "Redshank's library, notes and progress as records of the listenin
 edition.workspace = true
 license.workspace = true
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 publish = false
 
 [dependencies]

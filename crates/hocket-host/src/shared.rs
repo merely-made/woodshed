@@ -144,7 +144,7 @@ pub fn library(
             endpoint,
         ),
     };
-    // A plain music store accepts project metadata but cannot store audio bodies.
+    // Both device-only and synced stores can offer media independently of graphs.
     // Inspect the offered sessions before promising a library save. Never probe
     // with a write or silently turn on device sync.
     let location = mere.location()?;
@@ -176,16 +176,21 @@ fn require_media(
             .map_err(|e| e.to_string())?;
             let opened = door.open_session().await.map_err(|e| e.to_string())?;
             door.close().await.map_err(|e| e.to_string())?;
-            if !opened
-                .descriptor
-                .projections
-                .iter()
-                .any(|offer| offer.request.session.0 == MERE_MEDIA)
-            {
-                return Err("Use .hock files here. This library cannot store audio.".into());
-            }
-            Ok(())
+            check_media_offer(
+                opened
+                    .descriptor
+                    .projections
+                    .iter()
+                    .map(|offer| offer.request.session.0.as_str()),
+            )
         })
+}
+
+fn check_media_offer<'a>(offers: impl IntoIterator<Item = &'a str>) -> Result<(), String> {
+    if !offers.into_iter().any(|session| session == MERE_MEDIA) {
+        return Err("Use .hock files here. This library cannot store audio.".into());
+    }
+    Ok(())
 }
 
 pub struct Projects<M> {

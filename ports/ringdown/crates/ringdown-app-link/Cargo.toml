@@ -3,7 +3,7 @@ name = "ringdown-app-link"
 version = "0.0.1"
 edition.workspace = true
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 license.workspace = true
 authors.workspace = true
 repository.workspace = true

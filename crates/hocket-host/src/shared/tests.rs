@@ -193,3 +193,11 @@ fn a_layer_without_audio_is_not_saved_silently() {
     );
     assert!(mere.versions().is_empty());
 }
+
+#[test]
+fn a_library_requires_the_media_offer_even_when_graphs_are_available() {
+    let graph = mere_overmap::wire::MERE_GRAPH;
+    let refusal = check_media_offer([graph]).unwrap_err();
+    assert!(refusal.contains("cannot store audio"));
+    check_media_offer([graph, MERE_MEDIA]).unwrap();
+}

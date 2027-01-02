@@ -1,7 +1,6 @@
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
 use castellan_client::custody::CustodyRefusal;
@@ -13,7 +12,6 @@ use muniment::{Backend, MemoryBackend, StoreError};
 use ostiary::app_admission::configured_app_endpoint;
 use personae::{IdentityProvider, PersonaId, ProfileId};
 use serde::{Deserialize, Serialize};
-use woodshed_core::loop_capture::{MAX_PCM_BYTES, pcm_key, validate_namespace};
 use woodshed_core::sealed_backend::SealedBackend;
 use woodshed_core::storage::SessionStore;
 use woodshed_views::persona::PracticeSeal;
@@ -384,7 +382,6 @@ fn device_directory(root: &Path, owner: &str) -> PathBuf {
 
 const OWNER_VERSION: u32 = 1;
 const OWNER_PURPOSE: &str = "woodshed.persona-practice-store";
-const MAX_OWNER_FILE_BYTES: usize = 4096;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -564,13 +561,6 @@ impl Backend for PendingBackend {
     }
 }
 
-pub struct FsBackend {
-    directory: PathBuf,
-}
-
-const MAX_CAPTURE_FILE_BYTES: usize = MAX_PCM_BYTES + 40;
-static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
-
 #[cfg(test)]
 #[path = "storage/capture_tests.rs"]
 mod capture_tests;
@@ -586,4 +576,4 @@ mod dr_c_receipts;
 #[path = "storage/filesystem.rs"]
 mod filesystem;
 
-use filesystem::atomic_write;
+pub use filesystem::FsBackend;

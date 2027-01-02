@@ -6,7 +6,7 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 description = "The process's one MIDI owner: ports, the clock and pedal output worker, controller edges, opt-in stdio scripting and diagnostics. Hosts borrow a PedalHandle."
 publish = false
 

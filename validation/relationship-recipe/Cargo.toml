@@ -1,5 +1,5 @@
 [package]
-rust-version = "1.97.1"
+rust-version = "1.101"
 name = "woodshed-relationship-recipe-proof"
 version = "0.1.0"
 edition = "2021"
@@ -12,19 +12,11 @@ woodshed-core = { path = "../../crates/woodshed-core" }
 woodshedding = { path = "../../crates/woodshedding" }
 woodshed-views = { path = "../../crates/woodshed-views" }
 muniment = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
-personae = { git = "https://github.com/merely-made/dramatis.git", branch = "main" }
 async-trait = "0.1"
-dramatis = { git = "https://github.com/merely-made/dramatis.git", branch = "main" }
-ostiary = { git = "https://github.com/merely-made/armillary.git", branch = "main", version = ">=0.0.1", default-features = false }
-castellan-client = { git = "https://github.com/merely-made/dramatis.git", branch = "main", version = ">=0.0.2", default-features = false, features = ["client"] }
 sceno = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
-directories = "5"
 scenograph = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 scenomise = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 serde_json = "1"
-serde = { version = "1", features = ["derive"] }
-blake3 = "1"
-pollster = "0.4"
 
 [dev-dependencies]
 tempfile = "3"
@@ -41,16 +33,10 @@ muniment = { git = "https://github.com/merely-made/eidetic.git", branch = "main"
 layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.1" }
 genet-scripted-dom = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.2" }
 # house patches --from https://github.com/merely-made/mere.git
-oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdfio = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxrdfxml = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxsdatatypes = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
-oxttl = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 # end house patches
 
 [workspace.package]
-rust-version = "1.97.1"
+rust-version = "1.101"
 
 [workspace.lints.clippy]
 missing_errors_doc = "warn"

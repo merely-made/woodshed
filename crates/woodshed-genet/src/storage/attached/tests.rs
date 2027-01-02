@@ -160,14 +160,16 @@ fn embedded_child() {
     practice.retained_sets.save_snapshot(&practice.set, "Kept");
     let checkpoint = practice.clone().into_local_checkpoint().unwrap();
     store.storage.try_save(&checkpoint).unwrap();
-    let refusal = store
+    let synced = |path: &std::path::PathBuf| path.ends_with("causal.redb");
+    let mut local = store
         .binding
         .as_ref()
         .unwrap()
         .project_library(Arc::new(|| {}))
-        .err()
-        .expect("the plain store has no audio bodies");
-    assert!(refusal.contains("cannot store audio"), "{refusal}");
+        .expect("device-only music offers local media");
+    assert!(local.list().unwrap().is_empty());
+    drop(local);
+    assert!(!files(&resident.shared_root).keys().any(synced));
     let settings = AppSettings::default().into_local_checkpoint().unwrap();
     store.storage.try_save_settings(&settings).unwrap();
     drop(store);
@@ -176,7 +178,6 @@ fn embedded_child() {
     turn_sync_on();
     let second = embed(&resident, persona).unwrap();
     let meres = files(&resident.shared_root);
-    let synced = |path: &std::path::PathBuf| path.ends_with("causal.redb");
     assert!(meres.keys().any(synced), "the practice did not move over");
     let store = open(Some(&resident));
     let mut recordings = store

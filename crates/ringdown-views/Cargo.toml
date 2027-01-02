@@ -6,7 +6,7 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 description = "Ringdown's shared screens: route strip, Play, Patterns, Inputs and Connection over a plain Snapshot, emitting session Commands. No I/O, no device state."
 publish = false
 

@@ -61,7 +61,7 @@ listening and timed-annotation workspace sharing `audio-primitives`.
 
 ## Build and run
 
-Builds on stable Rust (`rust-toolchain.toml`, MSRV 1.97.1), resolving family
+Builds on stable Rust (`rust-toolchain.toml`, MSRV 1.101), resolving family
 repositories (`mere`, `cambium`, `graphshell`, `scenograph`, `genet`,
 `eidetic`, `dramatis`, `distillery`) from git on `main`. `Cargo.lock` is
 untracked; restore recorded lockfiles across root and ports from git notes with

@@ -249,7 +249,16 @@ fn real_cli_delivers_exact_midi_to_a_virtual_input() {
         )
         .unwrap();
     let ports = success(cli(["--midi-ports"]));
-    assert!(ports.contains(&format!("output\t{port}")), "{ports}");
+    // ALSA includes the client name and numeric address in the port name.
+    // Send to the exact output listed for this process's virtual receiver.
+    let alsa = format!("Ringdown test receiver:{port} ");
+    let matches: Vec<_> = ports
+        .lines()
+        .filter_map(|line| line.strip_prefix("output\t"))
+        .filter(|name| *name == port || name.starts_with(&alsa))
+        .collect();
+    assert_eq!(matches.len(), 1, "{ports}");
+    let port = matches[0];
     for (args, expected) in [
         (vec!["1", "cc", "67", "127"], vec![0xb0, 67, 127]),
         (vec!["1", "cc", "67", "0"], vec![0xb0, 67, 0]),
@@ -258,7 +267,7 @@ fn real_cli_delivers_exact_midi_to_a_virtual_input() {
         (vec!["1", "program", "0"], vec![0xc0, 0]),
         (vec!["16", "program", "127"], vec![0xcf, 127]),
     ] {
-        let mut command = vec!["--midi-send", &port];
+        let mut command = vec!["--midi-send", port];
         command.extend(args);
         success(cli(command));
         assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), expected);

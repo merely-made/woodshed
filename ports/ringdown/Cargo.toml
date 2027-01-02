@@ -16,7 +16,7 @@ license = "MPL-2.0"
 authors = ["Mark <sgt.mark3@gmail.com>"]
 repository = "https://github.com/merely-made/woodshed/tree/main/ports/ringdown"
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 
 [workspace.dependencies]
 ringdown = { path = "crates/ringdown", version = "0.1.0" }

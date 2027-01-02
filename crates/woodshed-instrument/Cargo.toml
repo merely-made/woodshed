@@ -6,7 +6,7 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 description = "Shared standard MIDI instrument I/O, messages and clock tracking."
 publish = false
 
